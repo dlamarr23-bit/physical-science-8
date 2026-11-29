@@ -21,6 +21,10 @@
   /* the page wears the book units' look (Donny picked Layout 2, "Points Quest", 2026-11-27): painted bars for the
      section headings (.painted-h2 in style.css) and a painted Quarter goal card below the four steps */
   .ec-steps .painted-h2{ margin:34px 0 18px; }
+  .ec-steps-heading{ display:flex; align-items:center; justify-content:space-between; gap:12px 24px; flex-wrap:wrap; }
+  .ec-jump{ margin-left:auto; display:inline-flex; align-items:center; gap:10px; min-height:44px; color:inherit; font-size:.86rem; font-weight:700; text-decoration:none; }
+  .ec-jump:hover{ color:inherit; text-decoration:underline; text-underline-offset:4px; }
+  #ecBooksTitle{ scroll-margin-top:calc(var(--ec-top, 68px) + 12px); }
   /* title at the top left and the picture at the top right */
   .ec-hero .hero-inner{ grid-template-columns:minmax(0,1fr) 300px; align-items:start; row-gap:20px; padding-top:22px; }
   .ec-hero .hero-pic{ width:100%; height:auto; aspect-ratio:3/2; object-fit:cover; }
@@ -77,6 +81,9 @@
     margin:0 calc(-1 * clamp(16px, 2.4vw, 40px)) 16px; padding:10px clamp(16px, 2.4vw, 40px);
     background:var(--paper, var(--bg, #fff)); border-bottom:1px solid var(--line);
   }
+  .ec-toolbar-intro{ flex:0 0 100%; display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 16px; }
+  .ec-toolbar-intro h3{ margin:0; color:var(--ink); font-size:1rem; font-weight:800; }
+  .ec-toolbar-intro p{ margin:0; color:var(--ink-soft); font-size:.8rem; }
   .ec-fwrap{ position:relative; flex:none; }
   .ec-fbtn, .ec-resetall{
     display:inline-flex; align-items:center; gap:8px; height:38px; padding:0 18px; border-radius:999px; cursor:pointer;
@@ -221,14 +228,14 @@
   .ec-feed.saved .dot{ background:#e0a100; }
 
   /* book cards */
-  .ec-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(164px,1fr)); gap:34px 18px; padding-top:18px; }
+  .ec-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:24px 18px; padding-top:8px; }
   .ec-card{
     display:flex; flex-direction:column; text-align:left; font:inherit; color:inherit; cursor:pointer;
-    background:var(--card); border:1px solid var(--line); border-radius:var(--radius-sm); padding:10px 10px 14px;
-    box-shadow:var(--shadow-sm); transition:transform .15s, box-shadow .15s, border-color .15s;
+    background:transparent; border:1px solid transparent; border-bottom:3px solid var(--line); border-radius:0; padding:4px 8px 12px;
+    transition:transform .15s, box-shadow .15s, border-color .15s;
   }
-  .ec-card:hover{ transform:translateY(-3px); box-shadow:var(--shadow); border-color:var(--accent); }
-  .ec-card{ position:relative; padding-top:38px; }
+  .ec-card:hover{ transform:translateY(-3px); border-bottom-color:var(--accent); }
+  .ec-card{ position:relative; }
   /* the point coin: painted gold, like a game token */
   .ec-coin{
     display:grid; place-content:center; width:54px; height:54px; border-radius:50%; text-align:center;
@@ -239,18 +246,19 @@
     box-shadow:0 6px 12px -4px rgba(120,80,0,.55), inset 0 -3px 0 rgba(0,0,0,.12);
   }
   .ec-coin small{ display:block; font-size:.5rem; letter-spacing:.08em; text-transform:uppercase; margin-top:2px; }
-  .ec-card > .ec-coin{ position:absolute; top:-18px; left:50%; transform:translateX(-50%); z-index:2; }
+  .ec-card > .ec-coin{ position:absolute; top:4px; right:0; width:43px; height:43px; font-size:.94rem; z-index:2; }
   .ec-diff{ display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:auto; padding-top:6px; font-size:.74rem; font-weight:600; color:var(--ink-soft); font-variant-numeric:tabular-nums; }
   .ec-bars{ display:inline-flex; gap:2px; }
   .ec-bars i{ width:6px; height:11px; border-radius:2px; background:var(--line); }
   .ec-bars i.on{ background:var(--u2, #1D6EA5); }
   .ec-pg{ margin-left:auto; }
   .ec-cover{
-    position:relative; width:100%; aspect-ratio:2/3; border-radius:8px; overflow:hidden; background:var(--accent-tint);
+    position:relative; width:100%; height:172px; border-radius:5px; overflow:hidden; background:transparent;
   }
-  .ec-cover img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .ec-cover img{ width:auto; max-width:100%; height:100%; object-fit:contain; display:block; margin:0 auto; filter:drop-shadow(3px 5px 4px rgba(8,35,52,.16)); }
   /* wide or square books (picture books, audiobook art) show the whole cover instead of a cropped middle */
-  .ec-cover img.wide, .ec-dcover img.wide{ object-fit:contain; background:var(--accent-tint); }
+  .ec-cover img.wide{ width:100%; object-fit:contain; }
+  .ec-dcover img.wide{ object-fit:contain; background:var(--accent-tint); }
   .ec-ph{
     position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:14px;
     text-align:center; font-weight:700; font-size:.9rem; line-height:1.3; color:var(--accent-dark);
@@ -260,7 +268,7 @@
     position:absolute; top:8px; right:8px; z-index:2; background:var(--accent); color:#fff; border-radius:999px;
     font-size:.78rem; font-weight:700; padding:3px 10px; box-shadow:0 2px 8px rgba(20,25,50,.3); font-variant-numeric:tabular-nums;
   }
-  .ec-info{ padding:12px 4px 0; display:flex; flex-direction:column; gap:4px; flex:1; }
+  .ec-info{ padding:12px 0 0; text-align:center; }
   .ec-genre{
     align-self:flex-start; font-size:.66rem; font-weight:800; text-transform:uppercase; letter-spacing:.06em;
     padding:3px 9px; border-radius:999px; background:var(--accent-tint); color:var(--accent-dark);
@@ -357,7 +365,7 @@
   }
   /* phone: the panel is a sheet that slides up from the bottom, with a dim backdrop */
   @media (max-width:760px){
-    .ec-toolbar{ position:static; }
+    body.ec-fp-open .ec-toolbar{ z-index:200; }
     .ec-search{ flex:1 1 100%; max-width:none; order:5; }
     .ec-countwrap{ margin-left:auto; }
     .ec-fpanel{
@@ -371,8 +379,9 @@
   }
   @media (max-width:560px){
     .ec-steps .connection-note{ flex-direction:column; gap:4px; }
-    .ec-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-    .ec-card{ padding:8px 8px 12px; }
+    .ec-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px 12px; }
+    .ec-card{ padding:4px 8px 12px; }
+    .ec-cover{ height:150px; }
     .ec-dwrap{ gap:14px; padding:40px 18px 14px; }
     .ec-dcover{ width:92px; }
     .ec-dtext{ padding-right:0; }
@@ -440,7 +449,7 @@
 <main>
 <div class="container">
   <section class="ec-steps" aria-labelledby="ecStepsTitle">
-    <h2 class="painted-h2" id="ecStepsTitle">How to earn your points</h2>
+    <h2 class="painted-h2 ec-steps-heading" id="ecStepsTitle"><span>How to earn your points</span><a class="ec-jump" href="#ecBooksTitle">Jump to the book list <span aria-hidden="true">&darr;</span></a></h2>
     <ol class="ec-trail">
       <li><span class="ec-stop"><img src="./app/assets/review-icons/folder.webp" width="68" height="68" alt=""></span><b>Pick</b><span class="ec-trail-text">Choose a book from the list below.</span></li>
       <li><span class="ec-stop"><img src="./app/assets/review-icons/individuals.webp" width="68" height="68" alt=""></span><b>Read</b><span class="ec-trail-text">Check it out from the school library or the Santa Clarita Public Library.</span></li>
@@ -484,6 +493,7 @@
   <section class="ec-books ec-wide" aria-labelledby="ecBooksTitle" data-no-edit>
     <h2 class="painted-h2" id="ecBooksTitle">Book list</h2>
     <div class="ec-toolbar" id="ecToolbar">
+      <div class="ec-toolbar-intro"><h3>Find your next book</h3><p>Tap a book for all details</p></div>
       <div class="ec-fwrap" id="filterWrap">
         <button class="ec-fbtn" id="filterBtn" type="button" aria-expanded="false" aria-controls="ecFilters"><span class="bars" aria-hidden="true">&#9776;</span>Filters<span class="ec-fcount" id="filterCount" hidden></span></button>
         <div class="ec-fpanel" id="ecFilters" role="dialog" aria-label="Filters">
@@ -857,12 +867,10 @@ function render(){
   const grid=$('#grid'),empty=$('#empty');
   if(!total){grid.innerHTML='';empty.style.display='block';return;}
   empty.style.display='none';
-  grid.innerHTML=filtered.map(b=>`<button class="ec-card" type="button" data-id="${b.id}" aria-label="${esc(b.title)} by ${esc(b.author)}, ${fmtNum(b.points,1)} points">
+  grid.innerHTML=filtered.map(b=>`<button class="ec-card" type="button" data-id="${b.id}" title="${esc(b.title)}" aria-label="${esc(b.title)} by ${esc(b.author)}, ${fmtNum(b.points,1)} points">
       <span class="ec-coin" aria-hidden="true">${fmtNum(b.points,1)}<small>pts</small></span>
       <div class="ec-cover">${coverHTML(b,true)}</div>
-      <div class="ec-info">${genreTag(b)}<div class="ec-title">${esc(b.title)}</div><div class="ec-author">${esc(b.author)}</div>
-      <div class="ec-diff">${b.level!=null?'Level '+fmtNum(b.level,1):''}${levelBars(b.level)}${b.pages!=null?'<span class="ec-pg">'+b.pages+' pages</span>':''}</div>
-      <div class="ec-where">${esc(whereShort(b.where))}</div></div>
+      <div class="ec-info"><div class="ec-title">${esc(b.title)}</div></div>
     </button>`).join('');
 }
 
@@ -932,6 +940,21 @@ document.addEventListener('click',e=>{if(panelOpen()&&!e.target.closest('#filter
 // the toolbar sticks just under the site's top bar
 function setStickyTop(){const tb=document.querySelector('.topbar');if(tb)document.documentElement.style.setProperty('--ec-top',tb.offsetHeight+'px');}
 setStickyTop();addEventListener('resize',setStickyTop);
+// Freeze the book area below the toolbar, including the space behind the site header.
+// Clipping also keeps hidden portions of book buttons from receiving pointer clicks.
+const bookGrid=$('#grid'), bookToolbar=$('#ecToolbar');
+let bookClipFrame=0;
+function clipBooksAtToolbar(){
+  bookClipFrame=0;
+  const hiddenTop=Math.max(0,bookToolbar.getBoundingClientRect().bottom-bookGrid.getBoundingClientRect().top);
+  bookGrid.style.clipPath=hiddenTop>0?`inset(${hiddenTop}px 0 0 0)`:'none';
+}
+function queueBookClip(){if(!bookClipFrame)bookClipFrame=requestAnimationFrame(clipBooksAtToolbar);}
+addEventListener('scroll',queueBookClip,{passive:true});
+addEventListener('resize',queueBookClip);
+const bookLayoutObserver=new ResizeObserver(()=>{setStickyTop();queueBookClip();});
+[bookToolbar,bookGrid,document.querySelector('.topbar')].filter(Boolean).forEach(el=>bookLayoutObserver.observe(el));
+queueBookClip();
 
 /* ===== quest size (Quick, Medium, Epic) ===== */
 let qsize='all';
