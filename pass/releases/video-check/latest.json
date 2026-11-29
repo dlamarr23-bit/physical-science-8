@@ -1,7 +1,7 @@
 {
   "kind": "video-check",
-  "version": "2026.11.18",
-  "optional": "nothing new for Video Check (this release fixes drawings that stopped saving on Self-Check sheets).",
+  "version": "2026.11.28",
+  "optional": "nothing new for Video Check yet (this release makes Self-Check sheets keep updating grades until the quarter closes).",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

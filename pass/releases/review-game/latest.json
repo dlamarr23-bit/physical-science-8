@@ -1,7 +1,7 @@
 {
   "kind": "review-game",
-  "version": "2026.11.18",
-  "optional": "a review game has no drawing questions, so this release's drawing fix doesn't matter here.",
+  "version": "2026.11.28",
+  "optional": "nothing changes for a review game (this release makes the other Self-Check kinds keep updating grades until the quarter closes).",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

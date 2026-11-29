@@ -1,4 +1,11 @@
-video-check v2026.11.18
+video-check v2026.11.28
+
+Optional update: nothing new for Video Check yet (this release makes Self-Check sheets keep updating grades until the quarter closes).
+
+- Nothing changes for Video Check: its automatic grades still go again once a day for "Days to keep updating grades after due
+  date" days. Your questions, settings and student work are not touched.
+
+Also from 2026.11.18 (optional), if this sheet skipped it:
 
 Optional update: nothing new for Video Check (this release fixes drawings that stopped saving on Self-Check sheets).
 

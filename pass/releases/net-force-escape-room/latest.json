@@ -1,7 +1,7 @@
 {
   "kind": "net-force-escape-room",
-  "version": "2026.11.18",
-  "optional": "the escape room has no drawing questions, so this release's drawing fix doesn't matter here.",
+  "version": "2026.11.28",
+  "optional": "",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

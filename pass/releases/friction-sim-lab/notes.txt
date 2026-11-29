@@ -1,4 +1,32 @@
-friction-sim-lab v2026.11.18
+friction-sim-lab v2026.11.28
+
+New: automatic grades keep updating until the quarter closes
+- Before, after the first automatic upload, grades went to Classroom again once a day for 7 days (Settings row "Days to keep
+  updating grades after due date"), then stopped, so late work turned in after that never reached Classroom.
+- Now they go again once a day until each period's class starts on the last day of the quarter, then one last time right
+  after that moment, so work turned in up to the start of class on the last day counts. Then uploading stops by itself.
+  It uses the same quarter end dates and class start times that close the lab (Settings rows "Class start times on the
+  last day of the quarter" and "Different start times on some last days"), even if "Close assignments when the quarter
+  ends" is unchecked.
+- The Settings row "Days to keep updating grades after due date" becomes a checkbox in the same spot: "Keep updating grades
+  until the quarter closes", checked. (If it was 0, meaning upload once only, it comes in unchecked.) Unchecked = grades
+  upload once, right after the due date.
+- Self-Check > Automatic grades after the due date > Show status lists the day and time each period stops updating.
+- If no quarter end date is known for an assignment (Self-Check > Show quarter close times says so), grades keep updating
+  once a day for up to 90 days.
+- Heads up: while grades keep updating, a grade you change by hand in Classroom is replaced by the next daily upload. Give
+  credit in the sheet instead (Self-Check > Give full credit to the selected answers). Assignments whose 7 days already
+  ended start updating again once a day after you update the sheet, so a grade you changed by hand in Classroom on one of
+  them gets replaced too.
+- Review games keep their 7 days.
+
+To use it: Update now on the Assignment Launchpad, or paste the new Code.gs and Index and create the New version
+(Deploy > Manage deployments > pencil > New version > Deploy). Then Self-Check > Set up / repair sheets turns the Settings
+row into the checkbox (or wait: the hourly check does it by itself within an hour). The new rule works as soon as the new
+code is in. No new permission. Updating doesn't change your questions, answer keys or student work, and the student pages
+look the same.
+
+Also from 2026.11.18, if this sheet skipped it:
 
 Fix: drawings that stopped saving (students at home on Macs reported it)
 - The drawing pad saved a new copy of the drawing every time a student paused for 2.5 seconds, even in the middle of the

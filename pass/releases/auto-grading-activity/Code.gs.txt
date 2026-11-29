@@ -44,8 +44,9 @@
  *      Self-Check > Automatic grades after the due date > Turn on (or check
  *      "Automatic grades after the due date" in the Settings tab, or flip it in
  *      the Self-Check Hub). An hourly check uploads grades after each class's
- *      due date, re-sends them daily for AUTO_UPDATE_DAYS days to catch late
- *      work, then stops uploading.
+ *      due date, re-sends them daily until each period closes on the last day
+ *      of the quarter (when its class starts) to catch late work, then stops
+ *      uploading. (A review game re-sends them for AUTO_UPDATE_DAYS days.)
  *
  * SELF-CHECK HUB: Set up / repair sheets also starts a quiet hourly check that
  * writes this sheet's status to the hidden "_hub (do not edit)" tab. The
@@ -176,7 +177,7 @@ var BLOCK_COPY             = true;   // true = students can highlight text (read
 var QUESTION_NUMBER_STYLE  = "1";    // how question 1 is labeled on the student page: "1"  "1."  "Q1"  "Question 1"  "#1"  "1)"
 // ---------- Automatic grade upload (turn on with Self-Check > Automatic grades after the due date) ----------
 var AUTO_RETURN_GRADES = true;  // true = automatic uploads post AND return grades (students see them); false = draft grades only
-var AUTO_UPDATE_DAYS   = 7;     // after the first automatic upload, re-send grades once a day for this many days (catches late work)
+var AUTO_UPDATE_DAYS   = 7;     // a review game only: after the first automatic upload, re-send grades once a day for this many days (catches late work). Every other kind re-sends until the quarter closes (AUTO_UNTIL_QUARTER).
 var AUTO_GRADES        = false; // true = upload grades automatically after each class's due date (Settings row "Automatic grades after the due date")
 // ---------- Late work (uses each class's due date in Classroom) ----------
 var LATE_PENALTY = 0.2;  // points a student earns AFTER the due date count 20% less (0 = no late penalty)
@@ -274,7 +275,7 @@ var ITEMS = [];   // website releases carry no starter questions or answer keys:
 // Used by Self-Check > Check for skill updates. Claude bumps SKILL_VERSION (YYYY.MM.DD)
 // every time the auto-grading-activity skill's template changes.
 var SKILL_NAME = "auto-grading-activity";
-var SKILL_VERSION = "2026.11.18";
+var SKILL_VERSION = "2026.11.28";
 var SKILL_UPDATES_FOLDER = "Claude Skill Updates";
 var SKILL_UPDATES_URL = "https://physical-science-8.pages.dev/pass/releases/";   // releases on the class website (<kind>/latest.json); "" = only the Drive folder
 
@@ -295,6 +296,14 @@ function summaryHeads_() { var h = SUMMARY_HEADERS.slice(); if (isGame_()) h.spl
 
 
 // ============================== LIVE CONFIG (Questions + Settings tabs) ==============================
+// How long automatic grades keep being re-sent after the due date (see AUTOMATIC GRADES AFTER THE DUE DATE). 2026.11.28, Donny: "All of my
+// assignments with the exception of the review game can be turned in until the last day of the quarter at the beginning of the period", so
+// every kind but the review game re-sends until the quarter closes, and an older sheet's "Days to keep updating grades after due date" row
+// becomes this checkbox on the next Set up / repair sheets or hourly check (RETIRED_SETTINGS_ in addMissingSettings_).
+var UNTIL_QUARTER_LABEL = "Keep updating grades until the quarter closes";
+var DAYS_LABEL = "Days to keep updating grades after due date";
+var UNTIL_QUARTER_DEF = [UNTIL_QUARTER_LABEL, "AUTO_UNTIL_QUARTER", "bool", "Only used when automatic grades are turned on. Checked = after the first automatic upload, grades are re-sent once a day until each period's class starts on the last day of the quarter (the class start times below), so late or improved work counts. Right after that comes one last upload, then uploading stops by itself. A grade you change by hand in Classroom is replaced by the next daily upload, so give credit in this sheet instead (Self-Check > Give full credit to the selected answers). Unchecked = grades upload once, right after the due date."];
+var DAYS_SETTING_DEF = [DAYS_LABEL, "AUTO_UPDATE_DAYS", "number", "After the first automatic upload, grades are re-sent once a day for this many days so late or improved work counts. 0 = upload once only."];
 var SETTING_DEFS = [
   // [label in the Settings tab, variable, type, explanation]
   ["Assignment title", "ASSIGNMENT_TITLE", "text", "Shown at the top of the student page and used as the Classroom assignment title."],
@@ -312,7 +321,7 @@ var SETTING_DEFS = [
   ["Lock answers after I'm finished", "LOCK_AFTER_TURN_IN", "bool", "Checked = no more changes after a student clicks I'm finished."],
   ["Give 0 to students who never started", "UPLOAD_ZERO_FOR_MISSING", "bool", "Checked = upload 0 for students with no work. Unchecked = leave their grade blank."],
   ["Automatic upload returns grades", "AUTO_RETURN_GRADES", "bool", "Only used when automatic grades are turned on. Checked = grades are posted AND returned, so students see them. Unchecked = draft grades you review and return yourself."],
-  ["Days to keep updating grades after due date", "AUTO_UPDATE_DAYS", "number", "After the first automatic upload, grades are re-sent once a day for this many days so late or improved work counts. 0 = upload once only."],
+  SKILL_NAME === "review-game" ? DAYS_SETTING_DEF : UNTIL_QUARTER_DEF,   // (2026.11.28: every kind but the review game keeps updating until the quarter closes)
   ["Late penalty", "LATE_PENALTY", "percent", "Points a student earns after their class's due date (in Classroom) count this much less. Only the late part loses points: 8/10 by the due date, then 10/10 later = 8 + 2 x 80% = 9.6. 0% = no late penalty."],
   ["Email students about late penalties", "LATE_EMAIL", "bool", "Checked = when a grade with a late penalty is returned (3b or automatic grades), the student gets a short email from you explaining it (Google Classroom doesn't let scripts post private comments). Sent again only if that grade changes."],
   ["Block pasting into answers", "BLOCK_PASTE", "bool", "Checked = students can't paste or drag text into the answer boxes, so they have to type in their own words. Takes effect the next time a student loads the page."],
@@ -385,6 +394,7 @@ var Q_COLS = { section: "Section title (starts a blue strip)", secLabel: "Sectio
                starters: "Sentence starters (one per line)", words: "Word bank (commas between)" };
 var CHOICE_COLS = 5;   // Choice 1 ... Choice 5 columns in a new review game Questions tab (up to 6 are read)
 var TRY_CHOICE_COLS = 4;   // Choice 1 + Choice 1 feedback ... Choice 4 in a new Self-Check Questions tab (up to 6 are read)
+var AUTO_UNTIL_QUARTER = true;   // Settings "Keep updating grades until the quarter closes" (every kind but the review game; see AUTOMATIC GRADES AFTER THE DUE DATE)
 var BOX_HINT = "";   // Settings "Picture box hint text" (blank = no hint in picture boxes)
 var ARTICLE_DOC = "";   // Settings "Article Google Doc link" (a side-by-side reading page's article; see ARTICLE FROM A GOOGLE DOC)
 var ARTICLE_BUTTON = "";   // Settings "Article button name" (a side-by-side page's left side: its button and phone tab; blank = Article, or Directions on a page with a simulation built in)
@@ -1662,7 +1672,7 @@ var TYPE_NOTE_ = "Leave blank for a typed answer (students revise until it's rig
     Returns how many rows were added. */
 function addMissingSettings_(st) {
   if (!st || st.getLastRow() < 2) return 0;
-  var have = {}, added = 0;
+  var have = {}, added = replaceRetiredSettings_(st);
   st.getRange(2, 1, st.getLastRow() - 1, 1).getValues().forEach(function (r) { have[String(r[0]).trim().toLowerCase()] = true; });
   SETTING_DEFS.forEach(function (d) {
     if (have[d[0].toLowerCase()]) return;
@@ -1675,6 +1685,36 @@ function addMissingSettings_(st) {
     added++;
   });
   return added;
+}
+
+/** Settings rows this kind no longer uses that become a newer row IN PLACE (same spot in the tab), with their value carried over:
+    [old label, new label, old value -> new value]. Only when the tab has the old row and not the new one. */
+var RETIRED_SETTINGS_ = [
+  // 2026.11.28: a number of days becomes "until the quarter closes" (a review game keeps its days row). 0 = it uploaded once only, so unchecked.
+  [DAYS_LABEL, UNTIL_QUARTER_LABEL, function (v) { var n = parseFloat(v); return !(n === 0); }]
+];
+/** Renames retired Settings rows to the rows that replaced them (see RETIRED_SETTINGS_). Returns how many it changed. */
+function replaceRetiredSettings_(st) {
+  if (!st || st.getLastRow() < 2) return 0;
+  var labels = st.getRange(2, 1, st.getLastRow() - 1, 1).getValues().map(function (r) { return String(r[0]).trim().toLowerCase(); }), done = 0;
+  RETIRED_SETTINGS_.forEach(function (x) {
+    var d = SETTING_DEFS.filter(function (s) { return s[0] === x[1]; })[0], at = labels.indexOf(x[0].toLowerCase());
+    if (!d || at === -1 || labels.indexOf(x[1].toLowerCase()) !== -1 || SETTING_DEFS.some(function (s) { return s[0] === x[0]; })) return;
+    var row = at + 2, value = x[2](st.getRange(row, 2).getValue()), cell = st.getRange(row, 2);
+    st.getRange(row, 1).setValue(d[0]);
+    st.getRange(row, 3).setValue(d[3]);
+    if (d[2] === "bool") cell.insertCheckboxes();
+    cell.setValue(value);
+    labels[at] = d[0].toLowerCase();
+    done++;
+  });
+  if (done) clearConfigCache_();
+  return done;
+}
+/** "Keep updating grades until the quarter closes (in place of Days to keep updating grades after due date)" when a retired row will become it. */
+function retiredNote_(label, have) {
+  var x = RETIRED_SETTINGS_.filter(function (r) { return r[1] === label; })[0];
+  return x && have[x[0].toLowerCase()] ? label + " (in place of " + x[0] + ")" : label;
 }
 
 /** The value a newly added Settings row starts with. On a sheet from before 2026.10.02, automatic grades were ON
@@ -4352,7 +4392,12 @@ function assignmentDay_(course, quick) {
 
 /** When one linked class's assignment closes: { at (ms), end ("yyyy-MM-dd"), name ("Quarter 1"), basis (ms) }, or null. */
 function closeForCourse_(course, period, quick) {
-  if (!CLOSE_AT_QUARTER_END) return null;
+  return CLOSE_AT_QUARTER_END ? quarterCloseFor_(course, period, quick) : null;
+}
+/** When the quarter this class's assignment belongs to ends for its period (its class start on the quarter's last day), whether or not
+    the assignment closes then: { at, end, name, basis }, or null (no due date, or due after the last quarter end date known).
+    Automatic grades keep updating until then (AUTO_UNTIL_QUARTER). */
+function quarterCloseFor_(course, period, quick) {
   var basis = assignmentDay_(course, quick);
   if (!basis) return null;
   var q = quarterEnds_(quick).list, day = ymdOf_(basis);
@@ -4898,7 +4943,7 @@ function missingPieces_(ss) {
   if (st && st.getLastRow() > 1) {
     var have = {};
     st.getRange(2, 1, st.getLastRow() - 1, 1).getValues().forEach(function (r) { have[String(r[0]).trim().toLowerCase()] = true; });
-    SETTING_DEFS.forEach(function (d) { if (!have[d[0].toLowerCase()]) out.settings.push(d[0]); });
+    SETTING_DEFS.forEach(function (d) { if (!have[d[0].toLowerCase()]) out.settings.push(retiredNote_(d[0], have)); });
   } else out.settings = SETTING_DEFS.map(function (d) { return d[0]; });
   var qs = ss.getSheetByName(SH_QUESTIONS);
   if (qs && qs.getLastColumn()) {
@@ -5586,11 +5631,33 @@ function logUpload_(how, res, andReturn) {
 
 // ============================== AUTOMATIC GRADES AFTER THE DUE DATE ==============================
 // An hourly timer checks each linked class's due date in Classroom. Once it passes, grades are
-// uploaded for that class, then re-sent once a day for AUTO_UPDATE_DAYS days to pick up late work.
+// uploaded for that class, then re-sent once a day to pick up late work: until that period's class starts
+// on the last day of the quarter (Settings "Keep updating grades until the quarter closes", AUTO_UNTIL_QUARTER;
+// 2026.11.28), with one last upload right after that moment. A review game re-sends for AUTO_UPDATE_DAYS days.
 // Each class follows its own due date. Progress is kept in the script property AUTO_STATE.
 
 var AUTO_HANDLER = "autoUploadGrades";
 var AUTO_DAY_MS = 24 * 60 * 60 * 1000;
+var QUARTER_FALLBACK_DAYS = 90;   // no quarter end date known for an assignment: keep updating daily for at most this many days
+
+/** Re-send grades until the quarter closes? Every kind but the review game, while its Settings checkbox is checked. */
+function untilQuarter_() { return !isGame_() && AUTO_UNTIL_QUARTER !== false; }
+/** The quarter close automatic grades follow for a class: always worked out when they update until it (even when "Close assignments
+    when the quarter ends" is unchecked), else only when the assignment itself closes then. */
+function autoCloseFor_(c, quick) { return untilQuarter_() ? quarterCloseFor_(c, c.period, quick) : closeForCourse_(c, c.period, quick); }
+/** Is automatic grading done for a class? s = its AUTO_STATE entry (there after the first upload), cl = autoCloseFor_. */
+function autoFinished_(s, cl, now) {
+  var first = new Date(s.first).getTime(), last = new Date(s.last).getTime();
+  if (cl && now >= cl.at && last >= cl.at) return true;   // the quarter closed and grades were sent since: nothing can change
+  if (untilQuarter_()) return !cl && now - first > QUARTER_FALLBACK_DAYS * AUTO_DAY_MS + 2 * 3600000;
+  var days = isGame_() ? Number(AUTO_UPDATE_DAYS) || 0 : 0;   // the checkbox unchecked = once only
+  return days <= 0 || now - first > days * AUTO_DAY_MS + 2 * 3600000;
+}
+/** For the teacher: how long a class's grades keep updating, like " until Thu 12/17 8:10 AM (when period 1 starts on the last day of Quarter 2)". */
+function untilWords_(c, cl) {
+  if (!cl) return " (no quarter end date is known for this assignment, so for up to " + QUARTER_FALLBACK_DAYS + " days; Self-Check > Show quarter close times explains)";
+  return " until " + Utilities.formatDate(new Date(cl.at), tz_(), "EEE M/d h:mm a") + " (when period " + (c.period === "" ? "?" : c.period) + " starts on the last day of " + cl.name + ")";
+}
 
 function autoTriggers_() {
   return ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === AUTO_HANDLER; });
@@ -5627,7 +5694,9 @@ function autoGradesOn() {
   writeHubStatus_();
   ui.alert("Automatic grades are ON.\n\n" + autoSummary_(list) + "\n\n" +
     "About an hour after each due date, grades are " + (AUTO_RETURN_GRADES ? "posted AND returned (students see them)" : "uploaded as DRAFT grades for you to return") + ". " +
-    (AUTO_UPDATE_DAYS > 0 ? "They are updated once a day for " + AUTO_UPDATE_DAYS + " more days to count late work, then uploading stops by itself." : "This happens once.") +
+    (untilQuarter_() ? "They are updated once a day until each period's class starts on the last day of the quarter, so late work counts, then one last time, and uploading stops by itself. " +
+                       "A grade you change by hand in Classroom is replaced by the next daily upload, so give credit in this sheet instead (Self-Check > Give full credit to the selected answers)."
+     : isGame_() && AUTO_UPDATE_DAYS > 0 ? "They are updated once a day for " + AUTO_UPDATE_DAYS + " more days to count late work, then uploading stops by itself." : "This happens once.") +
     (latePct_() ? "\n\n" + lateNote_() + (LATE_EMAIL && AUTO_RETURN_GRADES ? " Students with a late penalty get an email explaining it." : "") : "") +
     "\n\nChange the due date in Classroom any time; the timer reads it fresh each hour. Every upload is listed in the Grade Uploads tab.");
 }
@@ -5664,9 +5733,13 @@ function autoSummary_(list) {
       var due = classroomDue_(c);
       if (!due) return line + "no due date set in Classroom yet. It will wait until you set one.";
       line += "due " + fmt(due);
-      if (!s) return line + (due.getTime() > now ? ". Grades will upload after that." : ". The due date passed, so grades upload within the hour.");
-      var until = new Date(new Date(s.first).getTime() + AUTO_UPDATE_DAYS * AUTO_DAY_MS);
-      return line + ". First uploaded " + fmt(new Date(s.first)) + (until.getTime() > now ? ", updating daily until " + fmt(until) : ", finished") + ".";
+      var cl = autoCloseFor_(c, true), uq = untilQuarter_();
+      if (!s) return line + (due.getTime() > now ? ". Grades will upload after that" : ". The due date passed, so grades upload within the hour") +
+        (uq ? ", then once a day" + untilWords_(c, cl) : isGame_() ? "" : ", once (Keep updating grades until the quarter closes is unchecked)") + ".";
+      line += ". First uploaded " + fmt(new Date(s.first));
+      if (autoFinished_(s, cl, now)) return line + ", finished" + (cl && now >= cl.at ? " (" + cl.name + " closed " + fmt(new Date(cl.at)) + ")" : "") + ".";
+      if (uq) return line + (cl && now >= cl.at ? ". " + cl.name + " closed " + fmt(new Date(cl.at)) + ", so the last upload happens within the hour." : ", updating daily" + untilWords_(c, cl) + ".");
+      return line + ", updating daily until " + fmt(new Date(new Date(s.first).getTime() + AUTO_UPDATE_DAYS * AUTO_DAY_MS)) + ".";
     } catch (e) {
       return line + "couldn't read it from Classroom (" + e.message + ")";
     }
@@ -5707,17 +5780,16 @@ function autoUploadGrades(e) {
 
 /** One automatic-grades pass (inside the script lock). */
 function autoRun_() {
-  var st = autoState_(), now = Date.now(), todo = [], allDone = true;
+  var st = autoState_(), now = Date.now(), todo = [];
   courses_().filter(function (c) { return c.cwId; }).forEach(function (c) {
-    var s = st[c.cwId];
-    if (s && (AUTO_UPDATE_DAYS <= 0 || now - new Date(s.first).getTime() > AUTO_UPDATE_DAYS * AUTO_DAY_MS + 2 * 3600000)) return;   // finished
-    var cl = closeForCourse_(c, c.period, false);   // also keeps the quarter dates fresh
-    if (cl && s && isClosed_(cl) && new Date(s.last).getTime() > cl.at) return;     // quarter over and grades sent since: nothing can change
-    allDone = false;
+    var s = st[c.cwId], cl = autoCloseFor_(c, false);   // (also keeps the quarter dates fresh)
+    if (s && autoFinished_(s, cl, now)) return;                                     // finished (see autoFinished_)
     var due;
     try { due = classroomDue_(c); } catch (e) { return; }
     if (!due || due.getTime() > now) return;                                        // not due yet (or no due date)
-    if (s && now - new Date(s.last).getTime() < AUTO_DAY_MS - 30 * 60 * 1000) return; // already sent in the last day
+    var last = s ? new Date(s.last).getTime() : 0;
+    var lastCall = !!(s && cl && now >= cl.at && last < cl.at);                     // the quarter just closed: the last upload now, not up to a day later
+    if (s && !lastCall && now - last < AUTO_DAY_MS - 30 * 60 * 1000) return;          // already sent in the last day
     todo.push(c);
   });
   if (todo.length) {
@@ -5729,7 +5801,6 @@ function autoRun_() {
     });
     saveAutoState_(st);
     logUpload_("Automatic (after due date)", res, AUTO_RETURN_GRADES);
-    allDone = false;
   }
 }
 

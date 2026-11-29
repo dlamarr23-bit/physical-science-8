@@ -1,4 +1,11 @@
-review-game v2026.11.18
+review-game v2026.11.28
+
+Optional update: nothing changes for a review game (this release makes the other Self-Check kinds keep updating grades until the quarter closes).
+
+- A review game keeps its Settings row "Days to keep updating grades after due date" (7 days). Your questions, settings and
+  student work are not touched.
+
+Also from 2026.11.18 (optional), if this sheet skipped it:
 
 Optional update: a review game has no drawing questions, so this release's drawing fix doesn't matter here.
 
