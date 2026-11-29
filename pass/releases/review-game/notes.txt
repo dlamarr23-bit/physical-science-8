@@ -1,4 +1,10 @@
-review-game v2026.11.28
+review-game v2026.11.28b
+
+Optional update: nothing new for a review game (this release gives Video Check the same "keep updating grades until the quarter closes" rule 2026.11.28 gave the Self-Check sheets).
+
+- Nothing changes here. Your questions, settings and student work are not touched.
+
+Also from 2026.11.28 (optional), if this sheet skipped it:
 
 Optional update: nothing changes for a review game (this release makes the other Self-Check kinds keep updating grades until the quarter closes).
 

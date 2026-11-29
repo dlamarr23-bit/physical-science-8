@@ -89,7 +89,7 @@ var BLOCK_PASTE            = true;
 var QUESTION_NUMBER_STYLE  = "1";
 // ---------- Automatic grade upload (turn on with Video Check > Automatic grades after the due date) ----------
 var AUTO_RETURN_GRADES = true;
-var AUTO_UPDATE_DAYS   = 7;
+var AUTO_UPDATE_DAYS   = 7;   // no longer used (2026.11.28: grades keep updating until the quarter closes, AUTO_UNTIL_QUARTER); kept so older starters still run
 
 // ============================== STARTER QUESTIONS + ANSWER KEY ==============================
 // Copied into the Questions tab the first time you run "Set up / repair sheets".
@@ -109,7 +109,7 @@ var ITEMS = [];   // website releases carry no starter questions or answer keys:
 // Used by Video Check > Check for skill updates (same system as Self-Check). Claude bumps
 // SKILL_VERSION (YYYY.MM.DD, plus a letter for a second change the same day) every time this code changes.
 var SKILL_NAME = "video-check";
-var SKILL_VERSION = "2026.11.28";
+var SKILL_VERSION = "2026.11.28b";
 var SKILL_UPDATES_FOLDER = "Claude Skill Updates";
 var SKILL_UPDATES_URL = "https://physical-science-8.pages.dev/pass/releases/";   // releases on the class website (<kind>/latest.json); "" = only the Drive folder
 
@@ -129,6 +129,12 @@ var CLASSROOM_TEXT = "Open the link below and watch the video. It stops at each 
                      "You can rewatch any part and fix any answer until the due date, and your work saves automatically. " +
                      "Your score is sent here after the due date even if you didn't finish, so do every question you can. " +
                      "When you're done, click \"I'm finished\" on the page, then click Mark as done here in Classroom.";
+
+// ---------- Automatic grades until the quarter closes (2026.11.28; see QUARTER END TIMES and AUTOMATIC GRADES) ----------
+var AUTO_UNTIL_QUARTER = true;     // Settings "Keep updating grades until the quarter closes" (replaces AUTO_UPDATE_DAYS)
+var QUARTER_END_DATES = "";        // blank = Classroom's grading periods; or the last day of each quarter: "10/16/2026, 12/18/2026, 3/12/2027, 5/28/2027"
+var CLASS_START_TIMES = "1 = 8:10 AM, 6 = 9:10 AM, 2 = 10:18 AM, 3 = 11:26 AM, 5 = 1:47 PM";   // on a quarter's last day, each period's grades stop updating when its class starts
+var CLOSE_TIME_CHANGES = "Thursday: 1 = 8:10 AM, 5 = 9:10 AM, 6 = 10:33 AM, 2 = 11:26 AM, 3 = 12:54 PM";   // last days with a different bell schedule ("none" = always the usual times)
 
 // ============================== LIVE CONFIG (Questions + Settings tabs) ==============================
 var SETTING_DEFS = [
@@ -153,7 +159,10 @@ var SETTING_DEFS = [
   ["Lock answers after I'm finished", "LOCK_AFTER_TURN_IN", "bool", "Checked = no more changes after a student clicks I'm finished."],
   ["Give 0 to students who never started", "UPLOAD_ZERO_FOR_MISSING", "bool", "Checked = upload 0 for students with no answers. Unchecked = leave their grade blank."],
   ["Automatic upload returns grades", "AUTO_RETURN_GRADES", "bool", "Only used when automatic grades are turned on. Checked = grades are posted AND returned, so students see them. Unchecked = draft grades you review and return yourself."],
-  ["Days to keep updating grades after due date", "AUTO_UPDATE_DAYS", "number", "After the first automatic upload, grades are re-sent once a day for this many days so late or fixed work counts. 0 = upload once only."],
+  ["Keep updating grades until the quarter closes", "AUTO_UNTIL_QUARTER", "bool", "Only used when automatic grades are turned on. Checked = after the first automatic upload, grades are re-sent once a day until each period's class starts on the last day of the quarter (the quarter end dates and class start times below), so late or fixed work counts. Right after that comes one last upload, then uploading stops by itself. A grade you change by hand in Classroom is replaced by the next daily upload. Unchecked = grades upload once, right after the due date."],
+  ["Quarter end dates", "QUARTER_END_DATES", "label", "Leave blank to use the grading periods set in Google Classroom. If Classroom doesn't share them (Automatic grades after the due date > Show status says no quarter end date is known), type the LAST DAY of each quarter, separated by commas, e.g. 10/16/2026, 12/18/2026, 3/12/2027, 5/28/2027. Dates typed here are used instead of Classroom's."],
+  ["Class start times on the last day of the quarter", "CLASS_START_TIMES", "label", "On a quarter's last day, each period's grades stop updating the moment its class starts. Type period = time, separated by commas, e.g. 1 = 8:10 AM, 6 = 9:10 AM, 2 = 10:18 AM, 3 = 11:26 AM, 5 = 1:47 PM. A period that isn't listed stops at the earliest time listed. Blank = every period stops at 11:59 PM on the last day."],
+  ["Different start times on some last days", "CLOSE_TIME_CHANGES", "label", "For a quarter's last day with a different bell schedule (like a Thursday). Type the day, a colon, then period = time for that day, e.g. Thursday: 1 = 8:10 AM, 5 = 9:10 AM, 6 = 10:33 AM, 2 = 11:26 AM, 3 = 12:54 PM. The day can be a weekday (every quarter last day on that weekday), a date like 12/17/2026 (that one day), or Q2 (that quarter). Put a semicolon between changes. A date beats a quarter, which beats a weekday. A period you leave out keeps its usual time. Type none to always use the usual times."],
   ["Block pasting into answers", "BLOCK_PASTE", "bool", "Checked = students can't paste or drag text into written answers, so they have to type in their own words."],
   ["Question number style", "QUESTION_NUMBER_STYLE", "label", "Type how question 1 should look on the student page, e.g. 1.  Q1  Question 1  #1  1)  Every question follows the same pattern."],
   ["Class Pass Google client ID", "GOOGLE_CLIENT_ID", "text", "Leave blank. Class Pass (the student sign-in on devices where Google won't open this video) signs students in with Google using its own built-in client ID. Only if Google ever deletes that client (it does after about 6 months with no sign-ins): make a new one in Google Cloud and paste its client ID here (it ends in .apps.googleusercontent.com). Type off to hide the Sign in with Google button."],
@@ -161,6 +170,10 @@ var SETTING_DEFS = [
 ];
 // Settings rows that were renamed: an older sheet's row is renamed in place by Set up / repair sheets (its value stays).
 var SETTING_RENAMED_ = { "google sign-in client id": "class pass google client id" };
+// Settings rows replaced by a row of another kind: the old row becomes the new one in place, its value turned into the new kind (2026.11.28:
+// a number of days becomes "until the quarter closes"; 0 = it uploaded once only, so unchecked).
+var SETTING_RETIRED_ = { "days to keep updating grades after due date":
+  { to: "keep updating grades until the quarter closes", value: function (v) { var n = parseFloat(v); return !(n === 0); } } };
 var Q_COLS = { at: "Pause at (m:ss)", type: "Type", q: "Question",
                choices: "Choices (one per line, * = right answer)", hint: "Hint when wrong (multiple choice)",
                img: "Picture (Drive or https link)", cap: "Picture caption" };
@@ -225,6 +238,10 @@ function loadConfig_() {
     var m = {};
     setVals.forEach(function (r) { m[String(r[0]).trim().toLowerCase()] = r; });
     Object.keys(SETTING_RENAMED_).forEach(function (o) { if (!m[SETTING_RENAMED_[o]] && m[o]) m[SETTING_RENAMED_[o]] = m[o]; });
+    Object.keys(SETTING_RETIRED_).forEach(function (o) {   // an older sheet's row of another kind, until Set up / repair sheets replaces it
+      var x = SETTING_RETIRED_[o];
+      if (!m[x.to] && m[o]) m[x.to] = [x.to, x.value(m[o][1]), "", false];
+    });
     SETTING_DEFS.forEach(function (d) {
       var r = m[d[0].toLowerCase()];
       if (!r) return;
@@ -448,8 +465,19 @@ function seedConfigTabs_() {
     // Existing Settings tab: add any settings that are newer than the tab, and refresh the "What it does"
     // help text (column C is ours). The values you typed in column B are never changed.
     var have = {}, help = st.getRange(2, 1, st.getLastRow() - 1, 3).getValues();
+    var labels = help.map(function (r) { return String(r[0]).trim().toLowerCase(); });
     help.forEach(function (r, i) {
-      var key = String(r[0]).trim().toLowerCase();
+      var key = String(r[0]).trim().toLowerCase(), x = SETTING_RETIRED_[key];
+      if (x && labels.indexOf(x.to) === -1) {   // a row replaced by a row of another kind: rename it, turn its value into the new kind
+        SETTING_DEFS.forEach(function (d) {
+          if (d[0].toLowerCase() !== x.to) return;
+          var cell = st.getRange(i + 2, 2), val = x.value(r[1]);
+          st.getRange(i + 2, 1).setValue(d[0]);
+          if (d[2] === "bool") cell.insertCheckboxes();
+          cell.setValue(val);
+        });
+        key = x.to;
+      }
       if (SETTING_RENAMED_[key]) {   // a row under its older name: rename it, keep its value
         key = SETTING_RENAMED_[key];
         SETTING_DEFS.forEach(function (d) { if (d[0].toLowerCase() === key) st.getRange(i + 2, 1).setValue(d[0]); });
@@ -2737,11 +2765,222 @@ function logUpload_(how, res, andReturn) {
 
 // ============================== AUTOMATIC GRADES AFTER THE DUE DATE ==============================
 // An hourly timer checks each linked class's due date in Classroom. Once it passes, grades are
-// uploaded for that class, then re-sent once a day for AUTO_UPDATE_DAYS days to pick up late work.
+// uploaded for that class, then re-sent once a day to pick up late work: until that period's class starts on the last day of the
+// quarter (Settings "Keep updating grades until the quarter closes", AUTO_UNTIL_QUARTER; 2026.11.28, the same as Self-Check), with one
+// last upload right after that moment.
 // Each class follows its own due date. Progress is kept in the script property AUTO_STATE.
+
+// ============================== QUARTER END TIMES (from Self-Check's QUARTER CLOSE, 2026.11.28) ==============================
+// Automatic grades keep updating until each period's class starts on the last day of the quarter its due date falls in (AUTOMATIC
+// GRADES below). Quarter end dates: QUARTER_END_DATES when typed in Settings, else Classroom's grading periods, asked at most every
+// QUARTER_CHECK_SECS and kept in the script property QUARTERS: { list: [{ end: "yyyy-MM-dd", name }], at, err }. Class start times:
+// CLASS_START_TIMES, changed for some last days by CLOSE_TIME_CHANGES. The same code as Self-Check's (copied, keep them alike).
+// Unlike a Self-Check, a video doesn't close when the quarter ends: only its automatic grades stop.
+
+var QUARTER_CHECK_SECS = 6 * 3600;
+
+function tz_() { return Session.getScriptTimeZone(); }
+function pad2_(n) { return (n < 10 ? "0" : "") + n; }
+function ymdOf_(ms) { return Utilities.formatDate(new Date(ms), tz_(), "yyyy-MM-dd"); }
+function atLocal_(ymd, mins) { return Utilities.parseDate(ymd + " " + pad2_(Math.floor(mins / 60)) + ":" + pad2_(mins % 60), tz_(), "yyyy-MM-dd HH:mm").getTime(); }
+function dayLabel_(ymd) { return Utilities.formatDate(new Date(atLocal_(ymd, 720)), tz_(), "EEEE, MMMM d"); }
+function timeLabel_(ms) { return Utilities.formatDate(new Date(ms), tz_(), "h:mm a"); }
+
+/** The year a month falls in during this school year (July to June). */
+function schoolYearOf_(month) {
+  var now = new Date(), y = Number(Utilities.formatDate(now, tz_(), "yyyy")), m = Number(Utilities.formatDate(now, tz_(), "M"));
+  var start = m >= 7 ? y : y - 1;
+  return month >= 7 ? start : start + 1;
+}
+
+/** "10/16/2026, 12/18/2026, ..." (also 10/16, 2026-10-16, "Q2: 12/18") -> { list: [{ end, name }], bad: [text] }, sorted. */
+function parseQuarterDates_(v) {
+  var out = { list: [], bad: [] };
+  if (v == null || v === "") return out;
+  var parts = isDate_(v) ? [v] : String(v).split(/[,;\n]+/);
+  parts.forEach(function (p) {
+    var ymd = "", label = "";
+    if (isDate_(p)) ymd = Utilities.formatDate(p, tz_(), "yyyy-MM-dd");
+    else {
+      p = String(p).trim();
+      if (!p) return;
+      var q = /\bq(?:uarter)?\s*(\d)\b/i.exec(p);
+      if (q) label = "Quarter " + q[1];
+      var m = /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(p), y, mo, d;
+      if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+      else if ((m = /(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/.exec(p))) {
+        mo = +m[1]; d = +m[2]; y = m[3] ? +m[3] : schoolYearOf_(mo);
+        if (y < 100) y += 2000;
+      }
+      if (!m || mo < 1 || mo > 12 || d < 1 || d > 31) { out.bad.push(p); return; }
+      ymd = y + "-" + pad2_(mo) + "-" + pad2_(d);
+    }
+    out.list.push({ end: ymd, name: label });
+  });
+  out.list.sort(function (a, b) { return a.end < b.end ? -1 : a.end > b.end ? 1 : 0; });
+  out.list.forEach(function (x, i) { if (!x.name) x.name = "Quarter " + (i + 1); });
+  return out;
+}
+
+/** "1 = 8:10 AM, 6 = 9:10 AM" -> { times: { "1": 490, "6": 550 } (minutes after midnight), bad: [text] }. */
+function parsePeriodTimes_(v) {
+  var out = { times: {}, bad: [] };
+  String(v == null ? "" : v).split(/[,;\n]+/).forEach(function (part) {
+    part = part.trim();
+    if (!part) return;
+    var m = /^(?:per(?:iod)?\.?\s*|p\.?\s*)?(\w+)\s*(?:=|-|:|at)\s*(\d{1,2})(?::(\d{2}))?\s*([ap])?\.?\s*m?\.?$/i.exec(part);
+    if (!m) { out.bad.push(part); return; }
+    var h = +m[2], min = +(m[3] || 0), ap = (m[4] || "").toLowerCase();
+    if (h > 23 || min > 59) { out.bad.push(part); return; }
+    if (ap === "p" && h < 12) h += 12;
+    else if (ap === "a" && h === 12) h = 0;
+    else if (!ap && h >= 1 && h <= 6) h += 12;   // "1:15" with no AM/PM is a school-day afternoon
+    out.times[periodKey_(m[1])] = h * 60 + min;
+  });
+  return out;
+}
+function periodKey_(p) { var m = /\d+/.exec(String(p == null ? "" : p)); return m ? String(Number(m[0])) : String(p == null ? "" : p).trim().toLowerCase(); }
+
+var WEEKDAYS_ = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+
+/** "Thursday: 1 = 8:10 AM, 6 = 10:33 AM; 12/17/2026: 1 = 7:45 AM; Q2: 3 = 11:00 AM" ->
+    { days: { "4": times }, quarters: { "2": times }, dates: { "2026-12-17": times }, list: [{ kind, key, label, times }], bad: [text] }.
+    times = { period: minutes after midnight }. "none" (or blank) = no changes. */
+function parseCloseChanges_(v) {
+  var out = { days: {}, quarters: {}, dates: {}, list: [], bad: [] };
+  if (isDate_(v)) { out.bad.push(Utilities.formatDate(v, tz_(), "M/d/yyyy") + " (no times after it)"); return out; }
+  var text = String(v == null ? "" : v).trim();
+  if (!text || /^(none|off|no|-)$/i.test(text)) return out;
+  text.split(/[;\n]+/).forEach(function (part) {
+    part = part.trim();
+    if (!part) return;
+    // "Thursday: 1 = ...": the day, a colon, then the times
+    var m = /^\s*([A-Za-z]+\.?|q(?:uarter)?\s*\d|\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\s*:\s*(.+)$/i.exec(part);
+    if (!m) { out.bad.push(part); return; }
+    var head = m[1].trim().replace(/\.$/, "").toLowerCase(), times = parsePeriodTimes_(m[2]);
+    if (times.bad.length || !Object.keys(times.times).length) { out.bad.push(part); return; }
+    var q = /^q(?:uarter)?\s*(\d)$/.exec(head), entry = null;
+    if (q) entry = { kind: "quarter", key: q[1], label: "Quarter " + q[1] };
+    else if (/\d/.test(head)) {
+      var d = parseQuarterDates_(head);
+      if (d.list.length === 1 && !d.bad.length) entry = { kind: "date", key: d.list[0].end, label: Utilities.formatDate(new Date(atLocal_(d.list[0].end, 720)), tz_(), "EEE M/d/yyyy") };
+    } else {
+      for (var i = 0; i < 7; i++) {
+        if (head.length >= 3 && WEEKDAYS_[i].indexOf(head) === 0) { entry = { kind: "day", key: String(i), label: WEEKDAYS_[i].charAt(0).toUpperCase() + WEEKDAYS_[i].slice(1) }; break; }
+      }
+      if (!entry && head === "thur") entry = { kind: "day", key: "4", label: "Thursday" };
+    }
+    if (!entry) { out.bad.push(part); return; }
+    entry.times = times.times;
+    var bucket = entry.kind === "day" ? out.days : entry.kind === "quarter" ? out.quarters : out.dates;
+    bucket[entry.key] = bucket[entry.key] || {};
+    Object.keys(entry.times).forEach(function (k) { bucket[entry.key][k] = entry.times[k]; });
+    out.list.push(entry);
+  });
+  return out;
+}
+
+/** The class start times used on one quarter's last day: the usual times, then the weekday's changes, the quarter's,
+    and the date's (a date beats a quarter, which beats a weekday). -> { times, changed: ["Thursday", ...] } */
+function timesForDay_(ymd, quarterName) {
+  var t = parsePeriodTimes_(CLASS_START_TIMES).times, ch = parseCloseChanges_(CLOSE_TIME_CHANGES), changed = [];
+  var out = {}; Object.keys(t).forEach(function (k) { out[k] = t[k]; });
+  var wd = String(Number(Utilities.formatDate(new Date(atLocal_(ymd, 720)), tz_(), "u")) % 7);   // 0 = Sunday
+  var qm = /(\d)/.exec(String(quarterName || "")), qKey = qm ? qm[1] : "";
+  function lay(times, label) { if (!times) return; Object.keys(times).forEach(function (k) { out[k] = times[k]; }); changed.push(label); }
+  if (ch.days[wd]) lay(ch.days[wd], WEEKDAYS_[+wd].charAt(0).toUpperCase() + WEEKDAYS_[+wd].slice(1));
+  if (qKey && ch.quarters[qKey]) lay(ch.quarters[qKey], "Q" + qKey);
+  if (ch.dates[ymd]) lay(ch.dates[ymd], Utilities.formatDate(new Date(atLocal_(ymd, 720)), tz_(), "M/d/yyyy"));
+  return { times: out, changed: changed };
+}
+
+/** When a period closes on a quarter's last day (ms). Unlisted period = the earliest time that day; none listed = 11:59 PM. */
+function closeTimeOf_(ymd, period, quarterName) {
+  var t = timesForDay_(ymd, quarterName).times, key = periodKey_(period), all = Object.keys(t).map(function (k) { return t[k]; });
+  var mins = key !== "" && t.hasOwnProperty(key) ? t[key] : (all.length ? Math.min.apply(null, all) : 23 * 60 + 59);
+  return atLocal_(ymd, mins);
+}
+
+function quartersProp_() {
+  try { var k = JSON.parse(props_().getProperty("QUARTERS") || "{}"); return k && typeof k === "object" ? k : {}; } catch (e) { return {}; }
+}
+
+/** One linked class's grading period settings, straight from Classroom. */
+function gradingPeriods_(courseId) {
+  if (typeof Classroom !== "undefined" && Classroom.Courses && typeof Classroom.Courses.getGradingPeriodSettings === "function") {
+    return Classroom.Courses.getGradingPeriodSettings(courseId);
+  }
+  var r = UrlFetchApp.fetch("https://classroom.googleapis.com/v1/courses/" + encodeURIComponent(courseId) + "/gradingPeriodSettings",
+    { headers: { Authorization: "Bearer " + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+  var body = {};
+  try { body = JSON.parse(r.getContentText() || "{}"); } catch (e) {}
+  if (r.getResponseCode() !== 200) throw new Error((body.error && body.error.message) || ("Classroom answered " + r.getResponseCode()));
+  return body;
+}
+
+/** Asks Classroom for the grading periods (the first linked class that has them) and remembers them. Never shows pop-ups. */
+function fetchQuarters_() {
+  var prev = quartersProp_(), out = { list: [], at: Date.now(), err: "" }, list = courses_();
+  for (var i = 0; i < list.length && !out.list.length; i++) {
+    try {
+      var gp = (gradingPeriods_(list[i].id) || {}).gradingPeriods || [];
+      out.list = gp.filter(function (p) { return p && p.endDate && p.endDate.year; }).map(function (p) {
+        return { end: p.endDate.year + "-" + pad2_(p.endDate.month) + "-" + pad2_(p.endDate.day), name: String(p.title || "").trim() };
+      }).sort(function (a, b) { return a.end < b.end ? -1 : a.end > b.end ? 1 : 0; });
+      out.list.forEach(function (x, k) { if (!x.name) x.name = "Quarter " + (k + 1); });
+      if (!out.list.length) out.err = "no grading periods are set in Classroom for " + list[i].name;
+    } catch (e) { out.err = e.message; }
+  }
+  if (!list.length) out.err = "no classes are linked yet (step 1)";
+  if (!out.list.length && prev.list && prev.list.length) out.list = prev.list;   // a Classroom hiccup keeps the last good answer
+  props_().setProperty("QUARTERS", JSON.stringify(out));
+  return out;
+}
+
+/** The quarter end dates in use: { list: [{ end, name }], src: "Settings" | "Classroom" | "", err, bad }. quick = don't ask Classroom
+    (except the very first time, when it was never asked). */
+function quarterEnds_(quick) {
+  var typed = parseQuarterDates_(QUARTER_END_DATES);
+  if (typed.list.length || typed.bad.length) return { list: typed.list, src: "Settings", err: "", bad: typed.bad };
+  var k = quartersProp_(), age = Date.now() - (Number(k.at) || 0);
+  if ((!k.at || (!quick && age > QUARTER_CHECK_SECS * 1000)) && courses_().length) {
+    try {
+      props_().setProperty("QUARTERS", JSON.stringify({ list: k.list || [], at: Date.now(), err: k.err || "" }));   // take this turn, so a class saving at once asks once
+      k = fetchQuarters_();
+    } catch (e) {}
+  }
+  return { list: k.list || [], src: k.list && k.list.length ? "Classroom" : "", err: k.err || "", bad: [] };
+}
+
+/** When the quarter a due date (ms) falls in ends for a period (its class start on the quarter's last day): { at, end, name, basis },
+    or null (no due date, or due after the last quarter end date known). quick = don't ask Classroom for the grading periods. */
+function quarterCloseAt_(dueMs, period, quick) {
+  if (!dueMs) return null;
+  var q = quarterEnds_(quick).list, day = ymdOf_(dueMs);
+  for (var i = 0; i < q.length; i++) {
+    if (day <= q[i].end) return { at: closeTimeOf_(q[i].end, period, q[i].name), end: q[i].end, name: q[i].name, basis: dueMs };
+  }
+  return null;
+}
 
 var AUTO_HANDLER = "autoUploadGrades";
 var AUTO_DAY_MS = 24 * 60 * 60 * 1000;
+var QUARTER_FALLBACK_DAYS = 90;   // no quarter end date known for a due date: keep updating daily for at most this many days
+
+/** Re-send grades until the quarter closes? (Settings checkbox; checked unless the sheet says otherwise.) */
+function untilQuarter_() { return AUTO_UNTIL_QUARTER !== false; }
+/** Is automatic grading done for a class? s = its AUTO_STATE entry (there after the first upload), cl = quarterCloseAt_ (or null). */
+function autoFinished_(s, cl, now) {
+  var first = new Date(s.first).getTime(), last = new Date(s.last).getTime();
+  if (!untilQuarter_()) return true;   // the checkbox unchecked = once only
+  if (cl) return now >= cl.at && last >= cl.at;   // the quarter closed and grades were sent since: done
+  return now - first > QUARTER_FALLBACK_DAYS * AUTO_DAY_MS + 2 * 3600000;
+}
+/** For the teacher: how long a class's grades keep updating, like " until Fri 12/18 8:10 AM (when period 1 starts on the last day of Quarter 2)". */
+function untilWords_(c, cl) {
+  if (!cl) return " (no quarter end date is known for this due date, so for up to " + QUARTER_FALLBACK_DAYS + " days; type the quarter end dates in the Settings tab to fix that)";
+  return " until " + Utilities.formatDate(new Date(cl.at), tz_(), "EEE M/d h:mm a") + " (when period " + (c.period === "" ? "?" : c.period) + " starts on the last day of " + cl.name + ")";
+}
 
 function autoTriggers_() {
   return ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === AUTO_HANDLER; });
@@ -2768,7 +3007,8 @@ function autoGradesOn() {
   ui.alert("Automatic grades are ON.\n\n" + autoSummary_(list) + "\n\n" +
     "About an hour after each due date, grades are " + (AUTO_RETURN_GRADES ? "posted AND returned (students see them)" : "uploaded as DRAFT grades for you to return") + ". " +
     "Every student who answered at least one question gets a grade, finished or not. " +
-    (AUTO_UPDATE_DAYS > 0 ? "They are updated once a day for " + AUTO_UPDATE_DAYS + " more days to count late work, then it stops by itself." : "This happens once.") +
+    (untilQuarter_() ? "They are updated once a day until each period's class starts on the last day of the quarter, so late work counts, then one last time, and it stops by itself. " +
+                       "A grade you change by hand in Classroom is replaced by the next daily upload." : "This happens once.") +
     "\n\nChange the due date in Classroom any time; the timer reads it fresh each hour. Every upload is listed in the Grade Uploads tab.");
 }
 
@@ -2798,9 +3038,12 @@ function autoSummary_(list) {
       var due = classroomDue_(c);
       if (!due) return line + "no due date set in Classroom yet, so it will wait until you set one.";
       line += "due " + fmt(due);
-      if (!s) return line + (due.getTime() > now ? ". Grades will upload after that." : ". The due date passed, so grades upload within the hour.");
-      var until = new Date(new Date(s.first).getTime() + AUTO_UPDATE_DAYS * AUTO_DAY_MS);
-      return line + ". First uploaded " + fmt(new Date(s.first)) + (until.getTime() > now ? ", updating daily until " + fmt(until) : ", finished") + ".";
+      var cl = untilQuarter_() ? quarterCloseAt_(due.getTime(), c.period, true) : null, uq = untilQuarter_();
+      if (!s) return line + (due.getTime() > now ? ". Grades will upload after that" : ". The due date passed, so grades upload within the hour") +
+        (uq ? ", then once a day" + untilWords_(c, cl) : ", once (Keep updating grades until the quarter closes is unchecked)") + ".";
+      line += ". First uploaded " + fmt(new Date(s.first));
+      if (autoFinished_(s, cl, now)) return line + ", finished" + (cl && now >= cl.at ? " (" + cl.name + " closed " + fmt(new Date(cl.at)) + ")" : "") + ".";
+      return line + (cl && now >= cl.at ? ". " + cl.name + " closed " + fmt(new Date(cl.at)) + ", so the last upload happens within the hour." : ", updating daily" + untilWords_(c, cl) + ".");
     } catch (e) {
       return line + "couldn't read it from Classroom (" + e.message + ")";
     }
@@ -2823,12 +3066,16 @@ function autoUploadGrades(e) {
     var st = autoState_(), now = Date.now(), todo = [], allDone = true;
     courses_().filter(function (c) { return c.cwId; }).forEach(function (c) {
       var s = st[c.cwId];
-      if (s && (AUTO_UPDATE_DAYS <= 0 || now - new Date(s.first).getTime() > AUTO_UPDATE_DAYS * AUTO_DAY_MS + 2 * 3600000)) return;   // finished
-      allDone = false;
+      if (s && !untilQuarter_()) return;                                              // finished: the checkbox unchecked = once only
       var due;
-      try { due = classroomDue_(c); } catch (e) { return; }
+      try { due = classroomDue_(c); } catch (e) { allDone = false; return; }
+      var cl = due && untilQuarter_() ? quarterCloseAt_(due.getTime(), c.period, false) : null;   // (also keeps the quarter dates fresh)
+      if (s && autoFinished_(s, cl, now)) return;                                     // finished (see autoFinished_)
+      allDone = false;
       if (!due || due.getTime() > now) return;                                        // not due yet (or no due date)
-      if (s && now - new Date(s.last).getTime() < AUTO_DAY_MS - 30 * 60 * 1000) return; // already sent in the last day
+      var last = s ? new Date(s.last).getTime() : 0;
+      var lastCall = !!(s && cl && now >= cl.at && last < cl.at);                     // the quarter just closed: the last upload now, not up to a day later
+      if (s && !lastCall && now - last < AUTO_DAY_MS - 30 * 60 * 1000) return;       // already sent in the last day
       todo.push(c);
     });
     if (todo.length) {
@@ -2954,7 +3201,7 @@ function resetForNewYear() {
   });
   var ct = ss.getSheetByName(SH_CLASSES);   // last year's ticks (step 1 lists this year's classes again)
   if (ct) { try { ss.deleteSheet(ct); } catch (e) {} }
-  ["COURSES", "AUTO_STATE", "LIVE", "LIVE_DONE", "COURSES_OFF", "ROSTER_STALE"].forEach(function (k) { props_().deleteProperty(k); });
+  ["COURSES", "AUTO_STATE", "LIVE", "LIVE_DONE", "COURSES_OFF", "ROSTER_STALE", "QUARTERS"].forEach(function (k) { props_().deleteProperty(k); });
   var all = props_().getProperties(), gone = [];   // last year's Class Pass sign-ins (and their short-term copies)
   Object.keys(all).forEach(function (k) { if (k.indexOf("SIGNIN_") === 0) { props_().deleteProperty(k); gone.push(k); } });
   if (gone.length) cacheDel_(gone);

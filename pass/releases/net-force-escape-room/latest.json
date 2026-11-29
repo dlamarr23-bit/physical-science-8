@@ -1,7 +1,7 @@
 {
   "kind": "net-force-escape-room",
-  "version": "2026.11.28",
-  "optional": "",
+  "version": "2026.11.28b",
+  "optional": "nothing new for the escape room (this release gives Video Check the same \"keep updating grades until the quarter closes\" rule 2026.11.28 gave the Self-Check sheets).",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

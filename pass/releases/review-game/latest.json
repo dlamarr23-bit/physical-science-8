@@ -1,7 +1,7 @@
 {
   "kind": "review-game",
-  "version": "2026.11.28",
-  "optional": "nothing changes for a review game (this release makes the other Self-Check kinds keep updating grades until the quarter closes).",
+  "version": "2026.11.28b",
+  "optional": "nothing new for a review game (this release gives Video Check the same \"keep updating grades until the quarter closes\" rule 2026.11.28 gave the Self-Check sheets).",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

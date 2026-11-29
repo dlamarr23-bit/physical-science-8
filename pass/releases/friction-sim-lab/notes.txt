@@ -1,4 +1,10 @@
-friction-sim-lab v2026.11.28
+friction-sim-lab v2026.11.28b
+
+Optional update: nothing new for this lab (this release gives Video Check the same "keep updating grades until the quarter closes" rule 2026.11.28 gave the Self-Check sheets).
+
+- Nothing changes here. Your questions, settings and student work are not touched.
+
+Also from 2026.11.28, if this sheet skipped it:
 
 New: automatic grades keep updating until the quarter closes
 - Before, after the first automatic upload, grades went to Classroom again once a day for 7 days (Settings row "Days to keep

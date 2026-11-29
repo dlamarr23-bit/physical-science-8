@@ -1,19 +1,42 @@
-video-check v2026.11.28
+video-check v2026.11.28b
 
-Optional update: nothing new for Video Check yet (this release makes Self-Check sheets keep updating grades until the quarter closes).
+New: automatic grades keep updating until the quarter closes (the same rule as your Self-Check sheets)
+- Before, after the first automatic upload, grades went to Classroom again once a day for 7 days (Settings row "Days to keep
+  updating grades after due date"), then stopped, so late work after that never reached Classroom.
+- Now they go again once a day until each period's class starts on the last day of the quarter the due date falls in, then
+  one last time right after that moment, so work done up to the start of class on the last day counts. Then uploading stops
+  by itself, and the hourly timer turns itself off.
+- The Settings row "Days to keep updating grades after due date" becomes a checkbox in the same spot: "Keep updating grades
+  until the quarter closes", checked. (If it was 0, meaning upload once only, it comes in unchecked.) Unchecked = grades
+  upload once, right after the due date.
+- Three new Settings rows, the same as on your Self-Check sheets: Quarter end dates (blank = the grading periods in Google
+  Classroom), Class start times on the last day of the quarter (it starts with 1 = 8:10 AM, 6 = 9:10 AM, 2 = 10:18 AM,
+  3 = 11:26 AM, 5 = 1:47 PM), and Different start times on some last days (it starts with your Thursday times).
+- Video Check > Automatic grades after the due date > Show status lists the day and time each period stops updating. If no
+  quarter end date is known for a due date, it says so and grades keep updating once a day for up to 90 days (type the
+  quarter end dates in Settings to fix that).
+- The video itself doesn't close when the quarter ends: students can still open it. Only the automatic grades stop.
+- Heads up: while grades keep updating, a grade you change by hand in Classroom is replaced by the next daily upload. Videos
+  whose 7 days already ended start updating again once a day after you update the sheet (if their automatic grades are
+  still on), so a grade you changed by hand in Classroom on one of them gets replaced too. When a video's 7 days ran out
+  in every class, its timer turned itself off: to count late work on that one, turn automatic grades back on (Video Check >
+  Automatic grades after the due date > Turn on).
 
-- Nothing changes for Video Check: its automatic grades still go again once a day for "Days to keep updating grades after due
-  date" days. Your questions, settings and student work are not touched.
+To use it: Update now on the Assignment Launchpad, or paste the new Code.gs and Index and create the New version
+(Deploy > Manage deployments > pencil > New version > Deploy). Then Video Check > Set up / repair sheets to turn the Days row
+into the checkbox and add the three quarter rows (the new rule works as soon as the new code is in, even before that). If
+Google asks you to approve, accept. Updating doesn't change your questions, video, settings or student work, and the student
+page looks the same.
+
+Also from 2026.11.28 (optional), if this sheet skipped it:
+
+- Nothing changed for Video Check in that release (it was the Self-Check sheets' turn).
 
 Also from 2026.11.18 (optional), if this sheet skipped it:
-
-Optional update: nothing new for Video Check (this release fixes drawings that stopped saving on Self-Check sheets).
 
 - Nothing changes for Video Check. Your questions, settings and student work are not touched.
 
 Also from 2026.11.17 (optional), if this sheet skipped it:
-
-Optional update: nothing new for Video Check (this release fixes answers that went missing after a drawing or picture saved on Self-Check sheets, and adds Restore answers from the Answer Log there).
 
 - Nothing changes for Video Check. Your questions, settings and student work are not touched.
 
@@ -54,8 +77,6 @@ Also from 2026.11.11d (optional), if this sheet skipped it:
 - Nothing changes for Video Check. Your questions, settings and student work are not touched.
 
 Also from 2026.11.11c, if this sheet skipped it:
-
-Optional update: Chromebooks that already opened a lesson skip the sign-in check the next time; nothing else changes for Video Check.
 
 - Chromebooks open faster. The first time, the student link checks out of sight that Google knows the student, then opens the lesson.
   After that, the same Chromebook skips the check for 30 days and goes straight to the lesson: one trip to the sheet instead of two.
