@@ -231,11 +231,19 @@
   .ec-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:24px 18px; padding-top:8px; }
   .ec-card{
     display:flex; flex-direction:column; text-align:left; font:inherit; color:inherit; cursor:pointer;
-    background:transparent; border:1px solid transparent; border-bottom:3px solid var(--line); border-radius:0; padding:4px 8px 12px;
+    background-color:#f2dfb9;
+    background-image:url("./assets/paper-grain.png"), radial-gradient(100% 85% at 10% 3%, rgba(255,255,255,.4), transparent 70%), radial-gradient(80% 90% at 100% 100%, rgba(8,35,52,.086), transparent 75%);
+    background-size:1024px 512px, 100% 100%, 100% 100%; background-repeat:repeat, no-repeat, no-repeat;
+    border:3px solid #cda362; border-radius:23px 20px 25px 21px; padding:17px 11px 12px;
+    box-shadow:inset 0 0 0 3px #f9edcf, 0 3px 7px rgba(8,35,52,.063);
     transition:transform .15s, box-shadow .15s, border-color .15s;
   }
-  .ec-card:hover{ transform:translateY(-3px); border-bottom-color:var(--accent); }
+  .ec-card:hover{ transform:translateY(-3px); box-shadow:inset 0 0 0 3px #f9edcf, 0 7px 13px rgba(8,35,52,.14); }
   .ec-card{ position:relative; }
+  .ec-card::after{ content:""; position:absolute; inset:6px; border:1px solid rgba(217,184,131,.5); border-radius:17px 14px 19px 15px; pointer-events:none; }
+  html[data-theme="dark"] .ec-card{ background-color:#58482f; border-color:#9f824f; box-shadow:inset 0 0 0 3px #6d5939, 0 3px 7px rgba(0,0,0,.18); }
+  html[data-theme="dark"] .ec-card:hover{ box-shadow:inset 0 0 0 3px #6d5939, 0 7px 13px rgba(0,0,0,.3); }
+  html[data-theme="dark"] .ec-card::after{ border-color:rgba(187,155,99,.44); }
   /* the point coin: painted gold, like a game token */
   .ec-coin{
     display:grid; place-content:center; width:54px; height:54px; border-radius:50%; text-align:center;
@@ -246,7 +254,7 @@
     box-shadow:0 6px 12px -4px rgba(120,80,0,.55), inset 0 -3px 0 rgba(0,0,0,.12);
   }
   .ec-coin small{ display:block; font-size:.5rem; letter-spacing:.08em; text-transform:uppercase; margin-top:2px; }
-  .ec-card > .ec-coin{ position:absolute; top:4px; right:0; width:43px; height:43px; font-size:.94rem; z-index:2; }
+  .ec-card > .ec-coin{ position:absolute; top:8px; right:6px; width:43px; height:43px; font-size:.94rem; z-index:2; }
   .ec-diff{ display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:auto; padding-top:6px; font-size:.74rem; font-weight:600; color:var(--ink-soft); font-variant-numeric:tabular-nums; }
   .ec-bars{ display:inline-flex; gap:2px; }
   .ec-bars i{ width:6px; height:11px; border-radius:2px; background:var(--line); }
@@ -380,7 +388,7 @@
   @media (max-width:560px){
     .ec-steps .connection-note{ flex-direction:column; gap:4px; }
     .ec-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px 12px; }
-    .ec-card{ padding:4px 8px 12px; }
+    .ec-card{ padding:17px 11px 12px; }
     .ec-cover{ height:150px; }
     .ec-dwrap{ gap:14px; padding:40px 18px 14px; }
     .ec-dcover{ width:92px; }
