@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#eef2fa; --panel:#ffffff; --ink:#1b1b1b; --muted:#5b6475; --key:#f3f5f9; --keyEdge:#d5dbe6;
+          --op:#c9daf8; --opInk:#0f2f66; --eq:#1b4587; --eqInk:#fff; --clr:#f4cccc; --clrInk:#7a1414; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; }
+  body { background:var(--bg); font-family:Poppins, Verdana, sans-serif; color:var(--ink);
+         display:flex; justify-content:center; align-items:flex-start; padding:16px; }
+  .calc { width:100%; max-width:380px; background:var(--panel); border-radius:14px; border-top:4px solid var(--eq);
+          box-shadow:0 4px 16px rgba(20,40,80,.15); padding:14px; }
+  h1 { font-size:15px; margin:0 0 8px; color:var(--eq); letter-spacing:.3px; }
+  .screen { background:#f8fafd; border:2px solid var(--keyEdge); border-radius:10px; padding:8px 12px; margin-bottom:10px;
+            min-height:84px; display:flex; flex-direction:column; justify-content:flex-end; text-align:right; }
+  #expr { font-size:18px; color:var(--muted); word-break:break-all; min-height:26px; outline:none; }
+  #result { font-size:30px; font-weight:700; word-break:break-all; min-height:40px; }
+  #result.err { font-size:18px; color:var(--clrInk); font-weight:600; }
+  .keys { display:grid; grid-template-columns:repeat(4, 1fr); gap:7px; }
+  button { font-family:inherit; font-size:20px; font-weight:600; border:1px solid var(--keyEdge); border-radius:9px;
+           background:var(--key); color:var(--ink); min-height:48px; cursor:pointer; touch-action:manipulation; }
+  button:hover { filter:brightness(.96); }
+  button:active { transform:translateY(1px); }
+  button:focus-visible { outline:3px solid #f0a020; outline-offset:1px; }
+  .op { background:var(--op); color:var(--opInk); }
+  .fn { background:#e3e8f2; font-size:17px; }
+  .clr { background:var(--clr); color:var(--clrInk); }
+  .eq { background:var(--eq); color:var(--eqInk); border-color:var(--eq); }
+  .hist { margin-top:12px; border-top:1px solid var(--keyEdge); padding-top:8px; }
+  .hist h2 { font-size:12px; color:var(--muted); margin:0 0 4px; font-weight:600; }
+  .hist button { display:block; width:100%; text-align:right; font-size:14px; font-weight:400; min-height:32px;
+                 background:transparent; border:0; border-radius:6px; padding:4px 6px; color:var(--ink); }
+  .hist button:hover { background:var(--key); }
+  .hist .none { font-size:13px; color:var(--muted); }
+  .tip { font-size:12px; color:var(--muted); margin-top:8px; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#121620; --panel:#1c2230; --ink:#eef1f7; --muted:#a6aec0; --key:#262e3f; --keyEdge:#384258;
+            --op:#2c4677; --opInk:#e2ebff; --clr:#5a2a2a; --clrInk:#ffdada; }
+    .screen { background:#151a25; } .fn { background:#2f384c; }
+  }
+</style>
+</head>
+<body>
+<main class="calc" aria-label="Calculator">
+  <h1>Calculator</h1>
+  <div class="screen">
+    <div id="expr" aria-label="What you typed"></div>
+    <div id="result" aria-live="polite">0</div>
+  </div>
+  <div class="keys">
+    <button class="clr" data-k="C" aria-label="Clear">C</button>
+    <button class="fn" data-k="BS" aria-label="Backspace">⌫</button>
+    <button class="fn" data-k="(">(</button>
+    <button class="fn" data-k=")">)</button>
+
+    <button class="fn" data-k="SQ" aria-label="Squared">x²</button>
+    <button class="fn" data-k="SQRT" aria-label="Square root">√</button>
+    <button class="fn" data-k="NEG" aria-label="Plus or minus">±</button>
+    <button class="op" data-k="/" aria-label="Divide">÷</button>
+
+    <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+    <button class="op" data-k="*" aria-label="Times">×</button>
+
+    <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+    <button class="op" data-k="-" aria-label="Minus">−</button>
+
+    <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+    <button class="op" data-k="+" aria-label="Plus">+</button>
+
+    <button data-k="0">0</button><button data-k=".">.</button>
+    <button class="fn" data-k="ANS" aria-label="Last answer">Ans</button>
+    <button class="eq" data-k="=" aria-label="Equals">=</button>
+  </div>
+  <section class="hist">
+    <h2>Recent (tap to reuse)</h2>
+    <div id="hist"><div class="none">Nothing yet.</div></div>
+  </section>
+  <div class="tip">You can type on the keyboard too. Enter = equals.</div>
+</main>
+<script>
+(function () {
+  "use strict";
+  var expr = "", lastAns = null, justDone = false, history = [];
+  var exprEl = document.getElementById("expr"), resEl = document.getElementById("result"), histEl = document.getElementById("hist");
+  var SHOW = { "*": "×", "/": "÷", "-": "−" };
+
+  function pretty(s) {
+    return s.replace(/sqrt\(/g, "√(").replace(/\^2/g, "²").replace(/[*\/-]/g, function (c) { return SHOW[c]; });
+  }
+  function fmt(v) {
+    if (!isFinite(v)) return "Error";
+    if (v === 0) return "0";
+    var r = Number(v.toPrecision(10));
+    var a = Math.abs(r);
+    if (a >= 1e12 || a < 1e-7) return r.toExponential(6).replace(/\.?0+e/, "e");
+    return String(r);
+  }
+
+  // Small parser: numbers, + - * / ^2, sqrt( ), ( ), unary minus. Never runs anything as code.
+  function evaluate(s) {
+    var toks = [], i = 0, m;
+    while (i < s.length) {
+      var c = s[i];
+      if (c === " ") { i++; continue; }
+      if ((m = /^(\d+\.?\d*|\.\d+)/.exec(s.slice(i)))) { toks.push({ n: Number(m[1]) }); i += m[1].length; continue; }
+      if (s.slice(i, i + 5) === "sqrt(") { toks.push({ f: "sqrt" }); toks.push({ p: "(" }); i += 5; continue; }
+      if (s.slice(i, i + 2) === "^2") { toks.push({ sq: true }); i += 2; continue; }
+      if ("+-*/".indexOf(c) !== -1) { toks.push({ o: c }); i++; continue; }
+      if (c === "(" || c === ")") { toks.push({ p: c }); i++; continue; }
+      throw new Error("bad");
+    }
+    // implied times: 2(3), (2)(3), 2sqrt(4), )2
+    var t2 = [];
+    toks.forEach(function (t, k) {
+      var prev = t2[t2.length - 1];
+      var prevEnds = prev && (prev.n != null || prev.p === ")" || prev.sq);
+      var thisStarts = t.n != null || t.p === "(" || t.f;
+      if (prevEnds && thisStarts) t2.push({ o: "*" });
+      t2.push(t);
+    });
+    toks = t2;
+    var k = 0;
+    function peek() { return toks[k]; }
+    function expr_() {
+      var v = term();
+      while (peek() && (peek().o === "+" || peek().o === "-")) { var o = toks[k++].o, b = term(); v = o === "+" ? v + b : v - b; }
+      return v;
+    }
+    function term() {
+      var v = unary();
+      while (peek() && (peek().o === "*" || peek().o === "/")) {
+        var o = toks[k++].o, b = unary();
+        if (o === "/") { if (b === 0) throw new Error("div0"); v = v / b; } else v = v * b;
+      }
+      return v;
+    }
+    function unary() {
+      if (peek() && peek().o === "-") { k++; return -unary(); }
+      if (peek() && peek().o === "+") { k++; return unary(); }
+      return power();
+    }
+    function power() {
+      var v = atom();
+      while (peek() && peek().sq) { k++; v = v * v; }
+      return v;
+    }
+    function atom() {
+      var t = toks[k++];
+      if (!t) throw new Error("end");
+      if (t.n != null) return t.n;
+      if (t.f === "sqrt") {
+        var open = toks[k++]; if (!open || open.p !== "(") throw new Error("bad");
+        var inner = expr_(); if (peek() && peek().p === ")") k++;
+        if (inner < 0) throw new Error("neg");
+        return Math.sqrt(inner);
+      }
+      if (t.p === "(") { var v = expr_(); if (peek() && peek().p === ")") k++; return v; }   // a missing ) at the end is forgiven
+      throw new Error("bad");
+    }
+    var out = expr_();
+    if (k < toks.length) throw new Error("bad");
+    return out;
+  }
+
+  function show(resultText, isErr) {
+    exprEl.textContent = pretty(expr);
+    if (resultText != null) { resEl.textContent = resultText; resEl.className = isErr ? "err" : ""; }
+    else {
+      var v = null;
+      try { v = expr ? evaluate(expr) : null; } catch (e) { v = null; }
+      resEl.className = "";
+      resEl.textContent = v == null ? (expr ? "" : "0") : fmt(v);
+    }
+  }
+  function lastNumberStart() {
+    var m = /(\d+\.?\d*|\.\d+)$/.exec(expr);
+    return m ? expr.length - m[1].length : -1;
+  }
+  function renderHist() {
+    if (!history.length) { histEl.innerHTML = '<div class="none">Nothing yet.</div>'; return; }
+    histEl.textContent = "";
+    history.forEach(function (h) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = pretty(h.e) + " = " + h.r;
+      b.addEventListener("click", function () { expr = h.r === "Error" ? "" : String(h.v); justDone = true; show(); });
+      histEl.appendChild(b);
+    });
+  }
+
+  function press(key) {
+    var startFresh = justDone && /^[0-9.(]$|^SQRT$/.test(key);
+    if (startFresh) expr = "";
+    if (justDone && /^[+\-*\/]$|^SQ$/.test(key) && lastAns != null && !expr) expr = String(lastAns);
+    justDone = false;
+
+    if (/^[0-9]$/.test(key)) expr += key;
+    else if (key === ".") {
+      var s = lastNumberStart();
+      if (s === -1) expr += "0.";
+      else if (expr.slice(s).indexOf(".") === -1) expr += ".";
+    }
+    else if (/^[+\-*\/]$/.test(key)) {
+      if (!expr && key !== "-") { if (lastAns != null) expr = String(lastAns); else return show(); }
+      if (/[+\-*\/]$/.test(expr) && !(key === "-" && /[*\/]$/.test(expr))) expr = expr.slice(0, -1);
+      expr += key;
+    }
+    else if (key === "(" || key === ")") expr += key;
+    else if (key === "SQ") { if (expr && /[\d).²]$|\^2$/.test(expr)) expr += "^2"; }
+    else if (key === "SQRT") expr += "sqrt(";
+    else if (key === "NEG") {
+      var st = lastNumberStart();
+      if (st === -1) { expr += "-"; }
+      else if (st > 0 && expr[st - 1] === "-" && (st === 1 || /[+\-*\/(]/.test(expr[st - 2]))) expr = expr.slice(0, st - 1) + expr.slice(st);
+      else expr = expr.slice(0, st) + "-" + expr.slice(st);
+    }
+    else if (key === "ANS") { if (lastAns != null) expr += String(lastAns); }
+    else if (key === "BS") {
+      if (/sqrt\($/.test(expr)) expr = expr.slice(0, -5);
+      else if (/\^2$/.test(expr)) expr = expr.slice(0, -2);
+      else expr = expr.slice(0, -1);
+    }
+    else if (key === "C") { expr = ""; }
+    else if (key === "=") {
+      if (!expr) return show();
+      var v, msg = null;
+      try { v = evaluate(expr); } catch (e) {
+        msg = e.message === "div0" ? "Can't divide by 0" : e.message === "neg" ? "Can't take √ of a negative" : "Check what you typed";
+      }
+      if (msg) return show(msg, true);
+      var r = fmt(v);
+      history.unshift({ e: expr, r: r, v: Number(v.toPrecision(10)) });
+      history = history.slice(0, 5);
+      renderHist();
+      lastAns = Number(v.toPrecision(10));
+      exprEl.textContent = pretty(expr) + " =";
+      resEl.className = ""; resEl.textContent = r;
+      expr = ""; justDone = true;
+      return;
+    }
+    show();
+  }
+
+  document.querySelectorAll("[data-k]").forEach(function (b) {
+    b.addEventListener("click", function () { press(b.getAttribute("data-k")); });
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var k = e.key, map = { "Enter": "=", "=": "=", "Backspace": "BS", "Escape": "C", "Delete": "C", "x": "*", "X": "*", "r": "SQRT", "^": "SQ" };
+    var key = map[k] || (/^[0-9.+\-*\/()]$/.test(k) ? k : null);
+    if (!key) return;
+    e.preventDefault();
+    press(key);
+  });
+  show();
+})();
+</script>
+</body>
+</html>
