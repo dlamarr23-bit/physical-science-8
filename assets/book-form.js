@@ -34,7 +34,6 @@
   // The sheet itself, "Extra Credit Book Forms" (shown only to the teacher, as a link; students can't open it)
   var SHEET_URL = "https://docs.google.com/spreadsheets/d/18FEuPeSee8-cH4XhsaxaIJjlPlTEff8WVJlqB7i-OjI/edit";
 
-  var BOOK_SHEET = "16h2wTYYexj-FZ1xxdlCBCwt7WLL8cUBFWkaQ7KjwA2Y"; // the Extra Credit book list, as in extra-credit.html
   var GOAL_WORDS = 250;      // about one page, double-spaced
   var MAX_SIDE = 1600;       // pixels on the picture's long side
   var MAX_RAW = 6 * 1024 * 1024;
@@ -448,42 +447,22 @@
   var bookQ = $(".bf-q[data-book]");
   var search = $(".bf-picker input", bookQ), list = $(".bf-list", bookQ), picker = $(".bf-picker", bookQ);
   var books = [], hi = -1, shown = [];
-  var COL = {title: 1, pages: 2, author: 3, points: 4, level: 5, genre: 6, img: 8};
   function normGenre(g){ return /^non/i.test(String(g || "").trim()) ? "Non-fiction" : (String(g || "").trim() ? "Fiction" : ""); }
-  function parseGviz(json){
-    var out = [];
-    (json.table.rows || []).forEach(function(r){
-      var c = r.c || [];
-      function cell(i){ var x = c[i]; return x == null ? null : (x.v == null ? null : x.v); }
-      var title = cell(COL.title), author = cell(COL.author);
-      if(!title || !author || String(title).trim() === "Title") return;
-      var pts = parseFloat(cell(COL.points));
-      out.push({title: String(title).trim(), author: String(author).trim(), points: isNaN(pts) ? null : pts,
-        genre: normGenre(cell(COL.genre)), img: String(cell(COL.img) || "").trim()});
-    });
-    return out.filter(function(b){ return b.points != null; });
+  function pick(list){
+    return (list || []).filter(function(b){ return b && b.title && b.author && b.points != null; })
+      .map(function(b){ return {title: String(b.title), author: String(b.author), points: parseFloat(b.points), genre: normGenre(b.genre), img: b.img || ""}; });
   }
+  // The book list is kept on this site since 2026-12-01 (the teacher changes it on the Extra Credit page, not in a
+  // Google Sheet any more). Until his first change there is none there, and the copy in extra-credit.html is the list.
   function live(){
-    var base = "https://docs.google.com/spreadsheets/d/" + BOOK_SHEET + "/gviz/tq?tqx=out:json";
-    return fetch(base).then(function(r){ if(!r.ok) throw 0; return r.text(); })
-      .then(function(t){ return parseGviz(JSON.parse(t.substring(t.indexOf("(") + 1, t.lastIndexOf(")")))); })
-      .catch(function(){
-        return new Promise(function(res, rej){
-          var cb = "__bfgv_" + Math.random().toString(36).slice(2);
-          var s = document.createElement("script");
-          var timer = setTimeout(function(){ done(); rej(0); }, 12000);
-          function done(){ clearTimeout(timer); delete window[cb]; s.remove(); }
-          window[cb] = function(json){ done(); try { res(parseGviz(json)); } catch(e){ rej(e); } };
-          s.src = base + ";responseHandler:" + cb;
-          s.onerror = function(){ done(); rej(0); };
-          document.head.appendChild(s);
-        });
-      });
+    return fetch("/api/extra-credit-books", {cache: "no-store"})
+      .then(function(r){ if(!r.ok) throw 0; return r.json(); })
+      .then(function(d){ return d && Array.isArray(d.books) ? pick(d.books) : []; });
   }
   function saved(){ // the copy kept in extra-credit.html
     return fetch("./extra-credit.html").then(function(r){ return r.text(); }).then(function(t){
       var m = t.match(/<script id="book-data" type="application\/json">([\s\S]*?)<\/script>/);
-      return m ? JSON.parse(m[1]).map(function(b){ return {title: b.title, author: b.author, points: b.points, genre: normGenre(b.genre), img: b.img || ""}; }) : [];
+      return m ? pick(JSON.parse(m[1])) : [];
     });
   }
   function useBooks(all){

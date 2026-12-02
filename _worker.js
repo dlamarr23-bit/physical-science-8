@@ -173,6 +173,8 @@ return passPreview;
 //     /launchpad page (/api/launchpad), which only the teacher can see
 //   - keeps the teacher's day-by-day lesson plans for that site's
 //     /lesson-plans page (/api/lesson-plans), which only the teacher can see
+//   - keeps the Extra Credit book list for that site's /extra-credit page
+//     (/api/extra-credit-books: anyone reads it, only the teacher changes it)
 //   - takes the class list from the teacher's Class List Google Sheet
 //     (/api/classlist/sync, with the Class list key; /api/classlist for the teacher)
 //   - keeps the guest code that lets a teacher from another school into that
@@ -703,6 +705,8 @@ async function api(request, env, url) {
   if (a === 'images' && b && b !== 'search' && !c && method === 'GET') return getImage(env, b);
   // The words changed on a page of the physical science site: anyone may read them (that site asks).
   if (a === 'book-text' && b && !c && method === 'GET') return getBookText(env, b);
+  // The Extra Credit book list: anyone may read it (only the teacher changes it, below).
+  if (a === 'extra-credit-books' && !b && method === 'GET') return getExtraCreditBooks(env);
   // A review game's Google Sheet sends its students' points (with the key from the teacher's Leaderboard page).
   if (a === 'review' && b === 'results' && !c && method === 'POST') return reviewResults(request, env);
   // The teacher's Class List Google Sheet sends the class list (with the Class list key from the Leaderboard page).
@@ -742,6 +746,8 @@ async function api(request, env, url) {
   if (a === 'lesson-plans' && !b && method === 'GET') return getLessonPlans(env);
   if (a === 'lesson-plans' && !b && method === 'PUT') return putLessonPlans(request, env);
   if (a === 'lesson-plans' && b === 'earlier' && !c && method === 'GET') return getLessonPlansEarlier(env);
+  if (a === 'extra-credit-books' && !b && method === 'PUT') return putExtraCreditBooks(request, env);
+  if (a === 'extra-credit-books' && b === 'earlier' && !c && method === 'GET') return getExtraCreditBooksEarlier(env);
   if (a === 'guest' && b === 'code' && !c) return guestCodeApi(request, env);
   if (a === 'roster') return rosterApi(request, env, url, b);
   if (a === 'feedback' && !c) return feedbackApi(request, env, url, b);
@@ -999,6 +1005,81 @@ function cleanLessonPlan(p) {
   if (!Object.keys(cal).length) return null;
   const testColor = highlight(p.settings && p.settings.testColor) || '#ff922b';
   return { v: 1, settings: { testColor }, topics, lessons, quick: items(p.quick, 400), tray: items(p.tray, 600), cal };
+}
+
+/* ---------------- the Extra Credit book list ---------------- */
+
+// The physical science site's /extra-credit page (Donny, 2026-12-01): the books students can read for extra credit,
+// moved there from his "Science Extra Credit" Google Sheet, which he no longer wants to use. Anyone may read the list
+// (students see it); only a browser signed in with the teacher password changes it, from the page itself (Edit books).
+// Every cover is a picture on this site (assets/extra-credit/covers/, or one he added, /api/images/...), because the
+// district blocks the picture sites the sheet's covers came from. Until the first save nothing is kept here and the
+// page shows the copy written into it. Saving works like the Lesson Plans: the whole list each time; base is the saved
+// time it started from (409 if another device saved since; force keeps his anyway); the first save of each day keeps
+// the list as it was (KV extra-credit-books-earlier), for "Go back to the list from before today".
+const MAX_EC_BOOKS = 2 * 1024 * 1024;
+
+async function getExtraCreditBooks(env) {
+  const saved = env.FLASHCARDS ? await env.FLASHCARDS.get('extra-credit-books', 'json') : null;
+  return json({ books: (saved && saved.books) || null, saved: (saved && saved.saved) || 0 });
+}
+
+async function getExtraCreditBooksEarlier(env) {
+  const saved = await env.FLASHCARDS.get('extra-credit-books-earlier', 'json');
+  return json({ books: (saved && saved.books) || null, saved: (saved && saved.saved) || 0 });
+}
+
+async function putExtraCreditBooks(request, env) {
+  const buf = await readLimited(request, MAX_EC_BOOKS);
+  if (!buf) return json({ error: 'The book list is too big to save.' }, 413);
+  let body;
+  try { body = JSON.parse(new TextDecoder().decode(buf)); } catch { body = null; }
+  const books = cleanEcBooks(body && body.books);
+  if (!books) return json({ error: 'The book list could not be saved. Reload the page and try again.' }, 400);
+  const now = await env.FLASHCARDS.get('extra-credit-books', 'json');
+  if (now && now.saved && now.saved !== body.base && !body.force) {
+    return json({ error: 'The book list was changed on another device.' }, 409);
+  }
+  const saved = Date.now();
+  const day = (t) => new Date(t - 8 * 3600e3).toISOString().slice(0, 10); // a California day, near enough
+  if (now && now.books && day(now.saved) !== day(saved)) await env.FLASHCARDS.put('extra-credit-books-earlier', JSON.stringify(now));
+  await env.FLASHCARDS.put('extra-credit-books', JSON.stringify({ books, saved }));
+  return json({ ok: true, saved });
+}
+
+// Only what the page shows, each trimmed to a sensible size. A cover must be a picture on this site.
+function cleanEcBooks(list) {
+  if (!Array.isArray(list)) return null;
+  const text = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
+  const para = (v, max) => (typeof v === 'string' ? v.replace(/[^\S\n]+/g, ' ').trim().slice(0, max) : '');
+  const num = (v, lo, hi) => {
+    const n = typeof v === 'number' ? v : parseFloat(v);
+    return Number.isFinite(n) && n >= lo && n <= hi ? Math.round(n * 10) / 10 : null;
+  };
+  const cover = (v) => {
+    const u = text(v, 300);
+    return /^\.\/assets\/extra-credit\/covers\/[a-z0-9-]+\.(?:jpg|png|webp)$/.test(u) || /^\/api\/images\/[0-9a-f]{64}$/.test(u) ? u : '';
+  };
+  const out = [];
+  const ids = new Set();
+  for (const b of list.slice(0, 3000)) {
+    if (!b || typeof b !== 'object') continue;
+    const title = text(b.title, 200), author = text(b.author, 200), points = num(b.points, 0, 1000);
+    if (!title || !author || points == null) continue;
+    let id = /^[A-Za-z0-9]{1,24}$/.test(String(b.id || '')) ? String(b.id) : '';
+    if (!id || ids.has(id)) id = 'b' + Math.random().toString(36).slice(2, 10);
+    ids.add(id);
+    out.push({
+      id, title, author, points,
+      pages: num(b.pages, 1, 5000),
+      level: num(b.level, 0, 13),
+      genre: /^non/i.test(text(b.genre, 20)) ? 'Non-fiction' : 'Fiction',
+      img: cover(b.img),
+      where: text(b.where, 300),
+      summary: para(b.summary, 1000)
+    });
+  }
+  return out;
 }
 
 /* ---------------- the guest code for the physical science site ---------------- */
