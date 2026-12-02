@@ -29,6 +29,8 @@
   .ec-hero .lede{ margin-bottom:0; }
   @media (max-width:700px){ .ec-hero .hero-inner{ grid-template-columns:minmax(0,1fr); padding-top:18px; } }   /* phones hide the picture, so the title gets the whole width */
   /* How to earn your points */
+  .ec-motion-toggle{ margin:0 0 16px; }
+  .ec-motion-toggle[hidden]{ display:none; }
   .ec-trail{
     --stop-size:clamp(106px, 12vw, 132px);
     list-style:none; margin:0 0 24px; padding:0; position:relative;
@@ -579,7 +581,8 @@
 <div class="container">
   <section class="ec-steps" aria-labelledby="ecStepsTitle">
     <h2 class="painted-h2 ec-steps-heading" id="ecStepsTitle"><span>How to earn your points</span><a class="ec-jump" href="#ecBooksTitle">Jump to the book list <span aria-hidden="true">&darr;</span></a></h2>
-    <ol class="ec-trail" role="list">
+    <button class="ec-chip ec-motion-toggle" id="ecMotionToggle" type="button" aria-controls="ecTrail" hidden>Play animations</button>
+    <ol class="ec-trail" id="ecTrail" role="list">
       <li>
         <span class="ec-stop" aria-hidden="true"><picture><source media="(prefers-reduced-motion: no-preference)" srcset="./assets/editorial/extra-credit-pick.gif"><img src="./assets/editorial/extra-credit-pick.webp" width="89" height="90" alt=""></picture><span class="ec-stop-badge">1</span></span>
         <b>Pick</b><span class="ec-trail-text">Check it out from the school library or the Santa Clarita Public Library.</span>
@@ -758,6 +761,10 @@
 (function(){
 if ('IntersectionObserver' in window && 'animate' in Element.prototype) {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const motionToggle = document.getElementById('ecMotionToggle');
+  const motionSources = document.querySelectorAll('#ecTrail picture source');
+  let motionOverride = null;
+  const motionEnabled = () => motionOverride === null ? !reducedMotion.matches : motionOverride;
   const scoreStrip = document.getElementById('ecScoreNumber');
   const confetti = document.getElementById('ecConfetti');
   const loopDuration = 8000;
@@ -803,20 +810,29 @@ if ('IntersectionObserver' in window && 'animate' in Element.prototype) {
   }
 
   const observer = new IntersectionObserver(([entry]) => {
-    if (reducedMotion.matches) return;
+    if (!motionEnabled()) return;
     if (entry.isIntersecting && !animations.length) animations = makePointAnimations();
     animations.forEach(animation => entry.isIntersecting ? animation.play() : animation.pause());
   }, {threshold:.5});
   const scoreCircle = scoreStrip.closest('.ec-stop');
-  observer.observe(scoreCircle);
-  reducedMotion.addEventListener('change', () => {
+  function syncMotion() {
+    const enabled = motionEnabled();
+    motionSources.forEach(source => { source.media = enabled ? 'all' : 'not all'; });
+    motionToggle.textContent = enabled ? 'Pause animations' : 'Play animations';
     observer.unobserve(scoreCircle);
     animations.forEach(animation => animation.cancel());
     animations = [];
     scoreStrip.textContent = '50';
     confetti.replaceChildren();
     observer.observe(scoreCircle);
+  }
+  motionToggle.hidden = false;
+  motionToggle.addEventListener('click', () => {
+    motionOverride = !motionEnabled();
+    syncMotion();
   });
+  reducedMotion.addEventListener('change', syncMotion);
+  syncMotion();
 }
 
 /* ===== data source ===== */
