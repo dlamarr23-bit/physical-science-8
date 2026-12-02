@@ -1,4 +1,10 @@
-video-check v2026.12.01
+video-check v2026.12.01b
+
+Optional update: nothing new for Video Check (this release makes the Self-Check pages hide from Google Lens when the mouse leaves them, and renames contested answers to disputed answers).
+
+- Nothing changes here. Your questions, video, settings and student work are not touched.
+
+Also from 2026.12.01 (optional), if this sheet skipped it:
 
 Optional update: nothing new for Video Check (this release adds contested answers and hiding questions from Google Lens to the Self-Check sheets).
 

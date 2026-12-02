@@ -3721,7 +3721,7 @@ function render() {
 }
 
 /* ---------- light / dark mode ---------- */
-var PAGE_VERSION = "2026.12.01";   // shown small at the bottom with the sheet's version, to spot an old page or deployment
+var PAGE_VERSION = "2026.12.01b";   // shown small at the bottom with the sheet's version, to spot an old page or deployment
 var THEME_ICONS = { dark: '<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/>',
                     light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' };
 // The Help button opens the class website's Chromebook help page (read aloud, dictation, translate, ctrl + F) in the same mode as this page.
@@ -4818,6 +4818,9 @@ var BOOST_PICS = [
 /* ============================== (@@BOOST-END) ============================== */
 
 /* ============================== CONTESTED ANSWERS (@@CONTEST-BEGIN) ==============================
+   2026.12.01b (Donny: "lets change contested to disputed", "don't require a sentence. just allow them to submit what they have"): students read
+   DISPUTE (Think your answer is right? Dispute it; Dispute question 3; You disputed this answer); the code keeps its contest names, so this page
+   and a 2026.12.01 sheet still work together. The reason box is optional: Send works with it empty.
    THE SAME BLOCK is in the one-column page (self-check/Index.html) and the two-column page (self-check/custom/reading-activity/Index.html):
    change it only in self-check/contest.js (and its CSS in self-check/contest.css), then run npm run build, which copies it into both pages.
    2026.11.29 (Donny: "add a way for students to message the teacher directly if they want to "contest" a yellow or red answer").
@@ -4828,7 +4831,7 @@ var BOOST_PICS = [
    object; an older sheet sends none, so there is no link).
    Hooks: renderQuestions() calls contestItem(i, item) after boostItem; paint() and paintTried() end with contestPaint(i). */
 var contestNotes = {}, contestOpenQ = -1;
-var CONTEST_MIN = 10, CONTEST_RETRY = [1500, 4000, 9000];
+var CONTEST_RETRY = [1500, 4000, 9000];
 function contestOn() { return !!(S && S.contest && typeof S.contest === "object"); }
 function contestSame(a, b) { function n(x) { return String(x == null ? "" : x).replace(/\s+/g, " ").trim(); } return n(a) === n(b); }
 /** When the student contested their answer as it is now (the checked one), or "". */
@@ -4846,7 +4849,7 @@ function contestItem(i, item) {
   var fbt = item.querySelector(".fbbar .fbtext");
   if (!fbt) return;
   var line = el("div", "contestline"); line.id = "ct" + i; line.hidden = true;
-  var b = el("button", "contestbtn", "Think your answer is right? Contest it"); b.type = "button"; b.id = "cb" + i;
+  var b = el("button", "contestbtn", "Think your answer is right? Dispute it"); b.type = "button"; b.id = "cb" + i;
   b.addEventListener("mousedown", function (e) { e.preventDefault(); });   // keep the answer box from losing focus (that would check it again)
   b.addEventListener("click", function () { contestOpen(i); });
   line.appendChild(b); line.appendChild(el("span", "contestsent"));
@@ -4862,7 +4865,7 @@ function contestPaint(i) {
   line.hidden = !(st === "partial" || st === "incorrect") || (!!S.locked && !at);
   btn.hidden = !!at;
   btn.disabled = !!S.locked;
-  sent.textContent = at ? "You contested this answer (" + contestWhen(at) + "). Your teacher will look at it." : "";
+  sent.textContent = at ? "You disputed this answer (" + contestWhen(at) + "). Your teacher will look at it." : "";
 }
 /** The checked answer, as the student sees it in the box. */
 function contestAnswerText(i) {
@@ -4878,12 +4881,12 @@ function contestSaving(i) {
 }
 function contestOpen(i) {
   if (!contestOn() || S.locked || contestSent(i)) return;
-  if (!isTriedQ(i) && answerOf(i) !== saved[i]) { setMeta(i, "Press Check first. You can contest an answer once it's checked.", "#cc0000"); return; }
-  if (!saved[i]) { setMeta(i, "Press Check first. You can contest an answer once it's checked.", "#cc0000"); return; }
+  if (!isTriedQ(i) && answerOf(i) !== saved[i]) { setMeta(i, "Press Check first. You can dispute an answer once it's checked.", "#cc0000"); return; }
+  if (!saved[i]) { setMeta(i, "Press Check first. You can dispute an answer once it's checked.", "#cc0000"); return; }
   if (contestSaving(i)) { setMeta(i, "Your answer is still saving. Try again in a few seconds.", "#b45f06"); return; }
   var box = contestBox(), st = (S.results[i] && S.results[i].status) || "", n = S.qNum && S.qNum[i] ? S.qNum[i] : i + 1;
   contestOpenQ = i;
-  document.getElementById("contestTitle").textContent = "Contest question " + n;
+  document.getElementById("contestTitle").textContent = "Dispute question " + n;
   var ans = box.querySelector(".contestans");
   ans.textContent = contestAnswerText(i).slice(0, 1200);
   ans.className = "contestans " + st;
@@ -4902,11 +4905,11 @@ function contestBox() {
   box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-labelledby", "contestTitle");
   var card = el("div", "modal-card contestcard"), h = el("h2"); h.id = "contestTitle";
   card.appendChild(h);
-  card.appendChild(el("p", "contestwhy", "Think your answer is right and the checker missed it? Tell your teacher why. Your teacher gets a message and can give you full credit."));
+  card.appendChild(el("p", "contestwhy", "Think your answer is right and the checker missed it? Send it to your teacher, who gets a message and can give you full credit."));
   card.appendChild(el("div", "contestlab", "Your answer"));
   card.appendChild(el("div", "contestans"));
-  var lab = el("label", "contestlab", "Why is your answer right?"); lab.htmlFor = "contestNote";
-  var ta = el("textarea"); ta.id = "contestNote"; ta.maxLength = 1000; ta.rows = 4; ta.placeholder = "My answer is right because ...";
+  var lab = el("label", "contestlab", "Why is your answer right? (optional)"); lab.htmlFor = "contestNote";
+  var ta = el("textarea"); ta.id = "contestNote"; ta.maxLength = 1000; ta.rows = 4; ta.placeholder = "You can leave this blank.";
   ta.addEventListener("input", function () { if (contestOpenQ >= 0) contestNotes[contestOpenQ] = ta.value; });
   var say = el("p", "conteststatus"); say.id = "contestSay"; say.setAttribute("aria-live", "polite");
   var btns = el("div", "modal-btns"), no = el("button", "secondary", "Cancel"), go = el("button", null, "Send to my teacher");
@@ -4933,7 +4936,6 @@ function contestSend() {
   var i = contestOpenQ, ta = document.getElementById("contestNote"), go = document.getElementById("contestGo");
   if (i < 0) return;
   var note = ta.value.replace(/\s+/g, " ").trim(), ans = saved[i];
-  if (note.length < CONTEST_MIN) { contestSay("Tell your teacher why you think your answer is right (one sentence is enough).", true); ta.focus(); return; }
   go.disabled = true; contestSay("Sending…", false);
   (function attempt(n) {
     api.run("contestAnswer", [i, ans, note], function (r) {
@@ -5008,24 +5010,30 @@ function setUpNoCopy() {
   document.addEventListener("dragstart", function (e) { if (noCopyOn() && !noCopyInAnswer(e.target)) e.preventDefault(); }, true);
   setUpLens();
 }
-/* ---------- GOOGLE LENS (2026.11.29, Donny: "I want to block google lens screen shots") ----------
-   Settings "Hide questions from Google Lens" (LENS_GUARD, sent as S.lensGuard; a sheet older than 2026.11.29 sends nothing, and that counts
-   as ON, like blockCopy). No web page can stop a screenshot, but it can make sure there is nothing on it to read. Google Lens is opened
-   from outside the page (Chrome's menu, the Lens button in the address bar, a screenshot tool) or from a right-click menu, so the page is
-   COVERED while:
+/* ---------- GOOGLE LENS (2026.12.01, Donny: "I want to block google lens screen shots") ----------
+   Settings "Hide questions from Google Lens" (LENS_GUARD, sent as S.lensGuard; a sheet older than 2026.12.01 sends nothing, and that counts
+   as ON, like blockCopy). No web page can stop a screenshot, but it can make sure there is nothing on it to read. Google Lens is started from
+   outside the page (the Lens button pinned in Chrome's toolbar, the address bar, Chrome's menu, a screenshot tool on the shelf) or from a
+   right-click menu, so the page is COVERED while any of these is true (lensWhy):
      away  the page has lost focus to something outside it: document.hasFocus() is false (checked LENS_BLUR_MS after a blur, on focus, and
            every LENS_POLL_MS). Focus in a frame inside the page (the two-column page's simulation, a read-aloud toolbar) still counts as
            the page. Not while the drawing pad's color picker is open (that would blank the drawing while a color is picked).
+     out   the mouse has left the page (2026.12.01b: Donny's pinned toolbar Lens button took its picture before 2026.12.01 noticed anything,
+           because clicking a toolbar button doesn't take focus from the page; but the mouse has to leave the page to get there). A mouseout
+           with no relatedTarget whose point is at the page's edge, or after which nothing of the page is under the mouse (lensHovered), sets
+           it; any mouse move or mouseover in the page, or the poll finding the page under the mouse again (over a frame inside it, say),
+           clears it. A frame inside the page is part of the page. Touch can't be followed (no mouse leaves the page).
      menu  a right-click menu the page lets open (in an answer box, for spelling; anywhere when Block copying is off): covered until the
            next key, click, typing, scroll or mouse move (a move only after LENS_MENU_GRACE_MS, so the one that opened it doesn't count).
    COVERED = html.lens-away: every word on the page is drawn see-through (-webkit-text-fill-color, no text shadow) and pictures, drawings,
    graphs and frames are see-through too, so a screen capture shows only empty boxes. The words stay in the page and nothing moves, so
-   Select-to-Speak, Read&Write and Chrome's Reading mode still read them. The answer box the student is in (.lens-keep) stays readable,
-   and a note (#lensNote) says to click the page. On a sheet's own /exec page the page sits in Google's frame, which may not have focus
-   until the student first clicks it, so it can start covered until that first click. */
-var LENS_POLL_MS = 300, LENS_BLUR_MS = 60, LENS_MENU_GRACE_MS = 400;
-var LENS_NOTE = "Click anywhere on this page to see your questions.";
-var lensMode = "", lensAt = 0, lensKept = null, lensReady = false;
+   Select-to-Speak, Read&Write and Chrome's Reading mode still read them. The answer box the student is in (.lens-keep; the right-clicked
+   one in a menu) stays readable, and a note (#lensNote) says how to bring the page back. On a sheet's own /exec page the page sits in
+   Google's frame, which may not have focus until the student first clicks it, so it can start covered until that first click. */
+var LENS_POLL_MS = 300, LENS_BLUR_MS = 60, LENS_MENU_GRACE_MS = 400, LENS_EDGE_PX = 12;
+var LENS_NOTES = { away: "Click anywhere on this page to see your questions.", out: "Move the mouse back onto this page to see your questions.",
+                   menu: "Your questions are hidden while this menu is open." };
+var lensMenu = false, lensMenuAt = 0, lensMenuBox = null, lensOut = false, lensKept = null, lensReady = false;
 /** Hiding is on unless the sheet turned it off (an older sheet sends no lensGuard at all: on). */
 function lensOn() { return !!(S && S.lensGuard !== false); }
 /** The page has lost focus to something outside it (not a frame inside it, and not the drawing pad's color picker). */
@@ -5034,33 +5042,45 @@ function lensAway() {
   var a = document.activeElement;
   return !(a && a.tagName === "INPUT" && String(a.type).toLowerCase() === "color");
 }
+/** Something of this page (a frame inside it too) is under the mouse. */
+function lensHovered() { try { return document.documentElement.matches(":hover"); } catch (e) { return false; } }
 /** The answer box the student is in, which stays readable while the rest is covered. */
 function lensBox() {
   var a = document.activeElement;
   return a && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) && String(a.type).toLowerCase() !== "color" ? a : null;
 }
-function lensShow(mode, keep) {
-  if (lensKept && lensKept !== keep) lensKept.classList.remove("lens-keep");
-  lensKept = keep || null;
-  if (lensKept) lensKept.classList.add("lens-keep");
-  lensMode = mode; lensAt = Date.now();
-  document.documentElement.classList.add("lens-away");
+/** Why the page is covered right now: "away", "out", "menu", or "" (not covered). */
+function lensWhy() {
+  if (!lensOn()) return "";
+  if (lensAway()) return "away";
+  if (lensOut) return "out";
+  return lensMenu ? "menu" : "";
 }
-function lensHide() {
-  if (lensKept) { lensKept.classList.remove("lens-keep"); lensKept = null; }
-  lensMode = "";
-  document.documentElement.classList.remove("lens-away");
+function lensKeep(el) {
+  if (lensKept === el) return;
+  if (lensKept) lensKept.classList.remove("lens-keep");
+  lensKept = el || null;
+  if (lensKept) lensKept.classList.add("lens-keep");
 }
 function lensCheck() {
-  if (!lensOn()) { if (lensMode) lensHide(); return; }
-  if (lensMode === "menu") return;   // (it ends on its own: lensMenuEnd)
-  if (lensAway()) { if (lensMode !== "away") lensShow("away", lensBox()); }
-  else if (lensMode === "away") lensHide();
+  if (lensOut && lensHovered()) lensOut = false;   // (back over the page without a mouse event reaching it: over a frame inside it)
+  var why = lensWhy(), html = document.documentElement, note = document.getElementById("lensNote");
+  if (!why) { lensKeep(null); html.classList.remove("lens-away"); return; }
+  lensKeep(why === "menu" ? lensMenuBox : lensBox());
+  if (note && note.textContent !== LENS_NOTES[why]) note.textContent = LENS_NOTES[why];
+  html.classList.add("lens-away");
 }
+/** The mouse left this page: to the toolbar, the address bar, the tabs, the shelf, another window, or Google's frame around the page. */
+function lensLeft(e) {
+  if (e.relatedTarget || !lensOn()) return;
+  var x = e.clientX, y = e.clientY, m = LENS_EDGE_PX, edge = x <= m || y <= m || x >= window.innerWidth - m || y >= window.innerHeight - m;
+  if (edge || !lensHovered()) { lensOut = true; lensCheck(); }
+}
+function lensBack() { if (lensOut) { lensOut = false; lensCheck(); } }
 function lensMenuEnd(e) {
-  if (lensMode !== "menu") return;
-  if (e && /move$/.test(e.type) && Date.now() - lensAt < LENS_MENU_GRACE_MS) return;
-  lensHide();
+  if (!lensMenu) return;
+  if (e && /move$/.test(e.type) && Date.now() - lensMenuAt < LENS_MENU_GRACE_MS) return;
+  lensMenu = false; lensMenuBox = null;
   lensCheck();
 }
 function setUpLens() {
@@ -5078,15 +5098,20 @@ function setUpLens() {
     "html.lens-away #lensNote { display: block; }";
   document.head.appendChild(css);
   var note = document.createElement("div");
-  note.id = "lensNote"; note.className = "lens-keep"; note.setAttribute("aria-hidden", "true"); note.textContent = LENS_NOTE;
+  note.id = "lensNote"; note.className = "lens-keep"; note.setAttribute("aria-hidden", "true"); note.textContent = LENS_NOTES.away;
   document.body.appendChild(note);
   window.addEventListener("blur", function () { setTimeout(lensCheck, LENS_BLUR_MS); });
   window.addEventListener("focus", lensCheck);
+  document.addEventListener("mouseout", lensLeft, true);
+  document.addEventListener("mouseover", lensBack, true);
+  document.addEventListener("mousemove", lensBack, true);
   ["pointerdown", "keydown", "input", "wheel", "scroll", "pointermove", "mousemove"].forEach(function (t) { document.addEventListener(t, lensMenuEnd, true); });
   window.addEventListener("contextmenu", function (e) {   // (bubble phase, so it sees whether the page stopped the menu)
     if (e.defaultPrevented || !lensOn()) return;
-    var t = noCopyEl(e.target), box = t && t.closest ? t.closest("textarea, input, select, [contenteditable]") : null;
-    lensShow("menu", box);
+    var t = noCopyEl(e.target);
+    lensMenu = true; lensMenuAt = Date.now();
+    lensMenuBox = t && t.closest ? t.closest("textarea, input, select, [contenteditable]") : null;
+    lensCheck();
   });
   setInterval(lensCheck, LENS_POLL_MS);
   lensCheck();

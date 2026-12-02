@@ -1,4 +1,21 @@
-net-force-escape-room v2026.12.01
+net-force-escape-room v2026.12.01b
+
+Fix: Google Lens from a button in Chrome's toolbar could still see the questions
+- 2026.12.01 hid the page when it lost focus. A Google Lens button pinned in Chrome's toolbar takes its picture without the
+  page losing focus, so it still saw the questions.
+- Now the page also hides the moment the mouse leaves it (to the toolbar, the address bar, the tabs, the shelf or another
+  window), so the mouse can't reach the Lens button without the page hiding first. It shows again as soon as the mouse is back
+  on the page. The note at the top then says "Move the mouse back onto this page to see your questions."
+- Moving the mouse into a simulation on the page doesn't hide anything.
+- A finger on a touch screen can't be followed (no mouse leaves the page), so a student tapping the Lens button with a finger
+  could still get a picture.
+
+To use it: Update now on the Assignment Launchpad, or paste the new Code.gs and Index and create the New version
+(Deploy > Manage deployments > pencil > New version > Deploy). No new permission. The class website's escape room page hides from the toolbar's Lens button
+as soon as this release is published, even before a sheet is updated. Your questions, answer keys, settings and student work
+are not touched.
+
+Also from 2026.12.01, if this sheet skipped it:
 
 New: hide questions from Google Lens
 - The moment a student leaves the page (Chrome's menu, the Google Lens button in the address bar, another tab or window, a

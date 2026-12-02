@@ -1,4 +1,37 @@
-friction-sim-lab v2026.12.01
+friction-sim-lab v2026.12.01b
+
+Fix: Google Lens from a button in Chrome's toolbar could still see the questions
+- 2026.12.01 hid the page when it lost focus. A Google Lens button pinned in Chrome's toolbar takes its picture without the
+  page losing focus, so it still saw the questions.
+- Now the page also hides the moment the mouse leaves it (to the toolbar, the address bar, the tabs, the shelf or another
+  window), so the mouse can't reach the Lens button without the page hiding first. It shows again as soon as the mouse is back
+  on the page. The note at the top then says "Move the mouse back onto this page to see your questions."
+- Moving the mouse into a simulation on the page doesn't hide anything.
+- A finger on a touch screen can't be followed (no mouse leaves the page), so a student tapping the Lens button with a finger
+  could still get a picture.
+
+Changed: "contested" is now "disputed"
+- Students see "Think your answer is right? Dispute it", the box says "Dispute question 3", and afterwards "You disputed this
+  answer".
+- The tab is now Disputed Answers, Live Results shows [disputed], and the email subject is "Disputed answer: Q3, <title>".
+- The two Settings rows are now "Students can dispute yellow or red answers" and "Email me when a student disputes an answer".
+  If this sheet already has the 2026.12.01 rows, they are renamed in the same place and keep their checkmarks, and its
+  Contested Answers tab becomes Disputed Answers with its rows (Set up / repair sheets does it, or the hourly check within an
+  hour).
+
+Changed: students don't have to say why
+- The reason box is now optional ("Why is your answer right? (optional)"): Send to my teacher works with it empty. Your email
+  then says "Why they think it's right: (they didn't say)", and the tab's reason column stays blank.
+
+To use it: Update now on the Assignment Launchpad, or paste the new Code.gs and Index and create the New version
+(Deploy > Manage deployments > pencil > New version > Deploy). Then Self-Check > Set up / repair sheets renames the two Settings rows and
+the tab (or wait for the hourly check). No new permission. The class website's Friction simulation lab page hides from the toolbar's Lens button
+as soon as this release is published, even before a sheet is updated. Your questions, answer keys, settings and student work
+are not touched.
+
+Also from 2026.12.01, if this sheet skipped it:
+
+(Since 2026.12.01b, "contest" is called "dispute" and the reason is optional: see above.)
 
 New: students can contest a yellow or red answer, and you get an email
 - A yellow or red answer now has a link under its feedback: "Think your answer is right? Contest it". The student types why
