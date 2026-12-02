@@ -1,7 +1,7 @@
 {
   "kind": "friction-sim-lab",
-  "version": "2026.11.28b",
-  "optional": "nothing new for this lab (this release gives Video Check the same \"keep updating grades until the quarter closes\" rule 2026.11.28 gave the Self-Check sheets).",
+  "version": "2026.12.01",
+  "optional": "",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

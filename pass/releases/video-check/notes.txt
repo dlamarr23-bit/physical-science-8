@@ -1,4 +1,10 @@
-video-check v2026.11.28b
+video-check v2026.12.01
+
+Optional update: nothing new for Video Check (this release adds contested answers and hiding questions from Google Lens to the Self-Check sheets).
+
+- Nothing changes here. Your questions, video, settings and student work are not touched.
+
+Also from 2026.11.28b (optional), if this sheet skipped it:
 
 New: automatic grades keep updating until the quarter closes (the same rule as your Self-Check sheets)
 - Before, after the first automatic upload, grades went to Classroom again once a day for 7 days (Settings row "Days to keep

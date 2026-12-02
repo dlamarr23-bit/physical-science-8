@@ -1,6 +1,33 @@
-net-force-escape-room v2026.11.28b
+net-force-escape-room v2026.12.01
 
-Optional update: nothing new for the escape room (this release gives Video Check the same "keep updating grades until the quarter closes" rule 2026.11.28 gave the Self-Check sheets).
+New: hide questions from Google Lens
+- The moment a student leaves the page (Chrome's menu, the Google Lens button in the address bar, another tab or window, a
+  screenshot tool), every word and picture on it turns invisible, so Google Lens and screen captures see only empty boxes.
+  A note at the top says "Click anywhere on this page to see your questions." One click brings everything back.
+- A right-click menu in an answer box (for spelling) hides the page the same way while it's open. (Right-click anywhere else
+  was already turned off by "Block copying from the page".)
+- Read aloud still works: the words are still on the page for Select-to-Speak, Read&Write and Chrome's Reading mode.
+  The answer box the student is typing in stays readable.
+- On the sheet's own link (school Chromebooks), the page can start hidden until the student's first click, because Google
+  shows the page in a frame that doesn't have the keyboard until it's clicked.
+- What no web page can stop: a phone camera, or the Chromebook's full-screen screenshot key with the picture uploaded to
+  Google later. Your district's Google admin can turn Google Lens off for student accounts in the Google Admin console; that
+  is the only complete block.
+- New Settings row "Hide questions from Google Lens", right after "Block copying from the page", checked. Uncheck it if it
+  ever gets in a student's way.
+
+(The Contest link for yellow or red answers, new on the other Self-Check kinds, isn't on the escape room's page.)
+
+To use it: Update now on the Assignment Launchpad, or paste the new Code.gs and Index and create the New version
+(Deploy > Manage deployments > pencil > New version > Deploy). Then Self-Check > Set up / repair sheets adds the new Settings
+row (hiding is on even before that). No new permission: the sheet
+already sends email for sign-in codes and late penalties. The class website's escape room page hides questions from Google Lens as
+soon as this release is published, even before a sheet is updated.
+Your questions, answer keys, settings and student work are not touched.
+
+Also from 2026.11.28b (optional), if this sheet skipped it:
+
+Nothing new for the escape room (this release gives Video Check the same "keep updating grades until the quarter closes" rule 2026.11.28 gave the Self-Check sheets).
 
 - Nothing changes here. Your questions, settings and student work are not touched.
 

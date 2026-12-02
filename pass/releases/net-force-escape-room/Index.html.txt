@@ -1128,6 +1128,90 @@ function setUpNoCopy() {
   });
   document.addEventListener("contextmenu", function (e) { if (noCopyOn() && !noCopyInAnswer(e.target)) e.preventDefault(); }, true);
   document.addEventListener("dragstart", function (e) { if (noCopyOn() && !noCopyInAnswer(e.target)) e.preventDefault(); }, true);
+  setUpLens();
+}
+/* ---------- GOOGLE LENS (2026.11.29, Donny: "I want to block google lens screen shots") ----------
+   Settings "Hide questions from Google Lens" (LENS_GUARD, sent as S.lensGuard; a sheet older than 2026.11.29 sends nothing, and that counts
+   as ON, like blockCopy). No web page can stop a screenshot, but it can make sure there is nothing on it to read. Google Lens is opened
+   from outside the page (Chrome's menu, the Lens button in the address bar, a screenshot tool) or from a right-click menu, so the page is
+   COVERED while:
+     away  the page has lost focus to something outside it: document.hasFocus() is false (checked LENS_BLUR_MS after a blur, on focus, and
+           every LENS_POLL_MS). Focus in a frame inside the page (the two-column page's simulation, a read-aloud toolbar) still counts as
+           the page. Not while the drawing pad's color picker is open (that would blank the drawing while a color is picked).
+     menu  a right-click menu the page lets open (in an answer box, for spelling; anywhere when Block copying is off): covered until the
+           next key, click, typing, scroll or mouse move (a move only after LENS_MENU_GRACE_MS, so the one that opened it doesn't count).
+   COVERED = html.lens-away: every word on the page is drawn see-through (-webkit-text-fill-color, no text shadow) and pictures, drawings,
+   graphs and frames are see-through too, so a screen capture shows only empty boxes. The words stay in the page and nothing moves, so
+   Select-to-Speak, Read&Write and Chrome's Reading mode still read them. The answer box the student is in (.lens-keep) stays readable,
+   and a note (#lensNote) says to click the page. On a sheet's own /exec page the page sits in Google's frame, which may not have focus
+   until the student first clicks it, so it can start covered until that first click. */
+var LENS_POLL_MS = 300, LENS_BLUR_MS = 60, LENS_MENU_GRACE_MS = 400;
+var LENS_NOTE = "Click anywhere on this page to see your questions.";
+var lensMode = "", lensAt = 0, lensKept = null, lensReady = false;
+/** Hiding is on unless the sheet turned it off (an older sheet sends no lensGuard at all: on). */
+function lensOn() { return !!(S && S.lensGuard !== false); }
+/** The page has lost focus to something outside it (not a frame inside it, and not the drawing pad's color picker). */
+function lensAway() {
+  if (document.hasFocus()) return false;
+  var a = document.activeElement;
+  return !(a && a.tagName === "INPUT" && String(a.type).toLowerCase() === "color");
+}
+/** The answer box the student is in, which stays readable while the rest is covered. */
+function lensBox() {
+  var a = document.activeElement;
+  return a && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) && String(a.type).toLowerCase() !== "color" ? a : null;
+}
+function lensShow(mode, keep) {
+  if (lensKept && lensKept !== keep) lensKept.classList.remove("lens-keep");
+  lensKept = keep || null;
+  if (lensKept) lensKept.classList.add("lens-keep");
+  lensMode = mode; lensAt = Date.now();
+  document.documentElement.classList.add("lens-away");
+}
+function lensHide() {
+  if (lensKept) { lensKept.classList.remove("lens-keep"); lensKept = null; }
+  lensMode = "";
+  document.documentElement.classList.remove("lens-away");
+}
+function lensCheck() {
+  if (!lensOn()) { if (lensMode) lensHide(); return; }
+  if (lensMode === "menu") return;   // (it ends on its own: lensMenuEnd)
+  if (lensAway()) { if (lensMode !== "away") lensShow("away", lensBox()); }
+  else if (lensMode === "away") lensHide();
+}
+function lensMenuEnd(e) {
+  if (lensMode !== "menu") return;
+  if (e && /move$/.test(e.type) && Date.now() - lensAt < LENS_MENU_GRACE_MS) return;
+  lensHide();
+  lensCheck();
+}
+function setUpLens() {
+  if (lensReady) return;
+  lensReady = true;
+  var css = document.createElement("style");
+  css.id = "lensCss";
+  css.textContent =
+    "html.lens-away body *, html.lens-away body *::before, html.lens-away body *::after { -webkit-text-fill-color: transparent !important; text-shadow: none !important; }\n" +
+    "html.lens-away body img, html.lens-away body svg, html.lens-away body canvas, html.lens-away body video, html.lens-away body iframe, html.lens-away body picture, html.lens-away body object, html.lens-away body embed { opacity: 0 !important; }\n" +
+    "html.lens-away .lens-keep, html.lens-away .lens-keep * { -webkit-text-fill-color: currentColor !important; }\n" +
+    "#lensNote { display: none; position: fixed; z-index: 95; left: 50%; top: 14px; transform: translateX(-50%); max-width: calc(100vw - 32px); box-sizing: border-box;" +
+    " background: #111; color: #fff; border: 2px solid #fff; border-radius: 999px; padding: 9px 18px; font: 700 15px Poppins, Arial, sans-serif; line-height: 1.35;" +
+    " text-align: center; box-shadow: 0 6px 18px rgba(0,0,0,.35); pointer-events: none; }\n" +
+    "html.lens-away #lensNote { display: block; }";
+  document.head.appendChild(css);
+  var note = document.createElement("div");
+  note.id = "lensNote"; note.className = "lens-keep"; note.setAttribute("aria-hidden", "true"); note.textContent = LENS_NOTE;
+  document.body.appendChild(note);
+  window.addEventListener("blur", function () { setTimeout(lensCheck, LENS_BLUR_MS); });
+  window.addEventListener("focus", lensCheck);
+  ["pointerdown", "keydown", "input", "wheel", "scroll", "pointermove", "mousemove"].forEach(function (t) { document.addEventListener(t, lensMenuEnd, true); });
+  window.addEventListener("contextmenu", function (e) {   // (bubble phase, so it sees whether the page stopped the menu)
+    if (e.defaultPrevented || !lensOn()) return;
+    var t = noCopyEl(e.target), box = t && t.closest ? t.closest("textarea, input, select, [contenteditable]") : null;
+    lensShow("menu", box);
+  });
+  setInterval(lensCheck, LENS_POLL_MS);
+  lensCheck();
 }
 /* ============================== (@@NOCOPY-END) ============================== */
 

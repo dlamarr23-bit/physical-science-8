@@ -1,7 +1,7 @@
 {
   "kind": "video-check",
-  "version": "2026.11.28b",
-  "optional": "",
+  "version": "2026.12.01",
+  "optional": "nothing new for Video Check (this release adds contested answers and hiding questions from Google Lens to the Self-Check sheets).",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

@@ -1,20 +1,14 @@
 {
-  "auto-grading-activity": "2026.11.28b",
+  "auto-grading-activity": "2026.12.01",
   "class-list": "2026.11.11",
-  "friction-article": "2026.11.28b",
-  "friction-sim-lab": "2026.11.28b",
-  "friction-speed-lab": "2026.11.28b",
-  "net-force-escape-room": "2026.11.28b",
-  "reading-activity": "2026.11.28b",
-  "review-game": "2026.11.28b",
-  "video-check": "2026.11.28b",
+  "friction-article": "2026.12.01",
+  "friction-sim-lab": "2026.12.01",
+  "friction-speed-lab": "2026.12.01",
+  "net-force-escape-room": "2026.12.01",
+  "reading-activity": "2026.12.01",
+  "review-game": "2026.12.01",
+  "video-check": "2026.12.01",
   "_optional": {
-    "auto-grading-activity": {"needed":"2026.11.28","notes":[["2026.11.28b","nothing new for this Self-Check (this release gives Video Check the same \"keep updating grades until the quarter closes\" rule 2026.11.28 gave the Self-Check sheets)."]]},
-    "friction-article": {"needed":"2026.11.28","notes":[["2026.11.28b","nothing new for this Self-Check (this release gives Video Check the same \"keep updating grades until the quarter closes\" rule 2026.11.28 gave the Self-Check sheets)."]]},
-    "friction-sim-lab": {"needed":"2026.11.28","notes":[["2026.11.28b","nothing new for this lab (this release gives Video Check the same \"keep updating grades until the quarter closes\" rule 2026.11.28 gave the Self-Check sheets)."]]},
-    "friction-speed-lab": {"needed":"2026.11.28","notes":[["2026.11.28b","nothing new for this lab (this release gives Video Check the same \"keep updating grades until the quarter closes\" rule 2026.11.28 gave the Self-Check sheets)."]]},
-    "net-force-escape-room": {"needed":"2026.11.28","notes":[["2026.11.28b","nothing new for the escape room (this release gives Video Check the same \"keep updating grades until the quarter closes\" rule 2026.11.28 gave the Self-Check sheets)."]]},
-    "reading-activity": {"needed":"2026.11.28","notes":[["2026.11.28b","nothing new for this Self-Check (this release gives Video Check the same \"keep updating grades until the quarter closes\" rule 2026.11.28 gave the Self-Check sheets)."]]},
-    "review-game": {"needed":"2026.11.13b","notes":[["2026.11.13c","nothing new for the review game (this release changes the sentence starters and word bank on the Self-Check pages)."],["2026.11.14","nothing new for the review game (this release adds checked math columns and table copies on the Self-Check pages)."],["2026.11.15","the class website's Review page can show this game above the flashcard folders, with a countdown to each period's due time."],["2026.11.15b","nothing new for the review game (this release puts one- and two-word answers beside their question on the Self-Check pages and adds the exact, elements and element word answer types)."],["2026.11.17","a review game has no drawing or picture questions, so the save fix in this release doesn't matter here."],["2026.11.18","a review game has no drawing questions, so this release's drawing fix doesn't matter here."],["2026.11.28","nothing changes for a review game (this release makes the other Self-Check kinds keep updating grades until the quarter closes)."],["2026.11.28b","nothing new for a review game (this release gives Video Check the same \"keep updating grades until the quarter closes\" rule 2026.11.28 gave the Self-Check sheets)."]]}
+    "video-check": {"needed":"2026.11.28b","notes":[["2026.12.01","nothing new for Video Check (this release adds contested answers and hiding questions from Google Lens to the Self-Check sheets)."]]}
   }
 }

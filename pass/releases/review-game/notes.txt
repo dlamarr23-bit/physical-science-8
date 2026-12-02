@@ -1,26 +1,51 @@
-review-game v2026.11.28b
+review-game v2026.12.01
 
-Optional update: nothing new for a review game (this release gives Video Check the same "keep updating grades until the quarter closes" rule 2026.11.28 gave the Self-Check sheets).
+New: hide questions from Google Lens
+- The moment a student leaves the page (Chrome's menu, the Google Lens button in the address bar, another tab or window, a
+  screenshot tool), every word and picture on it turns invisible, so Google Lens and screen captures see only empty boxes.
+  A note at the top says "Click anywhere on this page to see your questions." One click brings everything back.
+- Read aloud still works: the words are still on the page for Select-to-Speak, Read&Write and Chrome's Reading mode.
+- On the sheet's own link (school Chromebooks), the page can start hidden until the student's first click, because Google
+  shows the page in a frame that doesn't have the keyboard until it's clicked.
+- What no web page can stop: a phone camera, or the Chromebook's full-screen screenshot key with the picture uploaded to
+  Google later. Your district's Google admin can turn Google Lens off for student accounts in the Google Admin console; that
+  is the only complete block.
+- New Settings row "Hide questions from Google Lens", right after "Block copying from the page", checked. Uncheck it if it
+  ever gets in a student's way.
+
+(The Contest link for yellow or red answers, new on the other Self-Check kinds, isn't in a review game: its answers are multiple
+choice with one try each. If a Right choice is wrong, fix it in the Questions tab and run Self-Check > Recalculate all grades.)
+
+To use it: Update now on the Assignment Launchpad, or paste the new Code.gs and Index and create the New version
+(Deploy > Manage deployments > pencil > New version > Deploy). Then Self-Check > Set up / repair sheets adds the new Settings
+row (hiding is on even before that). No new permission: the sheet
+already sends email for sign-in codes and late penalties. The class website's review game page hides questions from Google Lens as
+soon as this release is published, even before a sheet is updated.
+Your questions, answer keys, settings and student work are not touched.
+
+Also from 2026.11.28b (optional), if this sheet skipped it:
+
+Nothing new for a review game (this release gives Video Check the same "keep updating grades until the quarter closes" rule 2026.11.28 gave the Self-Check sheets).
 
 - Nothing changes here. Your questions, settings and student work are not touched.
 
 Also from 2026.11.28 (optional), if this sheet skipped it:
 
-Optional update: nothing changes for a review game (this release makes the other Self-Check kinds keep updating grades until the quarter closes).
+Nothing changes for a review game (this release makes the other Self-Check kinds keep updating grades until the quarter closes).
 
 - A review game keeps its Settings row "Days to keep updating grades after due date" (7 days). Your questions, settings and
   student work are not touched.
 
 Also from 2026.11.18 (optional), if this sheet skipped it:
 
-Optional update: a review game has no drawing questions, so this release's drawing fix doesn't matter here.
+A review game has no drawing questions, so this release's drawing fix doesn't matter here.
 
 - Nothing you can see changes. (The sheet now takes up to 240 saves of drawings and pictures from one student in an hour,
   up from 40; a review game doesn't use them.) Your questions, settings and student work are not touched.
 
 Also from 2026.11.17 (optional), if this sheet skipped it:
 
-Optional update: a review game has no drawing or picture questions, so the save fix in this release doesn't matter here.
+A review game has no drawing or picture questions, so the save fix in this release doesn't matter here.
 
 - Nothing you can see changes. If this sheet ever had a second copy of a student's saved work, Recalculate all grades, the
   leaderboard and grade uploads now use the student's real copy, and Recalculate folds the second one in.

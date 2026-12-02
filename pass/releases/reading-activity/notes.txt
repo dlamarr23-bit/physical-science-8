@@ -1,6 +1,50 @@
-reading-activity v2026.11.28b
+reading-activity v2026.12.01
 
-Optional update: nothing new for this Self-Check (this release gives Video Check the same "keep updating grades until the quarter closes" rule 2026.11.28 gave the Self-Check sheets).
+New: students can contest a yellow or red answer, and you get an email
+- A yellow or red answer now has a link under its feedback: "Think your answer is right? Contest it". The student types why
+  (one sentence is enough) and presses Send to my teacher. Each answer can be contested once; a changed answer, checked
+  again, can be contested again. The link then turns into "You contested this answer (date and time). Your teacher will
+  look at it."
+- You get an email right away, from your own Gmail to yourself: the student, the period, the question, their answer, why they
+  think it's right, the feedback they got, and the answer key. Press Reply to answer the student (it goes to their school
+  email). Contests of the same question land in one email thread, so a long thread means the key needs a look.
+- A new Contested Answers tab lists every contest: time, period, student, question, color, answer, the student's reason,
+  whether you were emailed, and a Status. In Live Results the answer starts with [contested].
+- If the answer is right: in Live Results, click it, then Self-Check > Give full credit to the selected answers. Its Status
+  becomes "Full credit given". If the key missed a right answer, add the words in the Questions tab and run Self-Check >
+  Recalculate all grades: contested answers that turn green get the Status "Green after Recalculate".
+- Two new Settings rows at the end: "Students can contest yellow or red answers" and "Email me when a student contests an
+  answer", both checked. At most 40 emails an hour (the rest are only in the tab), and none once only 50 emails are left for
+  the day (so sign-in codes and late-penalty notes still go out). A student can send at most 10 contests an hour.
+
+New: hide questions from Google Lens
+- The moment a student leaves the page (Chrome's menu, the Google Lens button in the address bar, another tab or window, a
+  screenshot tool), every word and picture on it turns invisible, so Google Lens and screen captures see only empty boxes.
+  A note at the top says "Click anywhere on this page to see your questions." One click brings everything back.
+- A right-click menu in an answer box (for spelling) hides the page the same way while it's open. (Right-click anywhere else
+  was already turned off by "Block copying from the page".)
+- Read aloud still works: the words are still on the page for Select-to-Speak, Read&Write and Chrome's Reading mode.
+  The answer box the student is typing in stays readable, so Say it keeps working.
+- On the sheet's own link (school Chromebooks), the page can start hidden until the student's first click, because Google
+  shows the page in a frame that doesn't have the keyboard until it's clicked.
+- What no web page can stop: a phone camera, or the Chromebook's full-screen screenshot key with the picture uploaded to
+  Google later. Your district's Google admin can turn Google Lens off for student accounts in the Google Admin console; that
+  is the only complete block.
+- New Settings row "Hide questions from Google Lens", right after "Block copying from the page", checked. Uncheck it if it
+  ever gets in a student's way.
+- On a two-column page, a simulation on the left counts as part of the page: clicking into it doesn't hide anything. The
+  article's words and pictures are hidden too when the student leaves.
+
+To use it: Update now on the Assignment Launchpad, or paste the new Code.gs and Index and create the New version
+(Deploy > Manage deployments > pencil > New version > Deploy). Then Self-Check > Set up / repair sheets adds the new Settings
+rows and the Contested Answers tab (both features are on even before that). No new permission: the sheet
+already sends email for sign-in codes and late penalties. The class website's two-column page hides questions from Google Lens as
+soon as this release is published, even before a sheet is updated; the Contest link shows up once the sheet is updated.
+Your questions, answer keys, settings and student work are not touched.
+
+Also from 2026.11.28b (optional), if this sheet skipped it:
+
+Nothing new for this Self-Check (this release gives Video Check the same "keep updating grades until the quarter closes" rule 2026.11.28 gave the Self-Check sheets).
 
 - Nothing changes here. Your questions, settings and student work are not touched.
 

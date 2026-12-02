@@ -275,7 +275,7 @@ var ITEMS = [];   // website releases carry no starter questions or answer keys:
 // Used by Self-Check > Check for skill updates. Claude bumps SKILL_VERSION (YYYY.MM.DD)
 // every time the auto-grading-activity skill's template changes.
 var SKILL_NAME = "net-force-escape-room";   // a one-off Self-Check with its own page (self-check\custom\net-force-escape-room\)
-var SKILL_VERSION = "2026.11.28b";
+var SKILL_VERSION = "2026.12.01";
 var SKILL_UPDATES_FOLDER = "Claude Skill Updates";
 var SKILL_UPDATES_URL = "https://physical-science-8.pages.dev/pass/releases/";   // releases on the class website (<kind>/latest.json); "" = only the Drive folder
 
@@ -283,7 +283,7 @@ var SKILL_UPDATES_URL = "https://physical-science-8.pages.dev/pass/releases/";  
 var SH_LIVE = "Live Results", SH_SUMMARY = "Question Summary", SH_ROSTER = "Roster",
     SH_LOG = "Answer Log", SH_STATE = "_data (do not edit)",
     SH_QUESTIONS = "Questions", SH_SETTINGS = "Settings", SH_UPLOADS = "Grade Uploads",
-    SH_HUB = "_hub (do not edit)", SH_CLASSES = "Classes";
+    SH_HUB = "_hub (do not edit)", SH_CLASSES = "Classes", SH_CONTESTS = "Contested Answers";
 var FILL ={ correct: "#d9ead3", partial: "#fff2cc", incorrect: "#f4cccc", blank: "#ffffff" };
 var LIVE_FIXED = ["Period", "Student", "Email", "Status", "Last activity", "Grade",
                   "Green", "Yellow", "Red", "Blank", "Checks"];
@@ -304,6 +304,8 @@ var UNTIL_QUARTER_LABEL = "Keep updating grades until the quarter closes";
 var DAYS_LABEL = "Days to keep updating grades after due date";
 var UNTIL_QUARTER_DEF = [UNTIL_QUARTER_LABEL, "AUTO_UNTIL_QUARTER", "bool", "Only used when automatic grades are turned on. Checked = after the first automatic upload, grades are re-sent once a day until each period's class starts on the last day of the quarter (the class start times below), so late or improved work counts. Right after that comes one last upload, then uploading stops by itself. A grade you change by hand in Classroom is replaced by the next daily upload, so give credit in this sheet instead (Self-Check > Give full credit to the selected answers). Unchecked = grades upload once, right after the due date."];
 var DAYS_SETTING_DEF = [DAYS_LABEL, "AUTO_UPDATE_DAYS", "number", "After the first automatic upload, grades are re-sent once a day for this many days so late or improved work counts. 0 = upload once only."];
+// GOOGLE LENS (2026.11.29, Donny: "block google lens screen shots"; the page side is the GOOGLE LENS part of self-check/nocopy.js). Every kind.
+var LENS_SETTING_DEF = ["Hide questions from Google Lens", "LENS_GUARD", "bool", "Checked = the moment a student leaves this page (Chrome's menu or the Google Lens button in the address bar, another tab or window, a screenshot tool), the words and pictures on the page are hidden, so Google Lens and screen captures only see empty boxes. They come back when the student clicks the page (on this sheet's own link, the first click after it opens shows them). A right-click menu in an answer box hides them too while it's open. Read aloud still works: the words are still there for Select-to-Speak, Read&Write and Reading mode. No web page can stop a phone camera or the full-screen screenshot key. Unchecked = never hidden. Takes effect the next time a student loads the page."];
 var SETTING_DEFS = [
   // [label in the Settings tab, variable, type, explanation]
   ["Assignment title", "ASSIGNMENT_TITLE", "text", "Shown at the top of the student page and used as the Classroom assignment title."],
@@ -326,6 +328,7 @@ var SETTING_DEFS = [
   ["Email students about late penalties", "LATE_EMAIL", "bool", "Checked = when a grade with a late penalty is returned (3b or automatic grades), the student gets a short email from you explaining it (Google Classroom doesn't let scripts post private comments). Sent again only if that grade changes."],
   ["Block pasting into answers", "BLOCK_PASTE", "bool", "Checked = students can't paste or drag text into the answer boxes, so they have to type in their own words. Takes effect the next time a student loads the page."],
   ["Block copying from the page", "BLOCK_COPY", "bool", "Checked = students can highlight text (so text-to-speech like Select-to-Speak and Read&Write still works) but can't copy it, right-click Search Google, or drag it out of the page. Takes effect the next time a student loads the page."],
+  LENS_SETTING_DEF,
   ["Question number style", "QUESTION_NUMBER_STYLE", "label", "Type how question 1 should look on the student page, e.g. 1.  Q1  Question 1  #1  1)  Every question follows the same pattern. Takes effect the next time a student loads the page."],
   ["Picture box hint text", "BOX_HINT", "text", "Grey text shown in each empty type-in box on a picture, e.g. type here. Leave blank for no hint. Takes effect the next time a student loads the page."],
   ["Article Google Doc link", "ARTICLE_DOC", "text", "Only for a side-by-side reading page (article on the left, questions on the right). Paste the link to the Google Doc that holds the article. Then run Self-Check > Update the article from the Google Doc. After that, whenever you change the Doc, run it again (or wait: the hourly check notices a changed Doc and updates the page by itself). You can open the Doc yourself; students never need access to it."],
@@ -378,7 +381,13 @@ var BOOST_SETTING_DEFS = [
   ["Mystery picture", "MYSTERY_PICTURE", "text", "Only with Small wins. Blank = one of the built-in science pictures (each assignment gets its own). Or paste a Google Drive link (Share > Hart District: anyone with the link) or an https picture link: a funny photo works great. Type none for no mystery picture (the streak, +1 and badges still show). Takes effect the next time a student loads the page."]
 ];
 if (triesPage_()) SETTING_DEFS = SETTING_DEFS.concat(BOOST_SETTING_DEFS);
-var AUTO_LABEL = "Automatic grades after the due date";
+// CONTESTED ANSWERS (2026.11.29): the one- and two-column Self-Check pages' rows (see CONTESTED ANSWERS).
+var CONTEST_SETTING_DEFS = [
+  ["Students can contest yellow or red answers", "CONTEST_ON", "bool", "Checked = a yellow or red answer gets a link under its feedback: Think your answer is right? Contest it. The student says why, and the answer is listed in the Contested Answers tab with [contested] in front of it in Live Results. You can reply to the student or give full credit (Live Results: click the answer, then Self-Check > Give full credit to the selected answers). Each answer can be contested once (a changed answer can be contested again). Unchecked = no Contest link. Takes effect the next time a student loads the page."],
+  ["Email me when a student contests an answer", "CONTEST_EMAIL", "bool", "Checked = each contested answer is also emailed to you right away, from your own Gmail to yourself: the question, the student's answer, why they think it's right, and the answer key. Press Reply to answer the student (it goes to their school email). Contests of the same question share one email thread. At most 40 an hour; the rest are only in the Contested Answers tab. Unchecked = only the Contested Answers tab."]
+];
+if (triesPage_()) SETTING_DEFS = SETTING_DEFS.concat(CONTEST_SETTING_DEFS);
+var AUTO_LABEL ="Automatic grades after the due date";
 var Q_COLS = { section: "Section title (starts a blue strip)", secLabel: "Section button text", secUrl: "Section button link",
                secImg: "Section picture (Drive or https link)", secCap: "Section picture caption",
                q: "Question", img: "Picture (Drive or https link)", cap: "Picture caption",
@@ -395,6 +404,9 @@ var Q_COLS = { section: "Section title (starts a blue strip)", secLabel: "Sectio
 var CHOICE_COLS = 5;   // Choice 1 ... Choice 5 columns in a new review game Questions tab (up to 6 are read)
 var TRY_CHOICE_COLS = 4;   // Choice 1 + Choice 1 feedback ... Choice 4 in a new Self-Check Questions tab (up to 6 are read)
 var AUTO_UNTIL_QUARTER = true;   // Settings "Keep updating grades until the quarter closes" (every kind but the review game; see AUTOMATIC GRADES AFTER THE DUE DATE)
+var LENS_GUARD = true;      // Settings "Hide questions from Google Lens" (every kind; the page's GOOGLE LENS part of the no copying block)
+var CONTEST_ON = true;      // Settings "Students can contest yellow or red answers" (the Self-Check pages; see CONTESTED ANSWERS)
+var CONTEST_EMAIL = true;   // Settings "Email me when a student contests an answer"
 var BOX_HINT = "";   // Settings "Picture box hint text" (blank = no hint in picture boxes)
 var ARTICLE_DOC = "";   // Settings "Article Google Doc link" (a side-by-side reading page's article; see ARTICLE FROM A GOOGLE DOC)
 var ARTICLE_BUTTON = "";   // Settings "Article button name" (a side-by-side page's left side: its button and phone tab; blank = Article, or Directions on a page with a simulation built in)
@@ -1848,6 +1860,8 @@ function getStudentState(token) {
     minLength: MIN_ANSWER_LENGTH,
     blockPaste: !!BLOCK_PASTE,
     blockCopy: !!BLOCK_COPY,   // 2026.11.13b: the page's NO COPYING block (a page treats a missing blockCopy, from an older sheet, as on)
+    lensGuard: !!LENS_GUARD,   // 2026.11.29: the GOOGLE LENS part of that block (a missing lensGuard, from an older sheet, also counts as on)
+    contest: contestState_(rec),   // 2026.11.29: the Contest link under a yellow or red answer (null = none; see CONTESTED ANSWERS)
     numberStyle: String(QUESTION_NUMBER_STYLE == null || QUESTION_NUMBER_STYLE === "" ? "1" : QUESTION_NUMBER_STYLE),
     boxHint: String(BOX_HINT == null ? "" : BOX_HINT).trim(),   // placeholder in picture boxes ("" = none)
     article: articleVersion_(),   // 0 = no article stored from a Google Doc; the reading page then shows its built-in one (if any)
@@ -3253,7 +3267,8 @@ var API_ = { getStudentState: getStudentState, gradeAnswer: gradeAnswer, checkAn
              turnIn: turnIn, getPicture: getPicture, signOut: signOut, classPass: classPass,
              uploadPicture: uploadPicture, getMyUpload: getMyUpload, getArticle: getArticle, getArticlePicture: getArticlePicture,
              sendSignInCode: sendSignInCode, verifySignInCode: verifySignInCode, signInWithGoogle: signInWithGoogle,
-             answerChoice: answerChoice, startOver: startOver, getLeaderboard: getLeaderboard, tryAnswer: tryAnswer, openHint: openHint, quickTry: quickTry, resetMyAnswers: resetMyAnswers, getPictures: getPictures };
+             answerChoice: answerChoice, startOver: startOver, getLeaderboard: getLeaderboard, tryAnswer: tryAnswer, openHint: openHint, quickTry: quickTry, resetMyAnswers: resetMyAnswers, getPictures: getPictures,
+             contestAnswer: contestAnswer };
 var API_NO_TOKEN_ = { classPass: true, sendSignInCode: true, verifySignInCode: true, signInWithGoogle: true };
 
 /**
@@ -4688,6 +4703,7 @@ function liveRowData_(email, rec, p, due) {
     var shown = d != null && d !== rec.answers[i] ? d : (rec.answers[i] || "");
     if (ITEMS[i].table) shown = tableText_(ITEMS[i], shown);
     var mark = isCredited_(rec.credited, i, rec.answers[i]) ? FULL_MARK : "";   // you gave this answer full credit (Give full credit to the selected answers)
+    if (!mark && contestedNow_(rec, i) && rec.statuses[i] !== "correct") mark = CONTEST_MARK;   // the student contested this answer, still yellow or red (see CONTESTED ANSWERS)
     if (isTried_(ITEMS[i])) { row.push(mark ? mark + triedCellText_(i, rec) : safeCell_(triedCellText_(i, rec))); bg.push(FILL[rec.statuses[i] || "blank"]); continue; }   // the latest try, how it went, and the hints opened
     if (ITEMS[i].choices) shown = choiceText_(ITEMS[i], shown);
     row.push(d != null && d !== rec.answers[i] ? mark + "[not checked] " + shown : mark ? mark + shown : safeCell_(shown));   // (a cell that starts with [ can't run as a formula)
@@ -4910,6 +4926,7 @@ function fullCreditMenu_(give) {
   }
   logs.forEach(function (l) { try { logEvent_(l[0], l[1], l[2], l[3]); } catch (e) {} });
   if (done.length) { try { renderSummary_(); } catch (e) {} }
+  if (give && done.length) { try { markContests_(done, "Full credit given " + Utilities.formatDate(new Date(), tz_(), "M/d")); } catch (e) {} }   // (CONTESTED ANSWERS)
   var names = done.slice(0, 4).map(function (p) { return p.name + " Q" + (p.idx + 1); }).join(", ") + (done.length > 4 ? " and " + (done.length - 4) + " more" : "");
   var skipped = [];
   if (skip.blank) skipped.push(skip.blank + (skip.blank === 1 ? " blank answer (nothing to give credit for yet)" : " blank answers (nothing to give credit for yet)"));
@@ -4928,6 +4945,164 @@ function fullCreditMenu_(give) {
     return;
   }
   ui.alert(head + later + (skipped.length ? "\n\nSkipped: " + skipped.join("; ") + "." : "") + more);
+}
+
+// ============================== CONTESTED ANSWERS (2026.11.29) ==============================
+// Donny, 2026-11-29: "add a way for students to message the teacher directly if they want to "contest" a yellow or red answer. I want to get
+// a notification through email." The one- and two-column pages (the CONTEST block, self-check/contest.js) put a link under a yellow or red
+// answer's feedback: Think your answer is right? Contest it. The student says why, and contestAnswer:
+//   - checks it is their checked answer as saved (the page sends the answer it checked; another one = still saving), yellow or red with
+//     today's key, and not contested already (the same answer again = the same result, no second email);
+//   - keeps rec.contests[idx] = { a: the answer, at, m: why } (inside the save line), so Live Results puts "[contested] " in front of the
+//     answer (CONTEST_MARK, until the answer changes or gets full credit) and the page still says "Sent to your teacher" after a reload;
+//   - adds a row to the Contested Answers tab and (Settings "Email me when a student contests an answer") emails the teacher from their own
+//     Gmail to themselves, Reply-To the student, one thread per question (the subject names the question), with the answer key and what to do.
+// Give full credit to the selected answers marks the tab's rows "Full credit given"; Recalculate all grades marks the ones that turned green.
+// The page never gets the key or anyone else's contests. Not on the review game or the escape room (triesPage_).
+var CONTEST_MARK = "[contested] ";
+var CONTEST_HEADERS = ["Time", "Period", "Student", "Email", "Question", "Color", "Answer", "Why the student thinks it's right", "Emailed you", "Status"];
+var CONTEST_WIDTHS = [140, 60, 160, 210, 75, 70, 360, 420, 170, 190];
+var CONTEST_NOTE_MIN = 10, CONTEST_NOTE_MAX = 1000, CONTEST_PER_HOUR = 10, CONTEST_MAIL_PER_HOUR = 40;
+
+/** Did the student contest their answer as it is now (the checked one)? */
+function contestedNow_(rec, idx) {
+  var c = rec && rec.contests ? rec.contests[idx] : null;
+  return !!(c && c.a && c.a === String(rec.answers[idx] == null ? "" : rec.answers[idx]));
+}
+/** What the page gets: null when contesting is off (and always on the review game and escape room), else { sent: { "<idx>": { at, a } } }
+ *  for the answers contested as they are now (a is the student's own answer, so the page knows which one it was). */
+function contestState_(rec) {
+  if (!triesPage_() || !CONTEST_ON) return null;
+  var sent = {};
+  if (rec && rec.contests) Object.keys(rec.contests).forEach(function (k) {
+    if (contestedNow_(rec, Number(k))) sent[k] = { at: rec.contests[k].at, a: rec.contests[k].a };
+  });
+  return { sent: sent };
+}
+/** The same answer, give or take spaces. */
+function contestSame_(a, b) {
+  function n(x) { return String(x == null ? "" : x).replace(/\s+/g, " ").trim().slice(0, 4000); }
+  return n(a) === n(b);
+}
+/** An answer as the teacher reads it in the tab and the email. */
+function contestText_(item, a) { return item.table ? tableText_(item, a) : answerText_(item, a); }
+/** The answer key in words, for the teacher's email (never sent to a page). */
+function contestKeyText_(item) {
+  var out = [];
+  if (item.kind === "dropdown") return ["Right answers: " + item.right.map(function (n) { return item.choices[n] ? item.choices[n].t : "?"; }).join(" | ")];
+  if (item.choices) return ["Right choice: " + item.right.map(function (n) {
+    var c = item.choices[n] || {};
+    return String.fromCharCode(65 + n) + ". " + (c.img ? "(picture" + (pictureName_(c.img) ? ": " + pictureName_(c.img) : "") + ")" : c.t);
+  }).join(" + ")];
+  if (item.rule) {
+    ruleReady_(item);
+    if (item.rule === "exact") return ["Right answer, letter for letter: " + ((item.exact || []).join(" or ") || "(none typed yet)")];
+    if (item.rule === "elements") return ["Elements: " + ((item.elements || []).join(", ") || "(none typed yet)")];
+    return ["A word of at least " + (item.minLetters || ELEMENT_WORD_MIN_) + " letters, spelled with real element symbols"];
+  }
+  item.criteria.forEach(function (cr, k) {
+    var lab = item.boxes && item.boxes[k] ? item.boxes[k].label : "Idea " + (k + 1);
+    out.push(lab + ": " + (cr.row ? "[" + cr.row + "] " : "") + cr.nudge + " (key words: " + keyWordsText_(cr.need) + ")");
+  });
+  (item.mis || []).forEach(function (m, k) { out.push("Misconception " + (k + 1) + ": " + m.nudge + " (key words: " + keyWordsText_(m.need) + ")"); });
+  if (item.wrongWords && item.wrongWords.length) out.push("Wrong words in the word bank: " + item.wrongWords.join(", "));
+  if (item.table && !item.table.graph) out.push("Data table: " + (item.table.calc ? "each box is checked against the student's own math" : "every box needs a number"));
+  if (!out.length) out.push(item.kind ? "No key words, so any answer counts as right." :
+    "No key words: any answer at least " + MIN_ANSWER_LENGTH + " characters long is green" + (item.minSentences ? ", with at least " + item.minSentences + " sentences" : "") + ".");
+  if (item.explain) out.push("Explanation: " + item.explain);
+  return out;
+}
+
+/** Contest (the page's Contest link): idx = the question, answer = the answer the page checked (so a newer one still saving isn't missed),
+ *  note = why the student thinks it is right. Returns { sent, at, again (already sent, nothing new), emailed }. Refusals start CONTEST:. */
+function contestAnswer(idx, answer, note, token) {
+  loadConfig_();
+  idx = Number(idx);
+  if (!(idx >= 0 && idx < ITEMS.length)) throw new Error("Unknown question.");
+  var item = ITEMS[idx], email = currentStudent_(token);
+  if (!triesPage_() || !CONTEST_ON) throw new Error("CONTEST: Contesting answers is turned off for this assignment. Talk to your teacher in class instead.");
+  if (ungraded_(item)) throw new Error("CONTEST: This question isn't graded, so there's nothing to contest.");
+  note = String(note == null ? "" : note).replace(/\s+/g, " ").trim().slice(0, CONTEST_NOTE_MAX);
+  if (note.length < CONTEST_NOTE_MIN) throw new Error("CONTEST: Tell your teacher why you think your answer is right (one sentence is enough).");
+  var roster = readRoster_(), due = dueForStudent_(email, roster, true), close = closeForStudent_(email, roster, true);   // (never waits on Classroom)
+  if (isClosed_(close)) throw new Error(closedError_(close));
+  perHour_("contest", email, CONTEST_PER_HOUR, 0, "CONTEST: That's a lot of contested answers for one hour. Talk to your teacher in class, or try again later.");
+  var lock = lockOrBusy_(20000), out, made = null;
+  try {
+    var rec = readRecord_(email), a = rec ? String(rec.answers[idx] == null ? "" : rec.answers[idx]).trim() : "";
+    if (!a) throw new Error("CONTEST: Check your answer first. Then you can contest it.");
+    if (!contestSame_(a, answer)) throw new Error("CONTEST: Your newest answer hasn't finished saving. Wait a few seconds, then press Send again.");
+    var st = statusFor_(idx, rec, rec.credited);
+    if (st === "correct") throw new Error("CONTEST: This answer is green now, so there's nothing to contest.");
+    rec.contests = rec.contests || {};
+    var was = rec.contests[idx];
+    if (was && was.a === a) out = { sent: true, again: true, at: was.at };
+    else {
+      var now = new Date().toISOString();
+      rec.contests[idx] = { a: a, at: now, m: note };
+      writeRecord_(email, rec);
+      renderLiveRow_(email, rec, roster, due);
+      made = { rec: rec, a: a, st: st, at: now };
+      out = { sent: true, at: now };
+    }
+  } finally {
+    unlock_(lock);
+  }
+  if (made) out.emailed = contestNotify_(email, idx, made, note, roster);   // (teacher-only work, after the save line)
+  return out;
+}
+/** The Contested Answers tab's row and the teacher's email. Returns true when the email went. Never fails the student's contest. */
+function contestNotify_(email, idx, made, note, roster) {
+  var item = ITEMS[idx], p = roster[email] || {}, name = String(p.name || email.split("@")[0]), period = p.period == null ? "" : p.period;
+  var color = made.st === "partial" ? "yellow" : "red", answerText = contestText_(item, made.a), mailed;
+  try { mailed = mailContest_(email, name, period, idx, color, answerText, note, made.rec); }
+  catch (e) { mailed = "No: " + String(e.message || e).slice(0, 120); }
+  try {
+    sheet_(SH_CONTESTS).appendRow([new Date(made.at), period, name, email, "Q" + (idx + 1), color, safeCell_(answerText.slice(0, 5000)), safeCell_(note), mailed, "New"]);
+  } catch (e) {}
+  return mailed === "Yes";
+}
+/** Emails the teacher (from their Gmail, to themselves; Reply-To the student). Returns "Yes", or "No: why". */
+function mailContest_(email, name, period, idx, color, answerText, note, rec) {
+  if (!CONTEST_EMAIL) return "No: turned off in Settings";
+  var to = teacherEmail_();
+  if (!to) return "No: no teacher email";
+  if (MailApp.getRemainingDailyQuota() <= SIGNIN_MAIL_RESERVE) return "No: daily email limit";
+  var hk = "contest:mail:" + Math.floor(Date.now() / 3600000), n = Number(cacheRaw_(hk)) || 0;
+  if (n >= CONTEST_MAIL_PER_HOUR) return "No: " + CONTEST_MAIL_PER_HOUR + " emails already this hour";
+  cachePut_(hk, n + 1, 3600);
+  var item = ITEMS[idx], q = "Q" + (idx + 1), first = name.split(" ")[0] || name, res = resultFor_(idx, rec), url = "";
+  try { url = openSS_().getUrl(); } catch (e) { url = ""; }
+  var body = [
+    name + (period !== "" ? " (Period " + period + ")" : "") + " contested question " + (idx + 1) + " of \"" + ASSIGNMENT_TITLE + "\". Their answer is " + color + ".",
+    "", "Question " + (idx + 1) + ": " + item.q,
+    "", "Their answer: " + answerText,
+    "", "Why they think it's right: " + note,
+    "", "The feedback they got: " + (res && res.message ? res.message : "(none)"),
+    "", "The answer key:"
+  ].concat(contestKeyText_(item).map(function (l) { return "  " + l; })).concat([
+    "", "What you can do:",
+    "1. Reply to this email to answer " + first + ". Your reply goes to " + email + ".",
+    "2. If the answer is right, give full credit: open the results sheet" + (url ? " (" + url + ")" : "") + ", click " + first + "'s " + q +
+      " cell in the Live Results tab, then Self-Check > Give full credit to the selected answers.",
+    "3. If the answer key missed a right answer, add its words in the Questions tab, then Self-Check > Recalculate all grades. That checks every student's answer again.",
+    "", "Every contested answer is listed in the Contested Answers tab."
+  ]).join("\n");
+  MailApp.sendEmail({ to: to, replyTo: email, name: name + " (Self-Check)", subject: "Contested answer: " + q + ", " + ASSIGNMENT_TITLE, body: body });
+  return "Yes";
+}
+/** Sets the Status of the Contested Answers rows still "New" for these answers ([{ email, idx }]). Returns how many it changed. */
+function markContests_(list, status) {
+  var sh = openSS_().getSheetByName(SH_CONTESTS);
+  if (!sh || sh.getLastRow() < 2 || !list.length) return 0;
+  var want = {}, n = 0;
+  list.forEach(function (x) { want[String(x.email).toLowerCase() + "|Q" + (x.idx + 1)] = true; });
+  sh.getRange(2, 1, sh.getLastRow() - 1, CONTEST_HEADERS.length).getValues().forEach(function (r, k) {
+    if (want[String(r[3]).toLowerCase() + "|" + String(r[4])] && /^new\b/i.test(String(r[CONTEST_HEADERS.length - 1]).trim())) {
+      sh.getRange(k + 2, CONTEST_HEADERS.length).setValue(status); n++;
+    }
+  });
+  return n;
 }
 
 // ============================== TEACHER MENU ==============================
@@ -5196,6 +5371,7 @@ function ensureSheets_() {
   mk(SH_SUMMARY, summaryHeads_(), isGame_() ? [80, 420, 60, 60, 60, 60, 90, 150, 170] : [80, 420, 60, 60, 60, 60, 150, 170]);
   mk(SH_ROSTER, ROSTER_HEADERS, [60, 180, 240, 180, 140]);
   mk(SH_LOG, ["Time", "Period", "Student", "Email", "Question", "Color", "Answer"], [140, 60, 160, 200, 70, 80, 600]);
+  if (triesPage_()) mk(SH_CONTESTS, CONTEST_HEADERS, CONTEST_WIDTHS);   // (CONTESTED ANSWERS)
   mk(SH_STATE, ["Email", "Record (JSON)"]).hideSheet();
   try { ss.setActiveSheet(live); ss.moveActiveSheet(1); } catch (e) { /* not possible from the web app; harmless */ }
   var def = ss.getSheetByName("Sheet1");
@@ -6073,7 +6249,7 @@ function resetForNewYear() {
   if (ok !== ui.Button.YES) return;
   var ss = ss_();
   try { cacheDel_(Object.keys(allRecords_()).map(recKey_)); } catch (e) {}   // last year's short-term copies of student work
-  [SH_STATE, SH_LOG, SH_ROSTER, SH_LIVE, SH_SUMMARY].forEach(function (n) {
+  [SH_STATE, SH_LOG, SH_ROSTER, SH_LIVE, SH_SUMMARY, SH_CONTESTS].forEach(function (n) {
     var sh = ss.getSheetByName(n);
     if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, Math.max(1, sh.getLastColumn())).clearContent().setBackground(null);
   });
@@ -6107,7 +6283,7 @@ function recalcCore_() {
   clearConfigCache_();
   CONFIG_LOADED_ = false;
   loadConfig_();
-  var lock = lockOrBusy_(30000), list;   // so an answer a student saves right now isn't overwritten
+  var lock = lockOrBusy_(30000), list, green = [];   // so an answer a student saves right now isn't overwritten
   try {
     mergeExtraRows_();   // a student's extra copy is folded into the real one first (see EXTRA COPIES)
     list = recordRows_().list;
@@ -6120,6 +6296,9 @@ function recalcCore_() {
       [rec.best, rec.onTime && rec.onTime.best].forEach(function (b) {   // a review game's best try is graded by today's key too
         if (b) for (var j = 0; j < ITEMS.length; j++) b.statuses[j] = feedbackFor_(j, (b.answers || [])[j]).status;
       });
+      Object.keys(rec.contests || {}).forEach(function (k) {   // a contested answer the fixed key now finds green (CONTESTED ANSWERS)
+        if (contestedNow_(rec, Number(k)) && rec.statuses[k] === "correct") green.push({ email: x.email, idx: Number(k) });
+      });
       if (JSON.stringify(rec) === was) return;   // nothing changed: the row stays as it is
       REC_ROW_[x.email] = x.row;   // back into the row it came from (2026.11.17)
       writeRecord_(x.email, rec);
@@ -6129,6 +6308,7 @@ function recalcCore_() {
   }
   rebuildLive_();
   renderSummary_();
+  if (green.length) { try { markContests_(green, "Green after Recalculate " + Utilities.formatDate(new Date(), tz_(), "M/d")); } catch (e) {} }
   return list.length;
 }
 
