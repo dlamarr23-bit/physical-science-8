@@ -983,6 +983,9 @@ function cleanLessonPlan(p) {
       if (!x || typeof x !== 'object') return null;
       const it = { id: id(x.id), t: text(x.t, 500).trim(), u: link(x.u) };
       if (highlight(x.h)) it.h = highlight(x.h);
+      // ic: the icon he picked for it (an id from icons below); n: his note on it (Donny 2026-12-01)
+      if (id(x.ic)) it.ic = id(x.ic);
+      if (text(x.n, 1000).trim()) it.n = text(x.n, 1000).trim();
       return it;
     })
     .filter((x) => x && x.id && (x.t || x.u));
@@ -1004,7 +1007,11 @@ function cleanLessonPlan(p) {
   }
   if (!Object.keys(cal).length) return null;
   const testColor = highlight(p.settings && p.settings.testColor) || '#ff922b';
-  return { v: 1, settings: { testColor }, topics, lessons, quick: items(p.quick, 400), tray: items(p.tray, 600), cal };
+  // his icon choices for the picker in front of each link: an emoji or a few letters, an optional box color, a label
+  const icons = (Array.isArray(p.icons) ? p.icons.slice(0, 80) : [])
+    .map((c) => (c && typeof c === 'object' ? { id: id(c.id), e: text(c.e, 8).trim(), bg: color(c.bg), n: text(c.n, 40).trim() } : null))
+    .filter((c) => c && c.id && c.e);
+  return { v: 1, settings: { testColor }, topics, icons, lessons, quick: items(p.quick, 400), tray: items(p.tray, 600), cal };
 }
 
 /* ---------------- the Extra Credit book list ---------------- */

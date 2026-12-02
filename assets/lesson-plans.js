@@ -16,6 +16,10 @@
    - The plan is saved on the site (KV, /api/lesson-plans, teacher only) through the Class Pass bridge
      (PS8Pass.ask lessonPlans / saveLessonPlans / lessonPlansEarlier), a moment after each change. It is never in a
      file anyone can read: the first copy comes from a file he picks (Import), and Backup downloads one.
+   - Update 2026-12-01: the holding tray only shows links that are not on any day (a link taken off its last day goes
+     back to the tray); the icon in front of a link is his pick from his own icon list (click it while editing);
+     the link type on the right is gone; ⧉ copies a link to another day; + Add sits in each day's header instead of
+     on a row of its own; and any link can have a note, which opens under it on today's lessons (or every day).
    ============================================================ */
 (function(){
   "use strict";
@@ -50,6 +54,10 @@
     {re:/classroom\.google\.com/, name:"Classroom", bg:"#1e8e3e", g:"C"},
     {re:/physical-science-8\.pages\.dev/, name:"Class site", bg:"#081C2B", g:"8"}
   ];
+  var DUP_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>';
+  // his starting icon list (he can add and remove them in the picker); bg = a box color for letters, "" for an emoji
+  var DEFAULT_ICONS = [["\u{1F4DD}","Test"],["\u{1F9EA}","Lab"],["\u{1F4D6}","Reading"],["\u{1F3AC}","Video"],["\u{1F3AE}","Game"],["✅","Quiz"],["\u{1F4BB}","Sim"],["\u{1F4C4}","Worksheet"],["⭐","Important"],["\u{1F9E9}","Edpuzzle"],["\u{1F350}","Pear Deck"],["\u{1F48E}","Gimkit"]];
+  var NOTE_MARK = "\u{1F5D2}️";
   var TEST = {name:"Test", e:"\u{1F4DD}"}, NOTE = {name:"Note", e:"✎"}, LINK = {name:"Web page", bg:"#3A4650", g:"↗"};
   var DOW = ["SUN","MON","TUE","WED","THU","FRI","SAT"];
   var $ = function(s, r){ return (r || document).querySelector(s); };
@@ -112,7 +120,7 @@
   /* ---------------- state ---------------- */
   var S = null, base = 0, year = null, editing = store.get("lp-editing") !== "off";
   var undo = [], sel = new Set(), selShelf = false, active = null, clip = null, drag = null;
-  var ui = {shelfQ:"", open:{quick:true, tray:true}, scrollInit:true, shelfClosed:store.get("lp-shelf") === "closed"};
+  var ui = {shelfQ:"", open:{quick:true, tray:true}, scrollInit:true, shelfClosed:store.get("lp-shelf") === "closed", notesAll:store.get("lp-notes") === "all"};
   var loaded = false, loading = false;
   var years = function(){ return Object.keys(S.cal).sort(); };
   function pickYear(){ /* the year today falls in, else the newest one that has started, else the first */
@@ -128,9 +136,11 @@
     var okDate = function(v){ return /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : ""; };
     var str = function(v, max){ return typeof v === "string" ? v.slice(0, max) : ""; };
     var objs = function(a){ return (Array.isArray(a) ? a : []).filter(function(x){ return x && typeof x === "object"; }); };
-    var items = function(a){ return objs(a).map(function(x){ var it = {id:okId(x.id), t:str(x.t, 500), u:safeUrl(x.u)}; if(x.h === "none" || isColor(x.h)) it.h = x.h; return it; }).filter(function(x){ return x.t || x.u; }); };
+    var items = function(a){ return objs(a).map(function(x){ var it = {id:okId(x.id), t:str(x.t, 500), u:safeUrl(x.u)}; if(x.h === "none" || isColor(x.h)) it.h = x.h; if(/^[A-Za-z0-9]{1,24}$/.test(String(x.ic || ""))) it.ic = String(x.ic); if(str(x.n, 1000).trim()) it.n = str(x.n, 1000).trim(); return it; }).filter(function(x){ return x.t || x.u; }); };
     var ps = p.settings && typeof p.settings === "object" ? p.settings : {};
     var q = {v:1, settings:{testColor:ps.testColor === "none" || isColor(ps.testColor) ? ps.testColor : TEST_COLOR}, quick:items(p.quick), tray:items(p.tray), cal:{}};
+    q.icons = Array.isArray(p.icons) ? objs(p.icons).map(function(c){ return {id:okId(c.id), e:str(c.e, 8).trim(), bg:isColor(c.bg) ? c.bg : "", n:str(c.n, 40).trim()}; }).filter(function(c){ return c.e; })
+      : DEFAULT_ICONS.map(function(d){ return {id:nid(), e:d[0], bg:"", n:d[1]}; });
     q.topics = objs(p.topics).map(function(t){ return {id:okId(t.id), emoji:str(t.emoji, 16), name:str(t.name, 120) || "Topic", color:/^#[0-9a-f]{6}$/i.test(t.color) ? t.color : "#868e96"}; });
     q.lessons = objs(p.lessons).map(function(l){ return {id:okId(l.id), topic:/^[A-Za-z0-9]{1,24}$/.test(String(l.topic || "")) ? String(l.topic) : "", items:items(l.items)}; });
     Object.keys(p.cal && typeof p.cal === "object" ? p.cal : {}).forEach(function(k){
@@ -189,7 +199,27 @@
     for(var i = 0; i < KINDS.length; i++) if(KINDS[i].re.test(u)) return KINDS[i];
     return LINK;
   }
+  var iconOf = function(id){ return id ? (S.icons || []).filter(function(c){ return c.id === id; })[0] || null : null; };
+  // an icon he made: an emoji on its own, or letters in a colored box
+  var iconBadge = function(c, tag, attrs){ tag = tag || "i"; attrs = attrs || ' aria-hidden="true"'; return c.bg ? "<" + tag + ' class="b"' + attrs + ' style="background:' + c.bg + ";color:" + onColor(c.bg) + '">' + esc(c.e) + "</" + tag + ">" : "<" + tag + ' class="b e"' + attrs + ">" + esc(c.e) + "</" + tag + ">"; };
   var badge = function(k){ return k.e ? '<i class="b e" aria-hidden="true">' + k.e + "</i>" : '<i class="b" style="background:' + k.bg + '" aria-hidden="true">' + esc(k.g) + "</i>"; };
+  // the icon in front of a link: his pick, else the one for its kind of link. While editing it is a button that opens the picker.
+  function itemBadge(it, k, o){
+    var c = iconOf(it.ic);
+    if(!editing) return c ? iconBadge(c) : badge(k);
+    var attrs = ' data-lpa="icon" data-id="' + it.id + '"' + (o.copy ? ' data-all="1"' : "") + ' title="Change the icon" aria-label="Change the icon"';
+    if(c) return iconBadge(c, "button", attrs);
+    return k.e ? '<button class="b e"' + attrs + ">" + k.e + "</button>" : '<button class="b" style="background:' + k.bg + '"' + attrs + ">" + esc(k.g) + "</button>";
+  }
+  // every link address used on a lesson day (the holding tray hides those)
+  function usedOnDays(){ var u = new Set(); S.lessons.forEach(function(l){ l.items.forEach(function(x){ if(x.u) u.add(x.u); }); }); return u; }
+  function trayShown(){ var u = usedOnDays(); return S.tray.filter(function(x){ return !x.u || !u.has(x.u); }); }
+  // a link taken off its last lesson day goes back to the holding tray, so it is not forgotten (call inside change)
+  function toTray(it){
+    if(!it.u || usedOnDays().has(it.u) || S.tray.some(function(x){ return x.u === it.u; })) return false;
+    var c = {id:nid(), t:it.t, u:it.u}; ["h", "ic", "n"].forEach(function(k){ if(it[k]) c[k] = it[k]; }); S.tray.push(c); return true;
+  }
+  var copyOf = function(x){ var c = {id:nid(), t:x.t, u:x.u}; ["h", "ic", "n"].forEach(function(k){ if(x[k]) c[k] = x[k]; }); return c; };
   function getList(c){ if(c === "tray") return S.tray; if(c === "quick") return S.quick; if(c && c[0] === "L"){ var l = S.lessons[+c.slice(1)]; return l ? l.items : null; } return null; }
   function findItem(id){
     var conts = ["tray", "quick"].concat(S.lessons.map(function(_, i){ return "L" + i; }));
@@ -212,21 +242,26 @@
     var k = kindOf(it), name = it.t || k.name, url = safeUrl(it.u), hl = hlOf(it, k);
     var cls = "it" + (url ? "" : " note") + (k === TEST ? " test" : "") + (hl ? " hl" : "") + (sel.has(it.id) ? " sel" : "");
     var st = hl ? ' style="--hl:' + hl + '"' : "";
-    var inner = badge(k) + '<span class="tt">' + esc(name) + '</span><small class="kn">' + esc(k.name) + "</small>";
+    var showNote = Boolean(it.n && o.notesOpen && !editing);
+    var mark = it.n && !showNote ? '<span class="nmk" data-lpa="shownote" data-id="' + it.id + '" title="' + esc(it.n) + '" aria-label="Note: ' + esc(it.n) + '">' + NOTE_MARK + "</span>" : "";
+    var inner = itemBadge(it, k, o) + '<span class="tt">' + esc(name) + "</span>" + mark;
     if(!editing){
-      return url ? '<a class="' + cls + '"' + st + ' data-id="' + it.id + '" href="' + esc(url) + '" target="_blank" rel="noopener" title="' + esc(name) + '">' + inner + "</a>"
+      var a = url ? '<a class="' + cls + '"' + st + ' data-id="' + it.id + '" href="' + esc(url) + '" target="_blank" rel="noopener" title="' + esc(name) + '">' + inner + "</a>"
         : '<span class="' + cls + '"' + st + ' data-id="' + it.id + '" title="' + esc(name) + '">' + inner + "</span>";
+      // a note opens under its link (today's lessons, or every day when he picks that)
+      return showNote ? '<div class="itw">' + a + '<div class="inote" role="note"><b aria-hidden="true">' + NOTE_MARK + "</b><span>" + esc(it.n) + "</span></div></div>" : a;
     }
     var acts = (url ? '<a class="go" href="' + esc(url) + '" target="_blank" rel="noopener" title="Open link" aria-label="Open link" draggable="false">↗</a>' : "") +
       '<button class="ed" data-lpa="edit" data-id="' + it.id + '"' + (o.copy ? ' data-all="1"' : "") + ' title="Edit the name or link" aria-label="Edit ' + esc(name) + '">' + EDIT_ICON + "</button>" +
-      (o.copy ? "" : '<button class="hlb" data-lpa="hl" data-id="' + it.id + '" title="Highlight" aria-label="Highlight ' + esc(name) + '">' + HL_ICON + "</button>" +
+      (o.copy ? "" : '<button class="dup" data-lpa="dup" data-id="' + it.id + '" title="Copy to another day" aria-label="Copy ' + esc(name) + ' to another day">' + DUP_ICON + "</button>" +
+        '<button class="hlb" data-lpa="hl" data-id="' + it.id + '" title="Highlight" aria-label="Highlight ' + esc(name) + '">' + HL_ICON + "</button>" +
         '<button class="rm" data-lpa="rm" data-id="' + it.id + '" title="Remove" aria-label="Remove ' + esc(name) + '">×</button>');
     // open, highlight and remove float over the right end on hover (.acts), so pointing at a link never moves anything
     return '<div class="' + cls + '"' + st + ' data-id="' + it.id + '" draggable="true" tabindex="0" title="' + esc(name) + '">' + inner + (acts ? '<span class="acts">' + acts + "</span>" : "") + "</div>";
   }
   function itemsHTML(c, cls, o){
     o = o || {};
-    var list = getList(c) || [], h = list.map(function(x){ return itemHTML(x); }).join("");
+    var list = o.list || getList(c) || [], h = list.map(function(x){ return itemHTML(x, {notesOpen:o.notesOpen}); }).join("");
     if(!list.length && (o.emptyText || !editing)) h += '<span class="empty">' + esc(o.emptyText || "Nothing planned yet") + "</span>";
     if(editing && !o.noAdd) h += '<button class="add" data-lpa="add" data-c="' + c + '">+ Add</button>';
     return '<div class="items ' + cls + (active === c ? " active" : "") + '" data-drop="' + c + '">' + h + "</div>";
@@ -263,7 +298,7 @@
       : '<aside class="shelf" data-keep="shelf" aria-label="Link shelf"><div class="shead"><h2>Link shelf</h2><button class="lp-btn sm" data-lpa="shelf" title="Fold the shelf away">« Hide</button></div>' +
         '<input type="search" id="lpShelfQ" placeholder="Find a link" value="' + esc(ui.shelfQ) + '" aria-label="Find a link"><p class="lp-hint">Drag any link onto a day. Links in the topic groups are copied, so they stay on the shelf.</p>' +
         det("quick", "Quick links", function(){ return (editing ? '<button class="add wide" data-lpa="add" data-c="quick">+ Add a quick link</button>' : "") + itemsHTML("quick", "stack slim", {noAdd:true, emptyText:"No quick links yet."}); }, S.quick.length) +
-        det("tray", "Holding tray", function(){ return itemsHTML("tray", "stack slim", {noAdd:true, emptyText:"Drag links here to keep them handy."}); }, S.tray.length) +
+        (function(){ var tr = trayShown(); return det("tray", "Holding tray", function(){ return '<p class="lp-hint">Links you have but are not on any day. Drag one onto a day to use it.</p>' + itemsHTML("tray", "stack slim", {noAdd:true, list:tr, emptyText:"Every link here is on a day. Drag links here to keep them for later."}); }, tr.length); })() +
         S.topics.map(function(t){
           var ls = uniqueLinks(t.id);
           return ls.length ? det(t.id, esc(t.emoji) + " " + esc(t.name), function(){ return '<div class="items stack slim" data-shelf-copy>' + ls.map(function(x){ return itemHTML(x, {copy:true}); }).join("") + "</div>"; }, ls.length, '<i class="dot" style="' + tv(t.id) + '"></i>') : "";
@@ -287,7 +322,10 @@
         if(d.li == null){ ag += '<div class="offrow" data-date="' + d.d + '"><b>' + fShort(d.d) + "</b> " + (d.late ? "After the last day of school" : "No lesson planned") + " " + flags(d) + "</div>"; return; }
         var L = S.lessons[d.li];
         ag += '<article class="day' + (d.late ? " late" : "") + '" style="' + tv(L.topic) + '" data-daybox="' + d.li + '" data-date="' + d.d + '"><div class="date"><span>' + DOW[d.w] + "</span><b>" + (+d.d.slice(8)) + "</b><span>" + fmt(d.d, {month:"short"}).toUpperCase() + "</span></div>" +
-          '<div class="body"><div class="top">' + tpill(L.topic) + "<small>School day " + d.n + "</small>" + flags(d) + dots("daymenu", "li", d.li, "Day options") + "</div>" + itemsHTML("L" + d.li, "list") + "</div></article>";
+          '<div class="body"><div class="top">' + tpill(L.topic) + "<small>School day " + d.n + "</small>" + flags(d) +
+          (editing ? '<button class="addb" data-lpa="add" data-c="L' + d.li + '" title="Add a link or note to this day" aria-label="Add a link or note to ' + fShort(d.d) + '">+ Add</button>' : "") +
+          dots("daymenu", "li", d.li, "Day options") + "</div>" +
+          itemsHTML("L" + d.li, "list", {noAdd:true, notesOpen:ui.notesAll || d.today, emptyText:editing ? "No links yet. Use + Add, or drop links here." : ""}) + "</div></article>";
       });
     });
     if(!S.lessons.length) ag += '<p class="lp-hint">No lessons yet. Use + Add a lesson day in a day\'s menu, or Backup &gt; Restore from a backup file.</p>';
@@ -318,7 +356,7 @@
     if(!editing) return "Editing is off: links open when you click them.";
     if(sel.size) return plural(sel.size, "link") + " picked. Ctrl+C copies, Delete removes, or drag to move. Double-click to rename.";
     if(active) return "Day picked. Ctrl+V pastes here, or use + Add.";
-    return "Point at a link to open ↗, edit (pencil), highlight or remove × it. Drag a link to move it; hold Ctrl when you drop to copy. Click a date note to change it.";
+    return "Click a link's icon to change it. Point at a link to open ↗, edit (pencil, also its note), copy it to another day ⧉, highlight or remove × it. Drag a link to move it; hold Ctrl when you drop to copy.";
   }
   function renderToolbar(){
     var ys = years(), next = yearKey(+ys[ys.length - 1].slice(0, 4) + 1);
@@ -328,6 +366,7 @@
       '<button class="lp-btn" data-lpa="calendar">School calendar</button>' +
       '<label class="sw"><input type="checkbox" id="lpEditSw"' + (editing ? " checked" : "") + "><span>Editing</span></label>" +
       '<button class="lp-btn" data-lpa="topics" title="Topic colors and the test highlight">Colors</button>' +
+      '<button class="lp-btn" data-lpa="notesmode" title="Where link notes open under their link">' + NOTE_MARK + " Notes open: " + (ui.notesAll ? "every day" : "today") + "</button>" +
       '<button class="lp-btn" data-lpa="undo"' + (undo.length ? "" : " disabled") + ">Undo</button>" +
       '<button class="lp-btn" data-lpa="backup">Backup</button>' +
       '<span class="save" id="lpSave"></span>' +
@@ -397,7 +436,7 @@
     var target = getList(to); if(!target) return;
     change(function(){
       var moved = [];
-      ids.forEach(function(id){ var f = findItem(id); if(f) moved.push(copy ? {id:nid(), t:f.it.t, u:f.it.u, h:f.it.h} : f.it); });
+      ids.forEach(function(id){ var f = findItem(id); if(f) moved.push(copy ? copyOf(f.it) : f.it); });
       if(!copy) ids.forEach(function(id){ var f = findItem(id); if(!f) return; if(f.list === target && f.i < idx) idx--; f.list.splice(f.i, 1); });
       target.splice(Math.max(0, Math.min(idx, target.length)), 0, ...moved);
       if(copy){ sel = new Set(moved.map(function(m){ return m.id; })); selShelf = false; }
@@ -406,7 +445,9 @@
   function removeItem(id){
     var f = findItem(id); if(!f) return;
     var name = f.it.t || kindOf(f.it).name; sel.delete(id);
-    change(function(){ var g = findItem(id); if(g) g.list.splice(g.i, 1); }, "Removed " + name + " from " + contName(f.c) + ".");
+    var back = false;
+    change(function(){ var g = findItem(id); if(!g) return; g.list.splice(g.i, 1); if(g.c[0] === "L") back = toTray(g.it); });
+    toast("Removed " + name + " from " + contName(f.c) + "." + (back ? " It is not on any other day, so it went to the holding tray." : ""), true);
   }
   function addLessonDay(at, topic, msg){ change(function(){ S.lessons.splice(at, 0, {id:nid(), topic:topic, items:[]}); }, msg); }
   function removeDay(li){
@@ -432,7 +473,7 @@
   }
   function moveNote(id, d){ var n = findNote(id); if(!n || n.d === d) return; change(function(){ findNote(id).d = d; }, "Moved " + n.t + " to " + fShort(d) + ". Date notes stay on their date when lessons move."); }
   function removeNote(id){ var n = findNote(id); if(!n) return; change(function(){ var C = S.cal[year]; C.notes = C.notes.filter(function(x){ return x.id !== id; }); }, "Removed " + n.t + " from " + fShort(n.d) + "."); }
-  function setClip(items){ var plain = items.map(function(x){ return x.u ? (x.t ? x.t + " " + x.u : x.u) : x.t; }).join("\n"); clip = {items:items.map(function(x){ return {t:x.t, u:x.u, h:x.h}; }), sig:plain}; return plain; }
+  function setClip(items){ var plain = items.map(function(x){ return x.u ? (x.t ? x.t + " " + x.u : x.u) : x.t; }).join("\n"); clip = {items:items.map(function(x){ return {t:x.t, u:x.u, h:x.h, ic:x.ic, n:x.n}; }), sig:plain}; return plain; }
   function parseClip(html, txt){
     var out = [];
     if(html && /<a\s/i.test(html)){
@@ -458,7 +499,7 @@
   function pasteItems(dest, items){
     if(!items.length){ toast("Nothing to paste."); return; }
     change(function(){
-      var made = items.map(function(x){ var it = {id:nid(), t:x.t, u:safeUrl(x.u)}; if(x.h === "none" || isColor(x.h)) it.h = x.h; return it; });
+      var made = items.map(function(x){ var it = {id:nid(), t:x.t, u:safeUrl(x.u)}; if(x.h === "none" || isColor(x.h)) it.h = x.h; if(x.ic) it.ic = x.ic; if(x.n) it.n = x.n; return it; });
       getList(dest.c).splice.apply(getList(dest.c), [dest.i, 0].concat(made));
       sel = new Set(made.map(function(m){ return m.id; })); selShelf = false;
     }, "Pasted " + plural(items.length, "link") + " into " + contName(dest.c) + ".");
@@ -466,7 +507,9 @@
   function deleteSel(){
     if(selShelf){ toast("Shelf links are copies of what is in your days. Remove them from the day instead."); return; }
     var ids = Array.from(sel); sel.clear();
-    change(function(){ ids.forEach(function(id){ var f = findItem(id); if(f) f.list.splice(f.i, 1); }); }, "Removed " + plural(ids.length, "link") + ".");
+    var back = 0;
+    change(function(){ ids.forEach(function(id){ var f = findItem(id); if(!f) return; f.list.splice(f.i, 1); if(f.c[0] === "L" && toTray(f.it)) back++; }); });
+    toast("Removed " + plural(ids.length, "link") + "." + (back ? " " + plural(back, "link") + " not on any other day went to the holding tray." : ""), true);
   }
   function replacePlan(p, msg){ change(function(){ S = fixPlan(p); if(!S.cal[year]) year = pickYear(); }, msg); }
 
@@ -493,20 +536,22 @@
     openPop(anchor, "<form><h4>" + (f ? (many > 1 ? "Edit link (used in " + many + " places)" : "Edit link") : "Add to " + esc(contName(c))) + "</h4>" +
       '<label>Link<input type="url" id="lpPfU" value="' + esc(it.u) + '" placeholder="Paste a link, or leave empty for a note"></label><div class="kd" id="lpPfK"></div>' +
       '<label>Name<input type="text" id="lpPfT" value="' + esc(it.t) + '" placeholder="What it should say"></label>' +
+      (many > 1 ? "" : '<label>Note <span class="opt">(a reminder for you, optional)</span><textarea id="lpPfN" rows="3" maxlength="1000" placeholder="Like: print 6 copies, or skip part 2 if short on time">' + esc(it.n || "") + "</textarea></label>") +
       '<div class="row"><button class="primary" type="submit">' + (f ? "Save" : "Add") + "</button>" + (f && !all ? '<button class="lp-btn danger" type="button" data-pf="del">Remove</button>' : "") +
       '<button class="lp-btn" type="button" data-pf="x">Cancel</button></div>' +
-      (f ? (many > 1 ? '<p class="tip">Saving changes it everywhere it is used. To change just one day, use the pencil on that day instead.</p>' : "") : '<p class="tip">Tip: to add many at once, click the day and press Ctrl+V.</p>') + "</form>", function(w){
+      (f ? (many > 1 ? '<p class="tip">Saving changes it everywhere it is used. To change just one day, or to add a note, use the pencil on that day instead.</p>' : "") : '<p class="tip">Tip: to add many at once, click the day and press Ctrl+V.</p>') + "</form>", function(w){
       var u = $("#lpPfU", w), t = $("#lpPfT", w), k = $("#lpPfK", w);
       var sk = function(){ var v = u.value.trim(), kk = kindOf({u:v, t:t.value}); k.innerHTML = badge(kk) + " " + (!v ? "No link: this will be a note" : safeUrl(v) ? "This is a " + esc(kk.name) + " link" : "That link has to start with https://"); };
       sk(); u.addEventListener("input", sk); (f ? t : u).focus();
       $("form", w).addEventListener("submit", function(e){
         e.preventDefault();
-        var raw = u.value.trim(), nu = safeUrl(raw), nt = t.value.trim();
+        var raw = u.value.trim(), nu = safeUrl(raw), nt = t.value.trim(), ne = $("#lpPfN", w), nn = ne ? ne.value.trim().slice(0, 1000) : null;
+        var setN = function(x){ if(nn == null) return; if(nn) x.n = nn; else delete x.n; };
         if(raw && !nu){ sk(); u.focus(); return; }
         closePop(); if(!nu && !nt) return;
         if(f && many > 1) change(function(){ everyWith(oldU).forEach(function(x){ x.t = nt || kindOf({u:nu}).name; x.u = nu; }); }, "Saved in all " + many + " places.");
-        else if(f) change(function(){ var g = findItem(id); if(g){ g.it.t = nt || kindOf({u:nu}).name; g.it.u = nu; } }, "Saved.");
-        else change(function(){ getList(c).push({id:nid(), t:nt || kindOf({u:nu, t:nt}).name, u:nu}); }, "Added to " + contName(c) + ".");
+        else if(f) change(function(){ var g = findItem(id); if(g){ g.it.t = nt || kindOf({u:nu}).name; g.it.u = nu; setN(g.it); } }, "Saved.");
+        else change(function(){ var x = {id:nid(), t:nt || kindOf({u:nu, t:nt}).name, u:nu}; setN(x); getList(c).push(x); }, "Added to " + contName(c) + ".");
       });
       w.addEventListener("click", function(e){ var b = e.target.closest("[data-pf]"); if(!b) return; closePop(); if(b.dataset.pf === "del") removeItem(id); });
     });
@@ -574,6 +619,71 @@
         if(b.dataset.om === "all") removeOff(r.id);
         if(b.dataset.om === "note") openNoteEdit(anchor, d, null);
       });
+    });
+  }
+  // the icon picker: Automatic (the icon for its kind of link) or one of his icons; Manage adds and removes icons
+  function openIcons(anchor, id, all){
+    var f = findItem(id); if(!f) return;
+    var ids = all && f.it.u ? everyWith(f.it.u).map(function(x){ return x.id; }) : sel.has(id) && !selShelf ? Array.from(sel) : [id];
+    var managing = false, pickBg = "";
+    var draw = function(){
+      var cur = f.it.ic && iconOf(f.it.ic) ? f.it.ic : "";
+      var h = "<h4>Icon for " + (ids.length > 1 && !all ? plural(ids.length, "link") : esc(f.it.t || kindOf(f.it).name)) + "</h4>" +
+        '<div class="icg"><button type="button" class="ico' + (cur ? "" : " on") + '" data-ic="" title="Automatic: the icon for its kind of link">' + badge(kindOf(f.it)) + "<span>Automatic</span></button>" +
+        (S.icons || []).map(function(c){ return '<span class="icw"><button type="button" class="ico' + (cur === c.id ? " on" : "") + '" data-ic="' + c.id + '" title="' + esc(c.n || c.e) + '">' + iconBadge(c) + "<span>" + esc(c.n || c.e) + "</span></button>" +
+          (managing ? '<button type="button" class="icx" data-icx="' + c.id + '" title="Remove this choice" aria-label="Remove ' + esc(c.n || c.e) + '">×</button>' : "") + "</span>"; }).join("") + "</div>";
+      if(!managing) return h + '<div class="row"><button class="lp-btn sm" type="button" data-icm="on">Add or remove choices</button></div>' + (all ? '<p class="tip">This changes the icon everywhere this link is used.</p>' : '<p class="tip">To change several at once, Ctrl+click them first.</p>');
+      return h + '<form class="icadd"><h5>Add a choice</h5><div class="pt-top"><input type="text" class="pt-emoji" id="lpIcE" maxlength="8" placeholder="\u{1F9EA}" aria-label="Emoji or up to 3 letters" required><input type="text" id="lpIcN" maxlength="40" placeholder="Label, like Lab" aria-label="Label"></div>' +
+        '<div class="pt-sw"><button type="button" class="none' + (pickBg ? "" : " on") + '" data-icbg="">No box (emoji)</button>' + SWATCHES.map(function(c){ return '<button type="button" data-icbg="' + c + '" style="--c:' + c + '" class="' + (pickBg === c ? "on" : "") + '" aria-label="Box color ' + c + '"></button>'; }).join("") + "</div>" +
+        '<p class="tip">Type an emoji (Windows key + period opens the emoji panel), or a few letters and pick a box color for them.</p>' +
+        '<div class="row"><button class="primary" type="submit">Add choice</button><button class="lp-btn" type="button" data-icm="off">Done</button></div></form>';
+    };
+    var setIc = function(v){
+      change(function(){ ids.forEach(function(i){ var g = findItem(i); if(!g) return; if(v) g.it.ic = v; else delete g.it.ic; }); }, v ? "Icon changed." : "Back to the automatic icon.");
+    };
+    openPop(anchor, draw(), function(w){
+      var redraw = function(){ w.innerHTML = draw(); var e = $("#lpIcE", w); if(e) e.focus(); };
+      w.addEventListener("click", function(e){
+        e.stopPropagation();
+        var x = e.target.closest("[data-icx]");
+        if(x){ var gone = iconOf(x.dataset.icx); change(function(){ S.icons = S.icons.filter(function(c){ return c.id !== x.dataset.icx; }); }, "Removed " + (gone.n || gone.e) + " from your icons. Links that used it are back to automatic."); redraw(); return; }
+        var m = e.target.closest("[data-icm]"); if(m){ managing = m.dataset.icm === "on"; redraw(); return; }
+        var bg = e.target.closest("[data-icbg]"); if(bg){ pickBg = bg.dataset.icbg; $$("[data-icbg]", w).forEach(function(b){ b.classList.toggle("on", b === bg); }); return; }
+        var b = e.target.closest("[data-ic]"); if(b){ closePop(); setIc(b.dataset.ic); }
+      });
+      w.addEventListener("submit", function(e){
+        e.preventDefault(); var v = $("#lpIcE", w).value.trim(), n = $("#lpIcN", w).value.trim(); if(!v) return;
+        change(function(){ S.icons.push({id:nid(), e:v.slice(0, 8), bg:pickBg, n:n.slice(0, 40)}); }, "Added " + (n || v) + " to your icons.");
+        pickBg = ""; redraw();
+      });
+    });
+  }
+  // copy a link to another school day (also: Ctrl+drag, or Ctrl+C then Ctrl+V)
+  function openDup(anchor, id){
+    var f = findItem(id); if(!f) return;
+    var from = f.c[0] === "L" ? CAL.lessonDate[+f.c.slice(1)] : TODAY;
+    var next = CAL.lessonDate.filter(function(d){ return d && d > from; })[0] || CAL.lessonDate[CAL.lessonDate.length - 1] || TODAY;
+    var name = f.it.t || kindOf(f.it).name;
+    openPop(anchor, "<form><h4>Copy " + esc(name) + "</h4>" +
+      '<label>To this school day<input type="date" id="lpDuD" value="' + next + '"></label><p class="tip bad" id="lpDuMsg" hidden></p>' +
+      '<div class="row"><button class="primary" type="submit">Copy it there</button><button class="lp-btn" type="button" data-du="next">Next school day</button><button class="lp-btn" type="button" data-du="x">Cancel</button></div>' +
+      '<p class="tip">The copy keeps its icon, highlight and note. You can also hold Ctrl while you drag a link to copy it.</p></form>', function(w){
+      var go = function(d){
+        var n = CAL.dayNum[d], li = n ? n - 1 : -1, msg = $("#lpDuMsg", w);
+        if(li < 0 || li >= S.lessons.length){ msg.hidden = false; msg.textContent = d ? fShort(d) + " has no lesson day. Pick a school day that has lessons." : "Pick a date."; return; }
+        closePop();
+        change(function(){ var g = findItem(id); if(g) S.lessons[li].items.push(copyOf(g.it)); }, "Copied " + name + " to " + fShort(d) + ".");
+      };
+      $("form", w).addEventListener("submit", function(e){ e.preventDefault(); go($("#lpDuD", w).value); });
+      w.addEventListener("click", function(e){ var b = e.target.closest("[data-du]"); if(!b) return; e.stopPropagation(); if(b.dataset.du === "x") closePop(); else go(next); });
+      $("#lpDuD", w).focus();
+    });
+  }
+  function openNoteView(anchor, id){
+    var f = findItem(id); if(!f || !f.it.n) return;
+    openPop(anchor, "<h4>" + NOTE_MARK + " " + esc(f.it.t || kindOf(f.it).name) + '</h4><p class="nview">' + esc(f.it.n) + "</p>" +
+      (editing ? '<div class="row"><button class="lp-btn sm" type="button" data-nv="edit">Edit the note</button></div>' : ""), function(w){
+      w.addEventListener("click", function(e){ if(!e.target.closest("[data-nv]")) return; e.stopPropagation(); closePop(); openEdit(anchor, f.c, id, false); });
     });
   }
   // a row of highlight colors; attr is "hl" (the links picked) or "tc" (every test); auto adds a first button that means "no pick"
@@ -729,6 +839,10 @@
     rm: function(b){ removeItem(b.dataset.id); },
     edit: function(b){ var f = findItem(b.dataset.id); if(f) openEdit(b, f.c, f.it.id, b.dataset.all === "1"); },
     hl: function(b){ openHighlight(b, b.dataset.id); },
+    icon: function(b){ openIcons(b, b.dataset.id, b.dataset.all === "1"); },
+    dup: function(b){ openDup(b, b.dataset.id); },
+    shownote: function(b){ openNoteView(b, b.dataset.id); },
+    notesmode: function(){ ui.notesAll = !ui.notesAll; store.set("lp-notes", ui.notesAll ? "all" : "today"); render(); toast(ui.notesAll ? "Notes open under their links on every day." : "Notes open under their links on today's lessons. On other days, point at " + NOTE_MARK + " to read one."); },
     offmenu: function(b){ openOffMenu(b, b.dataset.d); },
     shelf: function(){ ui.shelfClosed = !ui.shelfClosed; store.set("lp-shelf", ui.shelfClosed ? "closed" : "open"); closePop(); render(); },
     topics: function(b){ openTopics(b, b.dataset.t); },

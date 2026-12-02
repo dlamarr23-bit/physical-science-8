@@ -78,6 +78,10 @@ html[data-theme="dark"] .lp{--line2:#363c4d;--blue:#67b2e4;--blue-ink:#8cc4ec;--
 .lp .top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 6px 0 12px}
 .lp .top small{font-size:13px;font-weight:600;color:var(--soft)}
 .lp .top .dots{margin-left:auto;padding:2px 8px}
+/* + Add sits in the day's header (2026-12-01), so it never takes a row of its own */
+.lp .top .addb{margin-left:auto;font:inherit;font-size:13px;font-weight:700;color:var(--soft);background:transparent;border:1px dashed var(--line2);border-radius:8px;padding:2px 10px;cursor:pointer}
+.lp .top .addb:hover{color:var(--blue-ink);border-color:var(--blue);background:var(--card)}
+.lp .top .addb + .dots{margin-left:0}
 .lp .offrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14.5px;color:var(--soft);font-weight:700;padding:7px 12px;margin-bottom:7px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
 .lp .offrow b{color:var(--ink)}
 .lp .offrow .dots{margin-left:auto;padding:0 8px}
@@ -88,6 +92,17 @@ html[data-theme="dark"] .lp{--line2:#363c4d;--blue:#67b2e4;--blue-ink:#8cc4ec;--
 .lp a.it:hover{border-color:var(--blue);text-decoration:none}
 .lp .it .tt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lp .it .kn{display:none}
+/* the icon is a button while editing: click it to pick another */
+.lp button.b{border:0;padding:0;cursor:pointer;line-height:1}
+.lp button.b:hover{outline:2px solid var(--blue);outline-offset:1px}
+/* a link's note: a marker on the link, or the note itself under it */
+.lp .it .nmk{flex:none;font-size:13px;line-height:1;cursor:help;margin-left:2px}
+.lp .itw{min-width:0;display:flex;flex-direction:column;gap:2px}
+.lp .inote{display:flex;gap:6px;align-items:flex-start;margin:0 8px 4px 32px;padding:5px 9px;border-radius:8px;background:#fff4bf;color:#5c4400;border-left:3px solid #f2c200;font-size:13.5px;font-weight:600;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+html[data-theme="dark"] .lp .inote{background:#3a3214;color:#ffe08a;border-left-color:#c9a000}
+.lp .inote b{flex:none;font-weight:400}
+.lp .stack .inote{margin:0 0 2px 26px}
+.lp .nview{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.45}
 .lp .it.note{background:transparent;border-style:dashed;font-style:italic}
 /* a highlight (his pick per link, or the test color): --hl is set on the link */
 .lp .it.hl{border-color:var(--hl);background:color-mix(in srgb,var(--hl) var(--hlmix),var(--card));box-shadow:inset 4px 0 0 var(--hl)}
@@ -101,7 +116,8 @@ html[data-theme="dark"] .lp{--line2:#363c4d;--blue:#67b2e4;--blue-ink:#8cc4ec;--
 .lp .it:hover .acts,.lp .it:focus-within .acts{visibility:visible}
 .lp .it:has(.acts):hover .kn,.lp .it:has(.acts):focus-within .kn{visibility:hidden}
 .lp .it .acts a,.lp .it .acts button{width:22px;height:22px;display:grid;place-items:center;border-radius:6px;border:1px solid var(--line2);background:var(--card);color:var(--soft);font:inherit;font-size:13px;line-height:1;text-decoration:none;padding:0;cursor:pointer;box-sizing:border-box}
-.lp .it .acts .hlb svg,.lp .it .acts .ed svg{width:14px;height:14px}
+.lp .it .acts .hlb svg,.lp .it .acts .ed svg,.lp .it .acts .dup svg{width:14px;height:14px}
+.lp .it .acts .dup:hover{background:var(--navy);color:var(--navy-on);border-color:var(--navy)}
 .lp .it .acts .ed:hover{background:var(--navy);color:var(--navy-on);border-color:var(--navy)}
 .lp .flag[data-note]{cursor:pointer}
 .lp .it .acts .hlb:hover{background:var(--flagbg);color:var(--flag);border-color:var(--flag)}
@@ -118,7 +134,6 @@ html[data-theme="dark"] .lp{--line2:#363c4d;--blue:#67b2e4;--blue-ink:#8cc4ec;--
 .lp .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr));gap:2px 14px;padding:3px 8px 9px;align-items:start}
 .lp .list .it{display:flex;border:0;background:transparent;border-radius:6px;padding:5px 8px;width:100%}
 .lp .list .it:hover{background:color-mix(in srgb,var(--tc,var(--blue)) 12%,var(--card))}
-.lp .list .it .kn{display:block;margin-left:auto;padding-left:10px;color:var(--soft);font-size:13px;font-weight:500;white-space:nowrap}
 .lp .list .it.sel{background:color-mix(in srgb,var(--sel) 14%,var(--card))}
 .lp .list .it.hl,.lp .list .it.hl:hover{background:color-mix(in srgb,var(--hl) var(--hlmix),var(--card))}
 .lp .list .it.hl.sel{background:color-mix(in srgb,var(--sel) 18%,var(--card))}
@@ -150,6 +165,19 @@ html[data-theme="dark"] .lp{--line2:#363c4d;--blue:#67b2e4;--blue-ink:#8cc4ec;--
 .lp .pop{position:fixed;z-index:160;width:min(380px,calc(100vw - 24px));background:var(--card);color:var(--ink);border:1px solid var(--line2);border-radius:14px;box-shadow:var(--shadow);padding:14px;max-height:calc(100vh - 24px);overflow:auto}
 .lp .pop h4{margin:0 0 10px;font-size:14px;font-weight:800}
 .lp .pop label{display:block;font-size:12px;font-weight:600;color:var(--soft);margin-bottom:8px}
+.lp .pop textarea{display:block;width:100%;margin-top:3px;border:1px solid var(--line2);border-radius:9px;padding:7px 9px;background:var(--card2);font:inherit;font-size:13px;color:var(--ink);resize:vertical;min-height:60px}
+.lp .pop .opt{font-weight:500}
+.lp .tip.bad{color:var(--danger);font-weight:600}
+/* the icon picker */
+.lp .icg{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:5px}
+.lp .icw{position:relative;display:flex}
+.lp .ico{flex:1;display:flex;align-items:center;gap:6px;min-width:0;border:1px solid var(--line2);background:var(--card);color:var(--ink);border-radius:9px;padding:5px 7px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;text-align:left}
+.lp .ico span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lp .ico:hover{border-color:var(--blue)}
+.lp .ico.on{border-color:var(--navy);box-shadow:0 0 0 1px var(--navy);background:color-mix(in srgb,var(--blue) 10%,var(--card))}
+.lp .icx{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;border:1px solid var(--line2);background:var(--card);color:var(--danger);font:inherit;font-size:12px;line-height:1;padding:0;cursor:pointer;display:grid;place-items:center}
+.lp .icx:hover{background:var(--danger);color:#fff;border-color:var(--danger)}
+.lp .icadd{border-top:1px solid var(--line);margin-top:10px}
 .lp .pop input[type=text],.lp .pop input[type=url],.lp .pop input[type=date]{display:block;width:100%;margin-top:3px;border:1px solid var(--line2);border-radius:9px;padding:7px 9px;background:var(--card2);font:inherit;font-size:13px;color:var(--ink)}
 .lp .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .lp .row.end{justify-content:flex-end;margin-top:16px}
