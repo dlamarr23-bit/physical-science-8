@@ -7,41 +7,42 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-  /* Matches the Self-Check page: Poppins bold, blue strip #c9daf8 with black borders, gray #d9d9d9 boxes,
-     black bar with white text, navy #1b4587 buttons. Always light, even when the computer is in dark mode. */
-  :root { color-scheme: light; --strip:#c9daf8; --gray:#d9d9d9; --navy:#1b4587; --red:#f4cccc; --ink:#000; }
+  :root { --bg:#eef2fa; --panel:#ffffff; --ink:#1b1b1b; --muted:#5b6475; --key:#f3f5f9; --keyEdge:#d5dbe6;
+          --op:#c9daf8; --opInk:#0f2f66; --eq:#1b4587; --eqInk:#fff; --clr:#f4cccc; --clrInk:#7a1414; }
   * { box-sizing:border-box; }
   html, body { margin:0; height:100%; }
-  body { background:#fff; font-family:Poppins, Verdana, sans-serif; font-weight:700; color:var(--ink);
+  body { background:var(--bg); font-family:Poppins, Verdana, sans-serif; color:var(--ink);
          display:flex; justify-content:center; align-items:flex-start; padding:16px; }
-  .calc { width:100%; max-width:380px; background:#fff; }
-  h1 { font-size:17px; margin:0 0 12px; padding:8px 12px; background:var(--strip);
-       border-top:2px solid #000; border-bottom:2px solid #000; text-transform:uppercase; }
-  .screen { background:#000; color:#fff; padding:10px 14px; margin-bottom:10px;
-            min-height:88px; display:flex; flex-direction:column; justify-content:flex-end; text-align:right; }
-  #expr { font-size:18px; font-style:italic; font-weight:400; color:#d9d9d9; word-break:break-all; min-height:26px; }
-  #result { font-size:32px; font-weight:700; word-break:break-all; min-height:42px; }
-  #result.err { font-size:18px; color:#f4cccc; }
-  .keys { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; }
-  button { font-family:inherit; font-size:20px; font-weight:700; border:2px solid #000; border-radius:6px;
-           background:#fff; color:#000; min-height:50px; cursor:pointer; touch-action:manipulation; }
-  button:hover { background:#f3f3f3; }
+  .calc { width:100%; max-width:380px; background:var(--panel); border-radius:14px; border-top:4px solid var(--eq);
+          box-shadow:0 4px 16px rgba(20,40,80,.15); padding:14px; }
+  h1 { font-size:15px; margin:0 0 8px; color:var(--eq); letter-spacing:.3px; }
+  .screen { background:#f8fafd; border:2px solid var(--keyEdge); border-radius:10px; padding:8px 12px; margin-bottom:10px;
+            min-height:84px; display:flex; flex-direction:column; justify-content:flex-end; text-align:right; }
+  #expr { font-size:18px; color:var(--muted); word-break:break-all; min-height:26px; outline:none; }
+  #result { font-size:30px; font-weight:700; word-break:break-all; min-height:40px; }
+  #result.err { font-size:18px; color:var(--clrInk); font-weight:600; }
+  .keys { display:grid; grid-template-columns:repeat(4, 1fr); gap:7px; }
+  button { font-family:inherit; font-size:20px; font-weight:600; border:1px solid var(--keyEdge); border-radius:9px;
+           background:var(--key); color:var(--ink); min-height:48px; cursor:pointer; touch-action:manipulation; }
+  button:hover { filter:brightness(.96); }
   button:active { transform:translateY(1px); }
-  button:focus-visible { outline:3px solid var(--navy); outline-offset:2px; }
-  .fn { background:var(--gray); font-size:18px; }
-  .fn:hover { background:#cdcdcd; }
-  .op, .eq { background:var(--navy); color:#fff; border-color:var(--navy); }
-  .op:hover, .eq:hover { background:#163a72; }
-  .clr { background:var(--red); }
-  .clr:hover { background:#efb9b9; }
-  .hist { margin-top:14px; }
-  .hist h2 { font-size:15px; margin:0 0 6px; padding:6px 12px; background:var(--strip);
-             border-top:2px solid #000; border-bottom:2px solid #000; }
-  .hist button { display:block; width:100%; text-align:right; font-size:15px; min-height:34px;
-                 background:var(--gray); border:0; border-radius:0; padding:6px 10px; margin-bottom:4px; }
-  .hist button:hover { background:#cdcdcd; }
-  .hist .none { font-size:14px; font-weight:400; padding:4px 2px; }
-  .tip { font-size:13px; font-weight:400; margin-top:10px; }
+  button:focus-visible { outline:3px solid #f0a020; outline-offset:1px; }
+  .op { background:var(--op); color:var(--opInk); }
+  .fn { background:#e3e8f2; font-size:17px; }
+  .clr { background:var(--clr); color:var(--clrInk); }
+  .eq { background:var(--eq); color:var(--eqInk); border-color:var(--eq); }
+  .hist { margin-top:12px; border-top:1px solid var(--keyEdge); padding-top:8px; }
+  .hist h2 { font-size:12px; color:var(--muted); margin:0 0 4px; font-weight:600; }
+  .hist button { display:block; width:100%; text-align:right; font-size:14px; font-weight:400; min-height:32px;
+                 background:transparent; border:0; border-radius:6px; padding:4px 6px; color:var(--ink); }
+  .hist button:hover { background:var(--key); }
+  .hist .none { font-size:13px; color:var(--muted); }
+  .tip { font-size:12px; color:var(--muted); margin-top:8px; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#121620; --panel:#1c2230; --ink:#eef1f7; --muted:#a6aec0; --key:#262e3f; --keyEdge:#384258;
+            --op:#2c4677; --opInk:#e2ebff; --clr:#5a2a2a; --clrInk:#ffdada; }
+    .screen { background:#151a25; } .fn { background:#2f384c; }
+  }
 </style>
 </head>
 <body>
