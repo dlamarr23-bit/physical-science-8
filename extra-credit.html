@@ -1021,10 +1021,15 @@ function applyFilters(){
   });
   sortNow();render();
 }
+const titleSortKey=title=>title.trim().replace(/^(?:a|an|the)\s+/i,'').toLowerCase();
 function sortNow(){
   const [key,dir]=$('#sortSel').value.split('|');const mul=dir==='desc'?-1:1;
   filtered.sort((a,b)=>{
-    if(key==='title'||key==='author'){const x=a[key].toLowerCase(),y=b[key].toLowerCase();return mul*(x<y?-1:x>y?1:0)||a.title.localeCompare(b.title);}
+    if(key==='title'||key==='author'){
+      const x=key==='title'?titleSortKey(a.title):a.author.toLowerCase();
+      const y=key==='title'?titleSortKey(b.title):b.author.toLowerCase();
+      return mul*(x<y?-1:x>y?1:0)||a.title.localeCompare(b.title);
+    }
     return mul*((a[key]??0)-(b[key]??0))||a.title.localeCompare(b.title);
   });
 }
