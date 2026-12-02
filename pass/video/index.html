@@ -368,6 +368,29 @@ function cpLinkUrl(u) { u = String(u == null ? "" : u).trim(); return /^https?:\
 function cpImgUrl(u) { u = String(u == null ? "" : u).trim(); return /^https:\/\/[^\s"'<>\\]+$/i.test(u) || /^blob:/.test(u) ? u : ""; }
 /** The page under /pass/ for what a sheet says it is, or "". */
 function cpPageFor(kind) { return Object.prototype.hasOwnProperty.call(CP_KINDS, String(kind)) ? CP_KINDS[kind] : ""; }
+/** The kind whose page opens for a sheet's answer (classPass, signInWithGoogle): its "page" (2026.12.02: a Self-Check sheet's Settings
+    checkbox "Two columns" picks the one- or two-column page, whatever kind of code it runs), else its kind (an older sheet). */
+function cpOpenKind(x) { return x && x.page && cpPageFor(x.page) ? x.page : x ? x.kind : ""; }
+/** LAYOUT SWITCH (2026.12.02): on an assignment's page on the class website, the sheet says it opens on another page now (the teacher
+    checked or unchecked "Two columns", or this device remembered the old page). Goes there with the assignment in hand (no second trip
+    to the sheet) and returns true. At most once in 15 seconds in a tab, so two pages can never send a student back and forth. */
+var CP_LAYOUT_PAGES = { check: 1, reading: 1 };
+function cpOtherPage(state) {
+  if (CP_WHERE !== "app" || !state || !state.pageKind || !CP_EXEC) return false;
+  var want = cpPageFor(state.pageKind), m = /\/pass\/([^\/]+)\/(index\.html)?$/.exec(location.pathname);
+  if (!want || !m || m[1] === want || !CP_LAYOUT_PAGES[want] || !CP_LAYOUT_PAGES[m[1]]) return false;   // only between the one- and two-column pages
+  try {
+    var last = Number(sessionStorage.getItem("classpass-hop")) || 0;
+    if (Date.now() - last >= 0 && Date.now() - last < 15000) return false;
+    sessionStorage.setItem("classpass-hop", String(Date.now()));
+  } catch (e) { return false; }
+  var rec = cpPass();
+  if (rec) cpSetToken(rec.t, rec.e, state.pageKind);
+  cpKeepState(state);
+  cpLog("this assignment opens on the " + want + " page now");
+  cpGo(new URL("../" + want + "/?app=" + encodeURIComponent(CP_APP), location.href).href, true);
+  return true;
+}
 
 /* ---------- what this device keeps (localStorage; memory only if the browser blocks it) ---------- */
 var cpMem = {};
@@ -626,7 +649,7 @@ function cpCard(box, info, opt) {
     busy(true); say("Checking your code…");
     // Safe to repeat: the same right code again within 2 minutes gets the same sign-in back.
     cpRetry(cpCall("verifySignInCode", [cpEmail, code.value]), function (r) {
-      cpSetToken(r.token, r.email, info.kind);
+      cpSetToken(r.token, r.email, cpOpenKind(info));
       cpRemember(r.email, false);
       cpPending(null);
       cpCardOpen = false;
@@ -718,7 +741,7 @@ function cpFinishGoogle(back, kind, done) {
   if (!claims || !want.n || claims.nonce !== want.n || (want.a && want.a !== CP_APP)) return done("That Google sign-in didn't start on this page. Press Sign in with Google again.", null, want);
   cpStep(2, "Signing you in…");
   cpRetry(cpCall("signInWithGoogle", [back.idToken]), function (r) {
-    cpSetToken(r.token, r.email, cpPageFor(r.kind) ? r.kind : kind);
+    cpSetToken(r.token, r.email, cpPageFor(cpOpenKind(r)) ? cpOpenKind(r) : kind);
     cpRemember(r.email, true);
     done("", r, want);
   }, function (err) { done(cpSignInText(err), null, want); });
@@ -849,8 +872,8 @@ function cpPassBoot() {
       if (pre && !pre.over) pre.then.push(go); else go();
     }
     // It also says what it is (r.kind), so this doesn't wait for classPass (one slow answer held students here).
-    if (r && cpPageFor(r.kind)) return onward(r.kind);
-    withInfo(function (i) { onward(i.kind); });
+    if (r && cpPageFor(cpOpenKind(r))) return onward(cpOpenKind(r));
+    withInfo(function (i) { onward(cpOpenKind(i)); });
   }
   function card(note) {
     withInfo(function (i) { cpCard(CP_HOST.clear(i.title), i, { tab: tab, note: note, done: open }); });

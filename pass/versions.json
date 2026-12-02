@@ -1,14 +1,21 @@
 {
-  "auto-grading-activity": "2026.12.01b",
+  "auto-grading-activity": "2026.12.01c",
   "class-list": "2026.11.11",
-  "friction-article": "2026.12.01b",
-  "friction-sim-lab": "2026.12.01b",
-  "friction-speed-lab": "2026.12.01b",
-  "net-force-escape-room": "2026.12.01b",
-  "reading-activity": "2026.12.01b",
-  "review-game": "2026.12.01b",
-  "video-check": "2026.12.01b",
+  "friction-article": "2026.12.01c",
+  "friction-sim-lab": "2026.12.01c",
+  "friction-speed-lab": "2026.12.01c",
+  "net-force-escape-room": "2026.12.01c",
+  "reading-activity": "2026.12.01c",
+  "review-game": "2026.12.01c",
+  "video-check": "2026.12.01c",
   "_optional": {
-    "video-check": {"needed":"2026.11.28b","notes":[["2026.12.01","nothing new for Video Check (this release adds contested answers and hiding questions from Google Lens to the Self-Check sheets)."],["2026.12.01b","nothing new for Video Check (this release makes the Self-Check pages hide from Google Lens when the mouse leaves them, and renames contested answers to disputed answers)."]]}
+    "auto-grading-activity": {"needed":"2026.12.01b","notes":[["2026.12.01c","a Two columns checkbox in the Settings tab switches this assignment between one and two columns."]]},
+    "friction-article": {"needed":"2026.12.01b","notes":[["2026.12.01c","nothing changes for this kind of assignment."]]},
+    "friction-sim-lab": {"needed":"2026.12.01b","notes":[["2026.12.01c","nothing changes for this kind of assignment."]]},
+    "friction-speed-lab": {"needed":"2026.12.01b","notes":[["2026.12.01c","nothing changes for this kind of assignment."]]},
+    "net-force-escape-room": {"needed":"2026.12.01b","notes":[["2026.12.01c","nothing changes for this kind of assignment."]]},
+    "reading-activity": {"needed":"2026.12.01b","notes":[["2026.12.01c","a Two columns checkbox in the Settings tab switches this assignment between two columns and one."]]},
+    "review-game": {"needed":"2026.12.01b","notes":[["2026.12.01c","nothing changes for this kind of assignment."]]},
+    "video-check": {"needed":"2026.11.28b","notes":[["2026.12.01","nothing new for Video Check (this release adds contested answers and hiding questions from Google Lens to the Self-Check sheets)."],["2026.12.01b","nothing new for Video Check (this release makes the Self-Check pages hide from Google Lens when the mouse leaves them, and renames contested answers to disputed answers)."],["2026.12.01c","nothing changes for this kind of assignment."]]}
   }
 }

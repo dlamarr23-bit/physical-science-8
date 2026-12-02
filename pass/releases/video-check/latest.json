@@ -1,7 +1,7 @@
 {
   "kind": "video-check",
-  "version": "2026.12.01b",
-  "optional": "nothing new for Video Check (this release makes the Self-Check pages hide from Google Lens when the mouse leaves them, and renames contested answers to disputed answers).",
+  "version": "2026.12.01c",
+  "optional": "nothing changes for this kind of assignment.",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

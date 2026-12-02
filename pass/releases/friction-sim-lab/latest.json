@@ -1,7 +1,7 @@
 {
   "kind": "friction-sim-lab",
-  "version": "2026.12.01b",
-  "optional": "",
+  "version": "2026.12.01c",
+  "optional": "nothing changes for this kind of assignment.",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

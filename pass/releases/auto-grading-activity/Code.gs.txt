@@ -275,7 +275,7 @@ var ITEMS = [];   // website releases carry no starter questions or answer keys:
 // Used by Self-Check > Check for skill updates. Claude bumps SKILL_VERSION (YYYY.MM.DD)
 // every time the auto-grading-activity skill's template changes.
 var SKILL_NAME = "auto-grading-activity";
-var SKILL_VERSION = "2026.12.01b";
+var SKILL_VERSION = "2026.12.01c";
 var SKILL_UPDATES_FOLDER = "Claude Skill Updates";
 var SKILL_UPDATES_URL = "https://physical-science-8.pages.dev/pass/releases/";   // releases on the class website (<kind>/latest.json); "" = only the Drive folder
 
@@ -365,6 +365,16 @@ var GAME_SETTING_DEFS = [
   ["Website leaderboard address", "WEBSITE_BOARD_URL", "text", "The class website whose Leaderboard page shows Review game points, like https://vocabulary-room901.pages.dev (just the address, nothing after .dev)."],
   ["Website leaderboard key", "WEBSITE_BOARD_KEY", "text", "Paste the Review game key from that website's Leaderboard page (sign in there as the teacher, then open Review game key at the bottom). Then each student's best game points go on the website's Leaderboard when they finish a game, and every hour for games still in progress. Blank = the points show only inside this game."]
 ];
+// LAYOUT SWITCH (2026.12.02, Donny: "the option to easily go back and forth from one to two columns for all assignments from a checkbox"):
+// a one-column (auto-grading-activity) or two-column (reading-activity) sheet picks its page with this row, not with the code pasted in.
+var LAYOUT_LABEL = "Two columns (article beside the questions)";
+var LAYOUT_SETTING_DEF = [LAYOUT_LABEL, "TWO_COLUMNS", "bool", "Checked = students see two columns: the article from your Google Doc (Article Google Doc link, then Self-Check > Update the article from the Google Doc) and the simulations on the left, the questions on the right, with a divider they can drag (tabs on a phone). Unchecked = one column: just the questions, with simulations as blue buttons that open a new tab. Every question type works either way, and students' answers stay. Takes effect the next time a student opens the assignment (no new deployment). On this sheet's own link (school Chromebooks) the other layout's page comes from the class website."];
+if (layoutSwitch_()) SETTING_DEFS.splice(SETTING_DEFS.map(function (d) { return d[1]; }).indexOf("ARTICLE_DOC"), 0, LAYOUT_SETTING_DEF);
+/** The kinds that can switch between one and two columns (the friction pages, the escape room and the review game have their own page). */
+function layoutSwitch_() { return SKILL_NAME === "auto-grading-activity" || SKILL_NAME === "reading-activity"; }
+/** The kind whose page students get: the two-column page (reading-activity) or the one-column page (auto-grading-activity) as the
+    Settings row says, else this code's own kind. Class Pass opens its page; doGet draws it. SKILL_NAME (updates, paste safety) never changes. */
+function pageKind_() { return layoutSwitch_() ? (TWO_COLUMNS ? "reading-activity" : "auto-grading-activity") : SKILL_NAME; }
 if (triesPage_()) SETTING_DEFS = SETTING_DEFS.concat(TRY_SETTING_DEFS);
 if (SKILL_NAME !== "net-force-escape-room") SETTING_DEFS = SETTING_DEFS.concat([SHUFFLE_CHOICES_DEF]);
 if (triesPage_()) SETTING_DEFS = SETTING_DEFS.concat([SHUFFLE_QUESTIONS_DEF]);   // (a review game has it among its own rows)
@@ -408,6 +418,7 @@ var AUTO_UNTIL_QUARTER = true;   // Settings "Keep updating grades until the qua
 var LENS_GUARD = true;      // Settings "Hide questions from Google Lens" (every kind; the page's GOOGLE LENS part of the no copying block)
 var CONTEST_ON = true;      // Settings "Students can dispute yellow or red answers" (the Self-Check pages; see CONTESTED ANSWERS)
 var CONTEST_EMAIL = true;   // Settings "Email me when a student disputes an answer"
+var TWO_COLUMNS = SKILL_NAME === "reading-activity";   // Settings "Two columns (article beside the questions)" (see LAYOUT SWITCH)
 var BOX_HINT = "";   // Settings "Picture box hint text" (blank = no hint in picture boxes)
 var ARTICLE_DOC = "";   // Settings "Article Google Doc link" (a side-by-side reading page's article; see ARTICLE FROM A GOOGLE DOC)
 var ARTICLE_BUTTON = "";   // Settings "Article button name" (a side-by-side page's left side: its button and phone tab; blank = Article, or Directions on a page with a simulation built in)
@@ -1804,7 +1815,10 @@ var BOOT_TAG_ = '<script id="bootState" type="application/json"></script>';
 function doGet(e) {
   if (e && e.parameter && e.parameter.probe) return probePage_(e.parameter.from);   // Class Pass's out-of-sight check
   try { loadConfig_(); } catch (err) { /* page shows the error after it loads */ }
-  var out = HtmlService.createHtmlOutputFromFile("Index");
+  var out = null, want = "";
+  try { want = pageKind_(); } catch (err) { want = SKILL_NAME; }
+  if (want !== SKILL_NAME) { var other = layoutPage_(want, false); if (other) out = HtmlService.createHtmlOutput(other); }   // LAYOUT SWITCH
+  if (!out) out = HtmlService.createHtmlOutputFromFile("Index");
   try {
     var html = out.getContent(), at = html.indexOf(BOOT_TAG_), st = at === -1 ? null : getStudentState("");
     if (st && !st.needSignIn) {
@@ -1814,6 +1828,25 @@ function doGet(e) {
   } catch (err) { /* the page asks for it itself */ }
   return out.setTitle(ASSIGNMENT_TITLE)
     .addMetaTag("viewport", "width=device-width, initial-scale=1");
+}
+
+/** LAYOUT SWITCH: the other layout's /exec page (the Index file of the one- or two-column kind), from the class website's newest release
+    (SKILL_UPDATES_URL, the same files Check for skill updates offers), kept 6 hours in the short-term cache; the hourly check and Set up keep
+    it there, so students almost never wait for it. "" = it can't be had (no website, or it didn't answer): doGet then draws the Index file. */
+var LAYOUT_PAGE_SECS = 21600;
+function layoutPage_(kind, fresh) {
+  var key = "layoutpage:" + kind, hit = fresh ? null : bigCacheGet_(key);
+  if (hit) return hit;
+  try {
+    var rel = webSkillRelease_(kind), f = rel && rel.files["Index.html"], t = f ? String(f.text() || "") : "";
+    if (t.indexOf(BOOT_TAG_) === -1 || t.indexOf("@@CLASSPASS-BEGIN") === -1) return "";   // not a Self-Check page
+    bigCachePut_(key, t, LAYOUT_PAGE_SECS);
+    return t;
+  } catch (e) { return ""; }
+}
+/** Keeps the other layout's page in the cache (Set up, the hourly check). Never fails the caller. */
+function warmLayoutPage_(fresh) {
+  try { var k = pageKind_(); if (k !== SKILL_NAME) layoutPage_(k, fresh); } catch (e) {}
 }
 
 /** Everything the page needs to draw itself + the student's saved work. No rubric. */
@@ -1843,6 +1876,7 @@ function getStudentState(token) {
   }
   return {
     version: SKILL_VERSION,   // the page shows it small at the bottom (spots a deployment that is not the newest code)
+    pageKind: pageKind_(),    // LAYOUT SWITCH: a class website page for the other layout goes to the right one (cpOtherPage)
     title: ASSIGNMENT_TITLE, intro: base + (close ? " " + (closed ? closedNote_(close) : closingSoonNote_(close)) : "").replace(/ $/, ""),
     links: LINKS, sections: sectionsForClient_(),
     questions: questionsForClient_(),
@@ -2973,7 +3007,7 @@ function signInState_() {
     and Full credit at (nothing private; every student's page already gets Full credit at). */
 function classPass(ask) {
   loadConfig_();
-  var out = { classPass: 1, kind: SKILL_NAME, version: SKILL_VERSION, title: ASSIGNMENT_TITLE, domain: studentDomain_(readRoster_()),
+  var out = { classPass: 1, kind: SKILL_NAME, page: pageKind_(), version: SKILL_VERSION, title: ASSIGNMENT_TITLE, domain: studentDomain_(readRoster_()),
               googleClient: googleClient_(), code: !!ALLOW_SIGNIN_CODE, minutes: SIGNIN_CODE_MINUTES };
   if (wrongKind_()) out.sheetKind = sheetKind_();   // PASTE SAFETY: the Launchpad shows "wrong code" (the student page stops in whoIs_)
   if (ask === "launchpad") {
@@ -3175,7 +3209,7 @@ function signInWithGoogle(idToken) {
   }
   var token = Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, "");
   saveSession_(token, email);
-  var out = { token: token, email: email, kind: SKILL_NAME };   // kind: which page opens, so the page needn't wait for classPass
+  var out = { token: token, email: email, kind: SKILL_NAME, page: pageKind_() };   // page: the one- or two-column page (LAYOUT SWITCH)   // kind: which page opens, so the page needn't wait for classPass
   // The Class Pass page opens the assignment next: its first answer comes along, so that's one trip to the sheet
   // instead of two. (Pages from before 2026.09.30 ignore it and ask for it themselves.)
   try { var st = getStudentState(token); if (st && !st.needSignIn) out.state = st; } catch (e) { /* the page asks */ }
@@ -5335,6 +5369,7 @@ function setupSheets() {
   renderSummary_();
   if (courses_().length && !parseQuarterDates_(QUARTER_END_DATES).list.length) { try { fetchQuarters_(); } catch (e) {} }   // quarter end dates from Classroom
   try { warmPictures_(true); } catch (e) {}   // FAST PICTURES: read every picture from Drive now, so the first student doesn't wait for it
+  warmLayoutPage_(true);   // LAYOUT SWITCH: the other layout's page, if the Settings row asks for it
   try { ensureTimer_(); } catch (e) {}   // the quiet hourly check (automatic grades + Self-Check Hub status)
   writeHubStatus_();
   var picNote = "";
@@ -5951,6 +5986,7 @@ function autoUploadGrades(e) {
   } catch (err) {}
   try { articleAutoRefresh_(); } catch (err) {}   // a reading page's article follows its Google Doc
   try { warmPictures_(false); } catch (err) {}    // FAST PICTURES: every picture stays in the short-term cache
+  warmLayoutPage_(false);                          // LAYOUT SWITCH: the other layout's page too
   try { syncWebsiteBoard_(); } catch (err) {}     // a review game's points in progress go to the website leaderboard
   if (AUTO_GRADES) {
     requireClassroom_();
