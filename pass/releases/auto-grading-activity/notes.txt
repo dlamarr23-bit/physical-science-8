@@ -1,9 +1,14 @@
-auto-grading-activity v2026.12.01c
+auto-grading-activity v2026.12.01d
 
-Optional update: a Two columns checkbox in the Settings tab switches this assignment between one and two columns.
+Fix: Settings rows that were in the tab twice
+- Some sheets had newer Settings rows twice (like Credit by try, Say it button, Mystery picture). Set up / repair sheets and the
+  hourly check, or two copies of the hourly check, could add the same new rows at the same moment.
+- Now only one of them adds rows at a time, and the sheet takes out any row that is there twice. The row that stays keeps the
+  value the sheet was already using, so nothing about how the assignment works changes. Rows you typed yourself are left alone.
+- A sheet with two hourly checks is left with one.
 
-New: a Two columns checkbox in the Settings tab
-- One row, "Two columns (article beside the questions)", right before Article Google Doc link. Checked = two columns: the
+New in 2026.12.01c: a Two columns checkbox in the Settings tab
+- One row, "Two columns (article beside the questions)", right before Article Google Doc link (at the bottom of the tab on an older sheet). Checked = two columns: the
   article from your Google Doc (and any simulations) on the left, the questions on the right, with a divider students can drag
   (Article / Questions tabs on a phone). Unchecked = one column: just the questions.
 - Flip it any time. Students get the new layout the next time they open the assignment: no new code, no new deployment, and
@@ -16,5 +21,5 @@ New: a Two columns checkbox in the Settings tab
 - A student whose device remembers the old layout is moved to the new one by itself.
 
 To use it: Update now on the Assignment Launchpad, or paste the new Code.gs and Index and create the New version
-(Deploy > Manage deployments > pencil > New version > Deploy). Then Self-Check > Set up / repair sheets adds the Two columns row
+(Deploy > Manage deployments > pencil > New version > Deploy). Then Self-Check > Set up / repair sheets tidies the Settings tab
 (or wait for the hourly check). No new permission. Your questions, answer keys, settings and student work are not touched.

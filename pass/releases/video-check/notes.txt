@@ -1,5 +1,5 @@
-video-check v2026.12.01c
+video-check v2026.12.01d
 
-Optional update: nothing changes for this kind of assignment.
+Optional update: nothing changes for Video Check.
 
-- The Two columns checkbox (2026.12.01c) is only for the one-column and two-column Self-Checks. Video Check just carries the new version number and the shared sign-in code. Skip it if you like.
+- 2026.12.01d fixes doubled Settings rows in Self-Check sheets. Video Check just carries the new version number. Skip it if you like.

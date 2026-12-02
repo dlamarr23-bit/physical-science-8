@@ -1,7 +1,7 @@
 {
   "kind": "friction-article",
-  "version": "2026.12.01c",
-  "optional": "nothing changes for this kind of assignment.",
+  "version": "2026.12.01d",
+  "optional": "",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

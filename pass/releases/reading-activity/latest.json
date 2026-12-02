@@ -1,7 +1,7 @@
 {
   "kind": "reading-activity",
-  "version": "2026.12.01c",
-  "optional": "a Two columns checkbox in the Settings tab switches this assignment between two columns and one.",
+  "version": "2026.12.01d",
+  "optional": "",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",
