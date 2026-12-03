@@ -1,7 +1,7 @@
 {
   "kind": "friction-article",
-  "version": "2026.12.03",
-  "optional": "a Style dropdown at the top of the page, so each student can pick how the page looks (your formatting stays the default).",
+  "version": "2026.12.03b",
+  "optional": "five holiday styles in the Style dropdown, there for a limited time each year.",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

@@ -1,19 +1,20 @@
-friction-speed-lab v2026.12.03
+friction-speed-lab v2026.12.03b
 
-Optional update: a Style dropdown at the top of the page, so each student can pick how the page looks (your formatting stays the default).
+Optional update: five holiday styles in the Style dropdown, there for a limited time each year.
 
-- New Style dropdown in the top bar, next to Help and Dark mode. Classic (the page as it has always looked) is the default. Students can pick
-  Editorial Ink, Magazine, Field Notebook, Bold Sticker, Save File, Comic Panel, Skate Zine, Varsity or Trail Map instead.
-- Only the look changes: colors, fonts, borders and shapes. Grading, the green / yellow / red answer colors, saving, levels and every
-  question type work exactly the same.
-- Every style has a light and a dark look, so Dark mode / Light mode keeps working with any of them.
-- Each student's pick is remembered on their own device and comes back on every Self-Check they open there.
-- Speed: Classic loads nothing new. A style's fonts load only when a student picks it, and the words show right away in a plain font
-  until the style's font arrives, so the page never waits on it.
-- Works on both the one-column and the two-column page. The class website's pages have it as soon as it is published, so most students
-  see it even before a sheet is updated; updating the sheet gives it to the sheet's own page (school Chromebooks) too.
+- New holiday styles under "Holiday (limited time)" in the Style dropdown: Snow Day, Candy Cane Garland, Festival of Lights (Hanukkah),
+  Gingerbread House and Cozy Sweater. Each has a light and a dark look, like the other styles.
+- They show up every year on the day after Thanksgiving. Candy Cane Garland and Festival of Lights leave after December 31; Snow Day,
+  Gingerbread House and Cozy Sweater stay until the end of February. Nothing to turn on or off: the dates take care of it.
+- A student still using a holiday style after its season sees Classic again (their pick comes back next season unless they choose another).
+- Only the look changes: grading, the green / yellow / red answer colors, saving, levels and every question type work exactly the same.
+  A style's fonts load only when a student picks it.
+- Also in this release, for a sheet that doesn't have 2026.12.03 yet: the Style dropdown itself (Classic, your look, is the default; students
+  can pick Editorial Ink, Magazine, Field Notebook, Bold Sticker, Save File, Comic Panel, Skate Zine, Varsity or Trail Map, each light and dark,
+  remembered on their device).
 - Also in this release, for a sheet that doesn't have 2026.12.02c yet: faster saving when a whole class checks answers at once (each save
   holds the line only to save the student's own work; Live Results is redrawn right after), the hourly check no longer makes students
   wait, and Dispute waits for an answer that is still saving instead of asking the student to try again.
 - To get it: Self-Check > Check for skill updates, paste Code.gs and Index, then Deploy > Manage deployments > pencil > New version > Deploy.
-  (Or Update now on the Assignment Launchpad.) No Settings rows change, and no new permissions.
+  (Or Update now on the Assignment Launchpad.) No Settings rows change, and no new permissions. The class website's pages have it as soon as
+  it is published.

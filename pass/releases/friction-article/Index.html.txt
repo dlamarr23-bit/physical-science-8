@@ -1035,6 +1035,106 @@
   html[data-style="trail"] .qnum { border-radius:0; clip-path:polygon(50% 0, 100% 50%, 50% 100%, 0 50%); min-width:30px; height:30px; padding:0 8px; line-height:30px;
     text-align:center; vertical-align:-8px; font-size:14px; }
   html[data-style="trail"] .grade { background:#3F5A45; color:#ECE5D0; border-radius:999px; padding:4px 14px; outline:2px dashed #C9DBB8; outline-offset:-5px; }
+  /* ---------- HOLIDAY STYLES (2026.12.03b): in the dropdown only from the day after Thanksgiving (styles.js styleInSeason). The pictures
+     (snowman, lights, menorah, gingerbread house) are drawn by this CSS, so the page itself never changes. ---------- */
+  html[data-style] h1::after { content:none; }
+  html[data-style="snow"] h1::after, html[data-style="lights"] h1::after, html[data-style="gingerbread"] h1::after, html[data-style="sweater"] h1::after {
+    content:""; display:inline-block; vertical-align:middle; margin-left:14px; height:1.5em; background:no-repeat center / contain; }
+
+  /* ---------- Snow Day: icy blue, falling snow, a snowman by the title, snowflakes on the strips ---------- */
+  html[data-style="snow"] { --s-head:Fredoka, Arial, sans-serif; --s-body:Nunito, Verdana, sans-serif; --s-bw:2px; --s-r:20px; --s-ri:18px; --s-numr:50%; --s-btnr:999px; --s-stripr:999px;
+    --s-bg:#E6EDF3; --s-bgimg:radial-gradient(circle at 20% 30%, #fff 0 2.5px, transparent 3px), radial-gradient(circle at 70% 80%, #fff 0 1.8px, transparent 2.2px);
+    --s-ink:#1F2F44; --s-muted:#3D5268; --s-line:#C3D3E0; --s-shadow:0 6px 0 #D2DFEA; --s-card:#FBFDFF; --s-q:#FBFDFF; --s-field:#fff;
+    --s-fb:#1F2F44; --s-fbink:#EAF2F8; --s-strip:#2F5878; --s-stripink:#fff; --s-intro:#D6E4EF; --s-introink:#1F2F44; --s-btn:#EAF2F8; --s-btnink:#1F2F44;
+    --s-accent:#5B87A8; --s-accentink:#fff; --s-th:#5B87A8; --s-think:#fff; --s-pane:#FBFDFF; }
+  html[data-style="snow"][data-theme="dark"] { --s-bg:#141D28; --s-bgimg:radial-gradient(circle at 20% 30%, rgba(255,255,255,.55) 0 2px, transparent 2.5px), radial-gradient(circle at 70% 80%, rgba(255,255,255,.35) 0 1.5px, transparent 2px);
+    --s-ink:#E4EDF5; --s-muted:#A8BACB; --s-line:#3B5068; --s-shadow:0 6px 0 #0D141C; --s-card:#1E2A38; --s-q:#1E2A38; --s-field:#17212D; --s-fb:#0D141C; --s-fbink:#E4EDF5;
+    --s-strip:#3E6D93; --s-intro:#243548; --s-introink:#E4EDF5; --s-btn:#DCE8F2; --s-th:#3E6D93; --s-pane:#1E2A38; }
+  html[data-style="snow"] body { background-size:90px 90px, 60px 60px; }
+  html[data-style="snow"] h1 { font-weight:700; }
+  html[data-style="snow"] h1::after { width:1.3em; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 70'%3E%3Cg stroke='%231F2F44' stroke-width='2.4' stroke-linejoin='round'%3E%3Ccircle cx='30' cy='50' r='16' fill='%23fff'/%3E%3Ccircle cx='30' cy='24' r='11' fill='%23fff'/%3E%3Cpath d='M18 15h24M22 15V3h16v12' fill='%231F2F44'/%3E%3Cpath d='M30 25l10 2-10 3z' fill='%23D98A4F'/%3E%3Cpath d='M19 35h22l-4 6' fill='none' stroke='%23C26A5A' stroke-width='5'/%3E%3C/g%3E%3Cg fill='%231F2F44'%3E%3Ccircle cx='26' cy='21' r='1.8'/%3E%3Ccircle cx='34' cy='21' r='1.8'/%3E%3Ccircle cx='30' cy='46' r='2'/%3E%3Ccircle cx='30' cy='55' r='2'/%3E%3C/g%3E%3C/svg%3E"); }
+  html[data-style="snow"] .strip { display:table; padding:9px 22px 9px 44px; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M12 2v20M3.5 7l17 10M3.5 17l17-10M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5'/%3E%3C/svg%3E") 16px center / 18px no-repeat, var(--s-strip); box-shadow:0 5px 0 rgba(0,0,0,.18); }
+  html[data-style="snow"] .qnum { box-shadow:0 0 0 2px var(--s-card), 0 0 0 4px var(--s-line); padding:0 7px; }
+  html[data-style="snow"] .fbbar > button:last-child { box-shadow:0 3px 0 #9DB3C8; }
+
+  /* ---------- Candy Cane Garland: pine green and cranberry, a string of lights across the top, candy-cane strips, ornament numbers ---------- */
+  html[data-style="garland"] { --s-head:Bitter, Georgia, serif; --s-body:Nunito, Verdana, sans-serif; --s-bw:2px; --s-r:14px; --s-ri:12px; --s-numr:50%; --s-btnr:10px;
+    --s-bg:#F5EFE2; --s-ink:#2A2522; --s-muted:#5A4F46; --s-line:#D9CDB5; --s-shadow:0 4px 0 #E4D9C2; --s-card:#FFFCF6; --s-q:#FFFCF6; --s-field:#fff;
+    --s-fb:#24493A; --s-fbink:#F5EFE2; --s-strip:#2F5D45; --s-stripink:#F5EFE2; --s-intro:#FFFCF6; --s-introink:#2A2522; --s-btn:#9E2F33; --s-btnink:#fff;
+    --s-btnline:#F5EFE2; --s-accent:#9E2F33; --s-accentink:#fff; --s-th:#9E2F33; --s-think:#fff; --s-pane:#FFFCF6; }
+  html[data-style="garland"][data-theme="dark"] { --s-bg:#14201A; --s-ink:#EFE8DA; --s-muted:#B9C4B8; --s-line:#3A5244; --s-shadow:0 4px 0 #0B130F; --s-card:#1D2B23; --s-q:#1D2B23;
+    --s-field:#17231C; --s-fb:#0B130F; --s-fbink:#EFE8DA; --s-strip:#2F5D45; --s-intro:#1D2B23; --s-introink:#EFE8DA; --s-btn:#B5474B; --s-accent:#B5474B; --s-th:#8E2B2E; --s-pane:#1D2B23; }
+  html[data-style="garland"] body { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 30' width='160' height='30'%3E%3Cpath d='M0 4 Q40 18 80 4 T160 4' fill='none' stroke='%2314301F' stroke-width='2'/%3E%3Cellipse cx='20' cy='18' rx='5' ry='8' fill='%23E8C770' stroke='%2314301F' stroke-width='1.4'/%3E%3Cellipse cx='60' cy='18' rx='5' ry='8' fill='%23C25A5E' stroke='%2314301F' stroke-width='1.4'/%3E%3Cellipse cx='100' cy='18' rx='5' ry='8' fill='%238DB4D0' stroke='%2314301F' stroke-width='1.4'/%3E%3Cellipse cx='140' cy='18' rx='5' ry='8' fill='%23E8C770' stroke='%2314301F' stroke-width='1.4'/%3E%3C/svg%3E"); background-repeat:repeat-x; background-size:160px 30px; }
+  html[data-style="garland"][data-theme="dark"] body { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 30' width='160' height='30'%3E%3Cpath d='M0 4 Q40 18 80 4 T160 4' fill='none' stroke='%235E8A6A' stroke-width='2'/%3E%3Cellipse cx='20' cy='18' rx='5' ry='8' fill='%23E8C770' stroke='%230B1A12' stroke-width='1.4'/%3E%3Cellipse cx='60' cy='18' rx='5' ry='8' fill='%23C25A5E' stroke='%230B1A12' stroke-width='1.4'/%3E%3Cellipse cx='100' cy='18' rx='5' ry='8' fill='%238DB4D0' stroke='%230B1A12' stroke-width='1.4'/%3E%3Cellipse cx='140' cy='18' rx='5' ry='8' fill='%23E8C770' stroke='%230B1A12' stroke-width='1.4'/%3E%3C/svg%3E"); }
+  html[data-style="garland"] .wrap { padding-top:36px; }
+  html[data-style="garland"].splitview .topbar { top:36px; }
+  html[data-style="garland"] h1 { font-family:"Mountains of Christmas", Georgia, serif; font-weight:700; font-size:2em; color:#2F5D45; }
+  html[data-style="garland"][data-theme="dark"] h1 { color:#E8C770; }
+  html[data-style="garland"] .strip { display:table; padding:10px 22px 10px 38px; font-weight:800; letter-spacing:.04em;
+    background:repeating-linear-gradient(45deg, #9E2F33 0 7px, #F5EFE2 7px 14px) left / 22px 100% no-repeat, var(--s-strip); }
+  html[data-style="garland"] .qnum { position:relative; margin-top:4px; box-shadow:inset -4px -4px 0 rgba(0,0,0,.15); padding:1px 8px; }
+  html[data-style="garland"] .qnum::before { content:""; position:absolute; left:50%; top:-6px; width:10px; height:6px; margin-left:-5px; background:#C9A04A; border-radius:2px 2px 0 0; }
+  html[data-style="garland"] .finish button { border:3px solid #C9A04A; box-shadow:0 5px 0 #6E1F23; }
+
+  /* ---------- Festival of Lights: deep blue and gold, a lit menorah by the title, a star on the strips ---------- */
+  html[data-style="lights"] { --s-head:"Suez One", Georgia, serif; --s-body:Nunito, Verdana, sans-serif; --s-bw:2px; --s-r:10px; --s-ri:8px; --s-numr:0; --s-btnr:8px;
+    --s-bg:#EEF1F5; --s-bgimg:radial-gradient(circle, rgba(31,58,104,.07) 0 3px, transparent 3.5px); --s-ink:#1A2438; --s-muted:#3E4A60; --s-line:#C7D0DD;
+    --s-shadow:none; --s-card:#fff; --s-q:#F6F8FB; --s-field:#fff; --s-fb:#18305A; --s-fbink:#EEF1F5; --s-strip:#1F3A68; --s-stripink:#fff; --s-intro:#DCE4F0;
+    --s-introink:#1A2438; --s-btn:#C9A24A; --s-btnink:#1A2438; --s-accent:#C9A24A; --s-accentink:#1A2438; --s-th:#1F3A68; --s-think:#fff; --s-pane:#fff; }
+  html[data-style="lights"][data-theme="dark"] { --s-bg:#0F1A2E; --s-bgimg:radial-gradient(circle, rgba(201,162,74,.10) 0 3px, transparent 3.5px); --s-ink:#E6ECF5; --s-muted:#AEBBD0;
+    --s-line:#2E4670; --s-card:#172540; --s-q:#1B2C4C; --s-field:#13203A; --s-fb:#0A1324; --s-fbink:#E6ECF5; --s-strip:#24457C; --s-intro:#1B2C4C;
+    --s-introink:#E6ECF5; --s-th:#24457C; --s-pane:#172540; }
+  html[data-style="lights"] body { background-size:28px 28px; }
+  html[data-style="lights"] h1 { font-weight:400; color:#1F3A68; }
+  html[data-style="lights"][data-theme="dark"] h1 { color:#E9D9A6; }
+  html[data-style="lights"] h1::after { width:4.4em; height:1.8em; vertical-align:-0.35em; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 62'%3E%3Cpath d='M15 10c3 4 3 7 0 9-3-2-3-5 0-9z' fill='%23F2D27A'/%3E%3Crect x='13' y='20' width='4' height='12' fill='%231F3A68'/%3E%3Cpath d='M30 10c3 4 3 7 0 9-3-2-3-5 0-9z' fill='%23F2D27A'/%3E%3Crect x='28' y='20' width='4' height='12' fill='%231F3A68'/%3E%3Cpath d='M45 10c3 4 3 7 0 9-3-2-3-5 0-9z' fill='%23F2D27A'/%3E%3Crect x='43' y='20' width='4' height='12' fill='%231F3A68'/%3E%3Cpath d='M60 10c3 4 3 7 0 9-3-2-3-5 0-9z' fill='%23F2D27A'/%3E%3Crect x='58' y='20' width='4' height='12' fill='%231F3A68'/%3E%3Cpath d='M75 2c3 4 3 7 0 9-3-2-3-5 0-9z' fill='%23F2D27A'/%3E%3Crect x='73' y='12' width='4' height='20' fill='%231F3A68'/%3E%3Cpath d='M90 10c3 4 3 7 0 9-3-2-3-5 0-9z' fill='%23F2D27A'/%3E%3Crect x='88' y='20' width='4' height='12' fill='%231F3A68'/%3E%3Cpath d='M105 10c3 4 3 7 0 9-3-2-3-5 0-9z' fill='%23F2D27A'/%3E%3Crect x='103' y='20' width='4' height='12' fill='%231F3A68'/%3E%3Cpath d='M120 10c3 4 3 7 0 9-3-2-3-5 0-9z' fill='%23F2D27A'/%3E%3Crect x='118' y='20' width='4' height='12' fill='%231F3A68'/%3E%3Cpath d='M135 10c3 4 3 7 0 9-3-2-3-5 0-9z' fill='%23F2D27A'/%3E%3Crect x='133' y='20' width='4' height='12' fill='%231F3A68'/%3E%3Cg fill='none' stroke='%23C9A24A' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M10 32h130M75 32v20M60 58h30M15 32c0 10 60 16 60 16s60-6 60-16'/%3E%3C/g%3E%3C/svg%3E"); }
+  html[data-style="lights"][data-theme="dark"] h1::after { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 62'%3E%3Cpath d='M15 10c3 4 3 7 0 9-3-2-3-5 0-9z' fill='%23F2D27A'/%3E%3Crect x='13' y='20' width='4' height='12' fill='%23E6ECF5'/%3E%3Cpath d='M30 10c3 4 3 7 0 9-3-2-3-5 0-9z' fill='%23F2D27A'/%3E%3Crect x='28' y='20' width='4' height='12' fill='%23E6ECF5'/%3E%3Cpath d='M45 10c3 4 3 7 0 9-3-2-3-5 0-9z' fill='%23F2D27A'/%3E%3Crect x='43' y='20' width='4' height='12' fill='%23E6ECF5'/%3E%3Cpath d='M60 10c3 4 3 7 0 9-3-2-3-5 0-9z' fill='%23F2D27A'/%3E%3Crect x='58' y='20' width='4' height='12' fill='%23E6ECF5'/%3E%3Cpath d='M75 2c3 4 3 7 0 9-3-2-3-5 0-9z' fill='%23F2D27A'/%3E%3Crect x='73' y='12' width='4' height='20' fill='%23E6ECF5'/%3E%3Cpath d='M90 10c3 4 3 7 0 9-3-2-3-5 0-9z' fill='%23F2D27A'/%3E%3Crect x='88' y='20' width='4' height='12' fill='%23E6ECF5'/%3E%3Cpath d='M105 10c3 4 3 7 0 9-3-2-3-5 0-9z' fill='%23F2D27A'/%3E%3Crect x='103' y='20' width='4' height='12' fill='%23E6ECF5'/%3E%3Cpath d='M120 10c3 4 3 7 0 9-3-2-3-5 0-9z' fill='%23F2D27A'/%3E%3Crect x='118' y='20' width='4' height='12' fill='%23E6ECF5'/%3E%3Cpath d='M135 10c3 4 3 7 0 9-3-2-3-5 0-9z' fill='%23F2D27A'/%3E%3Crect x='133' y='20' width='4' height='12' fill='%23E6ECF5'/%3E%3Cg fill='none' stroke='%23C9A24A' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M10 32h130M75 32v20M60 58h30M15 32c0 10 60 16 60 16s60-6 60-16'/%3E%3C/g%3E%3C/svg%3E"); }
+  html[data-style="lights"] .strip { border:0; border-bottom:4px solid #C9A24A; padding-left:44px; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23C9A24A' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M12 2l9 15.5H3zM12 22L3 6.5h18z'/%3E%3C/svg%3E") 14px center / 20px no-repeat, var(--s-strip); }
+  html[data-style="lights"] .qnum { clip-path:polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); padding:4px 9px; }
+  html[data-style="lights"] .fbbar > button:last-child { box-shadow:inset 0 -3px 0 #9C7A30; }
+  html[data-style="lights"] .grade { border-bottom:3px solid #C9A24A; }
+  html[data-style="lights"] .finish button { border-color:#C9A24A; background:#1F3A68; color:#fff; box-shadow:0 5px 0 #C9A24A; }
+
+  /* ---------- Gingerbread House: cookie-brown borders, white icing, gumdrop numbers, a gingerbread house by the title ---------- */
+  html[data-style="gingerbread"] { --s-head:Sniglet, Arial, sans-serif; --s-body:Nunito, Verdana, sans-serif; --s-bw:5px; --s-r:16px; --s-ri:11px; --s-btnr:14px;
+    --s-bg:#F3E7D3; --s-ink:#3B2417; --s-muted:#6B4A33; --s-line:#9A5B34; --s-shadow:0 4px 0 #7E4826; --s-card:#FFFDF8; --s-q:#FFFDF8; --s-field:#fff;
+    --s-fb:#5C331C; --s-fbink:#FFF6E8; --s-strip:#9A5B34; --s-stripink:#FFF6E8; --s-intro:#FFFDF8; --s-introink:#3B2417; --s-btn:#C25A5E; --s-btnink:#fff;
+    --s-btnline:#FFF6E8; --s-accent:#C25A5E; --s-accentink:#fff; --s-th:#9A5B34; --s-think:#FFF6E8; --s-pane:#FFFDF8; }
+  html[data-style="gingerbread"][data-theme="dark"] { --s-bg:#1F1510; --s-ink:#F5E8D6; --s-muted:#CDB59A; --s-line:#B0703F; --s-shadow:0 4px 0 #0F0A07; --s-card:#2C1E16;
+    --s-q:#2C1E16; --s-field:#251912; --s-fb:#140D09; --s-fbink:#F5E8D6; --s-strip:#8A4F2C; --s-intro:#2C1E16; --s-introink:#F5E8D6; --s-th:#8A4F2C; --s-pane:#2C1E16; }
+  html[data-style="gingerbread"] h1 { font-weight:800; }
+  html[data-style="gingerbread"] h1::after { width:1.6em; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 60'%3E%3Cpath d='M10 28h44v28H10z' fill='%23C88552' stroke='%235C331C' stroke-width='2.5' stroke-linejoin='round'/%3E%3Cpath d='M4 30L32 6l28 24' fill='%23FFF6E8' stroke='%235C331C' stroke-width='2.5' stroke-linejoin='round'/%3E%3Cpath d='M10 30L32 12l22 18' fill='none' stroke='%23C25A5E' stroke-width='3' stroke-dasharray='3 4'/%3E%3Cpath d='M26 56V42a6 6 0 0 1 12 0v14' fill='%237E4826' stroke='%235C331C' stroke-width='2'/%3E%3Crect x='14' y='34' width='8' height='8' rx='1.5' fill='%23F2D27A' stroke='%235C331C' stroke-width='2'/%3E%3Crect x='42' y='34' width='8' height='8' rx='1.5' fill='%23F2D27A' stroke='%235C331C' stroke-width='2'/%3E%3Ccircle cx='32' cy='22' r='3' fill='%237FA06A'/%3E%3C/svg%3E"); }
+  html[data-style="gingerbread"] .intro { border:3px dashed var(--s-line); }
+  html[data-style="gingerbread"] .item { outline:2px dashed #E6C9A6; outline-offset:-10px; }
+  html[data-style="gingerbread"] .strip { position:relative; display:table; border:0; border-radius:14px 14px 0 0; padding:10px 26px 12px; margin-bottom:22px; font-weight:800; }
+  html[data-style="gingerbread"] .strip::after { content:""; position:absolute; left:0; right:0; top:100%; height:10px;
+    background:radial-gradient(circle at 10px 0, var(--s-strip) 9px, transparent 10px) 0 0 / 20px 10px repeat-x; }
+  html[data-style="gingerbread"] .qnum { border-radius:15px 15px 6px 6px; box-shadow:inset 0 -4px 0 rgba(0,0,0,.18); font-weight:800; padding:1px 8px; }
+  html[data-style="gingerbread"] .fbbar > button:last-child, html[data-style="gingerbread"] .finish button { border-style:dashed; }
+
+  /* ---------- Cozy Sweater: a knit band across the top, cranberry and pine, button numbers, a snowman in a scarf by the title ---------- */
+  html[data-style="sweater"] { --s-head:Bitter, Georgia, serif; --s-body:Nunito, Verdana, sans-serif; --s-bw:3px; --s-r:12px; --s-ri:9px; --s-numr:50%; --s-btnr:10px;
+    --s-bg:#ECE2CF; --s-bgimg:repeating-linear-gradient(90deg, rgba(0,0,0,.035) 0 3px, transparent 3px 9px); --s-ink:#2A2420; --s-muted:#5A4D42; --s-line:#2E4A3B;
+    --s-shadow:none; --s-card:#FBF6EC; --s-q:#FBF6EC; --s-field:#fff; --s-fb:#2E4A3B; --s-fbink:#F4EAD7; --s-strip:#2E4A3B; --s-stripink:#F4EAD7;
+    --s-intro:#FBF6EC; --s-introink:#2A2420; --s-btn:#8E2B2E; --s-btnink:#F4EAD7; --s-btnline:#F4EAD7; --s-accent:#8E2B2E; --s-accentink:#F4EAD7;
+    --s-th:#8E2B2E; --s-think:#F4EAD7; --s-pane:#FBF6EC; }
+  html[data-style="sweater"][data-theme="dark"] { --s-bg:#1A1714; --s-bgimg:repeating-linear-gradient(90deg, rgba(255,255,255,.03) 0 3px, transparent 3px 9px); --s-ink:#F1E8D8;
+    --s-muted:#C4B8A4; --s-line:#5F8268; --s-card:#26211C; --s-q:#26211C; --s-field:#201C18; --s-fb:#12100E; --s-fbink:#F1E8D8; --s-strip:#2E4A3B;
+    --s-intro:#26211C; --s-introink:#F1E8D8; --s-btn:#A8383B; --s-accent:#A8383B; --s-th:#8E2B2E; --s-pane:#26211C; }
+  html[data-style="sweater"] body::before { content:""; position:fixed; top:0; left:0; right:0; height:28px; z-index:20; pointer-events:none;
+    background:linear-gradient(135deg, #F4EAD7 25%, transparent 25%) 0 0/20px 20px repeat-x, linear-gradient(225deg, #F4EAD7 25%, transparent 25%) 0 0/20px 20px repeat-x, radial-gradient(circle, #F4EAD7 2.5px, transparent 3px) 10px 18px/20px 10px repeat-x, #2E4A3B; border-bottom:4px solid #8E2B2E; }
+  html[data-style="sweater"] .wrap { padding-top:44px; }
+  html[data-style="sweater"].splitview .topbar { top:42px; }
+  html[data-style="sweater"] h1 { font-weight:900; color:#8E2B2E; }
+  html[data-style="sweater"][data-theme="dark"] h1 { color:#E8C770; }
+  html[data-style="sweater"] h1::after { width:1.3em; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 54 64'%3E%3Cg stroke='%232A2420' stroke-width='2.2' stroke-linejoin='round'%3E%3Ccircle cx='27' cy='46' r='15' fill='%23FBF6EC'/%3E%3Ccircle cx='27' cy='21' r='11' fill='%23FBF6EC'/%3E%3Cpath d='M14 13c4-10 22-10 26 0z' fill='%232E4A3B'/%3E%3Cpath d='M16 30h22v5H16z' fill='%23D9B24F'/%3E%3Cpath d='M33 33l5 12h-6l-3-10' fill='%23D9B24F'/%3E%3Cpath d='M27 22l9 2-9 2z' fill='%23D98A4F'/%3E%3C/g%3E%3Ccircle cx='27' cy='4' r='3.5' fill='%23F4EAD7' stroke='%232A2420' stroke-width='1.6'/%3E%3Cg fill='%232A2420'%3E%3Ccircle cx='23' cy='19' r='1.6'/%3E%3Ccircle cx='31' cy='19' r='1.6'/%3E%3Ccircle cx='27' cy='43' r='1.8'/%3E%3Ccircle cx='27' cy='51' r='1.8'/%3E%3C/g%3E%3C/svg%3E"); }
+  html[data-style="sweater"] .intro { outline:2px dashed #C7B796; outline-offset:-8px; }
+  html[data-style="sweater"] .item { outline:2px dashed #C7B796; outline-offset:-8px; }
+  html[data-style="sweater"][data-theme="dark"] .intro, html[data-style="sweater"][data-theme="dark"] .item { outline-color:#4A4238; }
+  html[data-style="sweater"] .strip { display:table; font-weight:900; letter-spacing:.06em; padding:10px 18px 22px; border:0;
+    background:linear-gradient(135deg, #8E2B2E 25%, transparent 25%) 0 100% / 16px 16px repeat-x, linear-gradient(225deg, #8E2B2E 25%, transparent 25%) 0 100% / 16px 16px repeat-x, var(--s-strip); }
+  html[data-style="sweater"] .qnum { box-shadow:inset 0 0 0 3px var(--s-accent), inset 0 0 0 5px #F4EAD7; padding:3px 9px; }
+  html[data-style="sweater"] .fbbar > button:last-child, html[data-style="sweater"] .finish button { border-style:dashed; }
   /* @@STYLES-CSS-END */
 </style>
 </head>
@@ -4153,7 +4253,7 @@ function render() {
 }
 
 /* ---------- light / dark mode ---------- */
-var PAGE_VERSION = "2026.12.03";   // shown small at the bottom with the sheet's version, to spot an old page or deployment
+var PAGE_VERSION = "2026.12.03b";   // shown small at the bottom with the sheet's version, to spot an old page or deployment
 var THEME_ICONS = { dark: '<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/>',
                     light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' };
 // The Help button opens the class website's Chromebook help page (read aloud, dictation, translate, ctrl + F) in the same mode as this page.
@@ -5650,6 +5750,10 @@ function levelsPopup(n) {
    Grading, the green / yellow / red answer colors, saving, levels and every question type are untouched.
    SPEED: the CSS for all styles is small and always there. A style's fonts load only when a student picks it (one Google Fonts
    stylesheet, display=swap, so the text shows at once in a plain font and switches when the font arrives). Classic loads nothing new.
+   HOLIDAY STYLES (2026.12.03b, Donny: "add some for the holiday that are only available for a limited time ... Start day will be the day
+   after thanksgiving each year"): an entry with until: "dec" or "feb" shows in the dropdown (under "Holiday (limited time)") only from the
+   Friday after Thanksgiving through Dec 31 or the end of February, every year, by the device's date. Out of season a student who picked it
+   sees Classic (the saved choice stays, so it comes back next season unless they pick another style).
    ADD A STYLE: one entry in STYLES below (id, name, its Google Fonts families) and one html[data-style="<id>"] section in styles.css
    (its light and dark colors). Then npm run build, the tests (dev/stylestests.js), and a release. */
 var STYLE_KEY = "selfcheck-style";
@@ -5663,7 +5767,13 @@ var STYLES = [
   { id: "comic", name: "Comic Panel", fonts: "family=Bangers&family=Comic+Neue:ital,wght@0,400;0,700;1,700" },
   { id: "zine", name: "Skate Zine", fonts: "family=Archivo+Black&family=Archivo:ital,wght@0,400;0,600;0,700;1,500" },
   { id: "varsity", name: "Varsity", fonts: "family=Graduate&family=Barlow:ital,wght@0,400;0,500;0,600;0,700;1,500" },
-  { id: "trail", name: "Trail Map", fonts: "family=Zilla+Slab:ital,wght@0,600;0,700;1,600&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" }
+  { id: "trail", name: "Trail Map", fonts: "family=Zilla+Slab:ital,wght@0,600;0,700;1,600&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" },
+  // HOLIDAY STYLES (2026.12.03b): only in the dropdown from the day after Thanksgiving to the end of December ("dec") or of February ("feb").
+  { id: "snow", name: "Snow Day", until: "feb", fonts: "family=Fredoka:wght@500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" },
+  { id: "garland", name: "Candy Cane Garland", until: "dec", fonts: "family=Mountains+of+Christmas:wght@700&family=Bitter:wght@600;700;800&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" },
+  { id: "lights", name: "Festival of Lights", until: "dec", fonts: "family=Suez+One&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" },
+  { id: "gingerbread", name: "Gingerbread House", until: "feb", fonts: "family=Sniglet:wght@400;800&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" },
+  { id: "sweater", name: "Cozy Sweater", until: "feb", fonts: "family=Bitter:wght@700;800;900&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" }
 ];
 var STYLE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
   '<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.7-.9 1.4-1.9-.3-.9.3-1.9 1.3-1.9H17a4 4 0 0 0 4-4c0-5.5-4-10.2-9-10.2z"/>' +
@@ -5674,11 +5784,28 @@ var STYLE_FONTS_LOADED = {};
 function styleSaved() {
   var s = null;
   try { s = localStorage.getItem(STYLE_KEY); } catch (e) { s = null; }
-  return styleFind(s) ? s : "classic";
+  return styleInSeason(styleFind(s)) && styleFind(s) ? s : "classic";   // a holiday style after its season shows Classic
 }
 function styleFind(id) {
   for (var i = 0; i < STYLES.length; i++) if (STYLES[i].id === id) return STYLES[i];
   return null;
+}
+/** Today, on this device (a function so the tests can pick the date). */
+function styleToday() { return new Date(); }
+/** The Friday after Thanksgiving (the fourth Thursday of November) in a year. */
+function styleSeasonStart(year) {
+  var d = new Date(year, 10, 1), thu = 1 + ((4 - d.getDay() + 7) % 7) + 21;
+  return new Date(year, 10, thu + 1);
+}
+/** A style with no "until" is always offered. A holiday style is offered from the day after Thanksgiving through Dec 31 ("dec")
+    or through the last day of February ("feb"). */
+function styleInSeason(st, now) {
+  if (!st || !st.until) return true;
+  now = now || styleToday();
+  var m = now.getMonth(), day = new Date(now.getFullYear(), m, now.getDate());
+  if (m === 10 || m === 11) return day >= styleSeasonStart(now.getFullYear());
+  if (m === 0 || m === 1) return st.until === "feb";
+  return false;
 }
 function styleNow() { return document.documentElement.getAttribute("data-style") || "classic"; }
 /** Loads one style's fonts, once (Classic has none: the page's own Poppins). */
@@ -5693,7 +5820,8 @@ function styleLoadFonts(st) {
 }
 /** Shows a style (and remembers it when save is true). An unknown id is Classic. */
 function applyStyle(id, save) {
-  var st = styleFind(id) || STYLES[0];
+  var st = styleFind(id);
+  if (!st || !styleInSeason(st)) st = STYLES[0];
   if (st.id === "classic") document.documentElement.removeAttribute("data-style");
   else { styleLoadFonts(st); document.documentElement.setAttribute("data-style", st.id); }
   if (save) { try { if (st.id === "classic") localStorage.removeItem(STYLE_KEY); else localStorage.setItem(STYLE_KEY, st.id); } catch (e) {} }
@@ -5712,10 +5840,15 @@ function stylesStart() {
     var sel = document.createElement("select");
     sel.id = "styleSel";
     sel.setAttribute("aria-label", "Page style");
+    var holiday = null;
     STYLES.forEach(function (st) {
+      if (!styleInSeason(st)) return;   // a holiday style out of season isn't offered
       var o = document.createElement("option");
       o.value = st.id; o.textContent = st.name;
-      sel.appendChild(o);
+      if (st.until) {
+        if (!holiday) { holiday = document.createElement("optgroup"); holiday.label = "Holiday (limited time)"; sel.appendChild(holiday); }
+        holiday.appendChild(o);
+      } else sel.appendChild(o);
     });
     sel.addEventListener("change", function () { applyStyle(sel.value, true); });
     lab.appendChild(sel);

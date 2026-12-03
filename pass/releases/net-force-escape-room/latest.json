@@ -1,7 +1,7 @@
 {
   "kind": "net-force-escape-room",
-  "version": "2026.12.03",
-  "optional": "nothing changes on this page (the new Style dropdown is only on the one-column and two-column Self-Check pages). It carries the new version number.",
+  "version": "2026.12.03b",
+  "optional": "nothing changes on this page (the Style dropdown and the holiday styles are only on the one-column and two-column Self-Check pages). It carries the new version number.",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

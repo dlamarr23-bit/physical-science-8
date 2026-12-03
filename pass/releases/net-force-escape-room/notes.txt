@@ -1,9 +1,10 @@
-net-force-escape-room v2026.12.03
+net-force-escape-room v2026.12.03b
 
-Optional update: nothing changes on this page (the new Style dropdown is only on the one-column and two-column Self-Check pages). It carries the new version number.
+Optional update: nothing changes on this page (the Style dropdown and the holiday styles are only on the one-column and two-column Self-Check pages). It carries the new version number.
 
 - Also in this release, for a sheet that doesn't have 2026.12.02c yet: faster saving when a whole class checks answers at once (each save
   holds the line only to save the student's own work; Live Results is redrawn right after), the hourly check no longer makes students
   wait, and Dispute waits for an answer that is still saving instead of asking the student to try again.
 - To get it: Self-Check > Check for skill updates, paste Code.gs and Index, then Deploy > Manage deployments > pencil > New version > Deploy.
-  (Or Update now on the Assignment Launchpad.) No Settings rows change, and no new permissions.
+  (Or Update now on the Assignment Launchpad.) No Settings rows change, and no new permissions. The class website's pages have it as soon as
+  it is published.

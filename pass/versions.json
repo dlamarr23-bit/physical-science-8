@@ -1,21 +1,21 @@
 {
-  "auto-grading-activity": "2026.12.03",
+  "auto-grading-activity": "2026.12.03b",
   "class-list": "2026.11.11",
-  "friction-article": "2026.12.03",
-  "friction-sim-lab": "2026.12.03",
-  "friction-speed-lab": "2026.12.03",
-  "net-force-escape-room": "2026.12.03",
-  "reading-activity": "2026.12.03",
-  "review-game": "2026.12.03",
-  "video-check": "2026.12.03",
+  "friction-article": "2026.12.03b",
+  "friction-sim-lab": "2026.12.03b",
+  "friction-speed-lab": "2026.12.03b",
+  "net-force-escape-room": "2026.12.03b",
+  "reading-activity": "2026.12.03b",
+  "review-game": "2026.12.03b",
+  "video-check": "2026.12.03b",
   "_optional": {
-    "auto-grading-activity": {"needed":"2026.12.02c","notes":[["2026.12.03","a Style dropdown at the top of the page, so each student can pick how the page looks (your formatting stays the default)."]]},
-    "friction-article": {"needed":"2026.12.02c","notes":[["2026.12.03","a Style dropdown at the top of the page, so each student can pick how the page looks (your formatting stays the default)."]]},
-    "friction-sim-lab": {"needed":"2026.12.02c","notes":[["2026.12.03","a Style dropdown at the top of the page, so each student can pick how the page looks (your formatting stays the default)."]]},
-    "friction-speed-lab": {"needed":"2026.12.02c","notes":[["2026.12.03","a Style dropdown at the top of the page, so each student can pick how the page looks (your formatting stays the default)."]]},
-    "net-force-escape-room": {"needed":"2026.12.02c","notes":[["2026.12.03","nothing changes on this page (the new Style dropdown is only on the one-column and two-column Self-Check pages). It carries the new version number."]]},
-    "reading-activity": {"needed":"2026.12.02c","notes":[["2026.12.03","a Style dropdown at the top of the page, so each student can pick how the page looks (your formatting stays the default)."]]},
-    "review-game": {"needed":"2026.12.02c","notes":[["2026.12.03","nothing changes on this page (the new Style dropdown is only on the one-column and two-column Self-Check pages). It carries the new version number."]]},
-    "video-check": {"needed":"2026.11.28b","notes":[["2026.12.01","nothing new for Video Check (this release adds contested answers and hiding questions from Google Lens to the Self-Check sheets)."],["2026.12.01b","nothing new for Video Check (this release makes the Self-Check pages hide from Google Lens when the mouse leaves them, and renames contested answers to disputed answers)."],["2026.12.01c","nothing changes for this kind of assignment."],["2026.12.01d","nothing changes for Video Check."],["2026.12.02","nothing changes for Video Check."],["2026.12.02b","nothing changes for Video Check. It just carries the new version number."],["2026.12.02c","nothing changes for Video Check. It just carries the new version number."],["2026.12.03","nothing changes for Video Check. It just carries the new version number."]]}
+    "auto-grading-activity": {"needed":"2026.12.02c","notes":[["2026.12.03","a Style dropdown at the top of the page, so each student can pick how the page looks (your formatting stays the default)."],["2026.12.03b","five holiday styles in the Style dropdown, there for a limited time each year."]]},
+    "friction-article": {"needed":"2026.12.02c","notes":[["2026.12.03","a Style dropdown at the top of the page, so each student can pick how the page looks (your formatting stays the default)."],["2026.12.03b","five holiday styles in the Style dropdown, there for a limited time each year."]]},
+    "friction-sim-lab": {"needed":"2026.12.02c","notes":[["2026.12.03","a Style dropdown at the top of the page, so each student can pick how the page looks (your formatting stays the default)."],["2026.12.03b","five holiday styles in the Style dropdown, there for a limited time each year."]]},
+    "friction-speed-lab": {"needed":"2026.12.02c","notes":[["2026.12.03","a Style dropdown at the top of the page, so each student can pick how the page looks (your formatting stays the default)."],["2026.12.03b","five holiday styles in the Style dropdown, there for a limited time each year."]]},
+    "net-force-escape-room": {"needed":"2026.12.02c","notes":[["2026.12.03","nothing changes on this page (the new Style dropdown is only on the one-column and two-column Self-Check pages). It carries the new version number."],["2026.12.03b","nothing changes on this page (the Style dropdown and the holiday styles are only on the one-column and two-column Self-Check pages). It carries the new version number."]]},
+    "reading-activity": {"needed":"2026.12.02c","notes":[["2026.12.03","a Style dropdown at the top of the page, so each student can pick how the page looks (your formatting stays the default)."],["2026.12.03b","five holiday styles in the Style dropdown, there for a limited time each year."]]},
+    "review-game": {"needed":"2026.12.02c","notes":[["2026.12.03","nothing changes on this page (the new Style dropdown is only on the one-column and two-column Self-Check pages). It carries the new version number."],["2026.12.03b","nothing changes on this page (the Style dropdown and the holiday styles are only on the one-column and two-column Self-Check pages). It carries the new version number."]]},
+    "video-check": {"needed":"2026.11.28b","notes":[["2026.12.01","nothing new for Video Check (this release adds contested answers and hiding questions from Google Lens to the Self-Check sheets)."],["2026.12.01b","nothing new for Video Check (this release makes the Self-Check pages hide from Google Lens when the mouse leaves them, and renames contested answers to disputed answers)."],["2026.12.01c","nothing changes for this kind of assignment."],["2026.12.01d","nothing changes for Video Check."],["2026.12.02","nothing changes for Video Check."],["2026.12.02b","nothing changes for Video Check. It just carries the new version number."],["2026.12.02c","nothing changes for Video Check. It just carries the new version number."],["2026.12.03","nothing changes for Video Check. It just carries the new version number."],["2026.12.03b","nothing changes for Video Check. It just carries the new version number."]]}
   }
 }
