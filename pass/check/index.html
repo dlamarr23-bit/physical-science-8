@@ -3492,7 +3492,7 @@ function render() {
 }
 
 /* ---------- light / dark mode ---------- */
-var PAGE_VERSION = "2026.12.02";   // shown small at the bottom with the sheet's version, to spot an old page or deployment
+var PAGE_VERSION = "2026.12.02b";   // shown small at the bottom with the sheet's version, to spot an old page or deployment
 var THEME_ICONS = { dark: '<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/>',
                     light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' };
 // The Help button opens the class website's Chromebook help page (read aloud, dictation, translate, ctrl + F) in the same mode as this page.
@@ -4746,7 +4746,7 @@ function contestSend() {
      (the others are hidden, not removed, so checking, autosave, drawings and I'm finished keep working the same).
    STARS come from the colors the page already has (nothing new is saved): 3 = every graded question green, 2 = every one checked and none
      red, 1 = every one checked, 0 = not all checked yet. Ungraded questions (uploads, drawings, show-only graphs) don't count.
-   LOCKS (Settings "Unlock levels in order", S.levels.lock): a level opens once the one before it has a star. On the page only: grades never
+   LOCKS (Settings "Unlock levels in order", S.levels.lock): a level opens once the one before it has a star. Never for the teacher (S.teacher). On the page only: grades never
      change and the sheet takes every answer.
    THE POP-UP: when a level gets its first star (every question checked), or its third, an in-page box says how it went:
      "You earned 2 of 3 stars. Fix your 1 yellow answer (question 7) to earn the 3rd star." with Fix it for the 3rd star and Go to Level 3.
@@ -4846,7 +4846,8 @@ function levelsStars(n) {
   out.stars = !out.total ? 3 : out.blank ? 0 : out.red ? 1 : out.yellow ? 2 : 3;
   return out;
 }
-function levelsOpen(n) { return n === 0 || !(S.levels && S.levels.lock !== false) || LV.stars[n - 1] >= 1 || isClosedNow(); }
+/** 2026.12.02b (Donny: "I want access to all levels so I project questions to students"): the sheet owner (S.teacher) never has locks. */
+function levelsOpen(n) { return n === 0 || !!S.teacher || !(S.levels && S.levels.lock !== false) || LV.stars[n - 1] >= 1 || isClosedNow(); }
 /** The level to show first: the first open level not finished yet, else the first one without 3 stars, else the last. */
 function levelsFirst() {
   for (var n = 0; n < LV.levels.length; n++) if (levelsOpen(n) && LV.stars[n] === 0) return n;
@@ -5034,7 +5035,9 @@ var LENS_NOTES = { away: "Click anywhere on this page to see your questions.", o
                    menu: "Your questions are hidden while this menu is open." };
 var lensMenu = false, lensMenuAt = 0, lensMenuBox = null, lensOut = false, lensKept = null, lensReady = false;
 /** Hiding is on unless the sheet turned it off (an older sheet sends no lensGuard at all: on). */
-function lensOn() { return !!(S && S.lensGuard !== false); }
+/** 2026.12.02b (Donny: his own page went blank whenever his mouse left it, at home and when projecting): never for the sheet owner
+    (S.teacher, signed in as the teacher). Students still get it. */
+function lensOn() { return !!(S && S.lensGuard !== false && !S.teacher); }
 /** The page has lost focus to something outside it (not a frame inside it, and not the drawing pad's color picker). */
 function lensAway() {
   if (document.hasFocus()) return false;

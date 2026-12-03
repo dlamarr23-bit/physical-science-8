@@ -1,6 +1,6 @@
-review-game v2026.12.02
+review-game v2026.12.02b
 
-Optional update: nothing changes for this kind of assignment.
+Optional update: the teacher's own page never goes blank (already live on the class website, no sheet update needed).
 
-- Levels with stars (2026.12.02) is only for the one-column and two-column Self-Checks. This page and its code just carry the new
-  version number. Skip it if you like.
+- When you open this assignment signed in as the teacher, the page no longer goes blank when the mouse leaves it. Students
+  still get the Google Lens cover. Skip this update if you like.

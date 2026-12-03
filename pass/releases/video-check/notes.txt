@@ -1,5 +1,3 @@
-video-check v2026.12.02
+video-check v2026.12.02b
 
-Optional update: nothing changes for Video Check.
-
-- 2026.12.02 adds Levels with stars to Self-Check sheets. Video Check just carries the new version number. Skip it if you like.
+Optional update: nothing changes for Video Check. It just carries the new version number.

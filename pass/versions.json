@@ -1,21 +1,21 @@
 {
-  "auto-grading-activity": "2026.12.02",
+  "auto-grading-activity": "2026.12.02b",
   "class-list": "2026.11.11",
-  "friction-article": "2026.12.02",
-  "friction-sim-lab": "2026.12.02",
-  "friction-speed-lab": "2026.12.02",
-  "net-force-escape-room": "2026.12.02",
-  "reading-activity": "2026.12.02",
-  "review-game": "2026.12.02",
-  "video-check": "2026.12.02",
+  "friction-article": "2026.12.02b",
+  "friction-sim-lab": "2026.12.02b",
+  "friction-speed-lab": "2026.12.02b",
+  "net-force-escape-room": "2026.12.02b",
+  "reading-activity": "2026.12.02b",
+  "review-game": "2026.12.02b",
+  "video-check": "2026.12.02b",
   "_optional": {
-    "auto-grading-activity": {"needed":"2026.12.01d","notes":[["2026.12.02","Levels with stars, each STAGE becomes a level on a map with up to 3 stars (Settings > Levels with stars)."]]},
-    "friction-article": {"needed":"2026.12.01d","notes":[["2026.12.02","Levels with stars, each STAGE becomes a level on a map with up to 3 stars (Settings > Levels with stars)."]]},
-    "friction-sim-lab": {"needed":"2026.12.01d","notes":[["2026.12.02","Levels with stars, each STAGE becomes a level on a map with up to 3 stars (Settings > Levels with stars)."]]},
-    "friction-speed-lab": {"needed":"2026.12.01d","notes":[["2026.12.02","Levels with stars, each STAGE becomes a level on a map with up to 3 stars (Settings > Levels with stars)."]]},
-    "net-force-escape-room": {"needed":"2026.12.01d","notes":[["2026.12.02","nothing changes for this kind of assignment."]]},
-    "reading-activity": {"needed":"2026.12.01d","notes":[["2026.12.02","Levels with stars, each STAGE becomes a level on a map with up to 3 stars (Settings > Levels with stars)."]]},
-    "review-game": {"needed":"2026.12.01d","notes":[["2026.12.02","nothing changes for this kind of assignment."]]},
-    "video-check": {"needed":"2026.11.28b","notes":[["2026.12.01","nothing new for Video Check (this release adds contested answers and hiding questions from Google Lens to the Self-Check sheets)."],["2026.12.01b","nothing new for Video Check (this release makes the Self-Check pages hide from Google Lens when the mouse leaves them, and renames contested answers to disputed answers)."],["2026.12.01c","nothing changes for this kind of assignment."],["2026.12.01d","nothing changes for Video Check."],["2026.12.02","nothing changes for Video Check."]]}
+    "auto-grading-activity": {"needed":"2026.12.01d","notes":[["2026.12.02","Levels with stars, each STAGE becomes a level on a map with up to 3 stars (Settings > Levels with stars)."],["2026.12.02b","the teacher's own page never goes blank and opens every level (already live on the class website, no sheet update needed)."]]},
+    "friction-article": {"needed":"2026.12.01d","notes":[["2026.12.02","Levels with stars, each STAGE becomes a level on a map with up to 3 stars (Settings > Levels with stars)."],["2026.12.02b","the teacher's own page never goes blank and opens every level (already live on the class website, no sheet update needed)."]]},
+    "friction-sim-lab": {"needed":"2026.12.01d","notes":[["2026.12.02","Levels with stars, each STAGE becomes a level on a map with up to 3 stars (Settings > Levels with stars)."],["2026.12.02b","the teacher's own page never goes blank and opens every level (already live on the class website, no sheet update needed)."]]},
+    "friction-speed-lab": {"needed":"2026.12.01d","notes":[["2026.12.02","Levels with stars, each STAGE becomes a level on a map with up to 3 stars (Settings > Levels with stars)."],["2026.12.02b","the teacher's own page never goes blank and opens every level (already live on the class website, no sheet update needed)."]]},
+    "net-force-escape-room": {"needed":"2026.12.01d","notes":[["2026.12.02","nothing changes for this kind of assignment."],["2026.12.02b","the teacher's own page never goes blank (already live on the class website, no sheet update needed)."]]},
+    "reading-activity": {"needed":"2026.12.01d","notes":[["2026.12.02","Levels with stars, each STAGE becomes a level on a map with up to 3 stars (Settings > Levels with stars)."],["2026.12.02b","the teacher's own page never goes blank and opens every level (already live on the class website, no sheet update needed)."]]},
+    "review-game": {"needed":"2026.12.01d","notes":[["2026.12.02","nothing changes for this kind of assignment."],["2026.12.02b","the teacher's own page never goes blank (already live on the class website, no sheet update needed)."]]},
+    "video-check": {"needed":"2026.11.28b","notes":[["2026.12.01","nothing new for Video Check (this release adds contested answers and hiding questions from Google Lens to the Self-Check sheets)."],["2026.12.01b","nothing new for Video Check (this release makes the Self-Check pages hide from Google Lens when the mouse leaves them, and renames contested answers to disputed answers)."],["2026.12.01c","nothing changes for this kind of assignment."],["2026.12.01d","nothing changes for Video Check."],["2026.12.02","nothing changes for Video Check."],["2026.12.02b","nothing changes for Video Check. It just carries the new version number."]]}
   }
 }

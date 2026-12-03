@@ -1185,7 +1185,9 @@ var LENS_NOTES = { away: "Click anywhere on this page to see your questions.", o
                    menu: "Your questions are hidden while this menu is open." };
 var lensMenu = false, lensMenuAt = 0, lensMenuBox = null, lensOut = false, lensKept = null, lensReady = false;
 /** Hiding is on unless the sheet turned it off (an older sheet sends no lensGuard at all: on). */
-function lensOn() { return !!(S && S.lensGuard !== false); }
+/** 2026.12.02b (Donny: his own page went blank whenever his mouse left it, at home and when projecting): never for the sheet owner
+    (S.teacher, signed in as the teacher). Students still get it. */
+function lensOn() { return !!(S && S.lensGuard !== false && !S.teacher); }
 /** The page has lost focus to something outside it (not a frame inside it, and not the drawing pad's color picker). */
 function lensAway() {
   if (document.hasFocus()) return false;
