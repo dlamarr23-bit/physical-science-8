@@ -1,7 +1,7 @@
 {
   "kind": "friction-sim-lab",
-  "version": "2026.12.01d",
-  "optional": "",
+  "version": "2026.12.02",
+  "optional": "Levels with stars, each STAGE becomes a level on a map with up to 3 stars (Settings > Levels with stars).",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

@@ -1,5 +1,5 @@
-video-check v2026.12.01d
+video-check v2026.12.02
 
 Optional update: nothing changes for Video Check.
 
-- 2026.12.01d fixes doubled Settings rows in Self-Check sheets. Video Check just carries the new version number. Skip it if you like.
+- 2026.12.02 adds Levels with stars to Self-Check sheets. Video Check just carries the new version number. Skip it if you like.

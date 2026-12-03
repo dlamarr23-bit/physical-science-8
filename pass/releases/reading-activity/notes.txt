@@ -1,25 +1,24 @@
-reading-activity v2026.12.01d
+reading-activity v2026.12.02
 
-Fix: Settings rows that were in the tab twice
-- Some sheets had newer Settings rows twice (like Credit by try, Say it button, Mystery picture). Set up / repair sheets and the
-  hourly check, or two copies of the hourly check, could add the same new rows at the same moment.
-- Now only one of them adds rows at a time, and the sheet takes out any row that is there twice. The row that stays keeps the
-  value the sheet was already using, so nothing about how the assignment works changes. Rows you typed yourself are left alone.
-- A sheet with two hourly checks is left with one.
+Optional update: Levels with stars, each STAGE becomes a level on a map with up to 3 stars (Settings > Levels with stars).
 
-New in 2026.12.01c: a Two columns checkbox in the Settings tab
-- One row, "Two columns (article beside the questions)", right before Article Google Doc link (at the bottom of the tab on an older sheet). Checked = two columns: the
-  article from your Google Doc (and any simulations) on the left, the questions on the right, with a divider students can drag
-  (Article / Questions tabs on a phone). Unchecked = one column: just the questions.
-- Flip it any time. Students get the new layout the next time they open the assignment: no new code, no new deployment, and
-  their answers stay. Every question type works in both layouts.
-- It works on the class website (the Class Pass link) and on this sheet's own link (school Chromebooks). On the sheet's own
-  link the other layout's page comes from the class website, so you keep pasting only one Index file.
-- A one-column sheet starts unchecked, a two-column sheet starts checked, so nothing changes until you click it. To show an
-  article: paste the Doc's link in Article Google Doc link, run Self-Check > Update the article from the Google Doc, then check
-  the box.
-- A student whose device remembers the old layout is moved to the new one by itself.
+New: Levels with stars (Settings > Levels with stars)
+- Check the new Settings row "Levels with stars" and each STAGE of the Questions tab becomes a level on a map at the top of the
+  questions (in two columns, at the top of the questions side). Blue strips in a row whose titles start the same way
+  (STAGE 1: ..., STAGE 1: ...) make one level, so a stage can keep its own headings. A title starting BOSS: is a boss level with a crown.
+- Each level shows up to 3 stars: 3 = every answer green, 2 = every answer checked with no red, 1 = every answer checked.
+  Uploads, drawings and show-only questions don't count.
+- Students see one level at a time. With "Unlock levels in order" (checked by default), a level opens once every answer in the level
+  before it is checked. A finished level can always be opened again to earn more stars.
+- When a level is finished, a pop-up says how many stars the student earned and which yellow or red answers to fix for the next star,
+  with a button that jumps to the first one.
+- Grades don't change, and the sheet still takes every answer. Unchecked (the default) = the page looks the same as before.
+- Takes effect the next time a student opens the assignment.
+
+Also in this release (from 2026.12.01d, in case this sheet skipped it): Settings rows that were in the tab twice are cleaned up, and
+only one Set up or hourly check adds new rows at a time.
 
 To use it: Update now on the Assignment Launchpad, or paste the new Code.gs and Index and create the New version
-(Deploy > Manage deployments > pencil > New version > Deploy). Then Self-Check > Set up / repair sheets tidies the Settings tab
-(or wait for the hourly check). No new permission. Your questions, answer keys, settings and student work are not touched.
+(Deploy > Manage deployments > pencil > New version > Deploy). Then Self-Check > Set up / repair sheets adds the two rows "Levels with stars"
+and "Unlock levels in order" (or wait for the hourly check), and check Levels with stars. No new permission. Your questions, answer keys,
+settings and student work are not touched.

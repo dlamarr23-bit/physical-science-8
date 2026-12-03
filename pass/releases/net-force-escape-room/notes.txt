@@ -1,12 +1,6 @@
-net-force-escape-room v2026.12.01d
+net-force-escape-room v2026.12.02
 
-Fix: Settings rows that were in the tab twice
-- Some sheets had newer Settings rows twice (like Credit by try, Say it button, Mystery picture). Set up / repair sheets and the
-  hourly check, or two copies of the hourly check, could add the same new rows at the same moment.
-- Now only one of them adds rows at a time, and the sheet takes out any row that is there twice. The row that stays keeps the
-  value the sheet was already using, so nothing about how the assignment works changes. Rows you typed yourself are left alone.
-- A sheet with two hourly checks is left with one.
+Optional update: nothing changes for this kind of assignment.
 
-To use it: Update now on the Assignment Launchpad, or paste the new Code.gs and Index and create the New version
-(Deploy > Manage deployments > pencil > New version > Deploy). Then Self-Check > Set up / repair sheets tidies the Settings tab
-(or wait for the hourly check). No new permission. Your questions, answer keys, settings and student work are not touched.
+- Levels with stars (2026.12.02) is only for the one-column and two-column Self-Checks. This page and its code just carry the new
+  version number. Skip it if you like.

@@ -1,7 +1,7 @@
 {
   "kind": "net-force-escape-room",
-  "version": "2026.12.01d",
-  "optional": "",
+  "version": "2026.12.02",
+  "optional": "nothing changes for this kind of assignment.",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

@@ -269,7 +269,7 @@ var ITEMS = [];   // website releases carry no starter questions or answer keys:
 // Used by Self-Check > Check for skill updates. Claude bumps SKILL_VERSION (YYYY.MM.DD)
 // every time the auto-grading-activity skill's template changes.
 var SKILL_NAME = "friction-article";   // a one-off Self-Check with its own page (self-check\custom\friction-article\)
-var SKILL_VERSION = "2026.12.01d";
+var SKILL_VERSION = "2026.12.02";
 var SKILL_UPDATES_FOLDER = "Claude Skill Updates";
 var SKILL_UPDATES_URL = "https://physical-science-8.pages.dev/pass/releases/";   // releases on the class website (<kind>/latest.json); "" = only the Drive folder
 
@@ -392,6 +392,12 @@ var CONTEST_SETTING_DEFS = [
   [DISPUTE_EMAIL_LABEL, "CONTEST_EMAIL", "bool", "Checked = each disputed answer is also emailed to you right away, from your own Gmail to yourself: the question, the student's answer, why they think it's right (if they said), and the answer key. Press Reply to answer the student (it goes to their school email). Disputes of the same question share one email thread. At most 40 an hour; the rest are only in the Disputed Answers tab. Unchecked = only the Disputed Answers tab."]
 ];
 if (triesPage_()) SETTING_DEFS = SETTING_DEFS.concat(CONTEST_SETTING_DEFS);
+// LEVELS WITH STARS (2026.12.02): the one- and two-column Self-Check pages' rows (the page side is self-check/levels.js).
+var LEVELS_SETTING_DEFS = [
+  ["Levels with stars", "LEVELS", "bool", "Checked = each blue section becomes a level on a map at the top of the questions, and students see one level at a time. Sections in a row whose titles start the same way, like STAGE 1: ... and STAGE 1: ..., make one level (a title starting BOSS: is a boss level with a crown). Each level shows up to 3 stars: 3 = every answer green, 2 = every answer checked with no red, 1 = every answer checked. When a level gets its first or third star, a pop-up says which yellow or red answers to fix for the next star. Grades don't change. Needs 2 or more levels. Takes effect the next time a student loads the page."],
+  ["Unlock levels in order", "LEVELS_LOCK", "bool", "Only with Levels with stars. Checked = a level opens once every answer in the level before it is checked (1 star). Unchecked = students can open any level. Takes effect the next time a student loads the page."]
+];
+if (triesPage_()) SETTING_DEFS = SETTING_DEFS.concat(LEVELS_SETTING_DEFS);
 var AUTO_LABEL ="Automatic grades after the due date";
 var Q_COLS = { section: "Section title (starts a blue strip)", secLabel: "Section button text", secUrl: "Section button link",
                secImg: "Section picture (Drive or https link)", secCap: "Section picture caption",
@@ -412,6 +418,8 @@ var AUTO_UNTIL_QUARTER = true;   // Settings "Keep updating grades until the qua
 var LENS_GUARD = true;      // Settings "Hide questions from Google Lens" (every kind; the page's GOOGLE LENS part of the no copying block)
 var CONTEST_ON = true;      // Settings "Students can dispute yellow or red answers" (the Self-Check pages; see CONTESTED ANSWERS)
 var CONTEST_EMAIL = true;   // Settings "Email me when a student disputes an answer"
+var LEVELS = false;         // Settings "Levels with stars" (the Self-Check pages; see LEVELS WITH STARS)
+var LEVELS_LOCK = true;     // Settings "Unlock levels in order"
 var TWO_COLUMNS = SKILL_NAME === "reading-activity";   // Settings "Two columns (article beside the questions)" (see LAYOUT SWITCH)
 var BOX_HINT = "";   // Settings "Picture box hint text" (blank = no hint in picture boxes)
 var ARTICLE_DOC = "";   // Settings "Article Google Doc link" (a side-by-side reading page's article; see ARTICLE FROM A GOOGLE DOC)
@@ -1920,6 +1928,7 @@ function getStudentState(token) {
     blockCopy: !!BLOCK_COPY,   // 2026.11.13b: the page's NO COPYING block (a page treats a missing blockCopy, from an older sheet, as on)
     lensGuard: !!LENS_GUARD,   // 2026.11.29: the GOOGLE LENS part of that block (a missing lensGuard, from an older sheet, also counts as on)
     contest: contestState_(rec),   // 2026.11.29: the Contest link under a yellow or red answer (null = none; see CONTESTED ANSWERS)
+    levels: triesPage_() && LEVELS ? { lock: LEVELS_LOCK !== false } : null,   // 2026.12.02: levels with stars (null = off; the page's LEVELS WITH STARS block)
     numberStyle: String(QUESTION_NUMBER_STYLE == null || QUESTION_NUMBER_STYLE === "" ? "1" : QUESTION_NUMBER_STYLE),
     boxHint: String(BOX_HINT == null ? "" : BOX_HINT).trim(),   // placeholder in picture boxes ("" = none)
     article: articleVersion_(),   // 0 = no article stored from a Google Doc; the reading page then shows its built-in one (if any)

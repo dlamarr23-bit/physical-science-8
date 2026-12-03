@@ -457,6 +457,71 @@
   html[data-theme="dark"] .contestcard textarea { border-color:#8a9099; }
   html[data-theme="dark"] .conteststatus.bad { color:#ff8a80; }
   /* @@CONTEST-CSS-END */
+  /* @@LEVELS-CSS-BEGIN: levels with stars (the level map, stars, and the Level cleared pop-up; the same in both Self-Check pages: change it in self-check/levels.css, then npm run build) */
+  .lvoff { display:none !important; }
+  html.levels-on .jump { display:none; }   /* one level shows at a time, so the map replaces the Jump to links */
+  .lvmap { background:#fff; border:2px solid #111; border-radius:12px; margin:6px 0 18px; padding:14px 10px 10px; scroll-margin-top:120px; }
+  .lvrow { list-style:none; margin:0; padding:0; display:flex; align-items:flex-start; overflow-x:auto; gap:0; }
+  .lvstop { position:relative; flex:1 0 108px; display:flex; flex-direction:column; align-items:center; text-align:center; padding:18px 4px 2px; }
+  /* the line to the level before: solid green once that level has a star, dashed gray before */
+  .lvstop + .lvstop::before { content:""; position:absolute; top:44px; right:calc(50% + 28px); width:calc(100% - 56px); border-top:5px dashed #b7b7b7; z-index:0; }
+  .lvstop.linked::before { border-top-style:solid; border-top-color:#38761d; }
+  .lvhere { position:absolute; top:0; left:50%; transform:translateX(-50%); background:#111; color:#fff; font-size:10px; font-weight:700; letter-spacing:.06em;
+            border-radius:999px; padding:1px 8px; white-space:nowrap; visibility:hidden; }
+  .lvstop.here .lvhere { visibility:visible; }
+  button.lvdot { position:relative; z-index:1; width:52px; height:52px; padding:0; border-radius:50%; display:flex; align-items:center; justify-content:center;
+                 background:#fff; color:#111; border:3px solid #9aa0a6; font-size:20px; font-weight:700; cursor:pointer; }
+  button.lvdot svg { width:28px; height:28px; }
+  .lvstop.cleared button.lvdot { background:#d9ead3; border-color:#38761d; color:#38761d; }
+  .lvstop.here button.lvdot { background:#1b4587; border-color:#1b4587; color:#fff; box-shadow:0 0 0 5px #c9daf8; }
+  .lvstop.locked button.lvdot { background:#eee; border-color:#bbb; color:#888; cursor:not-allowed; }
+  .lvstop.boss:not(.locked) button.lvdot { background:#111; border-color:#111; }
+  .lvstop.boss.here button.lvdot { box-shadow:0 0 0 5px #ffd966; }
+  .lvnum { margin-top:7px; font-size:11px; font-weight:700; letter-spacing:.06em; color:#555; }
+  .lvname { font-size:13px; font-weight:700; line-height:1.25; max-width:150px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .lvstop.locked .lvname { color:#888; }
+  .lvstars { display:flex; gap:2px; margin-top:4px; }
+  .lvstars i, .lvbig i { display:inline-flex; }
+  .lvstars svg { width:17px; height:17px; fill:#fff; stroke:#9aa0a6; stroke-width:1.6; stroke-linejoin:round; }
+  .lvstars i.on svg { fill:#f1c232; stroke:#7f6000; }
+  .lvsay { font-size:14px; font-weight:600; color:#b45f06; text-align:center; min-height:0; }
+  .lvsay:not(:empty) { margin-top:8px; }
+  /* the Level cleared pop-up */
+  .modal-card.lvcard { max-width:440px; padding:0; overflow:hidden; text-align:center; }
+  .lvhead { background:#d9ead3; border-bottom:2px solid #111; font-weight:700; font-size:20px; letter-spacing:.03em; padding:12px 16px; }
+  .lvbig { display:flex; justify-content:center; align-items:flex-end; gap:6px; padding:18px 0 4px; }
+  .lvbig svg { width:54px; height:54px; fill:#e8e8e8; stroke:#555; stroke-width:1.4; stroke-linejoin:round; }
+  .lvbig i:nth-child(2) svg { width:64px; height:64px; }
+  .lvbig i.on svg { fill:#f1c232; stroke:#111; }
+  .lvbig i.on { animation: lvpop .45s ease-out backwards; }
+  @keyframes lvpop { 0% { transform:scale(.2) rotate(-30deg); opacity:0; } 70% { transform:scale(1.2); opacity:1; } 100% { transform:none; } }
+  .lvbody { padding:6px 20px 20px; }
+  .modal-card.lvcard .lvbody p { margin:0 0 8px; font-size:15px; font-weight:400; line-height:1.45; }
+  .modal-card.lvcard .lvbody p.lvgot { font-weight:700; font-size:16px; }
+  .lvbtns { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin-top:14px; }
+  .lvbtns button { display:inline-flex; align-items:center; gap:6px; }
+  button.lvfix { background:#ffd966; color:#111; border-color:#bf9000; }
+  button.lvfix svg { width:16px; height:16px; fill:#fff; stroke:#111; stroke-width:1.6; }
+  @media (prefers-reduced-motion: reduce) { .lvbig i.on { animation:none; } }
+  @media (max-width: 560px) { .lvstop { flex-basis:92px; } button.lvdot { width:44px; height:44px; } .lvstop + .lvstop::before { top:40px; right:calc(50% + 24px); width:calc(100% - 48px); } }
+  html[data-theme="dark"] .lvmap { background:#1d2128; border-color:#5f6670; }
+  html[data-theme="dark"] button.lvdot { background:#14171c; color:#e8eaed; border-color:#5f6670; }
+  html[data-theme="dark"] .lvstop.cleared button.lvdot { background:var(--green); border-color:#8fd19e; color:#8fd19e; }
+  html[data-theme="dark"] .lvstop.here button.lvdot { background:#3b6fd6; border-color:#3b6fd6; color:#fff; box-shadow:0 0 0 5px #1f3a66; }
+  html[data-theme="dark"] .lvstop.locked button.lvdot { background:#2a2f38; border-color:#3a4049; color:#6b717b; }
+  html[data-theme="dark"] .lvstop.boss:not(.locked) button.lvdot { background:#000; border-color:#e8eaed; }
+  html[data-theme="dark"] .lvhere { background:#e8eaed; color:#14171c; }
+  html[data-theme="dark"] .lvnum { color:#a7adb7; }
+  html[data-theme="dark"] .lvstars svg { fill:#14171c; stroke:#6b717b; }
+  html[data-theme="dark"] .lvstars i.on svg { fill:#f1c232; stroke:#f1c232; }
+  html[data-theme="dark"] .lvstop + .lvstop::before { border-top-color:#3a4049; }
+  html[data-theme="dark"] .lvstop.linked::before { border-top-color:#8fd19e; }
+  html[data-theme="dark"] .lvsay { color:#f5b971; }
+  html[data-theme="dark"] .lvhead { background:var(--green); border-color:#5f6670; color:#eef3ff; }
+  html[data-theme="dark"] .lvbig svg { fill:#2a2f38; stroke:#8a9099; }
+  html[data-theme="dark"] .lvbig i.on svg { fill:#f1c232; stroke:#f1c232; }
+  html[data-theme="dark"] button.lvfix { background:#ffd966; color:#111; border-color:#ffd966; }
+  /* @@LEVELS-CSS-END */
   /* "Jump to" links in the sticky progress bar (2 or more sections) */
   .jump { flex-basis:100%; display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:13px; }
   .jump a { color:#fff; background:#1b4587; border-radius:999px; padding:3px 12px; text-decoration:none; font-weight:700; }
@@ -2292,6 +2357,7 @@ function renderQuestions(box) {
     });
   });
   fillTableCopies();
+  levelsStart(box);   // Settings "Levels with stars": each stage becomes a level on a map (the LEVELS WITH STARS block)
 }
 /* ---------- SHOW A TABLE (2026.11.14, Donny: "it would be nice if the table generated in the gray area below the text so it is right there") ----------
    A question whose Table config is {"showTable": 9} shows a copy of question 9's data table under its text, filled in with what the student
@@ -2442,6 +2508,7 @@ function hasUpload(i) { return !!saved[i] || !!(pads[i] && pads[i].ink); }
 function markHasPicture(i) { var b = document.querySelector("#a" + i + " .dzbox b"); if (b) b.textContent = "Picture added. Want to use a different one?"; }
 function missingUploads() { var out = []; S.questions.forEach(function (q, i) { if (q.upload && !hasUpload(i)) out.push(i); }); return out; }
 function goToUpload(i) {
+  levelsShowQuestion(i);   // (with levels, its level may be hidden)
   var z = document.getElementById("a" + i);
   if (!z) return;
   z.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -3351,6 +3418,7 @@ function updateProgress() {
   document.getElementById("bR").style.width = (100 * c.incorrect / n) + "%";
   document.getElementById("grade").textContent = S.showGrade ? ((isClosedNow() ? "Final grade: " : "Grade: ") + S.grade + " / " + S.maxPoints) : "";
   boostProgress();   // the mystery picture and the Finisher badge (HELPERS AND SMALL WINS)
+  levelsProgress();   // each level's stars, and the Level cleared pop-up (LEVELS WITH STARS)
 }
 /* ============================== (@@QUESTIONS-END) ============================== */
 
@@ -3417,7 +3485,7 @@ function render() {
 }
 
 /* ---------- light / dark mode ---------- */
-var PAGE_VERSION = "2026.12.01d";   // shown small at the bottom with the sheet's version, to spot an old page or deployment
+var PAGE_VERSION = "2026.12.02";   // shown small at the bottom with the sheet's version, to spot an old page or deployment
 var THEME_ICONS = { dark: '<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/>',
                     light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' };
 // The Help button opens the class website's Chromebook help page (read aloud, dictation, translate, ctrl + F) in the same mode as this page.
@@ -4658,6 +4726,234 @@ function contestSend() {
 }
 /* ============================== (@@CONTEST-END) ============================== */
 
+/* ============================== LEVELS WITH STARS (@@LEVELS-BEGIN) ==============================
+   THE SAME BLOCK is in the one-column page (self-check/Index.html) and the two-column page (self-check/custom/reading-activity/Index.html):
+   change it only in self-check/levels.js (and its CSS in self-check/levels.css), then run npm run build, which copies it into both pages.
+   2026.12.02 (Donny: "Sections become levels with stars ... fixing yellow and red answers feels like a goal instead of a punishment").
+   Settings "Levels with stars" (LEVELS, sent as S.levels = { lock }; null or missing = off, so an older sheet shows the page as before).
+   LEVELS: each blue section strip is a level. Strips in a row whose titles start with the same "STAGE N:" or "LEVEL N:" make ONE level, so
+     a stage keeps its own sub-headings. A title starting "BOSS:" (or "BOSS LEVEL:") is a boss level (a crown on the map). Questions before
+     the first strip belong to level 1. Fewer than 2 levels: nothing changes.
+   THE MAP: a card at the top of the questions with one circle per level: cleared = green check, the level shown = "YOU ARE HERE",
+     locked = padlock, boss = crown. Under each: LEVEL N, its name, and its stars. A click shows that level; only one level shows at a time
+     (the others are hidden, not removed, so checking, autosave, drawings and I'm finished keep working the same).
+   STARS come from the colors the page already has (nothing new is saved): 3 = every graded question green, 2 = every one checked and none
+     red, 1 = every one checked, 0 = not all checked yet. Ungraded questions (uploads, drawings, show-only graphs) don't count.
+   LOCKS (Settings "Unlock levels in order", S.levels.lock): a level opens once the one before it has a star. On the page only: grades never
+     change and the sheet takes every answer.
+   THE POP-UP: when a level gets its first star (every question checked), or its third, an in-page box says how it went:
+     "You earned 2 of 3 stars. Fix your 1 yellow answer (question 7) to earn the 3rd star." with Fix it for the 3rd star and Go to Level 3.
+   The QUESTIONS block calls levelsStart(box) at the end of renderQuestions, levelsProgress() from updateProgress(), and
+   levelsShowQuestion(i) before it scrolls to a question (goToUpload). */
+var LV = null;   // { levels: [{ name, boss, q: [question indexes], els: [elements] }], at: the level shown, stars: [last stars], map, box }
+var LV_STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.85 5.9 6.45.8-4.75 4.45 1.2 6.4L12 17l-5.75 3.15 1.2-6.4L2.7 9.3l6.45-.8z"/></svg>';
+var LV_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+var LV_LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg>';
+var LV_CROWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z" fill="#ffd966" stroke="#ffd966" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+var LV_PREFIX = /^\s*(stage|level)\s*(\d+)\s*[:.)\-]\s*(.*)$/i, LV_BOSS = /^\s*boss(\s*level)?\s*[:.)\-]\s*(.*)$/i;
+
+function levelsOn() { return !!(LV && LV.levels.length > 1); }
+/** A section title -> { key (the same key = the same level), name, boss }. */
+function levelsTitle(t, k) {
+  t = String(t == null ? "" : t);
+  var m = LV_PREFIX.exec(t), b = LV_BOSS.exec(t);
+  if (b) return { key: "boss", name: b[2].trim() || "Boss level", boss: true };
+  if (m) return { key: m[1].toLowerCase() + m[2], name: m[3].trim(), num: m[2], boss: false };
+  return { key: "s" + k, name: t.trim(), boss: false };
+}
+/** A strip typed in capitals reads better on the map as a sentence: "SPEED AND KINETIC ENERGY" -> "Speed and kinetic energy".
+    Short science abbreviations (KE, GPE, PE, DNA) stay in capitals. */
+function levelsNice(s) {
+  s = String(s || "");
+  if (/[a-z]/.test(s)) return s;
+  s = s.toLowerCase().replace(/\b(ke|gpe|pe|dna|usa|phet)\b/g, function (w) { return w.toUpperCase(); });
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+/** Builds the levels and the map (renderQuestions calls it with the questions box, once every question is on the page). */
+function levelsStart(box) {
+  LV = null;
+  document.documentElement.classList.remove("levels-on");
+  if (!S || !S.levels || !S.sections || S.sections.length < 1) return;
+  var secs = S.sections.map(function (s, k) { return { k: k, before: s.before, t: levelsTitle(s.title, k) }; })
+    .sort(function (a, b) { return a.before - b.before || a.k - b.k; });
+  var levels = [], secLevel = {};
+  secs.forEach(function (s, j) {
+    var last = levels[levels.length - 1];
+    if (!last || last.key !== s.t.key) {
+      last = { key: s.t.key, name: s.t.name, boss: s.t.boss, num: s.t.num, names: [], q: [], els: [] };
+      levels.push(last);
+    }
+    last.names.push(s.t.name);
+    secLevel[s.k] = levels.length - 1;
+    var end = j + 1 < secs.length ? secs[j + 1].before : S.questions.length;
+    for (var i = (j === 0 ? 0 : s.before); i < end; i++) last.q.push(i);
+  });
+  if (levels.length < 2) return;
+  levels.forEach(function (L) {   // a stage whose strips have different names is called by its number
+    var same = L.names.every(function (n) { return n === L.names[0]; });
+    L.name = levelsNice(same && L.names[0] ? L.names[0] : L.boss ? "Boss level" : "Stage " + (L.num || ""));
+  });
+  // every element in the box belongs to the level of the strip above it (strips are #part1, #part2 ...: section index + 1)
+  var cur = 0;
+  Array.prototype.forEach.call(box.children, function (ch) {
+    var m = /^part(\d+)$/.exec(ch.id || "");
+    if (m && secLevel.hasOwnProperty(Number(m[1]) - 1)) cur = secLevel[Number(m[1]) - 1];
+    levels[cur].els.push(ch);
+  });
+  LV = { levels: levels, at: 0, stars: null, box: box, shown: {} };
+  document.documentElement.classList.add("levels-on");
+  var map = el("nav", "lvmap"); map.id = "levelMap"; map.setAttribute("aria-label", "Levels");
+  var row = el("ol", "lvrow");
+  levels.forEach(function (L, n) {
+    var li = el("li", "lvstop"), b = el("button", "lvdot"); b.type = "button"; b.setAttribute("data-lv", n);
+    b.addEventListener("click", function () { levelsGo(n, true); });
+    li.appendChild(el("span", "lvhere", "YOU ARE HERE"));
+    li.appendChild(b);
+    li.appendChild(el("span", "lvnum", L.boss ? "BOSS LEVEL" : "LEVEL " + (n + 1)));
+    li.appendChild(el("span", "lvname", L.name));
+    var st = el("span", "lvstars"); st.setAttribute("aria-hidden", "true");
+    for (var k = 0; k < 3; k++) { var s = el("i"); s.innerHTML = LV_STAR; st.appendChild(s); }
+    li.appendChild(st);
+    row.appendChild(li);
+  });
+  map.appendChild(row);
+  var say = el("div", "lvsay"); say.id = "levelSay"; say.setAttribute("aria-live", "polite"); map.appendChild(say);
+  box.insertBefore(map, box.firstChild);
+  LV.map = map;
+  LV.stars = levels.map(function (L, n) { return levelsStars(n).stars; });
+  LV.at = levelsFirst();
+  levelsShow(LV.at, false);
+}
+/** How a level is going: { stars, green, yellow, red, blank, yellowQ: [question indexes], redQ, total }. */
+function levelsStars(n) {
+  var L = LV.levels[n], out = { green: 0, yellow: 0, red: 0, blank: 0, yellowQ: [], redQ: [], blankQ: [], total: 0 };
+  L.q.forEach(function (i) {
+    if (isUngradedQ(i)) return;
+    out.total++;
+    var s = (S.results[i] && S.results[i].status) || "blank";
+    if (s === "correct") out.green++;
+    else if (s === "partial") { out.yellow++; out.yellowQ.push(i); }
+    else if (s === "incorrect") { out.red++; out.redQ.push(i); }
+    else { out.blank++; out.blankQ.push(i); }
+  });
+  out.stars = !out.total ? 3 : out.blank ? 0 : out.red ? 1 : out.yellow ? 2 : 3;
+  return out;
+}
+function levelsOpen(n) { return n === 0 || !(S.levels && S.levels.lock !== false) || LV.stars[n - 1] >= 1 || isClosedNow(); }
+/** The level to show first: the first open level not finished yet, else the first one without 3 stars, else the last. */
+function levelsFirst() {
+  for (var n = 0; n < LV.levels.length; n++) if (levelsOpen(n) && LV.stars[n] === 0) return n;
+  for (n = 0; n < LV.levels.length; n++) if (LV.stars[n] < 3) return n;
+  return LV.levels.length - 1;
+}
+/** Shows level n (and hides the rest). scroll = bring the map into view. */
+function levelsShow(n, scroll) {
+  if (!LV) return;
+  LV.at = n;
+  LV.levels.forEach(function (L, k) { L.els.forEach(function (e) { e.classList.toggle("lvoff", k !== n); }); });
+  levelsDraw();
+  try { window.dispatchEvent(new Event("resize")); } catch (e) {}   // boxes on pictures and answer boxes measure themselves again
+  if (scroll) { try { LV.map.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) { LV.map.scrollIntoView(); } }
+}
+/** A click on the map: an open level shows; a locked one says what to do first. */
+function levelsGo(n, scroll) {
+  var say = document.getElementById("levelSay");
+  if (!levelsOpen(n)) {
+    say.textContent = "Level " + (n + 1) + " is locked. Check every answer in Level " + n + " to open it.";
+    return;
+  }
+  say.textContent = "";
+  levelsShow(n, scroll);
+}
+/** Draws the map: each level's circle, its stars and the lines between. */
+function levelsDraw() {
+  if (!LV) return;
+  Array.prototype.forEach.call(LV.map.querySelectorAll(".lvstop"), function (li, n) {
+    var L = LV.levels[n], st = LV.stars[n], open = levelsOpen(n), here = n === LV.at, b = li.querySelector(".lvdot");
+    li.className = "lvstop" + (here ? " here" : "") + (st >= 1 ? " cleared" : "") + (!open ? " locked" : "") + (L.boss ? " boss" : "") +
+      (n > 0 && LV.stars[n - 1] >= 1 ? " linked" : "");
+    b.textContent = "";
+    if (!open) b.innerHTML = LV_LOCK;
+    else if (L.boss && (here || st < 1)) b.innerHTML = LV_CROWN;
+    else if (st >= 1 && !here) b.innerHTML = LV_CHECK;
+    else b.textContent = String(n + 1);
+    b.setAttribute("aria-label", (L.boss ? "Boss level" : "Level " + (n + 1)) + ", " + L.name + ", " + st + " of 3 stars" + (!open ? ", locked" : "") + (here ? ", showing now" : ""));
+    if (here) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
+    Array.prototype.forEach.call(li.querySelectorAll(".lvstars i"), function (s, k) { s.className = k < st ? "on" : ""; });
+  });
+}
+/** After every color change (updateProgress): new stars, and the pop-up when a level is cleared or gets its 3rd star. */
+function levelsProgress() {
+  if (!LV) return;
+  var before = LV.stars, now = LV.levels.map(function (L, n) { return levelsStars(n).stars; }), pop = -1;
+  LV.stars = now;
+  now.forEach(function (st, n) { if (pop < 0 && ((before[n] === 0 && st >= 1) || (before[n] < 3 && st === 3))) pop = n; });
+  levelsDraw();
+  if (pop >= 0 && !isClosedNow()) levelsPopup(pop);
+}
+/** Shows the level a question is in (before something scrolls to it). */
+function levelsShowQuestion(i) {
+  if (!LV) return;
+  for (var n = 0; n < LV.levels.length; n++) if (LV.levels[n].q.indexOf(i) !== -1) { if (n !== LV.at) levelsShow(n, false); return; }
+}
+function levelsNum(i) { return S.qNum ? S.qNum[i] || i + 1 : i + 1; }
+function levelsList(qs) {
+  var n = qs.map(levelsNum).sort(function (a, b) { return a - b; });
+  return n.length === 1 ? "question " + n[0] : "questions " + n.slice(0, -1).join(", ") + " and " + n[n.length - 1];
+}
+/** "Fix your 1 yellow answer (question 7) to earn the 3rd star." */
+function levelsFixText(r) {
+  function some(k, list) { return k + " " + (list === r.redQ ? "red" : "yellow") + " " + (k === 1 ? "answer" : "answers") + " (" + levelsList(list) + ")"; }
+  if (r.stars === 2) return "Fix your " + some(r.yellow, r.yellowQ) + " to earn the 3rd star.";
+  return "Fix your " + some(r.red, r.redQ) + " to earn the 2nd star" + (r.yellow ? ", then your " + some(r.yellow, r.yellowQ) + " for the 3rd." : " and the 3rd.");
+}
+/** The "Level cleared" box (in the page, never the browser's own pop-up). */
+function levelsPopup(n) {
+  var r = levelsStars(n), L = LV.levels[n], last = n === LV.levels.length - 1, old = document.getElementById("levelBox");
+  if (old) old.remove();
+  var box = el("div", "modal lvpop"); box.id = "levelBox"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-labelledby", "levelBoxHead");
+  var card = el("div", "modal-card lvcard"), head = el("div", "lvhead", (L.boss ? "BOSS LEVEL" : "LEVEL " + (n + 1)) + (r.stars === 3 ? " COMPLETE!" : " CLEARED!"));
+  head.id = "levelBoxHead";
+  var stars = el("div", "lvbig"); stars.setAttribute("aria-hidden", "true");
+  for (var k = 0; k < 3; k++) { var s = el("i", k < r.stars ? "on" : ""); s.innerHTML = LV_STAR; s.style.animationDelay = (0.15 + k * 0.18) + "s"; stars.appendChild(s); }
+  var body = el("div", "lvbody");
+  body.appendChild(el("p", "lvgot", "You earned " + r.stars + " of 3 stars."));
+  if (r.stars < 3) body.appendChild(el("p", null, levelsFixText(r)));
+  else body.appendChild(el("p", null, "Every answer is green. Nice work!"));
+  var btns = el("div", "lvbtns");
+  function close() { box.remove(); document.removeEventListener("keydown", key); }
+  function key(e) { if (e.key === "Escape") close(); }
+  if (r.stars < 3) {
+    var fix = el("button", "lvfix"); fix.type = "button";
+    fix.innerHTML = LV_STAR; fix.appendChild(document.createTextNode(r.stars === 1 ? " Fix it for more stars" : " Fix it for the 3rd star"));
+    fix.addEventListener("click", function () {
+      close();
+      var q = r.redQ.concat(r.yellowQ).sort(function (a, b) { return levelsNum(a) - levelsNum(b); })[0];
+      if (n !== LV.at) levelsShow(n, false);
+      var a = document.getElementById("a" + q) || document.getElementById("b" + q);
+      if (a) { a.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(function () { try { (document.getElementById("s" + q) || a).focus({ preventScroll: true }); } catch (e) {} }, 400); }
+    });
+    btns.appendChild(fix);
+  }
+  var go = el("button", "lvgo"); go.type = "button";
+  if (last) go.textContent = "Go to I'm finished";
+  else go.textContent = (LV.levels[n + 1].boss ? "Go to the Boss level" : "Go to Level " + (n + 2)) + " →";
+  go.addEventListener("click", function () {
+    close();
+    if (last) { var f = document.querySelector(".finish"); if (f) f.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+    levelsShow(n + 1, true);
+  });
+  btns.appendChild(go);
+  body.appendChild(btns);
+  card.appendChild(head); card.appendChild(stars); card.appendChild(body);
+  box.appendChild(card);
+  box.addEventListener("click", function (e) { if (e.target === box) close(); });
+  document.addEventListener("keydown", key);
+  document.body.appendChild(box);
+  (btns.firstChild || go).focus();
+}
+/* ============================== (@@LEVELS-END) ============================== */
+
 /* ============================== NO COPYING (@@NOCOPY-BEGIN) ==============================
    THE SAME BLOCK is in every Self-Check page: the one-column page (self-check/Index.html), the two-column page (custom/reading-activity, and so
    the three Friction pages), the escape room and the review game. Change it only in self-check/nocopy.js, then run npm run build, which copies
@@ -4730,8 +5026,8 @@ var LENS_POLL_MS = 300, LENS_BLUR_MS = 60, LENS_MENU_GRACE_MS = 400, LENS_EDGE_P
 var LENS_NOTES = { away: "Click anywhere on this page to see your questions.", out: "Move the mouse back onto this page to see your questions.",
                    menu: "Your questions are hidden while this menu is open." };
 var lensMenu = false, lensMenuAt = 0, lensMenuBox = null, lensOut = false, lensKept = null, lensReady = false;
-/** Hiding is on unless the sheet turned it off (an older sheet sends no lensGuard at all: on), and never for the teacher (S.teacher). */
-function lensOn() { return !!(S && S.lensGuard !== false && !S.teacher); }   // 2026.12.02: never for the teacher (the sheet's owner), only students
+/** Hiding is on unless the sheet turned it off (an older sheet sends no lensGuard at all: on). */
+function lensOn() { return !!(S && S.lensGuard !== false); }
 /** The page has lost focus to something outside it (not a frame inside it, and not the drawing pad's color picker). */
 function lensAway() {
   if (document.hasFocus()) return false;
