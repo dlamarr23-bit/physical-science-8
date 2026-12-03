@@ -303,6 +303,67 @@
   .cp-again button { background:#1b4587; border-color:#1b4587; color:#fff; }
   .cp-detail { font-size:12px; font-weight:400; color:#777; margin-top:10px; }
   /* @@CLASSPASS-CSS-END */
+  /* @@GAMESTYLES-CSS-BEGIN: the review game's look for each page style (the same Style dropdown and saved pick as the Self-Check pages; change it in self-check/gamestyles.css, then npm run build) */
+  /* 2026.12.03c. No data-style = Classic (the game's own dark purple stage). Each style sets the game's own colors (--bg2, --card, --line, --ink, --muted,
+     --gold, --t0 ... --t5) plus --g-* for its stage, borders, fonts and tiles. Right / wrong tiles and the result bar keep their green and red. */
+  label.stylepick { display:inline-flex; align-items:center; gap:6px; background:rgba(0,0,0,.3); color:#fff; border:1px solid var(--line); border-radius:8px; padding:2px 6px 2px 10px; font-size:13px; font-weight:700; cursor:pointer; }
+  label.stylepick svg { width:16px; height:16px; flex:none; }
+  label.stylepick select { font:inherit; color:inherit; background:transparent; border:0; padding:4px 2px; cursor:pointer; max-width:150px; }
+  label.stylepick select option, label.stylepick select optgroup { color:#111; background:#fff; }
+  .setRow .styleslot { margin-left:auto; } .setRow label.stylepick { font-size:14px; }
+  @media (max-width: 640px) { .topR label.stylepick .stylelbl { display:none; } .topR label.stylepick select { max-width:96px; } }
+  html[data-style] body { background:var(--g-bg); color:var(--ink); font-family:var(--g-body); }
+  html[data-style] button { font-family:var(--g-body); }
+  html[data-style] .lobby h1, html[data-style] .done h1, html[data-style] .board h2 { font-family:var(--g-head); color:var(--g-onstage, var(--ink)); }
+  html[data-style] .hello, html[data-style] .whoLine, html[data-style] .setTitle, html[data-style] .ver, html[data-style] .gradeLine, html[data-style] .bestLine, html[data-style] .lastStep { color:var(--g-onstage, var(--muted)); }
+  html[data-style] .whoLine button, html[data-style] .linkish { color:var(--g-onstage, var(--ink)); }
+  html[data-style] .panel, html[data-style] .setRow, html[data-style] .qcard, html[data-style] .rv, html[data-style] .modal-card:not(.light), html[data-style] .fun .card {
+    background:var(--card); color:var(--ink); border:var(--g-bw) solid var(--line); border-radius:var(--g-r); box-shadow:var(--g-shadow); backdrop-filter:none; }
+  html[data-style] .chip, html[data-style] .counter, html[data-style] .iconbtn, html[data-style] .stat, html[data-style] .powers, html[data-style] label.stylepick, html[data-style] .tabs button:not([aria-pressed="true"]) {
+    background:var(--g-chip); color:var(--ink); border:var(--g-bw) solid var(--line); border-radius:var(--g-cr); }
+  html[data-style] .chip.pts, html[data-style] .counter, html[data-style] .armedNote, html[data-style] ol.rows .pv { color:var(--gold); }
+  html[data-style] .chip.streak, html[data-style] .chip.rank { color:var(--ink); background:var(--g-chip); }
+  html[data-style] .chip.streak.hot { color:#fff; }
+  html[data-style] .counter { font-family:var(--g-head); }
+  html[data-style] .stat b { color:var(--ink); } html[data-style] .setRow svg { fill:currentColor; }
+  html[data-style] .track { background:rgba(0,0,0,.18); } html[data-style] .track span { background:var(--gold); } html[data-style] .track svg { fill:var(--g-onstage, var(--ink)); } html[data-style] .tlabels { color:var(--g-onstage, var(--muted)); }
+  html[data-style] .qhold { border:var(--g-bw) solid var(--line); border-radius:var(--g-r); }
+  html[data-style] .qsec { color:var(--g-sec); background:var(--g-secbg); padding:4px 12px; border-radius:var(--g-cr); }
+  html[data-style] .qtext { font-family:var(--g-q); color:var(--ink); }
+  html[data-style] .qcard .linkish, html[data-style] .panel .linkish { color:var(--ink); }
+  html[data-style] .multi { background:var(--g-chip); color:var(--ink); }
+  html[data-style] .intro { background:var(--g-secbg); color:var(--g-sec); border:var(--g-bw) solid var(--line); }
+  html[data-style] .tile { color:var(--g-tink); border:var(--g-tline); border-radius:var(--g-tr); font-family:var(--g-tf); }
+  html[data-style] .tile:not(.sel) { box-shadow:var(--g-tsh); }
+  html[data-style] .tile.sel { box-shadow:0 0 0 4px var(--ink); }
+  html[data-style] .tile.c0:not(.right):not(.wrong) { background:var(--t0); }
+  html[data-style] .tile.c1:not(.right):not(.wrong) { background:var(--t1); }
+  html[data-style] .tile.c2:not(.right):not(.wrong) { background:var(--t2); }
+  html[data-style] .tile.c3:not(.right):not(.wrong) { background:var(--t3); }
+  html[data-style] .tile.c4:not(.right):not(.wrong) { background:var(--t4); }
+  html[data-style] .tile.c5:not(.right):not(.wrong) { background:var(--t5); }
+  html[data-style] ol.rows li { background:var(--g-chip); color:var(--ink); }
+  html[data-style] .closeX { background:rgba(0,0,0,.15); color:var(--ink); }
+  html[data-style] #play.flow .foot { background:linear-gradient(180deg, transparent, var(--bg2) 30%); }
+  html[data-style] .count { background:var(--bg2); }
+  html[data-style="garland"] body::before { content:""; position:fixed; top:0; left:0; right:0; height:30px; z-index:2; pointer-events:none; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 30' width='160' height='30'%3E%3Cpath d='M0 4 Q40 18 80 4 T160 4' fill='none' stroke='%230B1A12' stroke-width='2'/%3E%3Cellipse cx='20' cy='18' rx='5' ry='8' fill='%23E8C770' stroke='%230B1A12' stroke-width='1.4'/%3E%3Cellipse cx='60' cy='18' rx='5' ry='8' fill='%23C25A5E' stroke='%230B1A12' stroke-width='1.4'/%3E%3Cellipse cx='100' cy='18' rx='5' ry='8' fill='%238DB4D0' stroke='%230B1A12' stroke-width='1.4'/%3E%3Cellipse cx='140' cy='18' rx='5' ry='8' fill='%23E8C770' stroke='%230B1A12' stroke-width='1.4'/%3E%3C/svg%3E") repeat-x; background-size:160px 30px; }
+  html[data-style="sweater"] body::before { content:""; position:fixed; top:0; left:0; right:0; height:24px; z-index:2; pointer-events:none; background:linear-gradient(135deg, #F4EAD7 25%, transparent 25%) 0 0/20px 20px repeat-x, linear-gradient(225deg, #F4EAD7 25%, transparent 25%) 0 0/20px 20px repeat-x, radial-gradient(circle, #F4EAD7 2.5px, transparent 3px) 10px 18px/20px 10px repeat-x, #2E4A3B; border-bottom:4px solid #8E2B2E; }
+  html[data-style="garland"] .wrap, html[data-style="sweater"] .wrap { padding-top:34px; } html[data-style="garland"] #play, html[data-style="sweater"] #play { padding-top:34px; }
+  html[data-style="ink"] { --g-bg:#9FB38F radial-gradient(rgba(43,42,40,.12) 1.5px, transparent 1.6px) 0 0/16px 16px; --bg1:#9FB38F; --bg2:#9FB38F; --ink:#2B2A28; --muted:#3F4A3A; --card:#E9EFDF; --g-chip:#fff; --line:#2B2A28; --g-bw:3px; --g-r:18px; --g-cr:999px; --g-shadow:4px 4px 0 #2B2A28; --gold:#B4533C; --t0:#6F8FAF; --t1:#D9735B; --t2:#E9B949; --t3:#B48FB0; --t4:#8FA876; --t5:#5E7A9A; --g-tink:#2B2A28; --g-tr:18px; --g-tline:3px solid #2B2A28; --g-tsh:4px 4px 0 #2B2A28; --g-body:Poppins, Arial, sans-serif; --g-head:Fraunces, Georgia, serif; --g-q:Fraunces, Georgia, serif; --g-tf:Poppins, Arial, sans-serif; --g-secbg:#B9CCE0; --g-sec:#2B2A28; }
+  html[data-style="magazine"] { --g-bg:#1C2B44; --bg1:#1C2B44; --bg2:#1C2B44; --ink:#F3ECDF; --muted:#C9C0B0; --card:#24375A; --g-chip:transparent; --line:#F3ECDF; --g-bw:1px; --g-r:0; --g-cr:0; --g-shadow:none; --gold:#E8A08F; --t0:#B43A26; --t1:#C7951C; --t2:#4F8A64; --t3:#7E6AA8; --t4:#2F6E8C; --t5:#9A5A3A; --g-tink:#fff; --g-tr:0; --g-tline:0; --g-tsh:none; --g-body:"Libre Franklin", Arial, sans-serif; --g-head:"DM Serif Display", Georgia, serif; --g-q:"DM Serif Display", Georgia, serif; --g-tf:"Libre Franklin", Arial, sans-serif; --g-secbg:transparent; --g-sec:#E8A08F; }
+  html[data-style="notebook"] { --g-bg:#3D6A8F linear-gradient(rgba(255,255,255,.14) 1px, transparent 1px) 0 0/24px 24px, linear-gradient(90deg, rgba(255,255,255,.14) 1px, transparent 1px) 0 0/24px 24px; --bg1:#3D6A8F; --bg2:#3D6A8F; --ink:#2E2B27; --muted:#4A4438; --card:#F4F8FB; --g-chip:#FFF3B8; --line:#1F2E40; --g-bw:2px; --g-r:6px; --g-cr:8px; --g-shadow:3px 5px 0 rgba(0,0,0,.18); --gold:#9E3B2A; --t0:#A8C3D9; --t1:#F2D58A; --t2:#E3A99B; --t3:#B6CDA0; --t4:#C9B3DA; --t5:#F0C29A; --g-tink:#2E2B27; --g-tr:6px; --g-tline:2px solid #2E2B27; --g-tsh:3px 4px 0 rgba(0,0,0,.2); --g-body:Nunito, Verdana, sans-serif; --g-head:Kalam, cursive; --g-q:Nunito, Verdana, sans-serif; --g-tf:Kalam, cursive; --g-secbg:rgba(150,180,214,.75); --g-sec:#1F2E40; --g-onstage:#fff; }
+  html[data-style="sticker"] { --g-bg:#D9735B radial-gradient(rgba(0,0,0,.12) 1.5px, transparent 1.6px) 0 0/18px 18px; --bg1:#D9735B; --bg2:#D9735B; --ink:#231F1C; --muted:#3B312A; --card:#CFE3D3; --g-chip:#F6E7C8; --line:#231F1C; --g-bw:3px; --g-r:20px; --g-cr:12px; --g-shadow:6px 6px 0 #231F1C; --gold:#231F1C; --t0:#6F8FAF; --t1:#E9B949; --t2:#F6E7C8; --t3:#B48FB0; --t4:#8FA876; --t5:#E9A27F; --g-tink:#231F1C; --g-tr:18px; --g-tline:3px solid #231F1C; --g-tsh:5px 5px 0 #231F1C; --g-body:Poppins, Arial, sans-serif; --g-head:"Bricolage Grotesque", Arial, sans-serif; --g-q:"Bricolage Grotesque", Arial, sans-serif; --g-tf:"Bricolage Grotesque", Arial, sans-serif; --g-secbg:#6F8FAF; --g-sec:#fff; }
+  html[data-style="arcade"] { --g-bg:#2C3247 linear-gradient(rgba(255,255,255,.05) 2px, transparent 2px) 0 0/32px 32px; --bg1:#2C3247; --bg2:#2C3247; --ink:#F1E3B8; --muted:#C9C3B0; --card:#3A4260; --g-chip:#0E1018; --line:#0E1018; --g-bw:4px; --g-r:0; --g-cr:0; --g-shadow:6px 6px 0 rgba(0,0,0,.4); --gold:#D8A83C; --t0:#7FA05C; --t1:#C0634A; --t2:#5C86B0; --t3:#B8862C; --t4:#8E6AA8; --t5:#3E8A7A; --g-tink:#fff; --g-tr:0; --g-tline:4px solid #0E1018; --g-tsh:inset -6px -6px 0 rgba(0,0,0,.25); --g-body:Nunito, Verdana, sans-serif; --g-head:"Press Start 2P", monospace; --g-q:Nunito, Verdana, sans-serif; --g-tf:Nunito, Verdana, sans-serif; --g-secbg:#3E5E7A; --g-sec:#F1E3B8; }
+  html[data-style="comic"] { --g-bg:#4F8FA0 radial-gradient(rgba(0,0,0,.14) 2px, transparent 2.2px) 0 0/10px 10px; --bg1:#4F8FA0; --bg2:#4F8FA0; --ink:#1E1C1A; --muted:#2E2A26; --card:#FFF3C4; --g-chip:#FFFBF0; --line:#1E1C1A; --g-bw:4px; --g-r:0; --g-cr:0; --g-shadow:6px 6px 0 #1E1C1A; --gold:#C2493A; --t0:#C2493A; --t1:#3E6A8A; --t2:#6E8C50; --t3:#8E5EA0; --t4:#C98A2E; --t5:#2F7F7A; --g-tink:#fff; --g-tr:0; --g-tline:4px solid #1E1C1A; --g-tsh:5px 5px 0 #1E1C1A; --g-body:"Comic Neue", Verdana, sans-serif; --g-head:Bangers, Impact, sans-serif; --g-q:"Comic Neue", Verdana, sans-serif; --g-tf:Bangers, Impact, sans-serif; --g-secbg:#E2B340; --g-sec:#1E1C1A; }
+  html[data-style="zine"] { --g-bg:#C0632F repeating-linear-gradient(115deg, rgba(0,0,0,.06) 0 2px, transparent 2px 7px); --bg1:#C0632F; --bg2:#C0632F; --ink:#F6F4EE; --muted:#E2DCD0; --card:#151515; --g-chip:#151515; --line:#151515; --g-bw:3px; --g-r:0; --g-cr:0; --g-shadow:5px 6px 0 rgba(0,0,0,.25); --gold:#E9C46A; --t0:#4F8A86; --t1:#E9C46A; --t2:#F6F4EE; --t3:#9DB0C0; --t4:#D9A08A; --t5:#B5C98E; --g-tink:#151515; --g-tr:0; --g-tline:3px solid #151515; --g-tsh:4px 5px 0 rgba(0,0,0,.25); --g-body:Archivo, Arial, sans-serif; --g-head:"Archivo Black", Arial, sans-serif; --g-q:"Archivo Black", Arial, sans-serif; --g-tf:"Archivo Black", Arial, sans-serif; --g-secbg:#E9C46A; --g-sec:#151515; }
+  html[data-style="varsity"] { --g-bg:#2F4A3A; --bg1:#2F4A3A; --bg2:#2F4A3A; --ink:#F1E9D6; --muted:#D8D0BC; --card:#7A2E2E; --g-chip:#1B1F1C; --line:#C9A04A; --g-bw:3px; --g-r:10px; --g-cr:6px; --g-shadow:none; --gold:#E8B84E; --t0:#C9A04A; --t1:#F1E9D6; --t2:#9DB8CF; --t3:#9DBB80; --t4:#E3A6A0; --t5:#C9B3DA; --g-tink:#1F241F; --g-tr:10px; --g-tline:3px solid #1F241F; --g-tsh:inset 0 -6px 0 rgba(0,0,0,.18); --g-body:Barlow, Arial, sans-serif; --g-head:Graduate, Georgia, serif; --g-q:Barlow, Arial, sans-serif; --g-tf:Graduate, Georgia, serif; --g-secbg:#C9A04A; --g-sec:#1F241F; }
+  html[data-style="trail"] { --g-bg:#5C7F95 repeating-radial-gradient(circle at 18% 30%, transparent 0 26px, rgba(255,255,255,.12) 26px 28px); --bg1:#5C7F95; --bg2:#5C7F95; --ink:#2A2A24; --muted:#3A3A30; --card:#E3EBDD; --g-chip:#ECE5D0; --line:#3F5A45; --g-bw:3px; --g-r:16px; --g-cr:999px; --g-shadow:0 6px 0 rgba(0,0,0,.2); --gold:#B86B3E; --t0:#3F5A45; --t1:#B86B3E; --t2:#8C6A20; --t3:#6B5238; --t4:#4F7290; --t5:#7A5A8A; --g-tink:#fff; --g-tr:14px; --g-tline:3px solid #2A2A24; --g-tsh:0 6px 0 rgba(0,0,0,.2); --g-body:Nunito, Verdana, sans-serif; --g-head:"Zilla Slab", Georgia, serif; --g-q:"Zilla Slab", Georgia, serif; --g-tf:"Zilla Slab", Georgia, serif; --g-secbg:#6B5238; --g-sec:#F3EAD2; --g-onstage:#fff; }
+  html[data-style="snow"] { --g-bg:#8FA8C8 radial-gradient(circle at 20% 30%, #fff 0 2.5px, transparent 3px) 0 0/90px 90px; --bg1:#8FA8C8; --bg2:#8FA8C8; --ink:#1F2F44; --muted:#2E4058; --card:#E6EEF7; --g-chip:#FBFDFF; --line:#C3D3E0; --g-bw:2px; --g-r:22px; --g-cr:999px; --g-shadow:0 6px 0 rgba(31,47,68,.2); --gold:#2F5878; --t0:#2F5878; --t1:#5E8A6E; --t2:#B05A4A; --t3:#6A5E9A; --t4:#3E7F8F; --t5:#8A6A3A; --g-tink:#fff; --g-tr:20px; --g-tline:0; --g-tsh:0 6px 0 rgba(31,47,68,.25); --g-body:Nunito, Verdana, sans-serif; --g-head:Fredoka, Arial, sans-serif; --g-q:Fredoka, Arial, sans-serif; --g-tf:Fredoka, Arial, sans-serif; --g-secbg:#2F5878; --g-sec:#fff; }
+  html[data-style="garland"] { --g-bg:#2F5D45; --bg1:#2F5D45; --bg2:#2F5D45; --ink:#2A2522; --muted:#4A4038; --card:#F5EFE2; --g-chip:#FFFCF6; --line:#D9CDB5; --g-bw:2px; --g-r:14px; --g-cr:10px; --g-shadow:0 4px 0 rgba(0,0,0,.25); --gold:#9E2F33; --t0:#9E2F33; --t1:#B08A3A; --t2:#4F7290; --t3:#24493A; --t4:#7A3A5A; --t5:#5E8A6A; --g-tink:#fff; --g-tr:14px; --g-tline:3px solid #F5EFE2; --g-tsh:inset 0 -6px 0 rgba(0,0,0,.25); --g-body:Nunito, Verdana, sans-serif; --g-head:Bitter, Georgia, serif; --g-q:Bitter, Georgia, serif; --g-tf:Bitter, Georgia, serif; --g-secbg:#2F5D45; --g-sec:#F5EFE2; --g-onstage:#F5EFE2; }
+  html[data-style="lights"] { --g-bg:#1F3A68 radial-gradient(circle, rgba(201,162,74,.18) 0 3px, transparent 3.5px) 0 0/28px 28px; --bg1:#1F3A68; --bg2:#1F3A68; --ink:#EEF1F5; --muted:#C9D4E4; --card:#2C4A80; --g-chip:#18305A; --line:#C9A24A; --g-bw:2px; --g-r:12px; --g-cr:8px; --g-shadow:none; --gold:#F2D27A; --t0:#C9A24A; --t1:#DDE4EE; --t2:#9FB6D6; --t3:#E8C98A; --t4:#B9C7DA; --t5:#D9B86A; --g-tink:#1A2438; --g-tr:10px; --g-tline:0; --g-tsh:inset 0 -5px 0 rgba(0,0,0,.25); --g-body:Nunito, Verdana, sans-serif; --g-head:"Suez One", Georgia, serif; --g-q:"Suez One", Georgia, serif; --g-tf:"Suez One", Georgia, serif; --g-secbg:#C9A24A; --g-sec:#1A2438; }
+  html[data-style="gingerbread"] { --g-bg:#A0643B; --bg1:#A0643B; --bg2:#A0643B; --ink:#3B2417; --muted:#5C3F2C; --card:#FBE3E6; --g-chip:#FFF6E8; --line:#5C331C; --g-bw:5px; --g-r:18px; --g-cr:14px; --g-shadow:0 5px 0 #5C331C; --gold:#C25A5E; --t0:#C25A5E; --t1:#5E8A50; --t2:#4A78A0; --t3:#B0782A; --t4:#8A5A9A; --t5:#3E8A80; --g-tink:#fff; --g-tr:22px 22px 10px 10px; --g-tline:3px dashed #FFF6E8; --g-tsh:0 0 0 4px #5C331C, inset 0 -6px 0 rgba(0,0,0,.18); --g-body:Nunito, Verdana, sans-serif; --g-head:Sniglet, Arial, sans-serif; --g-q:Sniglet, Arial, sans-serif; --g-tf:Sniglet, Arial, sans-serif; --g-secbg:#9A5B34; --g-sec:#FFF6E8; --g-onstage:#FFF6E8; }
+  html[data-style="sweater"] { --g-bg:#8E2B2E repeating-linear-gradient(90deg, rgba(0,0,0,.06) 0 3px, transparent 3px 9px); --bg1:#8E2B2E; --bg2:#8E2B2E; --ink:#F4EAD7; --muted:#E2D4BC; --card:#2E4A3B; --g-chip:#2E4A3B; --line:#F4EAD7; --g-bw:3px; --g-r:12px; --g-cr:10px; --g-shadow:none; --gold:#E8C770; --t0:#F4EAD7; --t1:#D9B24F; --t2:#9DB8CF; --t3:#E3A6A0; --t4:#B6CDA0; --t5:#C9B3DA; --g-tink:#2A2420; --g-tr:12px; --g-tline:2px dashed #2E4A3B; --g-tsh:0 0 0 3px #F4EAD7; --g-body:Nunito, Verdana, sans-serif; --g-head:Bitter, Georgia, serif; --g-q:Bitter, Georgia, serif; --g-tf:Bitter, Georgia, serif; --g-secbg:#E8C770; --g-sec:#2A2420; }
+  /* @@GAMESTYLES-CSS-END */
 </style>
 </head>
 <body>
@@ -336,6 +397,7 @@
       <div class="setRow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg><span id="lblRead">Read questions aloud</span><button class="switch" type="button" role="switch" aria-labelledby="lblRead" data-pref="read"></button></div>
       <div class="setRow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.6A4 4 0 1 0 14 17V7h4V3h-6z"/></svg><span id="lblSound">Sound effects</span><button class="switch" type="button" role="switch" aria-labelledby="lblSound" data-pref="sound"></button></div>
       <div class="setRow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21c0 .6.4 1 1 1h4c.6 0 1-.4 1-1v-1H9v1zm3-19a7 7 0 0 0-4 12.7V17c0 .6.4 1 1 1h6c.6 0 1-.4 1-1v-2.3A7 7 0 0 0 12 2z"/></svg><span id="lblFun">Fun facts between questions</span><button class="switch" type="button" role="switch" aria-labelledby="lblFun" data-pref="fun"></button></div>
+      <div class="setRow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.7-.9 1.4-1.9-.3-.9.3-1.9 1.3-1.9H17a4 4 0 0 0 4-4c0-5.5-4-10.2-9-10.2zM7.5 12a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm4.5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg><span>Style</span><span class="styleslot"></span></div>
       <div class="intro" id="intro"></div>
       <div class="whoLine" id="whoLine"></div>
     </section>
@@ -350,6 +412,7 @@
         </div>
         <span class="counter" id="counter"></span>
         <div class="topR">
+          <span class="styleslot"></span>
           <button class="iconbtn" id="playBoardBtn" type="button" title="Leaderboard" aria-label="Leaderboard"><svg viewBox="0 0 24 24"><path d="M7.5 21H2V9h5.5v12zm7.25-18h-5.5v18h5.5V3zM22 11h-5.5v10H22V11z"/></svg></button>
           <button class="iconbtn" id="soundBtn" type="button" title="Sound effects" aria-label="Sound effects"></button>
           <button class="iconbtn" id="exitBtn" type="button" title="Stop for now (your game is saved)" aria-label="Stop for now"><svg viewBox="0 0 24 24"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6z"/></svg></button>
@@ -1397,6 +1460,134 @@ function setUpLens() {
   lensCheck();
 }
 /* ============================== (@@NOCOPY-END) ============================== */
+
+/* ============================== PAGE STYLES (@@STYLES-BEGIN) ==============================
+   THE SAME BLOCK is in the one-column page (self-check/Index.html) and the two-column page (self-check/custom/reading-activity/Index.html):
+   change it only in self-check/styles.js (and its CSS in self-check/styles.css), then run npm run build, which copies it into both pages.
+   2026.12.03 (Donny: "keep my formatting as the default but add the dropdown at the top for students to choose their style").
+   A Style dropdown in the top bar, next to Help and the light / dark button. Classic (the page as it always was) is the default; the
+   student's pick is remembered on this device (localStorage "selfcheck-style", like the light / dark choice) and comes back on every
+   Self-Check they open. Every style has a light and a dark look, so the light / dark button keeps working with any of them.
+   ONLY THE LOOK CHANGES: html[data-style="<id>"] (no attribute = Classic) switches colors, fonts, borders and shapes in styles.css.
+   Grading, the green / yellow / red answer colors, saving, levels and every question type are untouched.
+   SPEED: the CSS for all styles is small and always there. A style's fonts load only when a student picks it (one Google Fonts
+   stylesheet, display=swap, so the text shows at once in a plain font and switches when the font arrives). Classic loads nothing new.
+   HOLIDAY STYLES (2026.12.03b, Donny: "add some for the holiday that are only available for a limited time ... Start day will be the day
+   after thanksgiving each year"): an entry with until: "dec" or "feb" shows in the dropdown (under "Holiday (limited time)") only from the
+   Friday after Thanksgiving through Dec 31 or the end of February, every year, by the device's date. Out of season a student who picked it
+   sees Classic (the saved choice stays, so it comes back next season unless they pick another style).
+   REVIEW GAME (2026.12.03c, Donny: "let's do something similar for the review game"): this same block runs on the review game page, with
+   the same STYLES and the same saved pick, so a student's style follows them between Self-Checks and review games. The game's look for each
+   style is in self-check/gamestyles.css (its page has no Self-Check classes); its dropdowns go in its two .styleslot spots.
+   ADD A STYLE: one entry in STYLES below (id, name, its Google Fonts families) and one html[data-style="<id>"] section in styles.css
+   (its light and dark colors). Then npm run build, the tests (dev/stylestests.js), and a release. */
+var STYLE_KEY = "selfcheck-style";
+var STYLES = [
+  { id: "classic", name: "Classic" },
+  { id: "ink", name: "Editorial Ink", fonts: "family=Fraunces:opsz,wght@9..144,600;9..144,700" },
+  { id: "magazine", name: "Magazine", fonts: "family=DM+Serif+Display:ital@0;1&family=Libre+Franklin:wght@400;600;700;800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400" },
+  { id: "notebook", name: "Field Notebook", fonts: "family=Kalam:wght@400;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" },
+  { id: "sticker", name: "Bold Sticker", fonts: "family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800" },
+  { id: "arcade", name: "Save File", fonts: "family=Press+Start+2P&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" },
+  { id: "comic", name: "Comic Panel", fonts: "family=Bangers&family=Comic+Neue:ital,wght@0,400;0,700;1,700" },
+  { id: "zine", name: "Skate Zine", fonts: "family=Archivo+Black&family=Archivo:ital,wght@0,400;0,600;0,700;1,500" },
+  { id: "varsity", name: "Varsity", fonts: "family=Graduate&family=Barlow:ital,wght@0,400;0,500;0,600;0,700;1,500" },
+  { id: "trail", name: "Trail Map", fonts: "family=Zilla+Slab:ital,wght@0,600;0,700;1,600&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" },
+  // HOLIDAY STYLES (2026.12.03b): only in the dropdown from the day after Thanksgiving to the end of December ("dec") or of February ("feb").
+  { id: "snow", name: "Snow Day", until: "feb", fonts: "family=Fredoka:wght@500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" },
+  { id: "garland", name: "Candy Cane Garland", until: "dec", fonts: "family=Mountains+of+Christmas:wght@700&family=Bitter:wght@600;700;800&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" },
+  { id: "lights", name: "Festival of Lights", until: "dec", fonts: "family=Suez+One&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" },
+  { id: "gingerbread", name: "Gingerbread House", until: "feb", fonts: "family=Sniglet:wght@400;800&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" },
+  { id: "sweater", name: "Cozy Sweater", until: "feb", fonts: "family=Bitter:wght@700;800;900&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" }
+];
+var STYLE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.7-.9 1.4-1.9-.3-.9.3-1.9 1.3-1.9H17a4 4 0 0 0 4-4c0-5.5-4-10.2-9-10.2z"/>' +
+  '<circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7.2" r="1.2"/><circle cx="15" cy="7.6" r="1.2"/></svg>';
+var STYLE_FONTS_LOADED = {};
+
+/** The style a student picked on this device, or "classic". */
+function styleSaved() {
+  var s = null;
+  try { s = localStorage.getItem(STYLE_KEY); } catch (e) { s = null; }
+  return styleInSeason(styleFind(s)) && styleFind(s) ? s : "classic";   // a holiday style after its season shows Classic
+}
+function styleFind(id) {
+  for (var i = 0; i < STYLES.length; i++) if (STYLES[i].id === id) return STYLES[i];
+  return null;
+}
+/** Today, on this device (a function so the tests can pick the date). */
+function styleToday() { return new Date(); }
+/** The Friday after Thanksgiving (the fourth Thursday of November) in a year. */
+function styleSeasonStart(year) {
+  var d = new Date(year, 10, 1), thu = 1 + ((4 - d.getDay() + 7) % 7) + 21;
+  return new Date(year, 10, thu + 1);
+}
+/** A style with no "until" is always offered. A holiday style is offered from the day after Thanksgiving through Dec 31 ("dec")
+    or through the last day of February ("feb"). */
+function styleInSeason(st, now) {
+  if (!st || !st.until) return true;
+  now = now || styleToday();
+  var m = now.getMonth(), day = new Date(now.getFullYear(), m, now.getDate());
+  if (m === 10 || m === 11) return day >= styleSeasonStart(now.getFullYear());
+  if (m === 0 || m === 1) return st.until === "feb";
+  return false;
+}
+function styleNow() { return document.documentElement.getAttribute("data-style") || "classic"; }
+/** Loads one style's fonts, once (Classic has none: the page's own Poppins). */
+function styleLoadFonts(st) {
+  if (!st || !st.fonts || STYLE_FONTS_LOADED[st.id]) return;
+  STYLE_FONTS_LOADED[st.id] = true;
+  var l = document.createElement("link");
+  l.rel = "stylesheet";
+  l.href = "https://fonts.googleapis.com/css2?" + st.fonts + "&display=swap";
+  l.setAttribute("data-style-fonts", st.id);
+  document.head.appendChild(l);
+}
+/** Shows a style (and remembers it when save is true). An unknown id is Classic. */
+function applyStyle(id, save) {
+  var st = styleFind(id);
+  if (!st || !styleInSeason(st)) st = STYLES[0];
+  if (st.id === "classic") document.documentElement.removeAttribute("data-style");
+  else { styleLoadFonts(st); document.documentElement.setAttribute("data-style", st.id); }
+  if (save) { try { if (st.id === "classic") localStorage.removeItem(STYLE_KEY); else localStorage.setItem(STYLE_KEY, st.id); } catch (e) {} }
+  Array.prototype.forEach.call(document.querySelectorAll("select.stylesel"), function (sel) { if (sel.value !== st.id) sel.value = st.id; });
+  return st.id;
+}
+/** Puts a Style dropdown in each spot made for one (an element with class "styleslot": the review game has two, its start screen and its
+    top bar), else first in the top bar (the Self-Check pages), and shows the saved style. Runs once, before the page draws; running it
+    again (the tests do, to change the date) rebuilds the lists. */
+function stylesStart() {
+  var slots = Array.prototype.slice.call(document.querySelectorAll(".styleslot"));
+  if (!slots.length) { var bar = document.querySelector(".topbar"); if (bar) slots = [bar]; }
+  slots.forEach(function (slot, k) {
+    var old = slot.querySelector("label.stylepick");
+    if (old) old.remove();
+    var lab = document.createElement("label");
+    lab.className = "stylepick";
+    lab.title = "Change how the page looks";
+    lab.innerHTML = STYLE_ICON + '<span class="stylelbl">Style</span>';
+    var sel = document.createElement("select");
+    if (k === 0) sel.id = "styleSel";
+    sel.className = "stylesel";
+    sel.setAttribute("aria-label", "Page style");
+    var holiday = null;
+    STYLES.forEach(function (st) {
+      if (!styleInSeason(st)) return;   // a holiday style out of season isn't offered
+      var o = document.createElement("option");
+      o.value = st.id; o.textContent = st.name;
+      if (st.until) {
+        if (!holiday) { holiday = document.createElement("optgroup"); holiday.label = "Holiday (limited time)"; sel.appendChild(holiday); }
+        holiday.appendChild(o);
+      } else sel.appendChild(o);
+    });
+    sel.addEventListener("change", function () { applyStyle(sel.value, true); });
+    lab.appendChild(sel);
+    slot.insertBefore(lab, slot.firstChild);
+  });
+  applyStyle(styleSaved(), false);
+}
+stylesStart();
+/* ============================== (@@STYLES-END) ============================== */
 
 /* ---------- Class Pass hooks (see CLASS PASS above) ----------
    On the class website (Class Pass), this page runs as /pass/review/ and talks to the sheet with fetch. */

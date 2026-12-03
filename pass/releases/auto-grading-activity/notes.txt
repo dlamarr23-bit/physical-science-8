@@ -1,17 +1,19 @@
-auto-grading-activity v2026.12.03b
+auto-grading-activity v2026.12.03c
 
-Optional update: five holiday styles in the Style dropdown, there for a limited time each year.
+Optional update: more color in the Style dropdown's light looks (colored page backgrounds instead of white and beige).
 
-- New holiday styles under "Holiday (limited time)" in the Style dropdown: Snow Day, Candy Cane Garland, Festival of Lights (Hanukkah),
-  Gingerbread House and Cozy Sweater. Each has a light and a dark look, like the other styles.
-- They show up every year on the day after Thanksgiving. Candy Cane Garland and Festival of Lights leave after December 31; Snow Day,
-  Gingerbread House and Cozy Sweater stay until the end of February. Nothing to turn on or off: the dates take care of it.
-- A student still using a holiday style after its season sees Classic again (their pick comes back next season unless they choose another).
+- The light look of every style except Classic now has a colored page behind the questions (sage, navy, blue grid paper, coral, slate,
+  teal dots, orange, forest green, lake blue, and for the holiday styles winter blue, pine green, midnight blue, gingerbread brown and
+  sweater red). The question boxes stay light so everything is easy to read. Dark looks and Classic are unchanged.
+- The same styles now work in the review game too, and a student's pick is shared: the style they choose in a Self-Check shows in the
+  review game and the other way around (on the same device).
 - Only the look changes: grading, the green / yellow / red answer colors, saving, levels and every question type work exactly the same.
-  A style's fonts load only when a student picks it.
-- Also in this release, for a sheet that doesn't have 2026.12.03 yet: the Style dropdown itself (Classic, your look, is the default; students
-  can pick Editorial Ink, Magazine, Field Notebook, Bold Sticker, Save File, Comic Panel, Skate Zine, Varsity or Trail Map, each light and dark,
-  remembered on their device).
+- Also in this release, for a sheet that doesn't have 2026.12.03b yet: five holiday styles under "Holiday (limited time)" (Snow Day,
+  Candy Cane Garland, Festival of Lights, Gingerbread House, Cozy Sweater), every year from the day after Thanksgiving; Garland and
+  Festival of Lights until December 31, the other three until the end of February.
+- Also in this release, for a sheet that doesn't have 2026.12.03 yet: the Style dropdown itself (Classic, your look, is the default;
+  students can pick Editorial Ink, Magazine, Field Notebook, Bold Sticker, Save File, Comic Panel, Skate Zine, Varsity or Trail Map, each
+  light and dark, remembered on their device).
 - Also in this release, for a sheet that doesn't have 2026.12.02c yet: faster saving when a whole class checks answers at once (each save
   holds the line only to save the student's own work; Live Results is redrawn right after), the hourly check no longer makes students
   wait, and Dispute waits for an answer that is still saving instead of asking the student to try again.

@@ -1,6 +1,6 @@
-net-force-escape-room v2026.12.03b
+net-force-escape-room v2026.12.03c
 
-Optional update: nothing changes on this page (the Style dropdown and the holiday styles are only on the one-column and two-column Self-Check pages). It carries the new version number.
+Optional update: nothing changes on this page (the Style dropdown is on the Self-Check pages and the review game). It carries the new version number.
 
 - Also in this release, for a sheet that doesn't have 2026.12.02c yet: faster saving when a whole class checks answers at once (each save
   holds the line only to save the student's own work; Live Results is redrawn right after), the hourly check no longer makes students

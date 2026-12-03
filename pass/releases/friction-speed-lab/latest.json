@@ -1,7 +1,7 @@
 {
   "kind": "friction-speed-lab",
-  "version": "2026.12.03b",
-  "optional": "five holiday styles in the Style dropdown, there for a limited time each year.",
+  "version": "2026.12.03c",
+  "optional": "more color in the Style dropdown's light looks (colored page backgrounds instead of white and beige).",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

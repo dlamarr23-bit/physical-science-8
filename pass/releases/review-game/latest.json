@@ -1,7 +1,7 @@
 {
   "kind": "review-game",
-  "version": "2026.12.03b",
-  "optional": "nothing changes on this page (the Style dropdown and the holiday styles are only on the one-column and two-column Self-Check pages). It carries the new version number.",
+  "version": "2026.12.03c",
+  "optional": "the Style dropdown comes to the review game (the same styles as the Self-Checks, and the same saved pick).",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",
