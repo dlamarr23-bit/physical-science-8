@@ -1,7 +1,7 @@
 {
   "kind": "auto-grading-activity",
-  "version": "2026.12.02c",
-  "optional": "",
+  "version": "2026.12.03",
+  "optional": "a Style dropdown at the top of the page, so each student can pick how the page looks (your formatting stays the default).",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

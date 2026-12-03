@@ -1,7 +1,7 @@
 {
   "kind": "review-game",
-  "version": "2026.12.02c",
-  "optional": "",
+  "version": "2026.12.03",
+  "optional": "nothing changes on this page (the new Style dropdown is only on the one-column and two-column Self-Check pages). It carries the new version number.",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

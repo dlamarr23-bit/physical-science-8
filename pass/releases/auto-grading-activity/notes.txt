@@ -1,12 +1,19 @@
-auto-grading-activity v2026.12.02c
+auto-grading-activity v2026.12.03
 
-- Faster saving when a whole class checks answers at once. On Sim: Roller Coaster Physics (12/2, about 2:12 to 2:17 PM), more than half of
-  the saves waited 20 seconds in line and gave up, so students saw "Checked. Saving..." for a long time, and pages opened slowly. Each save
-  used to hold the line while it also redrew that student's row in Live Results. Now it holds the line only to save the student's own work,
-  and Live Results is redrawn right after, so each turn in line is much shorter. Live Results still updates within seconds.
-- The hourly check (automatic grades, adding new Settings rows) no longer makes students wait. It used to hold the same line for a whole
-  Classroom grade upload (up to a minute or more) if it ran during class.
-- Dispute: if the answer is still saving when a student presses "Think your answer is right? Dispute it", the page now waits and opens
-  the Dispute box by itself as soon as the answer is saved, instead of saying "Your answer is still saving. Try again in a few seconds."
+Optional update: a Style dropdown at the top of the page, so each student can pick how the page looks (your formatting stays the default).
+
+- New Style dropdown in the top bar, next to Help and Dark mode. Classic (the page as it has always looked) is the default. Students can pick
+  Editorial Ink, Magazine, Field Notebook, Bold Sticker, Save File, Comic Panel, Skate Zine, Varsity or Trail Map instead.
+- Only the look changes: colors, fonts, borders and shapes. Grading, the green / yellow / red answer colors, saving, levels and every
+  question type work exactly the same.
+- Every style has a light and a dark look, so Dark mode / Light mode keeps working with any of them.
+- Each student's pick is remembered on their own device and comes back on every Self-Check they open there.
+- Speed: Classic loads nothing new. A style's fonts load only when a student picks it, and the words show right away in a plain font
+  until the style's font arrives, so the page never waits on it.
+- Works on both the one-column and the two-column page. The class website's pages have it as soon as it is published, so most students
+  see it even before a sheet is updated; updating the sheet gives it to the sheet's own page (school Chromebooks) too.
+- Also in this release, for a sheet that doesn't have 2026.12.02c yet: faster saving when a whole class checks answers at once (each save
+  holds the line only to save the student's own work; Live Results is redrawn right after), the hourly check no longer makes students
+  wait, and Dispute waits for an answer that is still saving instead of asking the student to try again.
 - To get it: Self-Check > Check for skill updates, paste Code.gs and Index, then Deploy > Manage deployments > pencil > New version > Deploy.
   (Or Update now on the Assignment Launchpad.) No Settings rows change, and no new permissions.
