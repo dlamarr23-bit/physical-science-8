@@ -1,9 +1,12 @@
-auto-grading-activity v2026.12.02b
+auto-grading-activity v2026.12.02c
 
-Optional update: the teacher's own page never goes blank and opens every level (already live on the class website, no sheet update needed).
-
-- When you open your own assignment signed in as the teacher (the sheet's owner), the page no longer goes blank when the mouse
-  leaves it, the window loses focus, or a menu opens. Handy when projecting. Students still get the Google Lens cover
-  (Settings > Hide questions from Google Lens; uncheck it to turn the cover off for students too).
-- With Levels with stars, the teacher can open every level right away (no padlocks). Students still unlock levels in order.
-- This lives in the class website's page, so every sheet gets it already. Updating the sheet only clears the gray mark on the Launchpad.
+- Faster saving when a whole class checks answers at once. On Sim: Roller Coaster Physics (12/2, about 2:12 to 2:17 PM), more than half of
+  the saves waited 20 seconds in line and gave up, so students saw "Checked. Saving..." for a long time, and pages opened slowly. Each save
+  used to hold the line while it also redrew that student's row in Live Results. Now it holds the line only to save the student's own work,
+  and Live Results is redrawn right after, so each turn in line is much shorter. Live Results still updates within seconds.
+- The hourly check (automatic grades, adding new Settings rows) no longer makes students wait. It used to hold the same line for a whole
+  Classroom grade upload (up to a minute or more) if it ran during class.
+- Dispute: if the answer is still saving when a student presses "Think your answer is right? Dispute it", the page now waits and opens
+  the Dispute box by itself as soon as the answer is saved, instead of saying "Your answer is still saving. Try again in a few seconds."
+- To get it: Self-Check > Check for skill updates, paste Code.gs and Index, then Deploy > Manage deployments > pencil > New version > Deploy.
+  (Or Update now on the Assignment Launchpad.) No Settings rows change, and no new permissions.

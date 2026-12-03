@@ -1,7 +1,7 @@
 {
   "kind": "net-force-escape-room",
-  "version": "2026.12.02b",
-  "optional": "the teacher's own page never goes blank (already live on the class website, no sheet update needed).",
+  "version": "2026.12.02c",
+  "optional": "",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

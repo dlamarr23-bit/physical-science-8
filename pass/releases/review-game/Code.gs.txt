@@ -266,7 +266,7 @@ var ITEMS = [];   // website releases carry no starter questions or answer keys:
 // Used by Self-Check > Check for skill updates. Claude bumps SKILL_VERSION (YYYY.MM.DD)
 // every time the auto-grading-activity skill's template changes.
 var SKILL_NAME = "review-game";   // a one-off Self-Check with its own page (self-check\custom\review-game\)
-var SKILL_VERSION = "2026.12.02b";
+var SKILL_VERSION = "2026.12.02c";
 var SKILL_UPDATES_FOLDER = "Claude Skill Updates";
 var SKILL_UPDATES_URL = "https://physical-science-8.pages.dev/pass/releases/";   // releases on the class website (<kind>/latest.json); "" = only the Drive folder
 
@@ -1699,7 +1699,7 @@ var TYPE_NOTE_ = "Leave blank for a typed answer (students revise until it's rig
 function addMissingSettings_(st) {
   if (!st || st.getLastRow() < 2) return 0;
   var lock = null;
-  try { lock = LockService.getScriptLock(); if (!lock.tryLock(20000)) lock = null; } catch (e) { lock = null; }
+  try { lock = docLock_(); if (!lock.tryLock(20000)) lock = null; } catch (e) { lock = null; }   // (the document lock: students' saves don't wait for it)
   try { return addMissingSettingsNow_(st); } finally { if (lock) unlock_(lock); }
 }
 /** A Settings row that is in the tab more than once: the later copies go, and the first one keeps the value the sheet was using
@@ -1953,6 +1953,57 @@ function getStudentState(token) {
 function unlock_(lock) {
   try { SpreadsheetApp.flush(); } catch (e) {}
   lock.releaseLock();
+  drawLiveRowsLater_();   // SHORT SAVE LINE: the teacher's Live Results rows, now that the next save can go
+}
+
+// ============================== SHORT SAVE LINE (2026.12.02c) ==============================
+// Donny, 2026-12-02: "students mentioned today that the [Roller Coaster] sheet was really slow to load ... I kept getting a notification
+// that my answer was still saving." Its Executions page showed why: from 2:12 to 2:17 PM, 223 of about 380 checkAnswer runs waited the
+// full 20 seconds in the save line and gave up ("BUSY"), and the line never moved faster than about one save every 1.7 seconds, because
+// each save held the line (the script lock) while it wrote the student's record AND redrew their Live Results row (a row read, values,
+// colors, a note, then the flush that commits it all). Every run waiting in line also counts toward Google's 30 runs at once for the
+// teacher's account, so pages opening at that moment waited too.
+// Now a save holds the line only to read and write the student's own record (the source of truth). Their Live Results row is drawn right
+// after the line is let go (liveRowLater_ inside the line, drawn by unlock_), from the newest copy of the record (the short-term copy
+// writeRecord_ keeps, or this run's own, whichever is newer). A student with no Live Results row yet (a new row at the bottom) still waits
+// in line for that one write, so two new rows can't land on the same spot.
+var LIVE_LATER_ = {}, LIVE_LATER_ORDER_ = [];
+/** Inside the save line: remember to draw this student's Live Results row once the line is let go. */
+function liveRowLater_(email, rec, roster, due) {
+  if (!LIVE_LATER_[email]) LIVE_LATER_ORDER_.push(email);
+  LIVE_LATER_[email] = { rec: rec, roster: roster, due: due };
+}
+/** Draws the rows liveRowLater_ remembered (unlock_ calls it). Never fails the student's save: Live Results is only the teacher's view,
+ *  and Recalculate all grades redraws it from the saved records. */
+function drawLiveRowsLater_() {
+  var list = LIVE_LATER_ORDER_;
+  LIVE_LATER_ORDER_ = [];
+  list.forEach(function (email) {
+    var job = LIVE_LATER_[email];
+    delete LIVE_LATER_[email];
+    if (!job) return;
+    try { drawLiveRowNow_(email, job.rec, job.roster, job.due); } catch (e) {}
+  });
+}
+function drawLiveRowNow_(email, rec, roster, due) {
+  var newest = rec;
+  try {   // another save of this student may have finished meanwhile: draw the newest record, never an older one over it
+    var raw = cacheRaw_(recKey_(email)), kept = raw ? JSON.parse(raw) : null;
+    if (kept && kept.answers && String(kept.updated || "") > String(rec.updated || "")) newest = padRecord_(kept);
+  } catch (e) {}
+  var sh = sheet_(SH_LIVE);
+  if (rowOf_(sh, LIVE_EMAIL_COL, email)) { renderLiveRow_(email, newest, roster, due); return; }
+  var lock = LockService.getScriptLock();   // a new row at the bottom: one at a time
+  if (!lock.tryLock(10000)) return;          // (the next save, or Recalculate all grades, adds it)
+  try { renderLiveRow_(email, newest, roster, due); }
+  finally { unlock_(lock); }   // (nothing is waiting to be drawn by then: drawLiveRowsLater_ emptied its list first)
+}
+/** A lock for teacher-side work that never touches a student's record (adding Settings rows, the hourly grade upload): the document
+ *  lock, so it doesn't make students' saves wait in line. Falls back to the script lock where there is no document lock. */
+function docLock_() {
+  var lock = null;
+  try { lock = LockService.getDocumentLock(); } catch (e) { lock = null; }
+  return lock || LockService.getScriptLock();
 }
 /** Waits for our turn to write. Throws a friendly "busy" error the page retries on its own. */
 function lockOrBusy_(ms) {
@@ -2020,7 +2071,7 @@ function checkAnswer(idx, answer, token) {
     if (changed) rec.checks = (rec.checks || 0) + 1;
     rec.updated = new Date().toISOString();
     writeRecord_(email, rec);
-    renderLiveRow_(email, rec, roster, due);
+    liveRowLater_(email, rec, roster, due);
     out = { result: result, grade: lateGrade_(rec, due).grade };
   } finally {
     unlock_(lock);
@@ -2054,7 +2105,7 @@ function saveDraft(idx, text, token) {
     rec.drafts[idx] = text === (rec.answers[idx] || "") ? null : text;
     rec.updated = new Date().toISOString();
     writeRecord_(email, rec);
-    renderLiveRow_(email, rec, roster);
+    liveRowLater_(email, rec, roster);
     return { saved: true };
   } finally {
     unlock_(lock);
@@ -2075,7 +2126,7 @@ function turnIn(token) {
     rec.turnedIn = new Date().toISOString();
     rec.updated = rec.turnedIn;
     writeRecord_(email, rec);
-    renderLiveRow_(email, rec, roster, due);
+    liveRowLater_(email, rec, roster, due);
     return { turnedIn: rec.turnedIn, locked: !!LOCK_AFTER_TURN_IN, grade: lateGrade_(rec, due).grade };
   } finally {
     unlock_(lock);
@@ -2362,7 +2413,7 @@ function tryAnswer(idx, answer, attemptId, hintSeen, token) {
         rec.checks = (rec.checks || 0) + made.length;
         rec.updated = new Date().toISOString();
         writeRecord_(email, rec);
-        renderLiveRow_(email, rec, roster, due);
+        liveRowLater_(email, rec, roster, due);
       }
       out = { result: triedFeedback_(idx, rec), grade: lateGrade_(rec, due).grade, counted: made.length > 0 };
       if (note) out.note = note;
@@ -2392,7 +2443,7 @@ function resetMyAnswers(token) {
   var roster = readRoster_(), lock = lockOrBusy_(20000);
   try {
     writeRecord_(email, newRecord_());
-    renderLiveRow_(email, newRecord_(), roster, 0);
+    liveRowLater_(email, newRecord_(), roster, 0);
   } finally {
     unlock_(lock);
   }
@@ -2421,7 +2472,7 @@ function openHint(idx, kind, token) {
     rec.tries[idx] = t;
     rec.updated = new Date().toISOString();
     writeRecord_(email, rec);
-    renderLiveRow_(email, rec, roster, due);
+    liveRowLater_(email, rec, roster, due);
     return { saved: true };
   } finally {
     unlock_(lock);
@@ -2600,7 +2651,7 @@ function answerChoice(idx, picks, power, token) {
       rec.updated = new Date().toISOString();
       if (gameDone_(rec) && !rec.turnedIn) rec.turnedIn = rec.updated;   // finishing the game turns it in
       writeRecord_(email, rec);
-      renderLiveRow_(email, rec, roster, due);
+      liveRowLater_(email, rec, roster, due);
       fresh = true;
       out = { result: result, again: false, gained: gained, power: power, earned: earned, game: gameStateFor_(rec, email), grade: lateGrade_(rec, due).grade };
     }
@@ -2638,7 +2689,7 @@ function startOver(token) {
     if (set) rec.game.set = set;
     rec.updated = new Date().toISOString();
     writeRecord_(email, rec);
-    renderLiveRow_(email, rec, roster, due);
+    liveRowLater_(email, rec, roster, due);
     out = { game: gameStateFor_(rec, email), grade: lateGrade_(rec, due).grade, results: ITEMS.map(function () { return { status: "blank", message: "" }; }) };
   } finally {
     unlock_(lock);
@@ -2898,7 +2949,7 @@ function uploadPicture(idx, data, mime, token) {
     rec.checks = (rec.checks || 0) + 1;
     rec.updated = new Date().toISOString();
     writeRecord_(email, rec);
-    renderLiveRow_(email, rec, roster, due);
+    liveRowLater_(email, rec, roster, due);
     out = { result: feedbackFor_(idx, url), grade: lateGrade_(rec, due).grade, url: url };
   } finally {
     unlock_(lock);
@@ -4983,7 +5034,7 @@ function fullCreditMenu_(give) {
       });
       if (!changed) return;
       writeRecord_(email, rec);
-      renderLiveRow_(email, rec, roster);
+      liveRowLater_(email, rec, roster);
     });
   } finally {
     unlock_(lock);
@@ -5108,7 +5159,7 @@ function contestAnswer(idx, answer, note, token) {
       var now = new Date().toISOString();
       rec.contests[idx] = { a: a, at: now, m: note };
       writeRecord_(email, rec);
-      renderLiveRow_(email, rec, roster, due);
+      liveRowLater_(email, rec, roster, due);
       made = { rec: rec, a: a, st: st, at: now };
       out = { sent: true, at: now };
     }
@@ -6017,7 +6068,7 @@ function autoUploadGrades(e) {
   try { syncWebsiteBoard_(); } catch (err) {}     // a review game's points in progress go to the website leaderboard
   if (AUTO_GRADES) {
     requireClassroom_();
-    var lock = LockService.getScriptLock();
+    var lock = docLock_();   // SHORT SAVE LINE: the document lock, so students' saves never wait for a whole Classroom upload
     if (!lock.tryLock(60000)) { writeHubStatus_(); return; }   // another upload is running; try next hour
     try {
       autoRun_();
@@ -6029,7 +6080,7 @@ function autoUploadGrades(e) {
   writeHubStatus_();
 }
 
-/** One automatic-grades pass (inside the script lock). */
+/** One automatic-grades pass (inside the document lock; students' saves keep going meanwhile). */
 function autoRun_() {
   var st = autoState_(), now = Date.now(), todo = [];
   courses_().filter(function (c) { return c.cwId; }).forEach(function (c) {

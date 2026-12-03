@@ -1,6 +1,10 @@
-net-force-escape-room v2026.12.02b
+net-force-escape-room v2026.12.02c
 
-Optional update: the teacher's own page never goes blank (already live on the class website, no sheet update needed).
-
-- When you open this assignment signed in as the teacher, the page no longer goes blank when the mouse leaves it. Students
-  still get the Google Lens cover. Skip this update if you like.
+- Faster saving when a whole class checks answers at once. On Sim: Roller Coaster Physics (12/2, about 2:12 to 2:17 PM), more than half of
+  the saves waited 20 seconds in line and gave up, so students saw "Checked. Saving..." for a long time, and pages opened slowly. Each save
+  used to hold the line while it also redrew that student's row in Live Results. Now it holds the line only to save the student's own work,
+  and Live Results is redrawn right after, so each turn in line is much shorter. Live Results still updates within seconds.
+- The hourly check (automatic grades, adding new Settings rows) no longer makes students wait. It used to hold the same line for a whole
+  Classroom grade upload (up to a minute or more) if it ran during class.
+- To get it: Self-Check > Check for skill updates, paste Code.gs and Index, then Deploy > Manage deployments > pencil > New version > Deploy.
+  (Or Update now on the Assignment Launchpad.) No Settings rows change, and no new permissions.

@@ -3862,7 +3862,7 @@ function render() {
 }
 
 /* ---------- light / dark mode ---------- */
-var PAGE_VERSION = "2026.12.02b";   // shown small at the bottom with the sheet's version, to spot an old page or deployment
+var PAGE_VERSION = "2026.12.02c";   // shown small at the bottom with the sheet's version, to spot an old page or deployment
 var THEME_ICONS = { dark: '<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/>',
                     light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' };
 // The Help button opens the class website's Chromebook help page (read aloud, dictation, translate, ctrl + F) in the same mode as this page.
@@ -5020,11 +5020,27 @@ function contestAnswerText(i) {
 function contestSaving(i) {
   return !!(pending[i] || saving[i] || (typeof saveLater !== "undefined" && saveLater[i]) || (typeof tryQueue !== "undefined" && tryQueue[i] && tryQueue[i].length));
 }
+/** The answer is still on its way to the sheet (2026.12.02c, Donny: "I kept getting a notification that my answer was still saving"):
+    wait for it, then open the box by itself, instead of asking the student to press Dispute again. */
+var contestWait = {};
+function contestWhenSaved(i) {
+  if (contestWait[i]) return;
+  var t0 = Date.now(), nudged = false;
+  setMeta(i, "Your answer is still saving. The Dispute box opens by itself as soon as it's saved.", "#b45f06");
+  contestWait[i] = setInterval(function () {
+    if (!contestSaving(i)) { clearInterval(contestWait[i]); delete contestWait[i]; contestOpen(i); return; }
+    if (!nudged && typeof saveLater !== "undefined" && saveLater[i] && typeof saveNowIfWaiting === "function") { nudged = true; clearTimeout(saveLater[i]); saveLater[i] = 0; saveNowIfWaiting(i); }
+    if (Date.now() - t0 > 90000) {
+      clearInterval(contestWait[i]); delete contestWait[i];
+      setMeta(i, "Your answer hasn't saved yet. It keeps trying by itself. Press Dispute again in a minute.", "#cc0000");
+    }
+  }, 500);
+}
 function contestOpen(i) {
   if (!contestOn() || S.locked || contestSent(i)) return;
   if (!isTriedQ(i) && answerOf(i) !== saved[i]) { setMeta(i, "Press Check first. You can dispute an answer once it's checked.", "#cc0000"); return; }
   if (!saved[i]) { setMeta(i, "Press Check first. You can dispute an answer once it's checked.", "#cc0000"); return; }
-  if (contestSaving(i)) { setMeta(i, "Your answer is still saving. Try again in a few seconds.", "#b45f06"); return; }
+  if (contestSaving(i)) { contestWhenSaved(i); return; }
   var box = contestBox(), st = (S.results[i] && S.results[i].status) || "", n = S.qNum && S.qNum[i] ? S.qNum[i] : i + 1;
   contestOpenQ = i;
   document.getElementById("contestTitle").textContent = "Dispute question " + n;
