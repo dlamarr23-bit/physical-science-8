@@ -1,7 +1,7 @@
 {
   "kind": "review-game",
-  "version": "2026.12.03c",
-  "optional": "the Style dropdown comes to the review game (the same styles as the Self-Checks, and the same saved pick).",
+  "version": "2026.12.03e",
+  "optional": "nothing changes for the review game (this release makes article pictures smaller, and a review game has no article).",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

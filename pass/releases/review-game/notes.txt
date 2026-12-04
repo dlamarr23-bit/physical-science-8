@@ -1,16 +1,18 @@
-review-game v2026.12.03c
+review-game v2026.12.03e
 
-Optional update: the Style dropdown comes to the review game (the same styles as the Self-Checks, and the same saved pick).
+Optional update: nothing changes for the review game (this release makes article pictures smaller, and a review game has no article).
 
-- A Style dropdown on the start screen (in Settings) and in the top bar while playing. Classic, the game's own look, is the default.
-  Students can pick Editorial Ink, Magazine, Field Notebook, Bold Sticker, Save File, Comic Panel, Skate Zine, Varsity or Trail Map,
-  each with its own colors, answer tiles and fonts.
-- Holiday styles too, under "Holiday (limited time)": Snow Day, Candy Cane Garland, Festival of Lights, Gingerbread House and Cozy
-  Sweater, every year from the day after Thanksgiving; Garland and Festival of Lights until December 31, the other three until the end
-  of February.
-- One pick for everything: the style a student chooses in the game also shows in their Self-Checks on that device, and the other way around.
-- Only the look changes: points, streaks, power-ups, the right and wrong tile colors, saving and the leaderboard work exactly the same.
-  A style's fonts load only when a student picks it.
+- Also in this release, for a sheet that doesn't have 2026.12.03d yet: seven new styles in the Style dropdown (Pixel Dungeon, Cosmic Mission,
+  Music Studio, Ocean Explorer, Manga Quest, Neon Arcade and Ink Sketch), each light and dark with a small drawing next to the title, in both
+  Self-Check layouts and the review game. Only the look changes.
+- Also in this release, for a sheet that doesn't have 2026.12.03c yet: the review game has the same Style dropdown (one saved pick for
+  Self-Checks and games), and the light looks have colored pages instead of white and beige.
+- Also in this release, for a sheet that doesn't have 2026.12.03b yet: five holiday styles under "Holiday (limited time)" (Snow Day,
+  Candy Cane Garland, Festival of Lights, Gingerbread House, Cozy Sweater), every year from the day after Thanksgiving; Garland and
+  Festival of Lights until December 31, the other three until the end of February.
+- Also in this release, for a sheet that doesn't have 2026.12.03 yet: the Style dropdown itself (Classic, your look, is the default;
+  students can pick Editorial Ink, Magazine, Field Notebook, Bold Sticker, Save File, Comic Panel, Skate Zine, Varsity or Trail Map, each
+  light and dark, remembered on their device).
 - Also in this release, for a sheet that doesn't have 2026.12.02c yet: faster saving when a whole class checks answers at once (each save
   holds the line only to save the student's own work; Live Results is redrawn right after), the hourly check no longer makes students
   wait, and Dispute waits for an answer that is still saving instead of asking the student to try again.

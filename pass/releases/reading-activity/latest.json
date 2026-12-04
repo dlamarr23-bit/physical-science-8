@@ -1,7 +1,7 @@
 {
   "kind": "reading-activity",
-  "version": "2026.12.03c",
-  "optional": "more color in the Style dropdown's light looks (colored page backgrounds instead of white and beige).",
+  "version": "2026.12.03e",
+  "optional": "",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

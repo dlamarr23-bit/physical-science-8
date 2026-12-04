@@ -1,3 +1,3 @@
-video-check v2026.12.03c
+video-check v2026.12.03e
 
 Optional update: nothing changes for Video Check. It just carries the new version number.

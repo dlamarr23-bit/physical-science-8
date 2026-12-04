@@ -1,13 +1,22 @@
-friction-sim-lab v2026.12.03c
+friction-sim-lab v2026.12.03e
 
-Optional update: more color in the Style dropdown's light looks (colored page backgrounds instead of white and beige).
-
-- The light look of every style except Classic now has a colored page behind the questions (sage, navy, blue grid paper, coral, slate,
-  teal dots, orange, forest green, lake blue, and for the holiday styles winter blue, pine green, midnight blue, gingerbread brown and
-  sweater red). The question boxes stay light so everything is easy to read. Dark looks and Classic are unchanged.
-- The same styles now work in the review game too, and a student's pick is shared: the style they choose in a Self-Check shows in the
-  review game and the other way around (on the same device).
-- Only the look changes: grading, the green / yellow / red answer colors, saving, levels and every question type work exactly the same.
+- Pictures in your article are now made as small as they can be for students automatically. Paste any picture into your Google Doc, at any
+  size, and Update the article shrinks it to the size it is shown at, so the page loads fast and Check stays quick for the whole class.
+  Your Doc is not changed.
+- Why: on 12/3 a class loading an article with about 12 MB of pictures tied up the assignment, so Check was slow or did nothing for about
+  10 minutes. A picture made by AI or downloaded is often 3 to 6 MB even when it is drawn small in the Doc.
+- How it works: each picture is stored only as wide as it is in the Doc (800 pixels at most) as a small WebP or JPEG copy. A GIF (it may
+  move) and a small icon stay exactly as they are, and a picture is only swapped when the copy really is smaller. The Update pop-up says
+  what it saved, like "Pictures were made smaller for students: 2.8 MB became 251 KB." The hourly check does the same when your Doc changes.
+- New limits now that pictures are small: a picture still over 1 MB is left out (the pop-up says to take a screenshot of it and paste that
+  into the Doc instead), and an article's pictures must add up to under 4 MB (they were 3 MB and 12 MB).
+- After you update a sheet that has an article: run Self-Check > Update the article from the Google Doc once, so the article it already
+  has gets the smaller pictures.
+- Also in this release, for a sheet that doesn't have 2026.12.03d yet: seven new styles in the Style dropdown (Pixel Dungeon, Cosmic Mission,
+  Music Studio, Ocean Explorer, Manga Quest, Neon Arcade and Ink Sketch), each light and dark with a small drawing next to the title, in both
+  Self-Check layouts and the review game. Only the look changes.
+- Also in this release, for a sheet that doesn't have 2026.12.03c yet: the review game has the same Style dropdown (one saved pick for
+  Self-Checks and games), and the light looks have colored pages instead of white and beige.
 - Also in this release, for a sheet that doesn't have 2026.12.03b yet: five holiday styles under "Holiday (limited time)" (Snow Day,
   Candy Cane Garland, Festival of Lights, Gingerbread House, Cozy Sweater), every year from the day after Thanksgiving; Garland and
   Festival of Lights until December 31, the other three until the end of February.
@@ -18,5 +27,5 @@ Optional update: more color in the Style dropdown's light looks (colored page ba
   holds the line only to save the student's own work; Live Results is redrawn right after), the hourly check no longer makes students
   wait, and Dispute waits for an answer that is still saving instead of asking the student to try again.
 - To get it: Self-Check > Check for skill updates, paste Code.gs and Index, then Deploy > Manage deployments > pencil > New version > Deploy.
-  (Or Update now on the Assignment Launchpad.) No Settings rows change, and no new permissions. The class website's pages have it as soon as
-  it is published.
+  (Or Update now on the Assignment Launchpad.) No Settings rows change, and no new permissions. This part is in Code.gs, so a sheet with an article
+  gets it only once that sheet is updated (the class website's pages don't change it).

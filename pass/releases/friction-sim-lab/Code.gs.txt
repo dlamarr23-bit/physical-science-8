@@ -272,7 +272,7 @@ var ITEMS = [];   // website releases carry no starter questions or answer keys:
 // Used by Self-Check > Check for skill updates. Claude bumps SKILL_VERSION (YYYY.MM.DD)
 // every time the auto-grading-activity skill's template changes.
 var SKILL_NAME = "friction-sim-lab";   // a one-off Self-Check with its own page (self-check\custom\friction-sim-lab\)
-var SKILL_VERSION = "2026.12.03c";
+var SKILL_VERSION = "2026.12.03e";
 var SKILL_UPDATES_FOLDER = "Claude Skill Updates";
 var SKILL_UPDATES_URL = "https://physical-science-8.pages.dev/pass/releases/";   // releases on the class website (<kind>/latest.json); "" = only the Drive folder
 
@@ -3583,8 +3583,11 @@ function warmPictures_(fresh) {
 // short list of tags, and the page rebuilds it again from an allowed list (safeArticle in Index.html).
 var SH_ARTICLE = "_article (do not edit)";
 var ARTICLE_CHUNK = 40000;                    // characters per cell (a cell holds up to 50,000)
-var ARTICLE_MAX_PIC_BYTES = 3 * 1024 * 1024;  // a bigger picture is left out (and the teacher is told)
-var ARTICLE_MAX_TOTAL_BYTES = 12 * 1024 * 1024;
+var ARTICLE_MAX_PIC_BYTES = 1 * 1024 * 1024;  // a bigger picture (after SMALLER ARTICLE PICTURES) is left out, and the teacher is told (3 MB until 2026.12.03e)
+var ARTICLE_MAX_TOTAL_BYTES = 4 * 1024 * 1024; // 12 MB until 2026.12.03e: a 12 MB article tied up the web app for a whole class
+var ARTICLE_PIC_MAX_PX = 800;                  // SMALLER ARTICLE PICTURES: a picture is stored at most this many pixels wide (the article column is never wider on a Chromebook)
+var ARTICLE_PIC_QUALITY = 70;                  // the smaller copy's quality (WebP, else JPEG)
+var ARTICLE_SHRINK_MIN_BYTES = 100 * 1024;     // a picture this small or smaller (an icon) stays exactly as it is
 var ARTICLE_MAX_PICS = 60;
 var ARTICLE_IMG_TYPES = /^image\/(png|jpeg|gif|webp|bmp)$/;
 var ARTICLE_MAX_WIDTH = 1000;                 // a picture is shown as wide as it is in the Doc, up to this many pixels (460 until 2026.11.11c; the page never lets it pass its column)
@@ -3680,14 +3683,151 @@ function refreshArticle_() {
   var doc;
   try { doc = DocumentApp.openById(id); }
   catch (e) { throw new Error("Couldn't open that Google Doc (" + e.message + "). Check the link, and that you (the teacher) can open the Doc."); }
-  var conv = docToArticle_(doc);
+  var conv = docToArticle_(doc, id);
   if (!conv.html.replace(/\s/g, "")) throw new Error("The Doc seems to have no text or pictures in it, so the article was left as it was.");
   var modified = 0;
   try { modified = DriveApp.getFileById(id).getLastUpdated().getTime(); } catch (e) {}
   saveArticle_(conv, doc.getName(), modified);
+  var sh = conv.shrunk;
   return { name: doc.getName(), notes: conv.notes,
            summary: conv.counts.headings + " heading(s), " + conv.counts.paragraphs + " paragraph(s), " + conv.counts.lists + " list(s), " +
-                    conv.pics.length + " picture(s) (" + Math.round(conv.bytes / 1024) + " KB)." };
+                    conv.pics.length + " picture(s) (" + Math.round(conv.bytes / 1024) + " KB)." +
+                    (sh && sh.n ? "\nPictures were made smaller for students: " + (Math.round(sh.from / 104857.6) / 10) + " MB became " + Math.max(1, Math.round(sh.to / 1024)) + " KB." : "") };
+}
+
+// ============================== SMALLER ARTICLE PICTURES (2026.12.03e) ==============================
+// A picture pasted into the Doc keeps its full original bytes (often 1,500 to 2,000 pixels and 3 to 6 MB), however small it is drawn,
+// and every student's page downloads every piece of the article through the web app. On 2026-12-03 a class loading a ~12 MB article
+// tied up the web app and Check was slow for about 10 minutes. So Update the article stores each picture at the width it is shown in
+// the Doc (at most ARTICLE_PIC_MAX_PX), as WebP (else JPEG), whenever that is smaller. The Doc itself never changes.
+//  1. Google's image server: the Docs REST API (documents.get, the script's own token: no new permission) gives each inline picture a
+//     contentUri ending "=s2048?key=..."; "=w<width>-rw-l70" asks for a WebP that wide, "-rj" for a JPEG. Pictures are matched with
+//     body.getImages() by document order, and only when the counts and every pair's size agree. The contentUri stops working after
+//     about 30 minutes, so it is fetched right away, all in one UrlFetchApp.fetchAll.
+//  2. Anything step 1 couldn't shrink (the API refused, a size mismatch): Drive's thumbnail of a temporary copy (trashed afterwards).
+// A GIF (it may move) and a picture of ARTICLE_SHRINK_MIN_BYTES or less are never changed; nor is a picture the smaller copy isn't smaller than.
+
+/** Where an element sits in the Doc ("3.0.2": child indexes from the body down), so a picture found by body.getImages() can be told
+ *  apart from the same picture met again while the Doc is walked (Apps Script gives a new object each time). "" when it can't tell. */
+function articleElPath_(el) {
+  try {
+    var path = [], e = el, BODY = DocumentApp.ElementType.BODY_SECTION;
+    for (var n = 0; n < 40; n++) {
+      if (e.getType() === BODY) break;   // the body (in a tabbed Doc its parent is the tab, which has no child indexes)
+      var par = e.getParent();
+      if (!par) break;
+      path.unshift(par.getChildIndex(e));
+      e = par;
+    }
+    return path.join(".");
+  } catch (err) { return ""; }
+}
+
+/** The body's inline pictures in document order from the Docs REST API: [{ w, h (points), uri }], or null when the API can't be asked.
+ *  A tabbed Doc: the first tab (the one DocumentApp's getBody() reads). */
+function articleRestPictures_(docId) {
+  var r = UrlFetchApp.fetch("https://docs.googleapis.com/v1/documents/" + encodeURIComponent(docId) + "?fields=inlineObjects,body,tabs",
+    { headers: { Authorization: "Bearer " + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) return null;
+  var d = JSON.parse(r.getContentText() || "{}"), body = d.body, objs = d.inlineObjects;
+  if (!body && d.tabs && d.tabs.length && d.tabs[0].documentTab) { body = d.tabs[0].documentTab.body; objs = d.tabs[0].documentTab.inlineObjects; }
+  if (!body) return null;
+  objs = objs || {};
+  var out = [];
+  function walk(content) {
+    (content || []).forEach(function (se) {
+      if (se.paragraph) (se.paragraph.elements || []).forEach(function (pe) {
+        if (!pe.inlineObjectElement) return;
+        var o = objs[pe.inlineObjectElement.inlineObjectId], eo = o && o.inlineObjectProperties && o.inlineObjectProperties.embeddedObject;
+        var sz = (eo && eo.size) || {}, ip = (eo && eo.imageProperties) || {};
+        out.push({ w: sz.width && sz.width.magnitude, h: sz.height && sz.height.magnitude, wu: sz.width && sz.width.unit, uri: ip.contentUri || "" });
+      });
+      else if (se.table) (se.table.tableRows || []).forEach(function (row) { (row.tableCells || []).forEach(function (cell) { walk(cell.content); }); });
+      else if (se.tableOfContents) walk(se.tableOfContents.content);
+    });
+  }
+  walk(body.content);
+  return out;
+}
+
+/** A fetched picture as { mime, bytes }, or null when it isn't one of the wanted types or is empty. */
+function articleFetched_(resp, want) {
+  try {
+    if (!resp || resp.getResponseCode() !== 200) return null;
+    var blob = resp.getBlob(), mime = String(blob.getContentType() || "").split(";")[0].trim().toLowerCase(), bytes = blob.getBytes();
+    if (!want.test(mime) || !bytes || !bytes.length) return null;
+    return { mime: mime, bytes: bytes };
+  } catch (e) { return null; }
+}
+
+/** Smaller copies of the Doc's pictures, worked out before the Doc is walked:
+ *  { byPath: { "<path>": { mime, bytes, from (original bytes) } }, from, to, n }. Never throws: a picture it can't shrink stays as it is. */
+function articleSmallerPictures_(body, docId) {
+  var out = { byPath: {}, from: 0, to: 0, n: 0 }, imgs = [], t0 = Date.now();
+  try { imgs = body.getImages() || []; } catch (e) { return out; }
+  var want = [];   // the pictures worth shrinking: { k (index in imgs), path, target, len, w, h }
+  imgs.slice(0, ARTICLE_MAX_PICS).forEach(function (img, k) {
+    try {
+      var blob = img.getBlob(), mime = String(blob.getContentType() || "").toLowerCase(), len = blob.getBytes().length;
+      var w = Number(img.getWidth()) || 0, h = Number(img.getHeight()) || 0, path = articleElPath_(img);
+      if (!path || !w || mime === "image/gif" || !ARTICLE_IMG_TYPES.test(mime) || len <= ARTICLE_SHRINK_MIN_BYTES) return;
+      want.push({ k: k, path: path, target: Math.max(1, Math.min(Math.round(w), ARTICLE_PIC_MAX_PX)), len: len, w: w, h: h });
+    } catch (e) {}
+  });
+  if (!want.length) return out;
+  var auth = { Authorization: "Bearer " + ScriptApp.getOAuthToken() }, got = {}, tried = {};   // tried: a smaller copy came back (kept only when it is smaller)
+  function keep(p, small) { if (!small) return; tried[p.k] = true; if (small.bytes.length < p.len) got[p.k] = small; }
+  function fetchAll(reqs) { try { return UrlFetchApp.fetchAll(reqs); } catch (e) { return reqs.map(function () { return null; }); } }
+
+  // 1. Google's image server, through the Docs REST API
+  var rest = null;
+  try { rest = articleRestPictures_(docId); } catch (e) { rest = null; }
+  if (rest && rest.length === imgs.length) {
+    var asks = [];
+    want.forEach(function (p) {
+      var rp = rest[p.k];
+      if (!rp || !rp.uri || !/=s\d+(\?|$)/.test(rp.uri)) return;
+      if (rp.wu && rp.wu !== "PT") return;
+      if (!(Math.abs(Number(rp.w) - p.w * 0.75) <= 2 && (rp.h == null || Math.abs(Number(rp.h) - p.h * 0.75) <= 2))) return;   // not the same picture
+      asks.push({ p: p, uri: rp.uri });
+    });
+    var sized = function (uri, p, kind) { return uri.replace(/=s\d+(\?|$)/, "=w" + p.target + "-r" + kind + "-l" + ARTICLE_PIC_QUALITY + "$1"); };
+    if (asks.length) {
+      var webp = fetchAll(asks.map(function (a) { return { url: sized(a.uri, a.p, "w"), headers: auth, muteHttpExceptions: true }; }));
+      var again = [];
+      asks.forEach(function (a, i) { var s = articleFetched_(webp[i], /^image\/webp$/); if (s) keep(a.p, s); else again.push(a); });
+      if (again.length) {
+        var jpeg = fetchAll(again.map(function (a) { return { url: sized(a.uri, a.p, "j"), headers: auth, muteHttpExceptions: true }; }));
+        again.forEach(function (a, i) { keep(a.p, articleFetched_(jpeg[i], /^image\/(jpeg|webp)$/)); });
+      }
+    }
+  }
+
+  // 2. Drive's thumbnail of a temporary copy, for what step 1 couldn't do (a brand-new file's thumbnail can take a few seconds to exist)
+  var left = want.filter(function (p) { return !tried[p.k]; });
+  if (left.length && Date.now() - t0 < 120000) {
+    var temps = [];
+    left.forEach(function (p) {
+      try { var f = DriveApp.createFile(imgs[p.k].getBlob().setName("Self-Check article picture (temporary, trashed by itself)")); temps.push({ p: p, file: f, id: f.getId() }); } catch (e) {}
+    });
+    for (var tryNo = 0; tryNo < 3 && temps.some(function (t) { return !tried[t.p.k]; }); tryNo++) {
+      if (tryNo) Utilities.sleep(2500);
+      var todo = temps.filter(function (t) { return !tried[t.p.k]; });
+      var th = fetchAll(todo.map(function (t) {
+        return { url: "https://drive.google.com/thumbnail?id=" + encodeURIComponent(t.id) + "&sz=w" + t.p.target, headers: auth, muteHttpExceptions: true };
+      }));
+      todo.forEach(function (t, i) { keep(t.p, articleFetched_(th[i], /^image\/(png|jpeg|webp)$/)); });
+    }
+    temps.forEach(function (t) { try { t.file.setTrashed(true); } catch (e) {} });
+  }
+
+  want.forEach(function (p) {
+    var s = got[p.k];
+    if (!s) return;
+    out.byPath[p.path] = { mime: s.mime, bytes: s.bytes, from: p.len };
+    out.from += p.len; out.to += s.bytes.length; out.n++;
+  });
+  return out;
 }
 
 /** The hourly check: update the article by itself when the Doc has changed since it was last stored. */
@@ -3725,20 +3865,24 @@ function saveArticle_(conv, name, modified) {
 }
 
 /** A Google Doc -> { html, pics: [{mime, w, h, data (base64)}], notes: [text for the teacher], counts, bytes }. */
-function docToArticle_(doc) {
+function docToArticle_(doc, docId) {
   var T = DocumentApp.ElementType, H = DocumentApp.ParagraphHeading, G = DocumentApp.GlyphType;
   var pics = [], notes = [], counts = { headings: 0, paragraphs: 0, lists: 0 }, bytes = 0;
+  var body = doc.getBody(), small = docId ? articleSmallerPictures_(body, docId) : { byPath: {} }, shrunk = { n: 0, from: 0, to: 0 };   // SMALLER ARTICLE PICTURES
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
   function note(m) { if (notes.length < 12 && notes.indexOf(m) === -1) notes.push(m); }
 
   /** One picture: stored once and referred to by number. Returns { html, w } or null. */
   function picture(img) {
-    var blob, mime, raw;
-    try { blob = img.getBlob(); mime = String(blob.getContentType() || ""); raw = blob.getBytes(); }
-    catch (e) { note("A picture couldn't be read, so it was left out."); return null; }
+    var blob, mime, raw, sm = small.byPath[articleElPath_(img)] || null;
+    if (sm) { mime = sm.mime; raw = sm.bytes; }   // the smaller copy (SMALLER ARTICLE PICTURES)
+    else {
+      try { blob = img.getBlob(); mime = String(blob.getContentType() || ""); raw = blob.getBytes(); }
+      catch (e) { note("A picture couldn't be read, so it was left out."); return null; }
+    }
     if (!ARTICLE_IMG_TYPES.test(mime)) { note("A picture of type " + mime + " can't be shown, so it was left out (use a PNG or JPEG picture)."); return null; }
     if (pics.length >= ARTICLE_MAX_PICS) { note("Only the first " + ARTICLE_MAX_PICS + " pictures are used."); return null; }
-    if (raw.length > ARTICLE_MAX_PIC_BYTES) { note("A picture is " + (Math.round(raw.length / 1048576 * 10) / 10) + " MB, which is too big, so it was left out. Use a smaller picture."); return null; }
+    if (raw.length > ARTICLE_MAX_PIC_BYTES) { note("A picture is " + (Math.round(raw.length / 1048576 * 10) / 10) + " MB, which is too big, so it was left out. Take a screenshot of it and paste that into the Doc instead."); return null; }
     if (bytes + raw.length > ARTICLE_MAX_TOTAL_BYTES) { note("The pictures add up to more than " + Math.round(ARTICLE_MAX_TOTAL_BYTES / 1048576) + " MB, so the last ones were left out."); return null; }
     var w = 0, h = 0, alt = "";
     try { w = Number(img.getWidth()) || 0; h = Number(img.getHeight()) || 0; } catch (e) {}
@@ -3746,6 +3890,7 @@ function docToArticle_(doc) {
     if (w > ARTICLE_MAX_WIDTH) { h = Math.round(h * ARTICLE_MAX_WIDTH / w); w = ARTICLE_MAX_WIDTH; }
     try { alt = img.getAltDescription() || img.getAltTitle() || ""; } catch (e) {}
     bytes += raw.length;
+    if (sm) { shrunk.n++; shrunk.from += sm.from; shrunk.to += raw.length; }
     pics.push({ mime: mime, w: w, h: h, data: Utilities.base64Encode(raw) });
     return { w: w, html: '<img data-pic="' + (pics.length - 1) + '" width="' + w + '" height="' + h + '" alt="' + esc(alt) + '">' };
   }
@@ -3874,8 +4019,8 @@ function docToArticle_(doc) {
     return out.join("\n");
   }
 
-  var res = blocks(doc.getBody(), false);
-  return { html: res.html, pics: pics, notes: notes, counts: counts, bytes: bytes };
+  var res = blocks(body, false);
+  return { html: res.html, pics: pics, notes: notes, counts: counts, bytes: bytes, shrunk: shrunk };
 }
 
 
