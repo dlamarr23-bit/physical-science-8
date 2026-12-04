@@ -115,11 +115,24 @@ async function passPreview(request, env, ctx) {
 
   // Classroom makes its thumbnail from a picture of the page, not only from og:image. So a preview program (or ?preview=1,
   // to see it) gets a page that is just the picture; students get the real Class Pass page.
+  // The picture is the square one (<type>-square.jpg, no words, drawing filling it), put right in the page (2026-12-04): with
+  // only a link to it, Classroom's picture was taken before it loaded and showed a blank cream card.
   if (bot || url.searchParams.get("preview") === "1") {
+    let src = url.origin + "/assets/previews/" + type + "-square.jpg";
+    try {
+      const pic = await env.ASSETS.fetch(new Request(src));
+      if (pic.ok) {
+        const bytes = new Uint8Array(await pic.arrayBuffer());
+        let bin = "";
+        for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+        src = "data:image/jpeg;base64," + btoa(bin);
+      }
+    } catch (e) { /* the link still works, it just loads a moment later */ }
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(shown)}</title>` +
       `<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">${tags}` +
-      `<style>html,body{margin:0;height:100%;background:#f4efe4}img{display:block;width:100vw;height:100vh;object-fit:cover}</style>` +
-      `</head><body><img src="${esc(image)}" alt="${esc(NAMES[type])}"></body></html>`;
+      `<style>html,body{margin:0;height:100%;background:#e8e2d6;overflow:hidden}` +
+      `img{display:block;width:100vw;height:100vh;object-fit:contain;object-position:center top}</style>` +
+      `</head><body><img src="${src}" alt="${esc(NAMES[type])}"></body></html>`;
     return new Response(html, { headers: {
       "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY",
       "Content-Security-Policy": "frame-ancestors 'none'", "Referrer-Policy": "strict-origin-when-cross-origin", "Vary": "User-Agent" } });
