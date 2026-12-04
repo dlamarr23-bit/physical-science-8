@@ -1,7 +1,7 @@
 {
   "kind": "friction-sim-lab",
-  "version": "2026.12.03f",
-  "optional": "students get a short email when you give full credit to an answer they disputed.",
+  "version": "2026.12.03g",
+  "optional": "two more styles in the Style dropdown (90s Memphis and Pop Collage).",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

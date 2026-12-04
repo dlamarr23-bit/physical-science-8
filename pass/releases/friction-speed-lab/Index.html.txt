@@ -1245,6 +1245,37 @@
   html[data-style="sketch"] .strip { display:table; transform:skewX(-8deg); margin-left:6px; font-weight:400; font-size:20px; box-shadow:5px 5px 0 var(--s-line); }
   html[data-style="sketch"] .qtext, html[data-style="sketch"] .fbtext { font-family:"Patrick Hand", Verdana, sans-serif; font-size:17px; }
   html[data-style="sketch"] .grade, html[data-style="sketch"] .qnum, html[data-style="sketch"] .fbbar > button:last-child, html[data-style="sketch"] .finish button { font-weight:400; }
+
+  /* ---------- TWO MORE STYLES (2026.12.03g, Donny's two slide pictures: "can you add these in some way"): 90s Memphis and Pop Collage. ---------- */
+  html[data-style="memphis"] h1::after, html[data-style="popart"] h1::after {
+    content:""; display:inline-block; vertical-align:middle; margin-left:14px; height:1.3em; background:no-repeat center / contain; }
+  @media (max-width: 520px) { html[data-style="memphis"] h1::after, html[data-style="popart"] h1::after { display:none; } }
+  /* 90s Memphis */
+  html[data-style="memphis"] { --s-head:"Rubik Mono One", Arial, sans-serif; --s-body:Nunito, Verdana, sans-serif; --s-bgimg:linear-gradient(rgba(20,33,61,.18) 2px, transparent 2px), linear-gradient(90deg, rgba(20,33,61,.18) 2px, transparent 2px); --s-pane:#FFFFFF; --s-bg:#2CD5DF; --s-ink:#1D1B3A; --s-muted:#4A4870; --s-onbg:#1D1B3A; --s-line:#14213D; --s-bw:2px; --s-r:0; --s-ri:0; --s-shadow:6px 6px 0 #B79CFF; --s-card:#FFFFFF; --s-q:#FFFFFF; --s-field:#FFFFFF; --s-fb:#1D1B3A; --s-fbink:#FFFFFF; --s-strip:#7B2FF7; --s-stripink:#F2E14C; --s-intro:#F2E14C; --s-introink:#1D1B3A; --s-btn:#F2E14C; --s-btnink:#1D1B3A; --s-btnline:#F2E14C; --s-accent:#7B2FF7; --s-accentink:#FFFFFF; --s-th:#7B2FF7; --s-think:#F2E14C; --s-numr:0; --s-headcase:uppercase; }
+  html[data-style="memphis"][data-theme="dark"] { --s-bgimg:linear-gradient(rgba(44,213,223,.12) 2px, transparent 2px), linear-gradient(90deg, rgba(44,213,223,.12) 2px, transparent 2px); --s-pane:#1C1E3A; --s-bg:#0E2A33; --s-ink:#F4F1FF; --s-muted:#BDB6E0; --s-onbg:#F4F1FF; --s-line:#2CD5DF; --s-shadow:6px 6px 0 #7B2FF7; --s-card:#1C1E3A; --s-q:#1C1E3A; --s-field:#151730; --s-fb:#0A0B1A; --s-intro:#2A2D52; --s-introink:#F2E14C; }
+  html[data-style="memphis"] body { background-size:48px 48px; }
+  html[data-style="memphis"] h1 { color:#7B2FF7; }
+  html[data-style="memphis"][data-theme="dark"] h1 { color:#B79CFF; }
+  html[data-style="memphis"] h1::after { width:2em; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 130 60'%3E%3Cpath d='M8 46l14-18 14 18 14-18 14 18 14-18 14 18' fill='none' stroke='%23B79CFF' stroke-width='9' stroke-linejoin='round' transform='translate(4 5)'/%3E%3Cpath d='M8 46l14-18 14 18 14-18 14 18 14-18 14 18' fill='none' stroke='%23F2E14C' stroke-width='9' stroke-linejoin='round'/%3E%3Cpath d='M120 4l-16 26h11l-8 22 22-30h-12l9-18z' fill='%238C5CF6' stroke='%2314213D' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  html[data-style="memphis"] h1 { font-weight:400; text-transform:uppercase; text-shadow:3px 3px 0 #F2E14C; }
+  html[data-style="memphis"][data-theme="dark"] h1 { text-shadow:3px 3px 0 #7B2FF7; }
+  html[data-style="memphis"] .strip { display:table; font-weight:400; font-size:15px; text-transform:uppercase; box-shadow:5px 5px 0 #B79CFF; }
+  html[data-style="memphis"] .intro { position:relative; }
+  html[data-style="memphis"] .intro::before, html[data-style="memphis"] .intro::after { content:""; position:absolute; width:10px; height:10px; background:#fff; border:2px solid var(--s-line); }
+  html[data-style="memphis"] .intro::before { left:-7px; top:-7px; }
+  html[data-style="memphis"] .intro::after { right:-7px; bottom:-7px; }
+  html[data-style="memphis"] .qnum, html[data-style="memphis"] .grade, html[data-style="memphis"] .fbbar > button:last-child { font-weight:400; font-size:13px; }
+  /* Pop Collage */
+  html[data-style="popart"] { --s-head:Anton, Impact, sans-serif; --s-body:Nunito, Verdana, sans-serif; --s-bgimg:radial-gradient(rgba(17,17,17,.35) 2.4px, transparent 3px); --s-pane:#FFFFFF; --s-bg:#2F6BF2; --s-ink:#111111; --s-muted:#444444; --s-onbg:#FFFFFF; --s-line:#111111; --s-bw:3px; --s-r:2px; --s-ri:0; --s-shadow:12px 12px 0 #F79BDA; --s-card:#FFFFFF; --s-q:#FFFFFF; --s-field:#FFFFFF; --s-fb:#111111; --s-fbink:#FFFFFF; --s-strip:#FFE14D; --s-stripink:#111111; --s-intro:#FFE14D; --s-introink:#111111; --s-btn:#2F6BF2; --s-btnink:#FFFFFF; --s-btnline:#2F6BF2; --s-accent:#F79BDA; --s-accentink:#111111; --s-th:#111111; --s-think:#FFE14D; --s-headls:.01em; --s-numr:999px; }
+  html[data-style="popart"][data-theme="dark"] { --s-bgimg:radial-gradient(rgba(47,107,242,.45) 2.4px, transparent 3px); --s-pane:#16182A; --s-bg:#0F1F55; --s-ink:#F5F5F5; --s-muted:#C5C8DA; --s-onbg:#FFFFFF; --s-line:#F5F5F5; --s-card:#16182A; --s-q:#16182A; --s-field:#10121F; --s-fb:#000000; --s-btn:#3F7BFF; --s-th:#F79BDA; --s-think:#111111; }
+  html[data-style="popart"] body { background-size:16px 16px; }
+  html[data-style="popart"] h1 { color:#FFFFFF; }
+  html[data-style="popart"][data-theme="dark"] h1 { color:#FFFFFF; }
+  html[data-style="popart"] h1::after { width:1.6em; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 76'%3E%3Cpath d='M10 22h16l40-18v64L26 50H10z' fill='%233FA9F5' stroke='%23111' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M16 50l8 22h10l-6-22' fill='%23FFF' stroke='%23111' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M76 24l12-8M78 36h14M76 48l12 8' stroke='%23FFE14D' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E"); }
+  html[data-style="popart"] h1 { font-weight:400; text-shadow:3px 3px 0 #111; letter-spacing:.01em; }
+  html[data-style="popart"] .strip { display:table; font-weight:400; font-size:20px; box-shadow:6px 6px 0 #F79BDA; }
+  html[data-style="popart"] .intro { font-weight:800; box-shadow:8px 8px 0 #F79BDA; }
+  html[data-style="popart"] .qnum, html[data-style="popart"] .grade, html[data-style="popart"] .fbbar > button:last-child, html[data-style="popart"] .finish button { font-weight:400; letter-spacing:.02em; }
   /* @@STYLES-CSS-END */
 </style>
 </head>
@@ -4308,7 +4339,7 @@ function render() {
 }
 
 /* ---------- light / dark mode ---------- */
-var PAGE_VERSION = "2026.12.03f";   // shown small at the bottom with the sheet's version, to spot an old page or deployment
+var PAGE_VERSION = "2026.12.03g";   // shown small at the bottom with the sheet's version, to spot an old page or deployment
 var THEME_ICONS = { dark: '<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/>',
                     light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' };
 // The Help button opens the class website's Chromebook help page (read aloud, dictation, translate, ctrl + F) in the same mode as this page.
@@ -5834,6 +5865,9 @@ var STYLES = [
   { id: "manga", name: "Manga Quest", fonts: "family=Bungee&family=Nunito+Sans:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" },
   { id: "neon", name: "Neon Arcade", fonts: "family=Orbitron:wght@700;800&family=Nunito+Sans:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" },
   { id: "sketch", name: "Ink Sketch", fonts: "family=Bangers&family=Patrick+Hand&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" },
+  // TWO MORE (2026.12.03g, from Donny's slide pictures).
+  { id: "memphis", name: "90s Memphis", fonts: "family=Rubik+Mono+One&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" },
+  { id: "popart", name: "Pop Collage", fonts: "family=Anton&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" },
   // HOLIDAY STYLES (2026.12.03b): only in the dropdown from the day after Thanksgiving to the end of December ("dec") or of February ("feb").
   { id: "snow", name: "Snow Day", until: "feb", fonts: "family=Fredoka:wght@500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" },
   { id: "garland", name: "Candy Cane Garland", until: "dec", fonts: "family=Mountains+of+Christmas:wght@700&family=Bitter:wght@600;700;800&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" },

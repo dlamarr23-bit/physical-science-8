@@ -1,7 +1,7 @@
 {
   "kind": "review-game",
-  "version": "2026.12.03f",
-  "optional": "nothing changes for the review game (this release emails students when a disputed answer gets full credit, and a review game has no Dispute link).",
+  "version": "2026.12.03g",
+  "optional": "two more styles (90s Memphis and Pop Collage), and three game styles that showed a white page now show their colors.",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

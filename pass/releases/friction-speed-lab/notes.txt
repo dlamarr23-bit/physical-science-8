@@ -1,20 +1,17 @@
-friction-speed-lab v2026.12.03f
+friction-speed-lab v2026.12.03g
 
-Optional update: students get a short email when you give full credit to an answer they disputed.
+Optional update: two more styles in the Style dropdown (90s Memphis and Pop Collage).
 
-- When you give full credit to a disputed answer (Live Results: click the answer, then Self-Check > Give full credit to the selected
-  answers), the student gets a short email from your Gmail right away:
-    Subject: Answer accepted: Q4, (the assignment's title)
-    Hi Maya, your dispute for question 4 was accepted. You now have full credit.
-    Mr. LaMarr
-- Only answers the student disputed get an email, and each one only once. Giving a whole column full credit does not email the class,
-  and taking credit back and giving it again does not send a second email.
-- The Disputed Answers tab's Status says "Full credit given 12/3, student emailed". If an email can't go out (the daily email limit),
-  the pop-up and the Status say so.
-- Two new Settings rows right after "Email me when a student disputes an answer": "Email the student when I give a disputed answer full
-  credit" (checked) and "Sign that email as" (Mr. LaMarr; it is also the sender name students see; type none for no name).
-- With Shuffle question order checked, each student's question numbers are their own, so the email names the question by its first words
-  instead of its number.
+- Two more styles in the Style dropdown, from your slide pictures, in both Self-Check layouts and the review game: 90s Memphis (teal grid,
+  purple and yellow, zigzags and a lightning bolt) and Pop Collage (blue with halftone dots, pink and yellow, a megaphone). Each has a
+  light and a dark look. Every student can pick them.
+- Fix in the review game: Field Notebook, Pixel Dungeon and Neon Arcade showed a plain white page behind the game instead of their
+  colors. They now show their own backgrounds.
+- Only the look changes: grading, the green / yellow / red answer colors (and the review game's right / wrong tiles), saving and every
+  question type work exactly the same. A style's fonts load only when a student picks it.
+- Also in this release, for a sheet that doesn't have 2026.12.03f yet: when you give full credit to an answer a student disputed, the
+  student gets a short email ("Answer accepted: Q4 ...", signed Mr. LaMarr). Each disputed answer emails once; giving a whole column credit
+  emails no one else. Two Settings rows after "Email me when a student disputes an answer" turn it off or change the signature.
 - Also in this release, for a sheet that doesn't have 2026.12.03e yet: pictures in your article are made as small as they can be for
   students automatically (each picture is stored only as wide as it is shown, 800 pixels at most), so an article with big pictures no
   longer slows Check down for the whole class. The Update pop-up says how much it saved. A picture still over 1 MB is left out (take a
@@ -22,5 +19,5 @@ Optional update: students get a short email when you give full credit to an answ
 - Also in this release, for a sheet that doesn't have 2026.12.03d yet: seven new styles in the Style dropdown (Pixel Dungeon, Cosmic
   Mission, Music Studio, Ocean Explorer, Manga Quest, Neon Arcade and Ink Sketch), each light and dark. Only the look changes.
 - To get it: Self-Check > Check for skill updates, paste Code.gs and Index, then Deploy > Manage deployments > pencil > New version > Deploy.
-  (Or Update now on the Assignment Launchpad.) Then Self-Check > Set up / repair sheets adds the two new Settings rows (the hourly check
+  (Or Update now on the Assignment Launchpad.) Then Self-Check > Set up / repair sheets adds 2026.12.03f's two Settings rows if they are missing (the hourly check
   adds them too). No new permissions.
