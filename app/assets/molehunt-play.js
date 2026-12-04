@@ -219,27 +219,16 @@
     hero.appendChild(M.heroImg(v.hero, 'big'));
     $('mpMeName').textContent = v.name;
     $('mpWaitText').textContent = v.hero ? 'Nice pick! Your teacher will start the game soon. You can still change your hero.' : 'Pick your hero! If you don’t, you get one at random.';
-    var grid = $('mpGrid');
-    grid.textContent = '';
-    var taken = v.taken || [];
-    var list = AV ? AV.list : [];
-    var free = list.filter(function (h) { return taken.indexOf(h.key) < 0; }).length;
-    list.forEach(function (h) {
-      var mine = v.hero === h.key;
-      var gone = !mine && taken.indexOf(h.key) >= 0 && free > 0;
-      var b = mk('button', 'rp-pick' + (mine ? ' mine' : '') + (gone ? ' taken' : ''));
-      b.type = 'button';
-      b.disabled = gone;
-      b.setAttribute('aria-pressed', String(mine));
-      b.appendChild(M.heroImg(h.key));
-      b.appendChild(mk('span', 'rp-pick-name', h.name));
-      if (gone) b.appendChild(mk('span', 'rp-lock', '🔒'));
-      b.addEventListener('click', function () {
+    // The same picker as Battle Royale (heroes.js): categories, series and search.
+    if (!AV || !AV.picker) return;
+    AV.picker($('mpGrid'), {
+      mine: v.hero,
+      taken: v.taken || [],
+      onPick: function (key) {
         $('mpPickMsg').textContent = '';
-        keep(function (s) { s.hero = h.key; });
-        send({ t: 'hero', key: h.key });
-      });
-      grid.appendChild(b);
+        keep(function (s) { s.hero = key; });
+        send({ t: 'hero', key: key });
+      }
     });
   }
 

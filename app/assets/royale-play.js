@@ -276,30 +276,18 @@
       : v.hero ? 'Nice pick! Your teacher will start the game soon. You can still change your hero.' : 'Pick your hero! If you don’t, you get one at random.';
     drawPicker(v);
   }
-  // All 50 heroes in one grid (Donny: not split into boys and girls).
+  // The heroes, grouped by category with a category button, a series list and a search (the 652 avatars,
+  // Donny 2026-12-04). heroes.js draws the grid; a tap asks the server, which says no if someone just took it.
   function drawPicker(v) {
-    var grid = $('rpGrid');
-    grid.textContent = '';
-    var taken = v.taken || [];
-    var list = AV ? AV.list : [];
-    var free = list.filter(function (h) { return taken.indexOf(h.key) < 0; }).length;
-    list.forEach(function (h) {
-      var mine = v.hero === h.key;
-      // Every hero taken: then two may share one.
-      var gone = !mine && taken.indexOf(h.key) >= 0 && free > 0;
-      var b = mk('button', 'rp-pick' + (mine ? ' mine' : '') + (gone ? ' taken' : ''));
-      b.type = 'button';
-      b.disabled = gone;
-      b.setAttribute('aria-pressed', String(mine));
-      b.appendChild(heroImg(h.key));
-      b.appendChild(mk('span', 'rp-pick-name', h.name));
-      if (gone) b.appendChild(mk('span', 'rp-lock', '🔒'));
-      b.addEventListener('click', function () {
+    if (!AV || !AV.picker) return;
+    AV.picker($('rpGrid'), {
+      mine: v.hero,
+      taken: v.taken || [],
+      onPick: function (key) {
         $('rpPickMsg').textContent = '';
-        keep(function (s) { s.hero = h.key; });
-        send({ t: 'hero', key: h.key });
-      });
-      grid.appendChild(b);
+        keep(function (s) { s.hero = key; });
+        send({ t: 'hero', key: key });
+      }
     });
   }
 

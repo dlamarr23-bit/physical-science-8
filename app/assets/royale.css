@@ -455,3 +455,24 @@ html.rb-zoom-on, html.rb-zoom-on body{ overflow:hidden; }
 @media (max-width:620px){ .rb-qgames{ grid-template-columns:minmax(0, 1fr); } }
 html[data-theme="dark"] .rb-qplay{ background:#2b2512; border-color:#6b5a1e; }
 html[data-theme="dark"] .rb-qonly{ background:#5a4a17; color:#ffe9a6; }
+
+/* The hero picker's categories, series list and search (heroes.js, 652 heroes since 2026-12-04). */
+.av-tools{ display:flex; flex-direction:column; gap:.5rem; margin:.3rem 0 .6rem; }
+.av-chips{ display:flex; flex-wrap:wrap; gap:.35rem; }
+.av-chip{ font:inherit; font-size:.85rem; font-weight:700; border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:99px; padding:.3rem .75rem; cursor:pointer; }
+.av-chip[aria-pressed="true"]{ background:var(--ink); color:var(--card); border-color:var(--ink); }
+.av-row{ display:flex; flex-wrap:wrap; gap:.5rem; }
+.av-series, .av-find{ font:inherit; font-size:.92rem; padding:.45rem .7rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--card); color:var(--ink); min-width:0; }
+.av-series{ flex:1 1 12rem; max-width:20rem; }
+.av-find{ flex:1 1 12rem; max-width:20rem; }
+.av-head{ grid-column:1 / -1; display:flex; justify-content:space-between; align-items:baseline; margin:.6rem 0 0; padding-bottom:.25rem; border-bottom:1px solid var(--line); font-size:1rem; }
+.av-head:first-child{ margin-top:0; }
+.av-count{ font-size:.8rem; font-weight:700; opacity:.65; }
+.av-none{ grid-column:1 / -1; margin:.3rem 0; }
+.av-grid .rp-pick{ content-visibility:auto; contain-intrinsic-size:auto 6.2rem; }
+@media (max-width:560px){
+  .rp-grid.av-grid{ grid-template-columns:repeat(4, minmax(0, 1fr)); gap:.35rem; }
+  .av-grid .rp-pick .rb-hero{ width:3.3rem; height:3.3rem; }
+  .av-grid .rp-pick-name{ font-size:.68rem; }
+  .av-series, .av-find{ max-width:none; }
+}
