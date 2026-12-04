@@ -272,7 +272,7 @@ var ITEMS = [];   // website releases carry no starter questions or answer keys:
 // Used by Self-Check > Check for skill updates. Claude bumps SKILL_VERSION (YYYY.MM.DD)
 // every time the auto-grading-activity skill's template changes.
 var SKILL_NAME = "friction-sim-lab";   // a one-off Self-Check with its own page (self-check\custom\friction-sim-lab\)
-var SKILL_VERSION = "2026.12.03e";
+var SKILL_VERSION = "2026.12.03f";
 var SKILL_UPDATES_FOLDER = "Claude Skill Updates";
 var SKILL_UPDATES_URL = "https://physical-science-8.pages.dev/pass/releases/";   // releases on the class website (<kind>/latest.json); "" = only the Drive folder
 
@@ -390,9 +390,13 @@ var BOOST_SETTING_DEFS = [
 if (triesPage_()) SETTING_DEFS = SETTING_DEFS.concat(BOOST_SETTING_DEFS);
 // DISPUTED ANSWERS (2026.12.01, called "contest" in the code): the one- and two-column Self-Check pages' rows (see CONTESTED ANSWERS).
 var DISPUTE_LABEL = "Students can dispute yellow or red answers", DISPUTE_EMAIL_LABEL = "Email me when a student disputes an answer";
+var ACCEPT_EMAIL_LABEL = "Email the student when I give a disputed answer full credit", ACCEPT_SIGN_LABEL = "Sign that email as";
 var CONTEST_SETTING_DEFS = [
   [DISPUTE_LABEL, "CONTEST_ON", "bool", "Checked = a yellow or red answer gets a link under its feedback: Think your answer is right? Dispute it. The student can say why (or just send it), and the answer is listed in the Disputed Answers tab with [disputed] in front of it in Live Results. You can reply to the student or give full credit (Live Results: click the answer, then Self-Check > Give full credit to the selected answers). Each answer can be disputed once (a changed answer can be disputed again). Unchecked = no Dispute link. Takes effect the next time a student loads the page."],
-  [DISPUTE_EMAIL_LABEL, "CONTEST_EMAIL", "bool", "Checked = each disputed answer is also emailed to you right away, from your own Gmail to yourself: the question, the student's answer, why they think it's right (if they said), and the answer key. Press Reply to answer the student (it goes to their school email). Disputes of the same question share one email thread. At most 40 an hour; the rest are only in the Disputed Answers tab. Unchecked = only the Disputed Answers tab."]
+  [DISPUTE_EMAIL_LABEL, "CONTEST_EMAIL", "bool", "Checked = each disputed answer is also emailed to you right away, from your own Gmail to yourself: the question, the student's answer, why they think it's right (if they said), and the answer key. Press Reply to answer the student (it goes to their school email). Disputes of the same question share one email thread. At most 40 an hour; the rest are only in the Disputed Answers tab. Unchecked = only the Disputed Answers tab."],
+  // 2026.12.03f (Donny: "If I give full credit, can you auto send an email that their answer has been accepted", "as brief as possible")
+  [ACCEPT_EMAIL_LABEL, "CONTEST_ACCEPT_EMAIL", "bool", "Checked = when you give full credit to an answer the student disputed (Live Results: click it, then Self-Check > Give full credit to the selected answers), the student gets a short email from your Gmail right away: Answer accepted: Q4, (the assignment). Hi Maya, your dispute for question 4 was accepted. You now have full credit. Only disputed answers get one, once each, so giving a whole column full credit doesn't email the class. The Disputed Answers tab's Status says student emailed. Unchecked = no email."],
+  [ACCEPT_SIGN_LABEL, "CONTEST_ACCEPT_SIGN", "text", "The name at the bottom of that email, and the sender name students see (like Mr. LaMarr). Type none for no name at the bottom (the sender is then your Google account's name)."]
 ];
 if (triesPage_()) SETTING_DEFS = SETTING_DEFS.concat(CONTEST_SETTING_DEFS);
 // LEVELS WITH STARS (2026.12.02): the one- and two-column Self-Check pages' rows (the page side is self-check/levels.js).
@@ -421,6 +425,8 @@ var AUTO_UNTIL_QUARTER = true;   // Settings "Keep updating grades until the qua
 var LENS_GUARD = true;      // Settings "Hide questions from Google Lens" (every kind; the page's GOOGLE LENS part of the no copying block)
 var CONTEST_ON = true;      // Settings "Students can dispute yellow or red answers" (the Self-Check pages; see CONTESTED ANSWERS)
 var CONTEST_EMAIL = true;   // Settings "Email me when a student disputes an answer"
+var CONTEST_ACCEPT_EMAIL = true;          // Settings "Email the student when I give a disputed answer full credit" (see ANSWER ACCEPTED EMAIL)
+var CONTEST_ACCEPT_SIGN = "Mr. LaMarr";   // Settings "Sign that email as"
 var LEVELS = false;         // Settings "Levels with stars" (the Self-Check pages; see LEVELS WITH STARS)
 var LEVELS_LOCK = true;     // Settings "Unlock levels in order"
 var TWO_COLUMNS = SKILL_NAME === "reading-activity";   // Settings "Two columns (article beside the questions)" (see LAYOUT SWITCH)
@@ -5151,7 +5157,7 @@ function fullCreditMenu_(give) {
       (lines.length > 12 ? "\n(and " + (lines.length - 12) + " more questions)" : "") + "\n\nBlank answers and pictures are skipped.", ui.ButtonSet.YES_NO);
     if (yes !== ui.Button.YES) return;
   }
-  var roster = readRoster_(), byEmail = {}, order = [], done = [], skip = { blank: 0, picture: 0, already: 0, none: 0, later: 0 }, logs = [];
+  var roster = readRoster_(), byEmail = {}, order = [], done = [], skip = { blank: 0, picture: 0, already: 0, none: 0, later: 0 }, logs = [], tell = [];
   picked.forEach(function (p) { if (!byEmail[p.email]) { byEmail[p.email] = []; order.push(p.email); } byEmail[p.email].push(p); });
   var now = new Date().toISOString(), lock = lockOrBusy_(30000);   // so a student's save at the same moment isn't lost
   try {
@@ -5182,6 +5188,7 @@ function fullCreditMenu_(give) {
         if (rec.onTime && rec.onTime.statuses) rec.onTime.statuses[p.idx] = statusFor_(p.idx, rec.onTime, rec.credited);   // the copy kept at the due date too
         changed = true;
         done.push(p);
+        if (give && acceptWanted_(rec, p.idx)) { rec.contests[p.idx].ok = now; tell.push(p); }   // the disputed answer itself, never emailed before (ANSWER ACCEPTED EMAIL)
       });
       if (!changed) return;
       writeRecord_(email, rec);
@@ -5192,6 +5199,7 @@ function fullCreditMenu_(give) {
   }
   logs.forEach(function (l) { try { logEvent_(l[0], l[1], l[2], l[3]); } catch (e) {} });
   if (done.length) { try { renderSummary_(); } catch (e) {} }
+  var told = tell.length ? tellAccepted_(tell, roster) : { sent: [], notes: [] };   // (ANSWER ACCEPTED EMAIL, after the save line; marks its own rows)
   if (give && done.length) { try { markContests_(done, "Full credit given " + Utilities.formatDate(new Date(), tz_(), "M/d")); } catch (e) {} }   // (CONTESTED ANSWERS)
   var names = done.slice(0, 4).map(function (p) { return p.name + " Q" + (p.idx + 1); }).join(", ") + (done.length > 4 ? " and " + (done.length - 4) + " more" : "");
   var skipped = [];
@@ -5206,11 +5214,13 @@ function fullCreditMenu_(give) {
   var more = give && done.length ? "\n\nIn Live Results " + (done.length === 1 ? "the answer is" : "they are") + " green and start" + (done.length === 1 ? "s" : "") + " with [full credit], and the grade is updated. " +
     "Students see it the next time they open the assignment. If a student changes that answer, it is checked against the answer key again.\n\n" +
     "Classroom gets the new grade the next time grades upload (Self-Check > 3, or the automatic upload)." : "";
-  if (done.length && !skipped.length && !later && (!give || done.length === 1)) {
-    SpreadsheetApp.getActiveSpreadsheet().toast(head + (give ? " Classroom gets it at the next grade upload." : ""), "Self-Check", 8);
+  var mailed = told.sent.length ? " Emailed " + (told.sent.length === 1 ? told.sent[0].name : told.sent.length + " students") + " that the disputed answer was accepted." : "";
+  var unmailed = told.notes.length ? "\n\nNot emailed: " + told.notes.join("; ") + "." : "";
+  if (done.length && !skipped.length && !later && !unmailed && (!give || done.length === 1)) {
+    SpreadsheetApp.getActiveSpreadsheet().toast(head + mailed + (give ? " Classroom gets it at the next grade upload." : ""), "Self-Check", 8);
     return;
   }
-  ui.alert(head + later + (skipped.length ? "\n\nSkipped: " + skipped.join("; ") + "." : "") + more);
+  ui.alert(head + mailed + later + (skipped.length ? "\n\nSkipped: " + skipped.join("; ") + "." : "") + unmailed + more);
 }
 
 // ============================== CONTESTED ANSWERS (2026.11.29) ==============================
@@ -5372,6 +5382,50 @@ function markContests_(list, status) {
     }
   });
   return n;
+}
+
+// ============================== ANSWER ACCEPTED EMAIL (2026.12.03f) ==============================
+// Donny: "for disputed answers, If I give full credit, can you auto send an email that their answer has been accepted", then "Make the reply
+// as brief as possible". Give full credit to the selected answers (fullCreditMenu_) collects, inside the save line, each answer that is the
+// student's disputed answer as it is now (contestedNow_) and was never told before (rec.contests[idx].ok, set to the time), so a whole
+// column given full credit emails only the students who disputed, and give / take back / give again emails once. After the line,
+// tellAccepted_ emails each from the teacher's Gmail (MailApp, sender name = Settings "Sign that email as") and sets their Disputed Answers
+// rows' Status to "Full credit given M/d, student emailed" (or "(student not emailed: why)"). Settings "Email the student when I give a
+// disputed answer full credit" (CONTEST_ACCEPT_EMAIL) unchecked = no email and nothing marked told. With Shuffle question order the
+// student's numbers differ from the sheet's, so the email names the question by its first words instead of its number.
+/** Should giving full credit to this answer email the student? (rec is the record being changed.) */
+function acceptWanted_(rec, idx) {
+  return !!CONTEST_ACCEPT_EMAIL && triesPage_() && contestedNow_(rec, idx) && !rec.contests[idx].ok;
+}
+/** Emails each student in list ([{ email, idx, name }]) and marks their Disputed Answers rows. Returns { sent: [{ email, idx, name }], notes: ["Name Q1 (why)"] }. */
+function tellAccepted_(list, roster) {
+  var out = { sent: [], notes: [] }, day = Utilities.formatDate(new Date(), tz_(), "M/d"), marks = {};
+  list.forEach(function (p) {
+    var who = roster[p.email] || {}, name = String(who.name || p.name || p.email.split("@")[0]), why;
+    try { why = mailAccepted_(p.email, name, p.idx); } catch (e) { why = String(e.message || e).slice(0, 120); }
+    if (why) out.notes.push(name + " Q" + (p.idx + 1) + " (" + why + ")"); else out.sent.push({ email: p.email, idx: p.idx, name: name });
+    var status = "Full credit given " + day + (why ? " (student not emailed: " + why + ")" : ", student emailed");
+    (marks[status] = marks[status] || []).push(p);
+  });
+  Object.keys(marks).forEach(function (st) { try { markContests_(marks[st], st); } catch (e) {} });
+  return out;
+}
+/** The student's email: "Answer accepted: Q4, <title>" / "Hi Maya, your dispute for question 4 was accepted. You now have full credit." Returns "" or why not. */
+function mailAccepted_(email, name, idx) {
+  if (MailApp.getRemainingDailyQuota() <= SIGNIN_MAIL_RESERVE) return "daily email limit";
+  var first = String(name || "").split(" ")[0] || "there", sign = String(CONTEST_ACCEPT_SIGN == null ? "" : CONTEST_ACCEPT_SIGN).trim();
+  if (/^none$/i.test(sign)) sign = "";   // (a blank Settings cell keeps the default, like every Settings row)
+  var q = String(ITEMS[idx].q || "").split("\n")[0].replace(/\s+/g, " ").trim(), byWords = !!SHUFFLE_QUESTIONS && !!q;
+  if (q.length > 80) q = q.slice(0, 77).trim() + "...";
+  var mail = {
+    to: email,
+    subject: "Answer accepted: " + (byWords ? "" : "Q" + (idx + 1) + ", ") + ASSIGNMENT_TITLE,
+    body: "Hi " + first + ", your dispute for " + (byWords ? "the question \"" + q + "\"" : "question " + (idx + 1)) + " was accepted. You now have full credit." +
+          (sign ? "\n\n" + sign : "")
+  };
+  if (sign) mail.name = sign;
+  MailApp.sendEmail(mail);
+  return "";
 }
 
 // ============================== TEACHER MENU ==============================

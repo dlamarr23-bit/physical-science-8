@@ -1,7 +1,7 @@
 {
   "kind": "auto-grading-activity",
-  "version": "2026.12.03e",
-  "optional": "",
+  "version": "2026.12.03f",
+  "optional": "students get a short email when you give full credit to an answer they disputed.",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

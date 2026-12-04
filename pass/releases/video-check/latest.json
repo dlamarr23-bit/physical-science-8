@@ -1,6 +1,6 @@
 {
   "kind": "video-check",
-  "version": "2026.12.03e",
+  "version": "2026.12.03f",
   "optional": "nothing changes for Video Check. It just carries the new version number.",
   "files": {
     "Code.gs": "Code.gs.txt",
