@@ -36,6 +36,7 @@
 // 'molehunt'. Students join and pick a superhero exactly like Battle Royale.
 import { cleanName } from './names.js';
 import { HEROES, royaleQuestions } from './royale.js';
+import { HERO_NAMES } from './heroes.js';
 
 const MAX_PLAYERS = 80;
 const DEMO_STUDENTS = 40;
@@ -149,7 +150,7 @@ const token = () => [...crypto.getRandomValues(new Uint8Array(12))].map((x) => x
 const pickFrom = (list, dflt, v) => (list.includes(Number(v)) ? Number(v) : dflt);
 const oneOf = (obj, dflt, v) => (Object.prototype.hasOwnProperty.call(obj, v) ? v : dflt);
 const flag = (v, dflt) => (typeof v === 'boolean' ? v : dflt);
-const heroName = (key) => String(key || '').split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+const heroName = (key) => HERO_NAMES[key] || String(key || '').split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
 
 // A fresh player for a new game (everything a game changes).

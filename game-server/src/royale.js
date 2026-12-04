@@ -33,21 +33,17 @@
 // class list and nothing is typed. When the teacher lets guests in too
 // (g.opts.who 'guests', Donny 2026-11-04), anyone not signed in types a first
 // name and last initial, checked like the other games (index.js guestName). Each
-// picks a hero avatar from one list of 50 (Donny: not split into boys and
-// girls); a hero is one student's at a time until all 50 are taken.
+// picks a hero avatar from one list (Donny: not split into boys and girls;
+// 652 of them since 2026-12-04); a hero is one student's at a time until all are taken.
 //
 // These methods are added to LiveGame (index.js) and run when g.kind is
 // 'royale'. The questions are kept where the other games keep their cards
 // (g.cards), so loading and saving work the same.
 import { cleanName } from './names.js';
 
-// The heroes in assets/heroes.js, by key.
-export const HEROES = ['batman', 'superman', 'spider-man', 'iron-man', 'captain-america', 'hulk', 'thor', 'black-panther', 'miles-morales',
-  'flash', 'wolverine', 'aquaman', 'green-lantern', 'robin', 'cyborg', 'deadpool', 'doctor-strange', 'groot',
-  'hawkeye', 'ant-man', 'falcon', 'nightwing', 'green-arrow', 'shazam', 'beast-boy',
-  'wonder-woman', 'supergirl', 'spider-gwen', 'captain-marvel', 'black-widow', 'she-hulk', 'scarlet-witch', 'shuri',
-  'ms-marvel', 'batgirl', 'storm', 'catwoman', 'jean-grey', 'starfire', 'raven', 'harley-quinn', 'wasp', 'squirrel-girl',
-  'invisible-woman', 'hawkgirl', 'gamora', 'rogue', 'okoye', 'zatanna', 'ironheart'];
+// The heroes in assets/heroes.js, by key (game-server/src/heroes.js: 652 since 2026-12-04).
+import { HEROES } from './heroes.js';
+export { HEROES };
 
 const ENERGY = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 // Players in each face-off.
@@ -329,7 +325,7 @@ export const royale = {
     if (m.t === 'answer') return this.rAnswer(a.pid, m);
   },
 
-  // A hero is free unless someone else has it, or all 50 are taken (then two
+  // A hero is free unless someone else has it, or all of them are taken (then two
   // students may share).
   rHeroFree(key, pid) {
     if (!HEROES.includes(key)) return false;
