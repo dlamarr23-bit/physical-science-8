@@ -115,6 +115,52 @@
   .lp-helper .lp-btns{ margin-top:4px; }
   .lp-sure{ display:inline-flex; flex-wrap:wrap; gap:6px; align-items:center; }
   @media (max-width:480px){ .lp h1{ font-size:1.5rem; } .lp-dlg .lp-two{ grid-template-columns:1fr; } }
+
+  /* Full-width teacher table. The existing card layout remains in Change order mode. */
+  main.container.lp{width:calc(100% - 40px);max-width:none;box-sizing:border-box;margin-left:auto;margin-right:auto;}
+  .lp .lp-helper{max-width:none;padding:10px 14px;}
+  .lp-table-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--card);}
+  .lp-table{width:100%;min-width:1140px;border-collapse:collapse;font-size:13px;text-align:left;table-layout:auto;}
+  .lp-table th,.lp-table td{padding:8px 7px;border-bottom:1px solid var(--line);vertical-align:middle;}
+  .lp-table thead th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-soft);white-space:nowrap;background:var(--card);}
+  .lp-table .lp-name-col{min-width:220px;width:28%;}
+  .lp-table .lp-period{width:46px;text-align:center;}
+  .lp-table .lp-action-col{width:1%;white-space:nowrap;}
+  .lp-table .lp-table-unit td{padding:0;border-bottom:1px solid var(--line);}
+  .lp-table-unit .lp-strip{margin:0;border:0;border-radius:0;min-height:38px;padding:6px 10px;background:var(--unit-bg,var(--lp-strip));}
+  .lp-table-unit .lp-name{font-size:15px;}
+  .lp-unit-blue{--unit-bg:#c9daf8}.lp-unit-purple{--unit-bg:#e6ddfa}.lp-unit-green{--unit-bg:#d5efdf}.lp-unit-gold{--unit-bg:#f8e8bd}.lp-unit-teal{--unit-bg:#cfebef}.lp-unit-rose{--unit-bg:#f4dce6}
+  html[data-theme="dark"] .lp-unit-blue{--unit-bg:#243d66}html[data-theme="dark"] .lp-unit-purple{--unit-bg:#45365f}html[data-theme="dark"] .lp-unit-green{--unit-bg:#244937}html[data-theme="dark"] .lp-unit-gold{--unit-bg:#514225}html[data-theme="dark"] .lp-unit-teal{--unit-bg:#244953}html[data-theme="dark"] .lp-unit-rose{--unit-bg:#513746}
+  .lp-table-title{display:flex;gap:6px;align-items:center;font-weight:700;}
+  .lp-toggle{background:transparent;border:0;color:var(--ink);font:inherit;font-weight:700;cursor:pointer;min-width:28px;min-height:28px;border-radius:5px;}
+  .lp-toggle:hover,.lp-toggle:focus-visible{background:var(--lp-strip);outline:2px solid var(--lp-btn);outline-offset:1px;}
+  .lp-table-actions{display:flex;align-items:flex-start;gap:5px;flex-wrap:nowrap;}
+  .lp-table-actions .lp-btn{padding:5px 7px;font-size:12px;white-space:nowrap;}
+  .lp-table-menu{position:relative;display:inline-block;}
+  .lp-table-menu summary{list-style:none;text-align:center;min-width:26px;cursor:pointer;}
+  .lp-table-menu summary::-webkit-details-marker{display:none;}
+  .lp-menu-items{display:flex;flex-direction:column;align-items:stretch;margin-top:4px;gap:4px;}
+  .lp-table-menu[open] .lp-menu-items{padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--card);}
+  .lp-table .lp-tag{margin:0;white-space:nowrap;}
+  .lp-table .lp-detail-row td{padding:10px 14px 14px;background:var(--page,var(--card));}
+  .lp-detail-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}
+  .lp-detail-panel{min-width:0;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--card);display:flex;flex-direction:column;gap:8px;white-space:normal;}
+  .lp-detail-panel h3,.lp-diag-summary h2{font-size:14px;margin:0;}
+  .lp-diag-values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+  .lp-diag-value{color:var(--ink-soft);font-size:11px;}
+  .lp-diag-value strong{display:block;color:var(--ink);font-size:19px;line-height:1.4;}
+  .lp-unavailable{font-size:12px;color:var(--ink-soft);font-weight:400;line-height:1.45;}
+  .lp-pct{display:inline-block;padding:3px 6px;border-radius:5px;min-width:32px;background:var(--lp-opt);color:var(--ink-soft);font-variant-numeric:tabular-nums;}
+  .lp-pct.good{background:#d5efdf;color:#185e32}.lp-pct.mid{background:#fff2cc;color:#775408}.lp-pct.low{background:#fce8e6;color:#9b2924}
+  html[data-theme="dark"] .lp-pct.good{background:#244937;color:#b9ecc8}html[data-theme="dark"] .lp-pct.mid{background:#514225;color:#ffe5a1}html[data-theme="dark"] .lp-pct.low{background:#5c1f1f;color:#ffb2ab}
+  .lp-status-link{border:0;background:transparent;color:var(--ink-soft);font:inherit;font-size:12px;font-weight:600;cursor:pointer;text-align:left;padding:2px 0;}
+  .lp-status-link.ok{color:var(--lp-ok)}.lp-status-link.need{color:var(--lp-needline)}.lp-status-link.opt{color:var(--lp-warnline)}
+  .lp-status-link:hover{text-decoration:underline;}
+  .lp-diag-summary{display:grid;grid-template-columns:minmax(170px,1fr) minmax(380px,2fr);gap:12px;align-items:center;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--card);}
+  .lp-diag-summary .lp-diag-values{grid-template-columns:repeat(4,minmax(0,1fr));}
+  .lp-table [hidden],.lp-diag-summary[hidden]{display:none!important;}
+  @media(max-width:760px){main.container.lp{width:calc(100% - 20px)}.lp-diag-summary{grid-template-columns:1fr}.lp-diag-summary .lp-diag-values{grid-template-columns:repeat(2,minmax(0,1fr));}}
+
 </style>
 </head>
 <body>
@@ -770,6 +816,100 @@ document.addEventListener("DOMContentLoaded", function(){
     s.appendChild(el("span", "lp-name", name + " (" + count + ")"));
     return s;
   }
+  // Completion and student-save diagnostics are deliberately unavailable until a teacher-authenticated
+  // aggregate API exists. Never request these from the public, tokenless classPass("launchpad") endpoint.
+  // Dashes mean unknown, not zero or not assigned. No new student information is collected here.
+  var lpExpanded = new Set(), lpCollapsed = new Set();
+  var lpUnitColors = ["blue","purple","green","gold","teal","rose"];
+  function lpUnitColor(u){
+    var n = 0;
+    for(var i=0;i<u.length;i++) n = (Math.imul(n,31)+u.charCodeAt(i))|0;
+    return "lp-unit-" + lpUnitColors[(n>>>0)%lpUnitColors.length];
+  }
+  function lpMetricPanel(){
+    var vals = el("div","lp-diag-values");
+    ["Average initial load","Average save time","Successful saves","Unresolved save failures"].forEach(function(label){
+      var x = el("div","lp-diag-value",label);
+      x.appendChild(el("strong",null,"—"));
+      vals.appendChild(x);
+    });
+    return vals;
+  }
+  function lpDiagSummary(){
+    var box = el("section","lp-diag-summary"), intro = el("div",null);
+    intro.appendChild(el("h2",null,"Assignment diagnostics"));
+    intro.appendChild(el("div","lp-unavailable","No student-save telemetry connected."));
+    box.appendChild(intro); box.appendChild(lpMetricPanel());
+    return box;
+  }
+  function lpCell(row, cls, value){
+    var cell = el("td",cls,value); row.appendChild(cell); return cell;
+  }
+  function lpUnknown(cell){
+    var x = el("span","lp-pct","—");
+    x.title = "Completion data unavailable";
+    x.setAttribute("aria-label","Completion data unavailable");
+    cell.appendChild(x);
+  }
+  function lpTableAssignment(a, body, cols, groupHidden){
+    var row = el("tr","lp-table-row"), detail = el("tr","lp-detail-row");
+    row.hidden = groupHidden;
+    var title = lpCell(row,"lp-name-col"), titleWrap = el("div","lp-table-title"), toggle = el("button","lp-toggle");
+    toggle.type="button"; toggle.setAttribute("aria-label","Show or hide details for "+a.title);
+    titleWrap.appendChild(toggle); titleWrap.appendChild(el("span",null,a.title)); title.appendChild(titleWrap);
+    var type=lpCell(row,null); if(a.kind)type.appendChild(el("span","lp-tag",a.kind));
+    lpCell(row,null,showDate(a.date));
+    for(var p=1;p<=6;p++) lpUnknown(lpCell(row,"lp-period"));
+    lpUnknown(lpCell(row,null));
+    var statusCell=lpCell(row,null), note=codeNote(a), id=appId(a.link), code=id&&codes[id];
+    var statusText = !note ? "Not checked" : note.need ? "Update needed" : note.opt ? "Optional update" : note.cls==="ok" ? "✓ Up to date" : code&&code.state==="checking" ? "Checking…" : code&&code.state==="fail" ? "Check failed" : "Code details";
+    var statusBtn=el("button","lp-status-link "+(note&&note.cls||""),statusText);
+    statusBtn.type="button"; if(note)statusBtn.title=note.text;
+    statusCell.appendChild(statusBtn);
+    var actions = el("div","lp-table-actions"), actionCell=lpCell(row,"lp-action-col");
+    actionCell.appendChild(actions);
+    // Reuse the original card renderer's actual actions and details. This preserves existing
+    // link validation, warnings, grade settings, update queue, undo and editor behavior.
+    var original=card(a), buttons=original.querySelector(".lp-btns");
+    var menu=el("details","lp-table-menu"), trigger=el("summary","lp-btn alt","⋯"), menuItems=el("div","lp-menu-items");
+    trigger.setAttribute("aria-label","More actions for "+a.title);
+    menu.appendChild(trigger); menu.appendChild(menuItems);
+    if(buttons) Array.from(buttons.children).forEach(function(b){
+      if(b.textContent==="Edit"){
+        b.className="lp-btn alt";
+        b.addEventListener("click",function(){menu.open=false;});
+        menuItems.appendChild(b);
+      }else{
+        if(b.textContent==="Open assignment"){b.textContent="Open";b.setAttribute("aria-label","Open assignment "+a.title);}
+        if(b.textContent==="Results sheet"){b.textContent="Results";b.setAttribute("aria-label","Open results sheet for "+a.title);}
+        actions.appendChild(b);
+      }
+    });
+    var detailAction=el("button","lp-btn alt","Details"); detailAction.type="button";
+    menuItems.appendChild(detailAction);actions.appendChild(menu);
+    var cell=lpCell(detail,null);cell.colSpan=cols;
+    var grid=el("div","lp-detail-grid"), info=el("section","lp-detail-panel"), diagnostics=el("section","lp-detail-panel"), periods=el("section","lp-detail-panel");
+    info.appendChild(el("h3",null,"Assignment settings & code"));
+    Array.from(original.children).forEach(function(n){
+      if(n.tagName!=="H2"&&!n.classList.contains("lp-meta")&&!n.classList.contains("lp-btns"))info.appendChild(n);
+    });
+    if(info.children.length===1)info.appendChild(el("div","lp-unavailable","Check for updates to see code version and available grading settings."));
+    diagnostics.appendChild(el("h3",null,"Assignment diagnostics"));
+    diagnostics.appendChild(lpMetricPanel());
+    diagnostics.appendChild(el("p","lp-unavailable","No student-save telemetry connected."));
+    periods.appendChild(el("h3",null,"Completion by period"));
+    periods.appendChild(el("p","lp-unavailable","Completion counts and assigned periods are not yet available from a teacher-only source."));
+    grid.appendChild(info);grid.appendChild(diagnostics);grid.appendChild(periods);cell.appendChild(grid);
+    var expanded=lpExpanded.has(a.id);
+    function sync(){toggle.textContent=expanded?"▾":"▸";toggle.setAttribute("aria-expanded",String(expanded));detail.hidden=row.hidden||!expanded;}
+    function setOpen(v){expanded=v;if(v)lpExpanded.add(a.id);else lpExpanded.delete(a.id);sync();}
+    toggle.addEventListener("click",function(){setOpen(!expanded);});
+    statusBtn.addEventListener("click",function(){setOpen(!expanded);});
+    detailAction.addEventListener("click",function(){menu.open=false;setOpen(true);toggle.focus();});
+    menu.addEventListener("keydown",function(e){if(e.key==="Escape"){menu.open=false;trigger.focus();}});
+    body.appendChild(row);body.appendChild(detail);sync();
+    return function(hidden){row.hidden=hidden;sync();};
+  }
   function draw(){
     if(work) return drawArranging();
     drawHelper();
@@ -786,22 +926,33 @@ document.addEventListener("DOMContentLoaded", function(){
       return inPick && (!q || [a.title, a.kind, a.unit].join(" ").toLowerCase().indexOf(q) !== -1);
     });
     if(!rows.length){ list.appendChild(el("p", "lp-empty", "No assignments match.")); return; }
-    var t = topics(rows), top = topics(items).order;
-    t.order.forEach(function(u, ti){
-      var sec = el("div", "lp-sec"), name = u || (pick === "All" ? "All assignments" : pick);
-      var s = sec.appendChild(strip(name, t.by[u].length));
-      if(ti === 0 && top.length > 1 && top[0] === u){   // only the topic that is on top of the whole list
-        var down = el("button", "lp-arrow", "▼ Move to bottom"); down.type = "button";
-        down.setAttribute("aria-label", "Move " + name + " to the bottom of the list");
-        down.disabled = shifting;
-        down.addEventListener("click", function(){ shiftTopic(u, name, true); });
-        s.appendChild(down);
+    var t=topics(rows), top=topics(items).order, scroll=el("div","lp-table-scroll"), table=el("table","lp-table");
+    table.setAttribute("aria-label","Assignments by unit");
+    var head=el("thead"), hr=el("tr"), headers=["Assignment","Type","Date","P1","P2","P3","P4","P5","P6","Overall","Code status","Actions"];
+    headers.forEach(function(label,i){
+      var th=el("th",i===0?"lp-name-col":i>=3&&i<=8?"lp-period":i===11?"lp-action-col":null,label);
+      th.scope="col";hr.appendChild(th);
+    });head.appendChild(hr);table.appendChild(head);
+    t.order.forEach(function(u,ti){
+      var name=u||(pick==="All"?"All assignments":pick), body=el("tbody"), unitRow=el("tr","lp-table-unit "+lpUnitColor(u)), unitCell=lpCell(unitRow,null);
+      unitCell.colSpan=headers.length;
+      var s=strip(name,t.by[u].length), fold=el("button","lp-toggle"), hidden=lpCollapsed.has(u), rowToggles=[];
+      fold.type="button";fold.setAttribute("aria-label","Show or hide "+name);
+      s.insertBefore(fold,s.firstChild);
+      s.appendChild(el("span","lp-unavailable","Unit completion: —"));
+      if(ti===0&&top.length>1&&top[0]===u){
+        var down=el("button","lp-arrow","▼ Move to bottom");down.type="button";
+        down.setAttribute("aria-label","Move "+name+" to the bottom of the list");down.disabled=shifting;
+        down.addEventListener("click",function(){shiftTopic(u,name,true);});s.appendChild(down);
       }
-      var g = el("div", "lp-grid");
-      t.by[u].forEach(function(a){ g.appendChild(card(a)); });
-      sec.appendChild(g);
-      list.appendChild(sec);
+      function syncGroup(){fold.textContent=hidden?"▸":"▾";fold.setAttribute("aria-expanded",String(!hidden));rowToggles.forEach(function(fn){fn(hidden);});}
+      fold.addEventListener("click",function(){hidden=!hidden;if(hidden)lpCollapsed.add(u);else lpCollapsed.delete(u);syncGroup();});
+      unitCell.appendChild(s);body.appendChild(unitRow);
+      t.by[u].forEach(function(a){rowToggles.push(lpTableAssignment(a,body,headers.length,hidden));});
+      table.appendChild(body);syncGroup();
     });
+    scroll.appendChild(table);list.appendChild(scroll);list.appendChild(lpDiagSummary());
+    list.appendChild(el("p","lp-unavailable","P1–P6 are provisional columns. A dash means data unavailable, not zero or unassigned. The existing code check does not measure student saves."));
   }
 
   /* ---------- Move to bottom: the topic on top goes to the end, saved at once (Undo puts it back on top) ---------- */
