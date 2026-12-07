@@ -240,3 +240,14 @@ html[data-theme="dark"] .lp .inote{background:#3a3214;color:#ffe08a;border-left-
   .lp .crow .when{grid-column:1/3}
 }
 @media (prefers-reduced-motion:reduce){.lp .sw input,.lp .sw input::after,.lp .toast,.lp .shelf summary::before{transition:none}}
+
+/* Icon management and search-only assignment shelf */
+.lp .icfields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:8px}
+.lp .icfields label{min-width:0}
+.lp .icfields input,.lp .icadd input{box-sizing:border-box;min-width:0;max-width:100%}
+.lp .icmanage-row{display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid var(--line)}
+.lp .icmanage-row .icname{flex:1;min-width:0;overflow-wrap:anywhere}
+.lp .icmanage-row button{flex:none}
+.lp .shelf-results{border-top:1px solid var(--line);padding:8px 0}
+.lp .shelf-results[hidden]{display:none}
+.lp .shelf-results h3{font-size:14px;margin:0 0 8px}
