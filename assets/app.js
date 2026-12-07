@@ -63,15 +63,16 @@
   }
 
   /* ---------- vocabulary flip cards ---------- */
-  function initVocab(){
-    document.querySelectorAll(".vcard").forEach(function(card){
-      card.addEventListener("click", function(){ card.classList.toggle("flipped"); });
-      card.setAttribute("tabindex","0");
-      card.setAttribute("role","button");
-      card.addEventListener("keydown", function(e){
-        if(e.key === "Enter" || e.key === " "){ e.preventDefault(); card.classList.toggle("flipped"); }
-      });
+  function wireVocabCard(card){
+    card.addEventListener("click", function(){ card.classList.toggle("flipped"); });
+    card.setAttribute("tabindex","0");
+    card.setAttribute("role","button");
+    card.addEventListener("keydown", function(e){
+      if(e.key === "Enter" || e.key === " "){ e.preventDefault(); card.classList.toggle("flipped"); }
     });
+  }
+  function initVocab(){
+    document.querySelectorAll(".vcard").forEach(wireVocabCard);
   }
 
   /* ---------- section layouts (2026-11-18 redesign) ----------
@@ -787,33 +788,28 @@
     if(!data) return;
     var grid = document.querySelector('.vocab-grid');
     if(!grid) return;
-    var old = document.querySelector('.chapter-glossary-extra');
-    if(old) old.remove();
-    var found = Object.create(null);
-    document.querySelectorAll('.chapter-body .gloss-term').forEach(function(el){
-      var id = el.getAttribute('data-glossary-id');
-      if(id === null) id = data.byPhrase[glossaryKey(el.textContent)];
-      if(id !== undefined && id !== null) found[id] = true;
+    var titles = new Set();
+    grid.querySelectorAll('.vface.front').forEach(function(front){
+      var label = front.cloneNode(true);
+      var hint = label.querySelector('.hint');
+      if(hint) hint.remove();
+      titles.add(glossaryKey(label.textContent));
     });
-    var missing = data.ids.filter(function(id){return !found[id];});
-    if(!missing.length) return;
-    var extra = document.createElement('div');
-    extra.className = 'chapter-glossary-extra';
-    extra.setAttribute('aria-label','More glossary terms in this chapter');
-    extra.style.cssText = 'margin:16px 0 24px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:baseline;';
-    var label = document.createElement('span');
-    label.textContent = 'More glossary terms:';
-    extra.appendChild(label);
-    missing.forEach(function(id){
-      var term = document.createElement('span');
-      term.className = 'gloss-term';
-      term.textContent = CHAPTER_GLOSSARY.terms[id].term;
-      term.setAttribute('data-def',CHAPTER_GLOSSARY.terms[id].definition);
-      term.setAttribute('data-glossary-id',id);
-      extra.appendChild(term);
-      if(wireTerm) wireTerm(term);
+    data.ids.forEach(function(id){
+      var entry = CHAPTER_GLOSSARY.terms[id];
+      var key = glossaryKey(entry.term);
+      if(titles.has(key)) return;
+      titles.add(key);
+      var card = el('div','vcard');
+      var inner = el('div','vcard-inner');
+      var front = el('div','vface front',entry.term);
+      front.appendChild(el('span','hint','tap to flip'));
+      inner.appendChild(front);
+      inner.appendChild(el('div','vface back',entry.definition));
+      card.appendChild(inner);
+      grid.appendChild(card);
+      wireVocabCard(card);
     });
-    grid.insertAdjacentElement('afterend',extra);
   }
   function completeChapterGlossary(){
     document.querySelectorAll('.chapter-body .prose').forEach(markGlossaryWords);
