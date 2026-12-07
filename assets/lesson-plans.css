@@ -251,3 +251,8 @@ html[data-theme="dark"] .lp .inote{background:#3a3214;color:#ffe08a;border-left-
 .lp .shelf-results{border-top:1px solid var(--line);padding:8px 0}
 .lp .shelf-results[hidden]{display:none}
 .lp .shelf-results h3{font-size:14px;margin:0 0 8px}
+
+/* Keep the expanded manager entirely inside the viewport, independently of its trigger. */
+.lp .pop.ic-centered{box-sizing:border-box;left:50%!important;top:50%!important;transform:translate(-50%,-50%);width:min(480px,calc(100vw - 24px));max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain}
+.lp .icmanage-head{display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:-14px;z-index:2;background:var(--card);padding:10px 0;border-bottom:1px solid var(--line)}
+.lp .icmanage-head h4{margin:0}
