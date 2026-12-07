@@ -515,7 +515,7 @@
   /* ---------------- popovers ---------------- */
   var popOpener = null, topicsDirty = false;
   function openPop(anchor, html, mount){
-    var p = $("#lpPop"); p.innerHTML = '<div class="pi"></div>'; var w = p.firstChild; w.innerHTML = html; p.hidden = false; popOpener = anchor;
+    var p = $("#lpPop"); p.classList.remove("ic-centered"); p.innerHTML = '<div class="pi"></div>'; var w = p.firstChild; w.innerHTML = html; p.hidden = false; popOpener = anchor;
     var r = anchor.getBoundingClientRect(), pw = p.offsetWidth, ph = p.offsetHeight;
     var x = Math.max(12, Math.min(r.left, innerWidth - pw - 12)), y = r.bottom + 6; if(y + ph > innerHeight - 12) y = Math.max(12, r.top - ph - 6);
     p.style.left = x + "px"; p.style.top = y + "px"; if(mount) mount(w);
@@ -631,7 +631,7 @@
         '<div class="icg"><button type="button" class="ico' + (cur ? "" : " on") + '" data-ic="" title="Automatic: the icon for its kind of link">' + badge(kindOf(f.it)) + "<span>Automatic</span></button>" +
         (S.icons || []).map(function(c){ return '<span class="icw"><button type="button" class="ico' + (cur === c.id ? " on" : "") + '" data-ic="' + c.id + '" title="' + esc(c.n || c.e) + '">' + iconBadge(c) + "<span>" + esc(c.n || c.e) + "</span></button></span>"; }).join("") + "</div>";
       if(!managing) return h + '<div class="row"><button class="lp-btn sm" type="button" data-icm="on">Manage Icons</button></div>' + (all ? '<p class="tip">This changes the icon everywhere this link is used.</p>' : '<p class="tip">To change several at once, Ctrl+click them first.</p>');
-      h += '<div class="icmanage"><h5>Existing icons</h5>' + (S.icons || []).map(function(c){ return '<div class="icmanage-row">' + iconBadge(c) + '<span class="icname">' + esc(c.n || c.e) + '</span><button type="button" class="lp-btn sm" data-icrename="' + c.id + '">Rename</button><button type="button" class="lp-btn sm danger" data-icx="' + c.id + '" aria-label="Remove ' + esc(c.n || c.e) + '">Remove</button></div>'; }).join("") + '</div>';
+      h = '<div class="icmanage-head"><h4>Manage Icons</h4><button class="lp-btn sm" type="button" data-icm="off">Done</button></div><div class="icmanage"><h5>Existing icons</h5>' + (S.icons || []).map(function(c){ return '<div class="icmanage-row">' + iconBadge(c) + '<span class="icname">' + esc(c.n || c.e) + '</span><button type="button" class="lp-btn sm" data-icrename="' + c.id + '">Rename</button><button type="button" class="lp-btn sm danger" data-icx="' + c.id + '" aria-label="Remove ' + esc(c.n || c.e) + '">Remove</button></div>'; }).join("") + '</div>';
       var ren = renameId && iconOf(renameId);
       if(ren) return h + '<form class="icadd"><h5>Rename icon</h5><label>Icon name<input type="text" id="lpIcRename" maxlength="40" required value="' + esc(ren.n || ren.e) + '"></label><div class="row"><button class="primary" type="submit">Save name</button><button type="button" class="lp-btn" data-iccancel>Cancel</button></div></form>';
       return h + '<form class="icadd"><h5>Add a choice</h5><div class="icfields"><label>Emoji or letters<input type="text" id="lpIcE" maxlength="8" placeholder="🧪" required></label><label>Icon name<input type="text" id="lpIcN" maxlength="40" placeholder="Lab"></label></div>' +
@@ -643,7 +643,7 @@
       change(function(){ ids.forEach(function(i){ var g = findItem(i); if(!g) return; if(v) g.it.ic = v; else delete g.it.ic; }); }, v ? "Icon changed." : "Back to the automatic icon.");
     };
     openPop(anchor, draw(), function(w){
-      var redraw = function(){ w.innerHTML = draw(); var e = $("#lpIcRename", w) || $("#lpIcE", w); if(e) e.focus(); };
+      var redraw = function(){ var p = $("#lpPop"); p.classList.toggle("ic-centered", managing); w.innerHTML = draw(); p.scrollTop = 0; var e = $("#lpIcRename", w); if(e) e.focus(); if(!managing){ var ph = p.offsetHeight; p.style.top = Math.max(12, Math.min(parseFloat(p.style.top) || 12, innerHeight - ph - 12)) + "px"; } };
       w.addEventListener("click", function(e){
         e.stopPropagation();
         var rename = e.target.closest("[data-icrename]"); if(rename){ renameId = rename.dataset.icrename; redraw(); return; }
