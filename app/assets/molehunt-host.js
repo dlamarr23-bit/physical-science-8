@@ -151,6 +151,7 @@
         sel.appendChild(o);
       });
       if (wantF && [].some.call(sel.options, function (o) { return o.value === wantF; })) sel.value = wantF;
+      window.chapterPicker(sel, r.list || [], wantF);
     }, function () { /* only needed for that choice */ });
   }
 

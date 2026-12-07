@@ -2,7 +2,7 @@
 // app/ folder, and the site's server into /_worker.js and /_routes.json at the top of the site.
 // No packages needed: node app-source/build.mjs (from the top of the repository, or node build.mjs in this folder).
 // Run it after changing content/site.mjs, lib/*.mjs, server/*.js or any file in app/assets/, then push.
-// The sets are not in here: they are saved on Cloudflare (KV) from the Review page, so they never need a rebuild.
+// Chapter decks are generated from the textbook. Custom sets and saved edits are stored in Cloudflare KV.
 //
 // These pages were the vocabulary site (vocabulary-room901.pages.dev) until 2026-11-19, when Donny moved everything
 // into physical-science-8. The site's own pages show them in a frame under its top bar: /flashcards (Review),
@@ -11,10 +11,11 @@ import { mkdirSync, writeFileSync, rmSync, readdirSync, readFileSync, existsSync
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { chapterDecks } from './lib/chapter-decks.mjs';
 import { site } from './content/site.mjs';
 import { iconsScript } from './lib/icons.mjs';
 import { esc } from './lib/render.mjs';
-import { renderEditMoved, renderFlashcardIndex, renderOwnSetShell, defaultLibrary, renderDrawTest } from './lib/flashcards.mjs';
+import { renderEditMoved, renderFlashcardIndex, renderOwnSetShell, renderDrawTest } from './lib/flashcards.mjs';
 import { renderLiveHost, renderLiveJoin } from './lib/live.mjs';
 import { renderRoyaleHost, renderRoyalePlay, renderQuestionSetPage } from './lib/royale.mjs';
 import { renderSurgeHost, renderSurgePlay } from './lib/surge.mjs';
@@ -53,10 +54,11 @@ write('index.html', `<!doctype html>
 `);
 write('assets/icons.js', iconsScript);
 
-// No starter sets: the library begins empty and the teacher fills it.
-const library = defaultLibrary([], [], {});
+// Build chapter sets from the textbook alongside the teacher’s saved library.
+const {library, data} = chapterDecks(file => readFileSync(join(ROOT, file), 'utf8'));
+for (const [id, deck] of Object.entries(data)) write('assets/flashcard-data/' + id + '.json', JSON.stringify(deck) + '\n');
 write('assets/flashcard-library.json', JSON.stringify(library) + '\n');
-write('assets/flashcard-sets.json', '[]\n');
+write('assets/flashcard-sets.json', JSON.stringify(library.sets) + '\n');
 write('assets/glossary.json', '[]\n');
 write('flashcards/index.html', renderFlashcardIndex([], library));
 write('flashcards/my/set/index.html', renderOwnSetShell([]));

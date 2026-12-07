@@ -284,7 +284,8 @@ async function registry(env, url, lib) {
   const book = res.ok ? await res.json() : [];
   if (!env.FLASHCARDS) return book;
   lib = lib || await library(env, url);
-  return book.concat(lib.sets.filter((s) => !s.book).map((s) => ({ id: s.id, title: s.title, path: s.path, own: true, count: s.count })));
+  const current = new Map(lib.sets.map(s => [s.id, s]));
+  return book.map(s => ({...s, ...current.get(s.id)})).concat(lib.sets.filter((s) => !s.book).map((s) => ({ id: s.id, title: s.title, path: s.path, own: true, count: s.count })));
 }
 
 /* ---------------- the library: every folder and set ---------------- */
@@ -301,6 +302,7 @@ async function registry(env, url, lib) {
 // (assets/flashcard-library.json: a folder per unit holding a set per
 // chapter, empty where the book has no cards yet). A set he makes keeps its
 // cards under "set:<id>", like a book set's saved edits.
+const CHAPTER_ID = /^glossary-u\d+-t\d+$/;
 const OWN_ID = /^my-[a-z0-9]{8}$/;
 const COLOR = /^#[0-9a-fA-F]{6}$/;
 const ICON_KEY = /^(?:[a-z0-9-]{1,40}|\/api\/images\/[0-9a-f]{64})$/;
@@ -355,6 +357,9 @@ async function library(env, url) {
   if (lib && lib.v === 2) lib = withoutChapterFolders(lib, start);
   else if (!lib || lib.v !== 3) lib = fromFirstVersion(lib, start);
   lib.removed = Array.isArray(lib.removed) ? lib.removed : [];
+  for (const folder of start.folders) {
+    if (start.sets.some(s => s.folder === folder.id && !lib.removed.includes(s.id) && !lib.sets.some(x => x.id === s.id)) && !lib.folders.some(f => f.id === folder.id)) lib.folders.push({...folder});
+  }
   // A chapter's set takes the chapter's picture until the teacher picks one.
   lib.sets.forEach((x) => {
     if (x.icon !== undefined) return;
@@ -615,7 +620,7 @@ const gone = () => new Response('<!doctype html><meta charset="utf-8"><meta name
 // A set the teacher made: the shell page (flashcards/my/set/) with this set
 // written into its __SET_...__ marks.
 async function ownPage(request, env, url, m) {
-  if (!env.FLASHCARDS || !OWN_ID.test(m[1])) return gone();
+  if (!env.FLASHCARDS || !(OWN_ID.test(m[1]) || CHAPTER_ID.test(m[1]))) return gone();
   // Picture and link paths on the page need the closing slash.
   if (!m[2]) return Response.redirect(new URL(url.pathname + '/' + url.search, url).toString(), 302);
   if (request.method !== 'GET' && request.method !== 'HEAD') return json({ error: 'Not found.' }, 404);
@@ -626,10 +631,10 @@ async function ownPage(request, env, url, m) {
   if (!meta) return gone();
   const shell = await env.ASSETS.fetch(new URL(APP + '/flashcards/my/set/', url));
   if (!shell.ok) return shell;
-  const cards = saved && Array.isArray(saved.cards) ? saved.cards : [];
+  const cards = saved && Array.isArray(saved.cards) ? saved.cards : CHAPTER_ID.test(id) ? await chapterCards(env, url, id) : [];
   const title = meta.title;
   const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'my-set';
-  const data = { id, title, where: '', subject: '', own: true, file: slug + '-flashcards', cards };
+  const data = { id, title, where: '', subject: '', own: OWN_ID.test(id), file: slug + '-flashcards', cards };
   const color = folderColor(lib, meta);
   const html = (await shell.text())
     .replace('</head>', nameMeta(lib, meta) + '</head>')
@@ -656,12 +661,12 @@ function withLibrary(res, lib) {
 
 // The host page: the teacher's own sets join the book's in the set menu.
 function withOwnSets(res, lib) {
-  const own = lib.sets.filter((s) => !s.book);
+  const own = lib.sets.filter((s) => !s.book || CHAPTER_ID.test(s.id));
   if (!own.length) return res;
   const opts = own.map((s) => `<option value="${escHTML(s.id)}">${escHTML(s.title)} (${s.count || 0} ${s.count === 1 ? 'term' : 'terms'})</option>`).join('');
   let list = null;
   return new HTMLRewriter()
-    .on('select#lvSet', { element(el) { el.append(`<optgroup label="Your own sets">${opts}</optgroup>`, { html: true }); } })
+    .on('select#lvSet', { element(el) { el.append(`<optgroup label="Flashcard sets">${opts}</optgroup>`, { html: true }); } })
     .on('script#lvSets', {
       text(t) {
         // The block arrives in pieces; it is rewritten once it is whole.
@@ -669,7 +674,7 @@ function withOwnSets(res, lib) {
         if (!t.lastInTextNode) { t.remove(); return; }
         let book = [];
         try { book = JSON.parse(list); } catch { book = []; }
-        t.replace(safeJSON(book.concat(own.map((s) => ({ id: s.id, title: s.title, where: 'Your own set', count: s.count || 0 })))), { html: true });
+        t.replace(safeJSON(book.concat(own.map((s) => ({ id: s.id, title: s.title, where: s.book ? 'Chapter glossary' : 'Your own set', count: s.count || 0, terms: s.terms })))), { html: true });
       }
     })
     .transform(res);
@@ -778,6 +783,10 @@ async function api(request, env, url) {
   if (a === 'library' && !b && method === 'PUT') return putLibrary(request, env, url);
   if (a === 'library' && b === 'folders' && !c && method === 'POST') return newFolder(request, env, url);
   if (a === 'sets' && b && !c) {
+    if (method === 'GET' && b.startsWith('chapters-')) {
+      const deck = await combinedChapters(env, url, b);
+      return deck ? json(deck) : json({error:'Unknown chapter selection.'}, 400);
+    }
     if (!(await registry(env, url)).some((s) => s.id === b)) return json({ error: 'There is no set with that name.' }, 404);
     if (method === 'GET') return getSet(env, url, b);
     if (method === 'PUT') return putSet(request, env, b);
@@ -1271,6 +1280,29 @@ function joinCode() {
 // The teacher picks a set and the options; the site gathers the cards the
 // students see right now (the teacher's saved version, or the book's) and
 // starts a game under a fresh code.
+async function chapterCards(env, url, id) {
+  const res = await env.ASSETS.fetch(new URL(APP + '/assets/flashcard-data/' + id + '.json', url));
+  if (!res.ok) throw Error('Chapter cards unavailable');
+  return (await res.json()).cards;
+}
+
+// A game selection is transient. Only chapter IDs from the registry can contribute cards.
+async function combinedChapters(env, url, selection) {
+  const ids = selection.slice('chapters-'.length).split('_');
+  const entries = await registry(env, url);
+  if (ids.length > 21 || ids.some(id => !CHAPTER_ID.test(id) || !entries.some(e => e.id === id))) return null;
+  const cards = new Map();
+  for (const id of new Set(ids)) {
+    const saved = await env.FLASHCARDS.get('set:' + id, 'json');
+    const deck = saved?.cards || await chapterCards(env, url, id);
+    for (const card of deck) {
+      const key = String(card.term || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      if (key && card.def?.trim() && !cards.has(key)) cards.set(key, card);
+    }
+  }
+  return {title: ids.length + ' textbook chapters', cards: [...cards.values()]};
+}
+
 async function liveCreate(request, env, url) {
   if (!env.LIVE) return json({ error: 'Live games are not switched on yet. The steps are in the README, steps 4 and 5.' }, 503);
   let body;
@@ -1286,6 +1318,11 @@ async function liveCreate(request, env, url) {
     return startLive(env, { setId: '', title: set.title, questions: set.questions, kind, opts: body.opts || {} });
   }
   const setId = String((body && body.setId) || '');
+  if (setId.startsWith('chapters-')) {
+    const deck = await combinedChapters(env, url, setId);
+    if (!deck?.cards.length) return json({error:'Select at least one chapter.'}, 400);
+    return startLive(env, {setId, ...deck, kind, opts: body.opts || {}});
+  }
   const entry = (await registry(env, url)).find((s) => s.id === setId);
   if (!entry) return json({ error: 'Pick a flashcard set first.' }, 400);
   let cards = null;

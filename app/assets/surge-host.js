@@ -260,6 +260,7 @@
         sel.appendChild(o);
       });
       if (wantF && flashSets.some((s) => s.id === wantF)) sel.value = wantF;
+      window.chapterPicker(sel, r.list || [], wantF);
     }, () => { /* only needed for that choice */ });
   }
   function picked() { return source() === 'qset' ? 'q:' + $('#sgQset').value : 'f:' + $('#sgFlash').value; }

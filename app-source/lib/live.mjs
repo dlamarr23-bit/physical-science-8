@@ -149,9 +149,9 @@ export function renderLiveHost(chapters, units, sets) {
 <div class="lv-resume" id="lvResume" hidden><span id="lvResumeText"></span> <button type="button" class="btn fc-small" id="lvResumeBtn">Go back to it</button></div>
 <p class="lv-note" id="lvSetupNote" role="status"></p>
 <div class="lv-sets">
-<label class="lv-field" id="lvSetField"><span class="lv-q">Flashcard set</span>
+<div class="lv-field" id="lvSetField"><label class="lv-q" for="lvSet">Flashcard set</label>
 <select id="lvSet">${list.map((s) => `<option value="${esc(s.id)}">${esc(s.where)}: ${esc(s.title)} (${s.count} terms)</option>`).join('')}</select>
-<span class="lv-small">For Vocab Live, Blast and Match.</span></label>
+<span class="lv-small">For Vocab Live, Blast and Match.</span></div>
 <div class="lv-field" id="lvQsetField"><label class="lv-q" for="lvQset">Question set</label>
 <select id="lvQset"><option value="">Loading your question sets...</option></select>
 <span class="lv-small">For Battle Royale, Surge Showdown and Mole Hunt. <a href="../royale/#new">Make a new question set</a></span></div>

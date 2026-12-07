@@ -69,6 +69,7 @@
     $('lvSaveDefault').checked = !!defaults;
     var want = location.hash.slice(1);
     if (want && sets.some(function (s) { return s.id === want; })) $('lvSet').value = want;
+    window.chapterPicker($('lvSet'), sets, want || (defaults && defaults.lvSet));
     var saved = readSaved().host;
     // A game closes 5 minutes after the last thing that happened in it.
     if (saved && Date.now() - saved.at < 6 * 60 * 1000) {

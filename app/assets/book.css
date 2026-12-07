@@ -512,3 +512,12 @@ svg .ttl{ font-size:15px; font-weight:700; }
   background-size:1024px 512px, 100% 100%, 100% 100%;
   background-repeat:repeat, no-repeat, no-repeat;
 }
+
+.chapter-picker { margin-block: .5rem; width: 100%; min-width: 0; }
+.chapter-picker summary { cursor: pointer; font-weight: 600; }
+.chapter-picker input[type=search] { width: 100%; margin-block: .5rem; }
+.chapter-picker button { margin: .2rem .4rem .2rem 0; cursor: pointer; }
+.chapter-picker output { display: block; margin-block: .4rem; }
+.chapter-picker fieldset { margin: .5rem 0; padding: .5rem; min-width: 0; }
+.chapter-picker label { display: flex; align-items: center; gap: .45rem; padding: .2rem; }
+.chapter-picker input[type=checkbox] { width: auto; margin: 0; }

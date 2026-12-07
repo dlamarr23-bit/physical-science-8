@@ -210,6 +210,7 @@
         sel.appendChild(o);
       });
       if (wantF && flashSets.some(function (s) { return s.id === wantF; })) sel.value = wantF;
+      window.chapterPicker(sel, r.list || [], wantF);
     }, function () { /* the flashcard list is only needed for that choice */ });
     if (/[#&]new\b/.test(hash)) openEditor('');
   }

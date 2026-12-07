@@ -582,3 +582,82 @@
     paintNavChecks();
   });
 }());
+
+/* The existing set menu also carries a temporary chapter selection through game setup and rematches. */
+window.chapterPicker = function(select, sets, preferred) {
+  if (select.chapterCleanup) select.chapterCleanup();
+  const chapters = sets.filter(s => /^glossary-u\d+-t\d+$/.test(s.id));
+  if (!chapters.length) return;
+  const panel = document.createElement('details');
+  panel.className = 'chapter-picker';
+  select.after(panel);
+  const add = (parent, tag, text) => {
+    const node = document.createElement(tag);
+    node.textContent = text || '';
+    parent.append(node);
+    return node;
+  };
+  add(panel, 'summary', 'Choose textbook chapters');
+  const search = add(panel, 'input');
+  search.type = 'search';
+  search.placeholder = 'Find a chapter or term';
+  search.setAttribute('aria-label', search.placeholder);
+  const boxes = new Map(), rows = new Map();
+  const combined = new Option('Select chapters', '');
+  select.add(combined);
+  function update() {
+    const selected = chapters.filter(s => boxes.get(s.id).checked);
+    const count = new Set(selected.flatMap(s => s.terms || []).map(t => t.trim().toLowerCase().replace(/\s+/g,' '))).size;
+    status.textContent = selected.length + ' chapters · ' + count + ' unique terms';
+    combined.value = selected.length ? 'chapters-' + selected.map(s => s.id).join('_') : '';
+    combined.textContent = selected.length ? status.textContent : 'Select chapters';
+    combined.selected = true;
+    select.dispatchEvent(new Event('change', {bubbles:true}));
+  }
+  function button(parent, text, action) {
+    const b = add(parent, 'button', text);
+    b.type = 'button';
+    b.addEventListener('click', action);
+  }
+  function check(group, value) {
+    group.forEach(s => { boxes.get(s.id).checked = value; });
+    update();
+  }
+  button(panel, 'Select all', () => check(chapters,true));
+  button(panel, 'Clear all', () => check(chapters,false));
+  const status = add(panel, 'output', '0 chapters · 0 unique terms');
+  status.setAttribute('aria-live','polite');
+  for (const unit of new Set(chapters.map(s => s.id.match(/-u(\d+)/)[1]))) {
+    const group = chapters.filter(s => s.id.startsWith('glossary-u'+unit+'-'));
+    const field = add(panel, 'fieldset');
+    add(field, 'legend', 'Unit '+unit);
+    button(field, 'Select unit', () => check(group,true));
+    for (const s of group) {
+      const row = add(field,'div'), label = add(row,'label'), box = add(label,'input');
+      box.type = 'checkbox';
+      label.append(' '+s.title);
+      box.addEventListener('change',update);
+      boxes.set(s.id,box);
+      rows.set(s.id,row);
+    }
+  }
+  search.addEventListener('input', () => {
+    const q = search.value.trim().toLowerCase();
+    for (const s of chapters) rows.get(s.id).hidden = ![s.title,...(s.terms||[])].join(' ').toLowerCase().includes(q);
+    for (const field of panel.querySelectorAll('fieldset')) field.hidden = !field.querySelector('div:not([hidden])');
+  });
+  function sync() {
+    if (combined.selected) return;
+    const ids = select.value ? [select.value] : [];
+    for (const [id, box] of boxes) box.checked = ids.includes(id);
+    const item = chapters.find(s => s.id === select.value);
+    status.textContent = item ? '1 chapter · '+item.count+' unique terms' : '0 chapters · 0 unique terms';
+  }
+  select.addEventListener('change',sync);
+  select.chapterCleanup = () => { select.removeEventListener('change',sync); panel.remove(); combined.remove(); };
+  if (preferred && preferred.startsWith('chapters-')) {
+    const ids = preferred.slice(9).split('_');
+    for (const [id,box] of boxes) box.checked = ids.includes(id);
+    update();
+  } else sync();
+};
