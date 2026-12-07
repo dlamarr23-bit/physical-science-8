@@ -623,9 +623,9 @@ async function api(request, env, url) {
   if (a === 'library' && !b && method === 'PUT') return putLibrary(request, env, url);
   if (a === 'library' && b === 'folders' && !c && method === 'POST') return newFolder(request, env, url);
   if (a === 'sets' && b && !c) {
-    if (method === 'GET' && b.startsWith('chapters-')) {
-      const deck = await combinedChapters(env, url, b);
-      return deck ? json(deck) : json({error:'Unknown chapter selection.'}, 400);
+    if (method === 'GET' && isCombinedSelection(b)) {
+      const deck = await combinedSet(env, url, b);
+      return deck ? json(deck) : json({ error: 'Unknown flashcard selection.' }, 400);
     }
     if (!(await registry(env, url)).some((s) => s.id === b)) return json({ error: 'There is no set with that name.' }, 404);
     if (method === 'GET') return getSet(env, url, b);
@@ -1058,12 +1058,7 @@ async function listSets(env, url) {
 // for a set page, which always sits three folders deep.
 async function getSet(env, url, id) {
   const entry = (await registry(env, url)).find((s) => s.id === id);
-  const saved = await env.FLASHCARDS.get('set:' + id, 'json');
-  let cards = saved && Array.isArray(saved.cards) ? saved.cards : null;
-  if (!cards) {
-    const res = await env.ASSETS.fetch(new URL(APP + '/assets/flashcard-data/' + id + '.json', url));
-    if (res.ok) cards = (await res.json()).cards;
-  }
+  const cards = await readSetCards(env, url, id);
   const base = new URL(entry.path, url);
   const out = (cards || []).map((c) => {
     let img = c.img ? new URL(c.img, base).pathname : '';
@@ -1127,21 +1122,40 @@ async function chapterCards(env, url, id) {
   return (await res.json()).cards;
 }
 
-// A game selection is transient. Only chapter IDs from the registry can contribute cards.
-async function combinedChapters(env, url, selection) {
-  const ids = selection.slice('chapters-'.length).split('_');
-  const entries = await registry(env, url);
-  if (ids.length > 21 || ids.some(id => !CHAPTER_ID.test(id) || !entries.some(e => e.id === id))) return null;
+async function readSetCards(env, url, id) {
+  const saved = await env.FLASHCARDS.get('set:' + id, 'json');
+  if (Array.isArray(saved?.cards)) return saved.cards;
+  const res = await env.ASSETS.fetch(new URL(APP + '/assets/flashcard-data/' + id + '.json', url));
+  return res.ok ? (await res.json()).cards : [];
+}
+
+const CHAPTER_SELECTION = 'chapters-';
+const SET_SELECTION = 'sets-';
+const isCombinedSelection = id => id.startsWith(CHAPTER_SELECTION) || id.startsWith(SET_SELECTION);
+
+// Combined selections are temporary. IDs must still exist in the flashcard library.
+async function combinedSet(env, url, selection) {
+  const chaptersOnly = selection.startsWith(CHAPTER_SELECTION);
+  const ids = [...new Set(selection.slice((chaptersOnly ? CHAPTER_SELECTION : SET_SELECTION).length).split('_'))];
+  if (ids.length > 21 || (chaptersOnly && !ids.every(id => CHAPTER_ID.test(id)))) return null;
+  const registryById = new Map((await registry(env, url)).map(entry => [entry.id, entry]));
+  const entries = ids.map(id => registryById.get(id));
+  if (entries.some(entry => !entry)) return null;
+
+  const decks = await Promise.all(entries.map(entry => readSetCards(env, url, entry.id)));
   const cards = new Map();
-  for (const id of new Set(ids)) {
-    const saved = await env.FLASHCARDS.get('set:' + id, 'json');
-    const deck = saved?.cards || await chapterCards(env, url, id);
+  for (const [index, deck] of decks.entries()) {
+    const base = new URL(entries[index].path, url);
     for (const card of deck) {
       const key = String(card.term || '').trim().toLowerCase().replace(/\s+/g, ' ');
-      if (key && card.def?.trim() && !cards.has(key)) cards.set(key, card);
+      if (!key || !card.def?.trim() || cards.has(key)) continue;
+      let img = card.img ? new URL(card.img, base).pathname : '';
+      if (img.startsWith('/assets/') && !isTextbookArt(img)) img = APP + img;
+      cards.set(key, { ...card, img });
     }
   }
-  return {title: ids.length + ' textbook chapters', cards: [...cards.values()]};
+  const title = ids.length === 1 ? entries[0].title : ids.length + (chaptersOnly ? ' textbook chapters' : ' flashcard sets');
+  return { title, cards: [...cards.values()] };
 }
 
 async function liveCreate(request, env, url) {
@@ -1159,23 +1173,17 @@ async function liveCreate(request, env, url) {
     return startLive(env, { setId: '', title: set.title, questions: set.questions, kind, opts: body.opts || {} });
   }
   const setId = String((body && body.setId) || '');
-  if (setId.startsWith('chapters-')) {
-    const deck = await combinedChapters(env, url, setId);
-    if (!deck?.cards.length) return json({error:'Select at least one chapter.'}, 400);
-    return startLive(env, {setId, ...deck, kind, opts: body.opts || {}});
+  if (isCombinedSelection(setId)) {
+    const deck = await combinedSet(env, url, setId);
+    if (!deck?.cards.length) return json({ error: 'Choose flashcard sets with at least one term.' }, 400);
+    if (deck.cards.length > 400) return json({ error: 'The selected sets have more than 400 unique terms. Choose fewer sets.' }, 400);
+    return startLive(env, { setId, ...deck, kind, opts: body.opts || {} });
   }
   const entry = (await registry(env, url)).find((s) => s.id === setId);
   if (!entry) return json({ error: 'Pick a flashcard set first.' }, 400);
-  let cards = null;
-  const saved = await env.FLASHCARDS.get('set:' + setId, 'json');
-  if (saved && Array.isArray(saved.cards)) cards = saved.cards;
-  if (!cards) {
-    const res = await env.ASSETS.fetch(new URL(APP + '/assets/flashcard-data/' + setId + '.json', url));
-    if (res.ok) cards = (await res.json()).cards;
-  }
   // Pictures saved with a set are written relative to the set's own page.
   const base = new URL(entry.path, url);
-  cards = (cards || []).map((c) => ({
+  const cards = (await readSetCards(env, url, setId)).map((c) => ({
     term: c.term,
     def: c.def,
     img: c.img ? new URL(c.img, base).pathname : ''

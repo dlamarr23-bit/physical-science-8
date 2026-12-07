@@ -231,12 +231,19 @@
     var btn = this;
     $('lvSetupError').textContent = '';
     $('lvSetupNote').textContent = '';
-    var kind0 = picked('lvGame');
-    if (kind0 === 'royale' || kind0 === 'surge' || kind0 === 'molehunt') {
+    var kind0 = picked('lvGame') || 'volley';
+    var other = OTHER[kind0];
+    var setId = $('lvSet').value;
+    var qsetId = other ? $('lvQset').value : '';
+    if (!setId && !qsetId) {
+      $('lvSetupError').textContent = other ? 'Choose a flashcard set or a question set.' : 'Choose at least one flashcard set.';
+      return;
+    }
+    if (other) {
       if ($('lvSaveDefault').checked) { var sd0 = readSaved(); sd0.defaults = collectDefaults(); writeSaved(sd0); }
       // Both have their own setup screen on this site (Surge Showdown moved
       // here from its own site, Donny 2026-11-04).
-      location.href = '../' + kind0 + '/' + ($('lvQset').value ? '#qset=' + encodeURIComponent($('lvQset').value) : '#set=' + encodeURIComponent($('lvSet').value));
+      location.href = '../' + kind0 + '/' + (qsetId ? '#qset=' + encodeURIComponent(qsetId) : '#set=' + encodeURIComponent(setId));
       return;
     }
     btn.disabled = true;
@@ -270,9 +277,9 @@
     if (window.IS8Roster) window.IS8Roster.remember(opts.period);
     if ($('lvSaveDefault').checked) { var sd = readSaved(); sd.defaults = collectDefaults(); writeSaved(sd); }
     else { var sn = readSaved(); delete sn.defaults; writeSaved(sn); }
-    ED.liveCreate($('lvSet').value, opts, picked('lvGame') || 'volley').then(function (r) {
+    ED.liveCreate(setId, opts, kind0).then(function (r) {
       // The set is kept too, for the lobby's Change game.
-      game = { code: r.code, key: r.hostKey, at: Date.now(), set: $('lvSet').value };
+      game = { code: r.code, key: r.hostKey, at: Date.now(), set: setId };
       saveHost(game);
       connect();
     }, function (err) {

@@ -583,81 +583,145 @@
   });
 }());
 
-/* The existing set menu also carries a temporary chapter selection through game setup and rematches. */
+/* Keep one value for game setup, saved defaults, and rematches. */
 window.chapterPicker = function(select, sets, preferred) {
+  const previous = select.chapterCleanup ? select.value : '';
   if (select.chapterCleanup) select.chapterCleanup();
-  const chapters = sets.filter(s => /^glossary-u\d+-t\d+$/.test(s.id));
-  if (!chapters.length) return;
+  if (!sets.length) return;
+
+  const chapterUnit = id => /^glossary-u(\d+)-t\d+$/.exec(id)?.[1];
+  const groups = new Map();
+  for (const set of sets) {
+    const unit = chapterUnit(set.id);
+    if (!groups.has(unit)) groups.set(unit, []);
+    groups.get(unit).push(set);
+  }
+  const chapters = sets.filter(set => chapterUnit(set.id));
+  const maxSets = 21;
   const panel = document.createElement('details');
   panel.className = 'chapter-picker';
   select.after(panel);
-  const add = (parent, tag, text) => {
+  select.hidden = true;
+
+  function add(parent, tag, text = '') {
     const node = document.createElement(tag);
-    node.textContent = text || '';
+    node.textContent = text;
     parent.append(node);
     return node;
-  };
-  add(panel, 'summary', 'Choose textbook chapters');
-  const search = add(panel, 'input');
-  search.type = 'search';
-  search.placeholder = 'Find a chapter or term';
-  search.setAttribute('aria-label', search.placeholder);
-  const boxes = new Map(), rows = new Map();
-  const combined = new Option('Select chapters', '');
-  select.add(combined);
-  function update() {
-    const selected = chapters.filter(s => boxes.get(s.id).checked);
-    const count = new Set(selected.flatMap(s => s.terms || []).map(t => t.trim().toLowerCase().replace(/\s+/g,' '))).size;
-    status.textContent = selected.length + ' chapters · ' + count + ' unique terms';
-    combined.value = selected.length ? 'chapters-' + selected.map(s => s.id).join('_') : '';
-    combined.textContent = selected.length ? status.textContent : 'Select chapters';
-    combined.selected = true;
-    select.dispatchEvent(new Event('change', {bubbles:true}));
   }
+
   function button(parent, text, action) {
-    const b = add(parent, 'button', text);
-    b.type = 'button';
-    b.addEventListener('click', action);
+    const control = add(parent, 'button', text);
+    control.type = 'button';
+    control.addEventListener('click', action);
   }
-  function check(group, value) {
-    group.forEach(s => { boxes.get(s.id).checked = value; });
+
+  const summary = add(panel, 'summary');
+  const menu = add(panel, 'div');
+  menu.className = 'chapter-picker-menu';
+  const search = add(menu, 'input');
+  search.type = 'search';
+  search.placeholder = 'Find a set or term';
+  search.setAttribute('aria-label', search.placeholder);
+  const actions = add(menu, 'div');
+  const status = add(menu, 'output');
+  status.setAttribute('aria-live', 'polite');
+  const list = add(menu, 'div');
+  list.className = 'chapter-picker-list';
+  const empty = add(list, 'p', 'No matching sets.');
+  empty.hidden = true;
+
+  const boxes = new Map();
+  const rows = new Map();
+  const combined = new Option('', '');
+  select.add(combined);
+
+  const selectedSets = () => sets.filter(set => boxes.get(set.id).checked);
+  const limitMessage = 'Choose up to ' + maxSets + ' flashcard sets per game.';
+
+  function update() {
+    const selected = selectedSets();
+    const ids = selected.map(set => set.id);
+    const chaptersOnly = selected.every(set => chapterUnit(set.id));
+    summary.textContent = ids.length === 1 ? selected[0].title
+      : ids.length ? ids.length + ' sets selected' : 'Choose flashcard sets';
+    const terms = new Set(selected.flatMap(set => set.terms || [])
+      .map(term => term.trim().toLowerCase().replace(/\s+/g, ' ')).filter(Boolean));
+    status.textContent = ids.length + (ids.length === 1 ? ' set' : ' sets') + ' selected'
+      + (selected.every(set => set.terms?.length === set.count) ? ' · ' + terms.size + ' unique terms' : '');
+    if (ids.length === 1) {
+      select.value = ids[0];
+    } else {
+      combined.value = ids.length ? (chaptersOnly ? 'chapters-' : 'sets-') + ids.join('_') : '';
+      combined.textContent = summary.textContent;
+      combined.selected = true;
+    }
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function check(group) {
+    if (new Set(selectedSets().concat(group)).size > maxSets) {
+      status.textContent = limitMessage;
+      return;
+    }
+    group.forEach(set => { boxes.get(set.id).checked = true; });
     update();
   }
-  button(panel, 'Select all', () => check(chapters,true));
-  button(panel, 'Clear all', () => check(chapters,false));
-  const status = add(panel, 'output', '0 chapters · 0 unique terms');
-  status.setAttribute('aria-live','polite');
-  for (const unit of new Set(chapters.map(s => s.id.match(/-u(\d+)/)[1]))) {
-    const group = chapters.filter(s => s.id.startsWith('glossary-u'+unit+'-'));
-    const field = add(panel, 'fieldset');
-    add(field, 'legend', 'Unit '+unit);
-    button(field, 'Select unit', () => check(group,true));
-    for (const s of group) {
-      const row = add(field,'div'), label = add(row,'label'), box = add(label,'input');
+
+  if (chapters.length) button(actions, 'Select all chapters', () => check(chapters));
+  button(actions, 'Clear selection', () => {
+    boxes.forEach(box => { box.checked = false; });
+    update();
+  });
+
+  for (const [unit, group] of groups) {
+    const field = add(list, 'fieldset');
+    add(field, 'legend', unit ? 'Unit ' + unit : 'Other flashcard sets');
+    if (unit && group.length > 1) button(field, 'Select unit', () => check(group));
+    for (const set of group) {
+      const row = add(field, 'div');
+      const label = add(row, 'label');
+      const box = add(label, 'input');
       box.type = 'checkbox';
-      label.append(' '+s.title);
-      box.addEventListener('change',update);
-      boxes.set(s.id,box);
-      rows.set(s.id,row);
+      add(label, 'span', set.title);
+      box.addEventListener('change', () => {
+        if (box.checked && selectedSets().length > maxSets) {
+          box.checked = false;
+          status.textContent = limitMessage;
+          return;
+        }
+        update();
+      });
+      boxes.set(set.id, box);
+      rows.set(set.id, row);
     }
   }
+
   search.addEventListener('input', () => {
-    const q = search.value.trim().toLowerCase();
-    for (const s of chapters) rows.get(s.id).hidden = ![s.title,...(s.terms||[])].join(' ').toLowerCase().includes(q);
-    for (const field of panel.querySelectorAll('fieldset')) field.hidden = !field.querySelector('div:not([hidden])');
+    const query = search.value.trim().toLowerCase();
+    for (const set of sets) {
+      const matches = [set.title, ...(set.terms || [])].some(text => text.toLowerCase().includes(query));
+      rows.get(set.id).hidden = !matches;
+    }
+    const fields = [...list.querySelectorAll('fieldset')];
+    fields.forEach(field => { field.hidden = !field.querySelector('div:not([hidden])'); });
+    empty.hidden = fields.some(field => !field.hidden);
   });
-  function sync() {
-    if (combined.selected) return;
-    const ids = select.value ? [select.value] : [];
-    for (const [id, box] of boxes) box.checked = ids.includes(id);
-    const item = chapters.find(s => s.id === select.value);
-    status.textContent = item ? '1 chapter · '+item.count+' unique terms' : '0 chapters · 0 unique terms';
+
+  button(menu, 'Done', () => {
+    panel.open = false;
+    summary.focus();
+  });
+
+  select.chapterCleanup = () => {
+    panel.remove();
+    combined.remove();
+    select.hidden = false;
+  };
+  const wanted = preferred || previous;
+  const ids = /^(?:chapters|sets)-/.test(wanted) ? wanted.replace(/^[^-]+-/, '').split('_') : [wanted];
+  for (const id of ids.slice(0, maxSets)) {
+    if (boxes.has(id)) boxes.get(id).checked = true;
   }
-  select.addEventListener('change',sync);
-  select.chapterCleanup = () => { select.removeEventListener('change',sync); panel.remove(); combined.remove(); };
-  if (preferred && preferred.startsWith('chapters-')) {
-    const ids = preferred.slice(9).split('_');
-    for (const [id,box] of boxes) box.checked = ids.includes(id);
-    update();
-  } else sync();
+  update();
 };
