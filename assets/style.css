@@ -79,11 +79,6 @@ html[data-theme="dark"] .qchoice.correct, html[data-theme="dark"] .lab-item .qch
 html[data-theme="dark"] .qchoice.incorrect{ background:#3a1a1a; }
 html[data-theme="dark"] .qfeedback.right{ background:#13301f; color:#8fe0b5; }
 html[data-theme="dark"] .qfeedback.wrong{ background:#3a1a1a; color:#ffaaa3; }
-html[data-theme="dark"] .lab-item{ background:#122520; border-color:#2c5a48; }
-html[data-theme="dark"] .lab-q{ border-top-color:#24443a; }
-html[data-theme="dark"] .lab-toolkit{ border-color:#2c5a48; }
-html[data-theme="dark"] .lab-tabbed .lab-figure{ border-bottom-color:#2c5a48; }
-html[data-theme="dark"] .lab-toolkit .gloss-term{ border-color:#2c5a48; }
 html[data-theme="dark"] .sr-snip mark, html[data-theme="dark"] mark.find-hit{ background:#5a4b00; color:var(--ink); }
 html[data-theme="dark"] mark.find-hit.current{ background:#806a00; box-shadow:0 0 0 2px #806a00; }
 html[data-theme="dark"] body.pt-editing [data-pt-changed]{ background:#3a3412; }
@@ -895,7 +890,7 @@ figure.section-figure{ margin:22px 0 30px; }
 
 /* ---------------- design-the-experiment challenge ---------------- */
 .lab-item{
-  background:#f4faf7; border:1.5px solid #bfe3d2; border-radius:var(--radius);
+  background:var(--accent-tint); border:1.5px solid var(--line); border-radius:var(--radius);
   padding:24px 26px 26px; margin-top:14px; box-shadow:var(--shadow-sm);
 }
 .lab-scenario{ font-size:1rem; color:var(--ink); margin:0 0 14px; }
@@ -907,17 +902,17 @@ figure.section-figure{ margin:22px 0 30px; }
 
 /* photo across the top, toolkit terms, then the four parts as tabs (app.js initLabItems) */
 .lab-tabbed{ padding:0; overflow:hidden; }
-.lab-tabbed .lab-figure{ margin:0; background:var(--card); border-bottom:1.5px solid #bfe3d2; }
+.lab-tabbed .lab-figure{ margin:0; background:var(--card); border-bottom:1.5px solid var(--line); }
 .lab-tabbed .lab-figure a{ display:block; }
 .lab-tabbed .lab-figure img{ display:block; width:100%; height:auto; }
 .lab-body{ padding:22px 26px 26px; }
 .lab-tabbed .lab-scenario{ font-size:1rem; line-height:1.7; margin:0 0 16px; }
 .lab-toolkit{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 20px; }
 .lab-toolkit .lab-toolkit-title{
-  font-size:.7rem; text-transform:uppercase; letter-spacing:.08em; color:#1f7a55; font-weight:800; margin-right:4px;
+  font-size:.7rem; text-transform:uppercase; letter-spacing:.08em; color:var(--accent-dark); font-weight:800; margin-right:4px;
 }
 .lab-toolkit .gloss-term{
-  border:1px solid #bfe3d2; background:var(--card); border-radius:999px; padding:5px 13px; font-size:.84rem;
+  border:1px solid var(--line); background:var(--card); border-radius:999px; padding:5px 13px; font-size:.84rem;
 }
 .lab-toolkit .gloss-term:hover, .lab-toolkit .gloss-term.active{ background:var(--accent-tint); border-color:var(--accent); }
 .lab-steps{ background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow-sm); overflow:hidden; }
@@ -1112,7 +1107,7 @@ mark.find-hit.current{ background:#ffd23f; box-shadow:0 0 0 2px #ffd23f; }
 
 /* Design the Experiment: the picture of the setup, under the scenario */
 .lab-figure{ margin:0 0 16px; }
-.lab-figure a{ display:block; line-height:0; border-radius:10px; overflow:hidden; border:1px solid #d9ece3; background:#fff; cursor:zoom-in; }
+.lab-figure a{ display:block; line-height:0; border-radius:10px; overflow:hidden; border:1px solid var(--line); background:var(--card); cursor:zoom-in; }
 .lab-figure img{ display:block; width:100%; height:auto; }
 
 /* ---------------- painted look (Donny chose "Idea 2: Painted bar", 2026-11-18) ----------------
