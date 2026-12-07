@@ -945,7 +945,9 @@
 
   var uid = 0;
   var tidy = function (c) {
-    var img = typeof c.img === 'string' && /^(?:data:image\/|\.\.\/|\/api\/images\/|https:\/\/)/.test(c.img) ? c.img : '';
+    var src = typeof c.img === 'string' ? c.img : '';
+    var textbookArt = /^\/assets\/(?:glossary\/[\w-]+\.webp|figures\/u4-t2-spectrum\.jpg)$/.test(src);
+    var img = textbookArt || /^(?:data:image\/|\.\.\/|\/api\/images\/|https:\/\/)/.test(src) ? src : '';
     return { id: ++uid, term: String(c.term || ''), def: String(c.def || ''), hint: String(c.hint || ''), img: img, alt: img ? String(c.alt || '') : '', credit: img ? String(c.credit || '') : '' };
   };
   var plain = function (c) { return { term: c.term, def: c.def, hint: c.hint || '', img: c.img, alt: c.alt, credit: c.credit || '' }; };
