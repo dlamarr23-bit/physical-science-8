@@ -1227,12 +1227,13 @@ async function getSet(env, url, id) {
   const base = new URL(entry.path, url);
   const out = (cards || []).map((c) => {
     let img = c.img ? new URL(c.img, base).pathname : '';
-    if (img.startsWith('/assets/')) img = '../../..' + img;
+    if (img.startsWith('/assets/') && !isTextbookArt(img)) img = '../../..' + img;
     return { term: c.term || '', def: c.def || '', hint: c.hint || '', img, alt: img ? c.alt || '' : '', credit: img ? c.credit || '' : '' };
   });
   return json({ id, title: entry.title, cards: out });
 }
 
+const isTextbookArt = path => /^\/assets\/(?:glossary\/[\w-]+\.webp|figures\/u4-t2-spectrum\.jpg)$/.test(path);
 const IMG_OK = /^(?:\/api\/images\/[0-9a-f]{64}|(?:\.\.\/)+assets\/flashcards\/[\w-]+\/[\w.-]+)?$/;
 
 async function putSet(request, env, id) {
@@ -1245,7 +1246,7 @@ async function putSet(request, env, id) {
   const cards = [];
   for (const c of body.cards) {
     const img = str(c && c.img, 300);
-    if (!IMG_OK.test(img)) return json({ error: 'A picture in the set has not been copied to the site yet. Add it again.' }, 400);
+    if (!IMG_OK.test(img) && !isTextbookArt(img)) return json({ error: 'A picture in the set has not been copied to the site yet. Add it again.' }, 400);
     cards.push({ term: str(c.term, 400), def: str(c.def, 4000), hint: str(c.hint, 400), img, alt: img ? str(c.alt, 600) : '', credit: img ? str(c.credit, 300) : '' });
   }
   const saved = Date.now();

@@ -9,14 +9,18 @@ export function chapterDecks(read) {
     const match = block.match(/<b>([\s\S]*?)<\/b>[\s\S]*?<\/button><\/div>([\s\S]*?)<div class="gunit">([\s\S]*?)<\/div>/);
     if (!match) throw Error('Unrecognized glossary entry: '+block.slice(0,60));
     const term = plain(match[1]), def = plain(match[2]);
+    const art = block.match(/<img class="glossary-art"[^>]*>/)?.[0];
+    const src = art?.match(/\bsrc="([^"]+)"/)?.[1];
+    const img = src ? src.replace(/^\.\//, '/') : term === 'Electromagnetic Spectrum' ? '/assets/figures/u4-t2-spectrum.jpg' : '';
+    const alt = plain(art?.match(/\balt="([^"]*)"/)?.[1] || '') || (img ? term + ' illustration' : '');
     const escaped = normalize(term).replace(/[.*+?^$(){}|[\]\\]/g, '\\$&');
-    return {term, def, links:match[3], pattern:new RegExp('(?<![a-z0-9])'+escaped+'(?![a-z0-9])')};
+    return {term, def, img, alt, links:match[3], pattern:new RegExp('(?<![a-z0-9])'+escaped+'(?![a-z0-9])')};
   });
   const sets = [], data = {};
   for (const [,file,chapter,unit,number,name] of glossary.matchAll(/href="\.\/([^"]+\.html)"><span class="check" data-chapter="(u(\d+)-t(\d+))"><\/span> ([^<]+)<\/a>/g)) {
     const main = read(file).match(/<main\b[^>]*>([\s\S]*?)<\/main>/)[1];
     const body = normalize(plain(main.replace(/<(script|style|nav)\b[^>]*>[\s\S]*?<\/\1>/g,' ')));
-    const cards = entries.filter(e => e.links.includes('"./'+file+'"') || e.pattern.test(body)).map(({term,def})=>({term,def}));
+    const cards = entries.filter(e => e.links.includes('"./'+file+'"') || e.pattern.test(body)).map(({term,def,img,alt})=>({term,def,img,alt}));
     const id = 'glossary-'+chapter;
     if (!cards.length || data[id]) throw Error('Invalid chapter '+chapter);
     data[id] = {cards};
