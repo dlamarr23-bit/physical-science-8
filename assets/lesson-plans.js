@@ -285,7 +285,7 @@
   /* ---------------- the planner: shelf + day list ---------------- */
   function uniqueLinks(tid){
     var seen = new Set(), out = [];
-    S.lessons.forEach(function(l){ if(l.topic !== tid) return; l.items.forEach(function(it){ if(!safeUrl(it.u) || seen.has(it.u)) return; seen.add(it.u); out.push(it); }); });
+    S.lessons.forEach(function(l){ if(tid != null && l.topic !== tid) return; l.items.forEach(function(it){ if(!safeUrl(it.u) || seen.has(it.u)) return; seen.add(it.u); out.push(it); }); });
     return out;
   }
   function planner(){
@@ -296,13 +296,10 @@
     var shelf = ui.shelfClosed
       ? '<aside class="shelf rail" aria-label="Link shelf, folded"><button class="railbtn" data-lpa="shelf" data-flip title="Open the link shelf" aria-label="Open the link shelf">»</button><span class="railtxt" data-lpa="shelf">Link shelf</span></aside>'
       : '<aside class="shelf" data-keep="shelf" aria-label="Link shelf"><div class="shead"><h2>Link shelf</h2><button class="lp-btn sm" data-lpa="shelf" title="Fold the shelf away">« Hide</button></div>' +
-        '<input type="search" id="lpShelfQ" placeholder="Find a link" value="' + esc(ui.shelfQ) + '" aria-label="Find a link"><p class="lp-hint">Drag any link onto a day. Links in the topic groups are copied, so they stay on the shelf.</p>' +
+        '<input type="search" id="lpShelfQ" placeholder="Find a link" value="' + esc(ui.shelfQ) + '" aria-label="Find a link"><p class="lp-hint">Drag links onto a day. Search for an existing assignment to copy it without moving the original.</p>' +
         det("quick", "Quick links", function(){ return (editing ? '<button class="add wide" data-lpa="add" data-c="quick">+ Add a quick link</button>' : "") + itemsHTML("quick", "stack slim", {noAdd:true, emptyText:"No quick links yet."}); }, S.quick.length) +
         (function(){ var tr = trayShown(); return det("tray", "Holding tray", function(){ return '<p class="lp-hint">Links you have but are not on any day. Drag one onto a day to use it.</p>' + itemsHTML("tray", "stack slim", {noAdd:true, list:tr, emptyText:"Every link here is on a day. Drag links here to keep them for later."}); }, tr.length); })() +
-        S.topics.map(function(t){
-          var ls = uniqueLinks(t.id);
-          return ls.length ? det(t.id, esc(t.emoji) + " " + esc(t.name), function(){ return '<div class="items stack slim" data-shelf-copy>' + ls.map(function(x){ return itemHTML(x, {copy:true}); }).join("") + "</div>"; }, ls.length, '<i class="dot" style="' + tv(t.id) + '"></i>') : "";
-        }).join("") + "</aside>";
+        '<section class="shelf-results" id="lpShelfResults"' + (ui.shelfQ.trim() ? "" : " hidden") + '><h3>Assignment links</h3><div class="items stack slim" data-shelf-copy>' + uniqueLinks(null).map(function(x){ return itemHTML(x, {copy:true}); }).join("") + '</div><p class="lp-hint" id="lpShelfNoResults" hidden>No matching assignment links.</p></section>' + "</aside>";
     var dots = function(act, key, val, label){ return editing ? '<button class="dots" data-lpa="' + act + '" data-' + key + '="' + val + '" title="' + label + '" aria-label="' + label + '">⋯</button>' : ""; };
     // the month buttons, and a heading for each week
     var months = [], target = targetWeek();
@@ -341,6 +338,8 @@
   function filterShelf(){
     var q = ui.shelfQ.trim().toLowerCase();
     $$(".shelf .it").forEach(function(el){ el.hidden = Boolean(q) && el.textContent.toLowerCase().indexOf(q) < 0; });
+    var results = $("#lpShelfResults"), empty = $("#lpShelfNoResults");
+    if(results){ results.hidden = !q; if(empty) empty.hidden = !q || Boolean($(".it:not([hidden])", results)); }
   }
   function scrollToWeek(mon, smooth){
     var ag = $(".agenda"), t = ag && (mon ? $('[data-week="' + mon + '"]', ag) : $("[data-target]", ag));
@@ -625,16 +624,18 @@
   function openIcons(anchor, id, all){
     var f = findItem(id); if(!f) return;
     var ids = all && f.it.u ? everyWith(f.it.u).map(function(x){ return x.id; }) : sel.has(id) && !selShelf ? Array.from(sel) : [id];
-    var managing = false, pickBg = "";
+    var managing = false, pickBg = "", renameId = "";
     var draw = function(){
       var cur = f.it.ic && iconOf(f.it.ic) ? f.it.ic : "";
       var h = "<h4>Icon for " + (ids.length > 1 && !all ? plural(ids.length, "link") : esc(f.it.t || kindOf(f.it).name)) + "</h4>" +
         '<div class="icg"><button type="button" class="ico' + (cur ? "" : " on") + '" data-ic="" title="Automatic: the icon for its kind of link">' + badge(kindOf(f.it)) + "<span>Automatic</span></button>" +
-        (S.icons || []).map(function(c){ return '<span class="icw"><button type="button" class="ico' + (cur === c.id ? " on" : "") + '" data-ic="' + c.id + '" title="' + esc(c.n || c.e) + '">' + iconBadge(c) + "<span>" + esc(c.n || c.e) + "</span></button>" +
-          (managing ? '<button type="button" class="icx" data-icx="' + c.id + '" title="Remove this choice" aria-label="Remove ' + esc(c.n || c.e) + '">×</button>' : "") + "</span>"; }).join("") + "</div>";
-      if(!managing) return h + '<div class="row"><button class="lp-btn sm" type="button" data-icm="on">Add or remove choices</button></div>' + (all ? '<p class="tip">This changes the icon everywhere this link is used.</p>' : '<p class="tip">To change several at once, Ctrl+click them first.</p>');
-      return h + '<form class="icadd"><h5>Add a choice</h5><div class="pt-top"><input type="text" class="pt-emoji" id="lpIcE" maxlength="8" placeholder="\u{1F9EA}" aria-label="Emoji or up to 3 letters" required><input type="text" id="lpIcN" maxlength="40" placeholder="Label, like Lab" aria-label="Label"></div>' +
-        '<div class="pt-sw"><button type="button" class="none' + (pickBg ? "" : " on") + '" data-icbg="">No box (emoji)</button>' + SWATCHES.map(function(c){ return '<button type="button" data-icbg="' + c + '" style="--c:' + c + '" class="' + (pickBg === c ? "on" : "") + '" aria-label="Box color ' + c + '"></button>'; }).join("") + "</div>" +
+        (S.icons || []).map(function(c){ return '<span class="icw"><button type="button" class="ico' + (cur === c.id ? " on" : "") + '" data-ic="' + c.id + '" title="' + esc(c.n || c.e) + '">' + iconBadge(c) + "<span>" + esc(c.n || c.e) + "</span></button></span>"; }).join("") + "</div>";
+      if(!managing) return h + '<div class="row"><button class="lp-btn sm" type="button" data-icm="on">Manage Icons</button></div>' + (all ? '<p class="tip">This changes the icon everywhere this link is used.</p>' : '<p class="tip">To change several at once, Ctrl+click them first.</p>');
+      h += '<div class="icmanage"><h5>Existing icons</h5>' + (S.icons || []).map(function(c){ return '<div class="icmanage-row">' + iconBadge(c) + '<span class="icname">' + esc(c.n || c.e) + '</span><button type="button" class="lp-btn sm" data-icrename="' + c.id + '">Rename</button><button type="button" class="lp-btn sm danger" data-icx="' + c.id + '" aria-label="Remove ' + esc(c.n || c.e) + '">Remove</button></div>'; }).join("") + '</div>';
+      var ren = renameId && iconOf(renameId);
+      if(ren) return h + '<form class="icadd"><h5>Rename icon</h5><label>Icon name<input type="text" id="lpIcRename" maxlength="40" required value="' + esc(ren.n || ren.e) + '"></label><div class="row"><button class="primary" type="submit">Save name</button><button type="button" class="lp-btn" data-iccancel>Cancel</button></div></form>';
+      return h + '<form class="icadd"><h5>Add a choice</h5><div class="icfields"><label>Emoji or letters<input type="text" id="lpIcE" maxlength="8" placeholder="🧪" required></label><label>Icon name<input type="text" id="lpIcN" maxlength="40" placeholder="Lab"></label></div>' +
+         '<div class="pt-sw"><button type="button" class="none' + (pickBg ? "" : " on") + '" data-icbg="">No box (emoji)</button>' + SWATCHES.map(function(c){ return '<button type="button" data-icbg="' + c + '" style="--c:' + c + '" class="' + (pickBg === c ? "on" : "") + '" aria-label="Box color ' + c + '"></button>'; }).join("") + "</div>" +
         '<p class="tip">Type an emoji (Windows key + period opens the emoji panel), or a few letters and pick a box color for them.</p>' +
         '<div class="row"><button class="primary" type="submit">Add choice</button><button class="lp-btn" type="button" data-icm="off">Done</button></div></form>';
     };
@@ -642,17 +643,21 @@
       change(function(){ ids.forEach(function(i){ var g = findItem(i); if(!g) return; if(v) g.it.ic = v; else delete g.it.ic; }); }, v ? "Icon changed." : "Back to the automatic icon.");
     };
     openPop(anchor, draw(), function(w){
-      var redraw = function(){ w.innerHTML = draw(); var e = $("#lpIcE", w); if(e) e.focus(); };
+      var redraw = function(){ w.innerHTML = draw(); var e = $("#lpIcRename", w) || $("#lpIcE", w); if(e) e.focus(); };
       w.addEventListener("click", function(e){
         e.stopPropagation();
+        var rename = e.target.closest("[data-icrename]"); if(rename){ renameId = rename.dataset.icrename; redraw(); return; }
+        if(e.target.closest("[data-iccancel]")){ renameId = ""; redraw(); return; }
         var x = e.target.closest("[data-icx]");
-        if(x){ var gone = iconOf(x.dataset.icx); change(function(){ S.icons = S.icons.filter(function(c){ return c.id !== x.dataset.icx; }); }, "Removed " + (gone.n || gone.e) + " from your icons. Links that used it are back to automatic."); redraw(); return; }
-        var m = e.target.closest("[data-icm]"); if(m){ managing = m.dataset.icm === "on"; redraw(); return; }
+        if(x){ var gone = iconOf(x.dataset.icx); if(!gone) return; if(!confirm("Remove " + (gone.n || gone.e) + "? Assignments using it will return to Automatic.")) return; renameId = ""; change(function(){ S.icons = S.icons.filter(function(c){ return c.id !== x.dataset.icx; }); }, "Removed " + (gone.n || gone.e) + " from your icons. Links that used it are back to automatic."); redraw(); return; }
+        var m = e.target.closest("[data-icm]"); if(m){ managing = m.dataset.icm === "on"; renameId = ""; redraw(); return; }
         var bg = e.target.closest("[data-icbg]"); if(bg){ pickBg = bg.dataset.icbg; $$("[data-icbg]", w).forEach(function(b){ b.classList.toggle("on", b === bg); }); return; }
         var b = e.target.closest("[data-ic]"); if(b){ closePop(); setIc(b.dataset.ic); }
       });
       w.addEventListener("submit", function(e){
-        e.preventDefault(); var v = $("#lpIcE", w).value.trim(), n = $("#lpIcN", w).value.trim(); if(!v) return;
+        e.preventDefault();
+        if(renameId){ var renamed = iconOf(renameId), name = $("#lpIcRename", w).value.trim(); if(!renamed || !name) return; change(function(){ renamed.n = name.slice(0,40); }, "Renamed icon to " + name + "."); renameId = ""; redraw(); return; }
+        var v = $("#lpIcE", w).value.trim(), n = $("#lpIcN", w).value.trim(); if(!v) return;
         change(function(){ S.icons.push({id:nid(), e:v.slice(0, 8), bg:pickBg, n:n.slice(0, 40)}); }, "Added " + (n || v) + " to your icons.");
         pickBg = ""; redraw();
       });
@@ -897,7 +902,7 @@
   document.addEventListener("input", function(e){
     if(e.target.id === "lpShelfQ"){
       ui.shelfQ = e.target.value;
-      if(ui.shelfQ && $$(".shelf details:not([open])").length){ var pos = e.target.selectionStart; render(); var q = $("#lpShelfQ"); q.focus(); q.setSelectionRange(pos, pos); }
+      if(ui.shelfQ && $$(".shelf details:not([open])").length){ render(); var q = $("#lpShelfQ"); q.focus(); }
       else filterShelf();
     }
   });
