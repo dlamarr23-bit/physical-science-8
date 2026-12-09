@@ -1822,6 +1822,7 @@ function RETRY_FAST(call, ok, fail, onRetry, attempt) {
 }
 
 /** Saves the newest checked answer for a question, one save at a time, in order. */
+var savedChecked = {};   // question index -> the last checked text the sheet saved (I'M FINISHED WAITS FOR EVERY SAVE)
 function queueSave(i, val) {
   saveWant[i] = val;
   if (saving[i]) return;               // the running save will pick up the newest text when it finishes
@@ -1829,7 +1830,7 @@ function queueSave(i, val) {
   var v = saveWant[i];
   withRetry(function (ok, fail) { api.check(i, v, ok, fail); }, function (resp) {
     saving[i] = false;
-    draftSaved[i] = v;
+    draftSaved[i] = v; savedChecked[i] = v;
     if (resp && resp.result && v === saved[i]) { paint(i, resp.result); applyLocks(false); updateMission(); }   // server's copy (same grader)
     if (resp && typeof resp.grade === "number" && !Object.keys(saving).some(function (k) { return saving[k]; })) S.grade = resp.grade;
     updateProgress();
@@ -1850,6 +1851,30 @@ function queueSave(i, val) {
   });
 }
 function savesRunning() { return Object.keys(saving).some(function (k) { return saving[k]; }); }
+/** I'M FINISHED WAITS FOR EVERY SAVE (2026.12.08b): the problems whose work hasn't reached the sheet yet: being checked or saved, a checked
+    answer whose save gave up, or an answer not checked yet. */
+function unsavedQuestions() {
+  if (!S || !S.questions) return [];
+  return S.questions.map(function (_, i) { return i; }).filter(function (i) {
+    // a problem still behind a padlock can't be checked, so its typed text doesn't count
+    if (saving[i] || pending[i]) return true;
+    if (saveWant[i] != null && saveWant[i] !== savedChecked[i]) return true;
+    return !isLockedQ(i) && answerOf(i) !== saved[i];
+  });
+}
+/** A checked answer whose save gave up: send it again. */
+function resendUnsaved() {
+  Object.keys(saveWant).forEach(function (k) { var i = Number(k); if (!saving[i] && saveWant[i] != null && saveWant[i] !== savedChecked[i]) queueSave(i, saveWant[i]); });
+}
+function notTurnedIn(list) {
+  var n = list.map(function (i) { return i + 1; }), many = n.length > 1;
+  var which = !n.length ? "" : (many ? "problems " + n.slice(0, -1).join(", ") + " and " + n[n.length - 1] : "problem " + n[0]);
+  var text = !n.length ? "Not turned in yet: your answers are still saving. Keep this page open and click I'm finished again in a minute." :
+             "Not turned in yet: " + which + (many ? " haven't" : " hasn't") + " saved. Keep this page open and click I'm finished again in a minute.";
+  var meta = document.getElementById("finishMeta");
+  if (meta) { meta.textContent = text; meta.style.color = "#cc0000"; }
+  note(text);
+}
 
 function updateProgress() {
   var c = { correct: 0, partial: 0, incorrect: 0, blank: 0 };
@@ -1940,15 +1965,21 @@ function finish() {
       : [{ text: "Keep working", cls: "go" }, { text: "Turn in anyway", cls: "secondary", onClick: startTurnIn }]
   );
 }
+var FINISH_WAIT_MS = 90000;   // I'm finished waits this long for saves still going, then says which aren't saved (never turns in without them)
 function startTurnIn() {
   var fin = document.getElementById("finishBtn"); fin.disabled = true;
   // Anything typed but not checked yet gets checked and saved first, so no work is lost (a locked problem can't be).
   S.questions.forEach(function (_, i) { if (answerOf(i) !== saved[i]) check(i, true); });
-  var waited = 0;
+  resendUnsaved();   // and any checked answer whose save gave up
+  var meta = document.getElementById("finishMeta"); if (meta) meta.style.color = "";
+  var t0 = Date.now();
   (function whenSaved() {
     var busy = savesRunning() || Object.keys(pending).some(function (k) { return pending[k]; });
-    if (busy && waited < 90000) { waited += 500; fin.textContent = "Saving your answers…"; return setTimeout(whenSaved, 500); }
+    var left = unsavedQuestions();
+    if (busy && Date.now() - t0 < FINISH_WAIT_MS) { fin.textContent = "Saving your answers…" + (left.length ? " (" + left.length + " left)" : ""); return setTimeout(whenSaved, 500); }
     fin.textContent = "I'm finished";
+    // I'M FINISHED WAITS FOR EVERY SAVE (2026.12.08b): turn in only when every answer is saved (it used to turn in anyway after 90 s)
+    if (busy || left.length) { fin.disabled = false; updateFinish(); notTurnedIn(left); return; }
     doTurnIn(fin);
   })();
 }

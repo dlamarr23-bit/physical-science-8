@@ -1,3 +1,11 @@
-video-check v2026.12.08
+video-check v2026.12.08b
 
-Optional update: nothing changes for Video Check. It just carries the new version number.
+- I'm finished never turns in while an answer still isn't saved. Before, it waited up to 90 seconds for answers that were still saving,
+  then turned the assignment in anyway, so you could get an older answer (or none) for a question the student thought was done. Now it
+  waits the same way, and if anything still hasn't reached the sheet (a checked answer, or a typed answer it couldn't check), it does NOT
+  turn in. It says which questions, under the I'm finished button and in a message at the top, for example: "Not turned in yet: question 3 hasn't saved. Keep this page open and click
+  I'm finished again in a minute." Those answers keep trying to save by themselves meanwhile, and clicking I'm finished again tries them too.
+- Everything else about turning in works as before (Turn in again, locking answers after turn-in, Mark as done in Google Classroom).
+  Code.gs doesn't change (only its version number).
+- To get it: Video Check > Check for skill updates, paste Code.gs and Index, then Deploy > Manage deployments > pencil > New version > Deploy.
+  (Or Update now on the Assignment Launchpad.) No Settings rows change, and no new permissions.

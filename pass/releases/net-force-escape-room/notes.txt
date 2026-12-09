@@ -1,7 +1,13 @@
-net-force-escape-room v2026.12.08
+net-force-escape-room v2026.12.08b
 
-Optional update: nothing changes on this page (the I'm finished fix is on the Self-Check pages). It carries the new version number.
-
+- I'm finished never turns in while an answer still isn't saved. Before, it waited up to 90 seconds for answers that were still saving,
+  then turned the assignment in anyway, so you could get an older answer (or none) for a problem the student thought was done. Now it
+  waits the same way, and if anything still hasn't reached the sheet (a checked answer, or a typed answer it couldn't check), it does NOT
+  turn in. It says which problems, under the I'm finished button and at the top of the page, for example: "Not turned in yet: problem 3 hasn't saved. Keep this page open and click
+  I'm finished again in a minute." Those answers keep trying to save by themselves meanwhile, and clicking I'm finished again tries them too.
+- Everything else about turning in works as before: the "You haven't escaped yet!" screen, Turn in anyway, Turn in again, and locking
+  answers after turn-in when that Settings box is checked. A problem still behind a padlock is never counted as unsaved. Code.gs doesn't change
+  (only its version number).
 - Also in this release, for a sheet that doesn't have 2026.12.02c yet: faster saving when a whole class checks answers at once (each save
   holds the line only to save the student's own work; Live Results is redrawn right after), the hourly check no longer makes students
   wait, and Dispute waits for an answer that is still saving instead of asking the student to try again.

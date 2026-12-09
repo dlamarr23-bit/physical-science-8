@@ -1,7 +1,7 @@
 {
   "kind": "friction-article",
-  "version": "2026.12.08",
-  "optional": "",
+  "version": "2026.12.08b",
+  "optional": "nothing changes on this page (the I'm finished fix in this release is for the escape room and Video Check). It carries the new version number.",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",
