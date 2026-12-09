@@ -183,6 +183,11 @@
   .lp-tip{ position:fixed; z-index:50; max-width:280px; padding:6px 9px; border-radius:6px; background:#1f2329; color:#fff; font-size:12.5px; line-height:1.4; pointer-events:none; box-shadow:0 3px 12px rgba(0,0,0,.25); }
   .lp-metrics{ display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; margin:8px 0 0; font-size:13px; color:var(--ink-soft); }
   .lp-metrics[hidden]{ display:none; }
+  .lp-view{ display:inline-flex; border:1.5px solid var(--ink); border-radius:999px; overflow:hidden; }
+  .lp-view button{ border:0; background:transparent; color:var(--ink); font:inherit; font-size:13px; font-weight:700; padding:5px 12px; cursor:pointer; }
+  .lp-view button + button{ border-left:1.5px solid var(--ink); }
+  .lp-view button[aria-pressed="true"]{ background:var(--lp-btn); color:#fff; }
+  .lp-linkbtn{ border:0; background:none; padding:0; font:inherit; font-size:13px; color:var(--ink); text-decoration:underline; cursor:pointer; }
   .lp-per-list{ display:grid; grid-template-columns:auto 1fr; gap:4px 10px; margin:0; font-size:13px; align-items:center; }
   .lp-per-list dt{ font-weight:700; }
   .lp-per-list dd{ margin:0; }
@@ -876,9 +881,17 @@ document.addEventListener("DOMContentLoaded", function(){
      launchpadMetrics for each card with a results sheet, three at a time. The sheet reads only sheets on the saved list and sends
      counts only. Nothing here is saved: the numbers live in this page's memory (metrics) and are wiped on sign-out, in student view,
      or when the page loses the teacher (locked). They never come from the public classPass("launchpad") answer, which has none.
-     A number is only shown when it adds up (whole counts, completed <= assigned); anything else is a dash with the reason, never 0. */
+     A number is only shown when it adds up (whole counts, completed <= assigned); anything else is a dash with the reason, never 0.
+     2026.12.08c (Donny: refreshing takes a long time, past quarters "can stay static", and "add average score per class per assignment"):
+     Refresh first asks launchpadSaved once: the quarter end dates (Classroom's grading periods) and the numbers the Class List sheet saved for
+     cards from quarters that have ended. A card whose Date falls in an ended quarter shows its saved numbers; only the others are counted
+     (a past-quarter card with nothing saved yet is counted once, with keep, so it is saved). "Recount past quarters" counts them all again.
+     The saved numbers stay in the Class List sheet (his own), never in this browser or on the website. Average score: the Completion /
+     Average score switch shows, per period, scoreSum / graded (each graded student's Grade in Live Results as a percent of Points possible);
+     totals add the sums, never average the averages. No grade yet = a dash, never 0%. */
   var metrics = {}, metQueue = [], metRunning = 0, metRun = 0, metAt = 0, metTotal = 0;
-  function clearMetrics(){ metrics = {}; metQueue = []; metRun++; metAt = 0; metTotal = 0; }
+  var metView = "done", metKeep = {}, metSaved = {n: 0, at: 0}, metQuarters = [], metQuartersWhy = "", metGettingSaved = false;
+  function clearMetrics(){ metrics = {}; metQueue = []; metRun++; metAt = 0; metTotal = 0; metKeep = {}; metSaved = {n: 0, at: 0}; metQuarters = []; metQuartersWhy = ""; metGettingSaved = false; }
   function isCount(n){ return typeof n === "number" && isFinite(n) && Math.floor(n) === n && n >= 0; }
   function cleanText(s, max){ return String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").slice(0, max || 200); }
   function sortPeriod(a, b){ return ((Number(a) || 999) - (Number(b) || 999)) || String(a).localeCompare(String(b)); }
@@ -900,30 +913,88 @@ document.addEventListener("DOMContentLoaded", function(){
       if(p.status !== "ok"){ periods.push({period: name, unknown: true, reason: cleanText(p.reason) || "No number for this period."}); continue; }
       if(!isCount(p.assigned) || !isCount(p.completed) || p.assigned < 1 || p.completed > p.assigned) return bad;
       if(p.started != null && (!isCount(p.started) || p.started > p.assigned || p.started < p.completed)) return bad;
-      periods.push({period: name, assigned: p.assigned, completed: p.completed, started: p.started == null ? null : p.started});
+      var hasScore = p.graded != null || p.scoreSum != null;
+      if(hasScore && (!isCount(p.graded) || p.graded > p.assigned || typeof p.scoreSum !== "number" || !isFinite(p.scoreSum) || p.scoreSum < 0 || p.scoreSum > p.graded * 100 + 0.05)) return bad;
+      periods.push({period: name, assigned: p.assigned, completed: p.completed, started: p.started == null ? null : p.started,
+        graded: hasScore ? p.graded : null, scoreSum: hasScore ? p.scoreSum : null});
     }
+    var scores = c.scores === "live_results_grade";
+    if(scores && periods.some(function(x){ return x.assigned && x.graded == null; })) return bad;
     return {state: "done", periods: periods, estimate: c.roster === "current_roster_estimate", game: c.basis === "game_finished",
-      partial: c.status === "partial" || periods.some(function(x){ return x.unknown; }), at: Date.now()};
+      partial: c.status === "partial" || periods.some(function(x){ return x.unknown; }), at: Date.now(),
+      scores: scores, scoresWhy: scores ? "" : String(c.scores || "")};
   }
-  function refreshMetrics(){
+  // why a card has no averages
+  function noScoreWhy(d){
+    return d.scoresWhy === "points_mismatch" ? "No average: a grade in this sheet's Live Results is above its Points possible (Settings tab), so the points can't be trusted." :
+      d.scoresWhy === "no_live_results" ? "No average: this sheet has no Live Results tab." :
+      "Averages need your Class List sheet's update to 2026.12.08c (Update now in the Class List box), then Refresh metrics.";
+  }
+  // which quarter a card's Date is in: true when that quarter has ended (a card with no date, or dated after the last known quarter, is current)
+  function pastQuarter(iso){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(iso || "") || !metQuarters.length) return false;
+    for(var i = 0; i < metQuarters.length; i++) if(iso <= metQuarters[i].end) return metQuarters[i].end < today();
+    return false;
+  }
+  function quarterOf(iso){
+    for(var i = 0; i < metQuarters.length; i++) if(iso <= metQuarters[i].end) return metQuarters[i].name;
+    return "";
+  }
+  function dayTime(t){
+    var d = new Date(t), now = new Date();
+    return d.toDateString() === now.toDateString() ? time(t) : MONTHS[d.getMonth()] + " " + d.getDate() + ", " + time(t);
+  }
+  // all = also count the cards from quarters that have ended (Recount past quarters)
+  function refreshMetrics(all){
     if(!helperReady() || !loaded) return;
+    all = all === true;
     var run = ++metRun;
-    metQueue = []; metTotal = 0; metAt = 0;
+    metQueue = []; metTotal = 0; metAt = 0; metKeep = {}; metSaved = {n: 0, at: 0}; metGettingSaved = true;
+    var cards = [];
     items.forEach(function(a){
       var was = metrics[a.id], last = was && (was.state === "done" ? was : was.last) || null;
       if(!a.sheet){ metrics[a.id] = {state: "unsupported", reason: "This card has no results sheet (Edit to add it)."}; return; }
       metrics[a.id] = {state: "loading", last: last};
-      metQueue.push(a);
-      metTotal++;
+      cards.push(a);
     });
-    pumpMetrics(run);
     draw();
+    askHelper("launchpadSaved", {}, 60000).then(function(r){ return r || {}; }, function(err){ return {failed: err}; }).then(function(r){
+      if(run !== metRun) return;   // signed out, or a newer refresh started
+      metGettingSaved = false;
+      metQuarters = (r && Array.isArray(r.quarters) ? r.quarters : []).filter(function(q){ return q && /^\d{4}-\d{2}-\d{2}$/.test(q.end); })
+        .map(function(q){ return {end: q.end, name: cleanText(q.name, 40) || "Quarter"}; }).sort(function(a, b){ return a.end < b.end ? -1 : a.end > b.end ? 1 : 0; });
+      metQuartersWhy = r.failed ? (r.failed.code === "BAD" && /Unknown request/i.test(r.failed.message) ?
+          "Your Class List sheet needs its update to 2026.12.08c to keep past quarters' numbers and to send averages (Update now in its box)." : "Couldn't get the saved numbers (" + r.failed.message + "), so every assignment was counted.") :
+        (!metQuarters.length ? "No quarter dates, so every assignment is counted each time. " + (r.quartersError ? cleanText(r.quartersError) : "Google Classroom didn't send its grading periods.") : "");
+      var saved = r && r.saved && typeof r.saved === "object" ? r.saved : {};
+      cards.forEach(function(a){
+        var past = pastQuarter(a.date), s = saved[a.sheet];
+        if(past && s && !all){
+          var m = readMetrics(s.result);
+          if(m.state === "done"){
+            m.at = Number(s.at) || Date.now(); m.saved = quarterOf(a.date) || "a past quarter";
+            metrics[a.id] = m; metSaved.n++; metSaved.at = Math.max(metSaved.at, m.at);
+            return;
+          }
+        }
+        if(past) metKeep[a.id] = true;
+        metQueue.push(a);
+        metTotal++;
+      });
+      if(!metQueue.length) metAt = Date.now();
+      pumpMetrics(run);
+      draw();
+    });
   }
   function pumpMetrics(run){
     while(run === metRun && metRunning < 3 && metQueue.length){
       metRunning++;
       (function(a){
-        askHelper("launchpadMetrics", {sheet: a.sheet}, 120000).then(function(r){ return readMetrics(r); }, function(err){
+        askHelper("launchpadMetrics", metKeep[a.id] ? {sheet: a.sheet, keep: true} : {sheet: a.sheet}, 120000).then(function(r){
+          var m = readMetrics(r);
+          if(m.state === "done" && metKeep[a.id]) m.saved = quarterOf(a.date) || "a past quarter";
+          return m;
+        }, function(err){
           if(err.code === "BAD" && /Unknown request/i.test(err.message)) return {state: "unsupported", reason: "Your Class List sheet needs its update to 2026.12.08 for completion numbers (Update now in the Class List box)."};
           if(err.code === "NOT_LISTED") return {state: "error", reason: "The Class List sheet didn't find this sheet on your saved list yet. Try Refresh metrics again in two minutes."};
           return {state: "error", reason: err.message};
@@ -957,11 +1028,18 @@ document.addEventListener("DOMContentLoaded", function(){
   function band(pct){ return pct >= 90 ? "g90" : pct >= 75 ? "g75" : pct >= 50 ? "g50" : "g0"; }
   function pctOf(done, of){ return Math.round(done / of * 100); }
   function shown(a){ var m = metrics[a.id]; return m && (m.state === "done" ? m : m.last) || null; }
-  function sumOf(list){   // [m, ...] -> {completed, assigned, started}: sums of counts, never an average of percents
-    var s = {completed: 0, assigned: 0, started: 0, startedKnown: true};
-    list.forEach(function(m){ m.periods.forEach(function(p){ if(p.assigned){ s.completed += p.completed; s.assigned += p.assigned; if(p.started == null) s.startedKnown = false; else s.started += p.started; } }); });
+  function sumOf(list){   // [m, ...] -> {completed, assigned, started, graded, scoreSum}: sums of counts, never an average of percents
+    var s = {completed: 0, assigned: 0, started: 0, startedKnown: true, graded: 0, scoreSum: 0};
+    list.forEach(function(m){ m.periods.forEach(function(p){
+      if(!p.assigned) return;
+      s.completed += p.completed; s.assigned += p.assigned;
+      if(p.started == null) s.startedKnown = false; else s.started += p.started;
+      if(m.scores){ s.graded += p.graded; s.scoreSum += p.scoreSum; }
+    }); });
     return s;
   }
+  function avgOf(s){ return Math.round(s.scoreSum / s.graded); }
+  function savedNote(d){ return d.saved ? " " + d.saved + " has ended: numbers saved " + dayTime(d.at) + " (Recount past quarters to count again)." : ""; }
   function withTip(node, text){ node.dataset.tip = text; node.setAttribute("aria-label", text); return node; }
   function dash(cls, text, tip){ var x = el("span", "lp-pct " + cls, "–"); withTip(x, tip || text); x.tabIndex = 0; return x; }
   // one period cell
@@ -974,9 +1052,17 @@ document.addEventListener("DOMContentLoaded", function(){
     if(!p) return dash("unk", "", "No number for " + who + " from this sheet.");
     if(p.na) return dash("na", "", "Not assigned to " + who + ".");
     if(p.unknown) return dash("unk", "", p.reason);
+    var tail = (d.estimate ? " Current-roster estimate." : "") + savedNote(d) + (d !== m ? " From " + dayTime(d.at) + "; the last refresh failed." : "");
+    if(metView === "avg"){
+      if(!d.scores) return dash("unk", "", noScoreWhy(d));
+      if(!p.graded) return dash("unk", "", "No grades yet in " + who + " (" + p.assigned + " given it)." + tail);
+      var avg = Math.round(p.scoreSum / p.graded), y = el("span", "lp-pct " + band(avg) + (d !== m ? " old" : ""), avg + "%");
+      withTip(y, "Average score " + avg + "% in " + who + ": " + p.graded + " of " + p.assigned + " students have a grade." + tail);
+      y.tabIndex = 0;
+      return y;
+    }
     var pct = pctOf(p.completed, p.assigned), x = el("span", "lp-pct " + band(pct) + (d !== m ? " old" : ""), pct + "%");
-    withTip(x, p.completed + " of " + p.assigned + " completed in " + who + (p.started != null ? ", " + p.started + " started" : "") + "." +
-      (d.estimate ? " Current-roster estimate." : "") + (d !== m ? " From " + time(d.at) + "; the last refresh failed." : ""));
+    withTip(x, p.completed + " of " + p.assigned + " completed in " + who + (p.started != null ? ", " + p.started + " started" : "") + "." + tail);
     x.tabIndex = 0;
     return x;
   }
@@ -991,32 +1077,38 @@ document.addEventListener("DOMContentLoaded", function(){
     }
     var s = sumOf([d]);
     if(!s.assigned){ cell.appendChild(dash("na", "", "Not assigned to any period on the roster.")); return; }
-    var pct = pctOf(s.completed, s.assigned), box = el("div", "lp-ov"), top = el("div", "lp-ov-top");
+    var avgView = metView === "avg";
+    if(avgView && !d.scores){ cell.appendChild(dash("unk", "", noScoreWhy(d))); return; }
+    if(avgView && !s.graded){ cell.appendChild(dash("unk", "", "No grades yet (" + s.assigned + " students given it)." + savedNote(d))); return; }
+    var pct = avgView ? avgOf(s) : pctOf(s.completed, s.assigned), box = el("div", "lp-ov"), top = el("div", "lp-ov-top");
     var big = el("strong", null, pct + "%");
     top.appendChild(big);
-    top.appendChild(el("span", "lp-ov-count", s.completed + "/" + s.assigned));
+    top.appendChild(el("span", "lp-ov-count", avgView ? "avg of " + s.graded : s.completed + "/" + s.assigned));
     box.appendChild(top);
     var bar = el("span", "lp-bar " + band(pct)), fill = el("span"); fill.style.width = pct + "%"; bar.appendChild(fill); bar.setAttribute("aria-hidden", "true");
     box.appendChild(bar);
     var labels = el("div", "lp-ov-top");
     if(d.partial) labels.appendChild(el("span", "lp-label", "partial"));
     if(d.estimate) labels.appendChild(el("span", "lp-label", "estimate"));
+    if(d.saved) labels.appendChild(el("span", "lp-label", "saved"));
     if(d !== m) labels.appendChild(el("span", "lp-label bad", "refresh failed"));
     if(labels.childNodes.length) box.appendChild(labels);
-    withTip(box, s.completed + " of " + s.assigned + " completed" + (s.startedKnown ? ", " + s.started + " started" : "") + " (all periods it was given to)." +
+    withTip(box, (avgView ? "Average score " + pct + "%: " + s.graded + " of " + s.assigned + " students have a grade (all periods it was given to)." :
+      s.completed + " of " + s.assigned + " completed" + (s.startedKnown ? ", " + s.started + " started" : "") + " (all periods it was given to).") +
       (d.estimate ? " Current-roster estimate: this sheet has no roster of its own, so it is counted against today's class list." : "") +
-      (d.partial ? " Partial: some periods have no number." : "") + (d !== m ? " Numbers from " + time(d.at) + "; the last refresh failed: " + m.reason : ""));
+      (d.partial ? " Partial: some periods have no number." : "") + savedNote(d) + (d !== m ? " Numbers from " + dayTime(d.at) + "; the last refresh failed: " + m.reason : ""));
     box.tabIndex = 0;
     cell.appendChild(box);
   }
   // under a topic's bar: its completion, summed over the cards that report, and how many report
   function unitSummary(list){
-    var box = el("span", "lp-unit-sum"), rep = list.filter(function(a){ var d = shown(a); return d && sumOf([d]).assigned > 0; });
-    if(!Object.keys(metrics).length){ box.appendChild(el("span", "lp-unavailable", "Unit completion: –")); return box; }
+    var avgView = metView === "avg", word = avgView ? "Unit average score" : "Unit completion";
+    var box = el("span", "lp-unit-sum"), rep = list.filter(function(a){ var d = shown(a), t = d && sumOf([d]); return t && t.assigned > 0 && (!avgView || (d.scores && t.graded > 0)); });
+    if(!Object.keys(metrics).length){ box.appendChild(el("span", "lp-unavailable", word + ": –")); return box; }
     if(list.some(function(a){ return metrics[a.id] && metrics[a.id].state === "loading" && !shown(a); }) && !rep.length){ box.appendChild(el("span", "lp-skel wide")); return box; }
-    if(!rep.length){ box.appendChild(el("span", "lp-unavailable", "Unit completion: – (no assignments reporting)")); return box; }
-    var s = sumOf(rep.map(shown)), pct = pctOf(s.completed, s.assigned);
-    box.appendChild(el("span", null, "Unit completion: " + pct + "% (" + s.completed + " of " + s.assigned + ")"));
+    if(!rep.length){ box.appendChild(el("span", "lp-unavailable", word + ": – (no assignments reporting)")); return box; }
+    var s = sumOf(rep.map(shown)), pct = avgView ? avgOf(s) : pctOf(s.completed, s.assigned);
+    box.appendChild(el("span", null, word + ": " + pct + "% (" + (avgView ? s.graded + " grades" : s.completed + " of " + s.assigned) + ")"));
     var bar = el("span", "lp-bar " + band(pct)), fill = el("span"); fill.style.width = pct + "%"; bar.appendChild(fill); bar.style.width = "90px"; bar.setAttribute("aria-hidden", "true");
     box.appendChild(bar);
     box.appendChild(el("span", "lp-note-small", rep.length + " of " + list.length + " assignment" + (list.length === 1 ? "" : "s") + " reporting"));
@@ -1025,22 +1117,38 @@ document.addEventListener("DOMContentLoaded", function(){
   }
   // the Refresh metrics line (its own button, not Check for updates)
   function drawMetricsBar(){
-    var box = $("lpMetrics");
+    var box = $("lpMetrics"), act = document.activeElement, keepFocus = act && box.contains(act) && act.dataset ? act.dataset.focus : "";
+    if(keepFocus) setTimeout(function(){ var b = box.querySelector('[data-focus="' + CSS.escape(keepFocus) + '"]'); if(b) b.focus({preventScroll: true}); }, 0);
     box.textContent = "";
     box.hidden = !loaded;
     if(!loaded) return;
-    var go = el("button", "lp-btn alt", "Refresh metrics"); go.type = "button"; go.id = "lpMetricsGo";
+    var go = el("button", "lp-btn alt", "Refresh metrics"); go.type = "button"; go.id = "lpMetricsGo"; go.dataset.focus = "refresh";
     var busy = metLoading();
     go.disabled = !helperReady() || busy > 0;
-    go.addEventListener("click", refreshMetrics);
+    go.addEventListener("click", function(){ refreshMetrics(false); });
     box.appendChild(go);
+    // Completion / Average score: what the period cells, Overall and the unit bars show
+    var view = el("div", "lp-view"); view.setAttribute("role", "group"); view.setAttribute("aria-label", "Show in the table");
+    [["done", "Completion"], ["avg", "Average score"]].forEach(function(v){
+      var b = el("button", null, v[1]); b.type = "button"; b.setAttribute("aria-pressed", String(metView === v[0])); b.dataset.focus = "view:" + v[0];
+      b.addEventListener("click", function(){ if(metView !== v[0]){ metView = v[0]; draw(); } });
+      view.appendChild(b);
+    });
+    box.appendChild(view);
     var say = el("span", null);
     say.setAttribute("role", "status");
     if(!helperReady()) say.textContent = "Completion numbers come from your Class List sheet (see its box above).";
-    else if(busy) say.textContent = "Counting completion: " + (metTotal - busy) + " of " + metTotal + " assignments...";
-    else if(metAt) say.textContent = "Completion last refreshed " + time(metAt) + ".";
-    else say.textContent = "Completion numbers load only when you click Refresh metrics.";
+    else if(metGettingSaved) say.textContent = "Getting the saved numbers for past quarters...";
+    else if(busy) say.textContent = "Counting: " + (metTotal - busy) + " of " + metTotal + " assignments" + (metSaved.n ? " (" + metSaved.n + " from past quarters use saved numbers)" : "") + "...";
+    else if(metAt) say.textContent = "Last refreshed " + time(metAt) + "." + (metSaved.n ? " " + metSaved.n + " assignment" + (metSaved.n === 1 ? " from a past quarter shows" : "s from past quarters show") + " saved numbers (counted " + dayTime(metSaved.at) + ")." : "");
+    else say.textContent = "Numbers load only when you click Refresh metrics.";
     box.appendChild(say);
+    if(helperReady() && !busy && !metGettingSaved && metSaved.n){
+      var again = el("button", "lp-linkbtn", "Recount past quarters"); again.type = "button"; again.dataset.focus = "recount";
+      again.addEventListener("click", function(){ refreshMetrics(true); });
+      box.appendChild(again);
+    }
+    if(metQuartersWhy && !busy && !metGettingSaved) box.appendChild(el("span", "lp-note-small", metQuartersWhy));
   }
 
   /* ---------- the row's More actions menu (Edit, Details): Escape, a click outside, scrolling or a redraw elsewhere closes it ---------- */
@@ -1157,7 +1265,7 @@ document.addEventListener("DOMContentLoaded", function(){
       if(n.tagName !== "H2" && !n.classList.contains("lp-meta") && !n.classList.contains("lp-btns")) info.appendChild(n);
     });
     if(info.children.length === 1) info.appendChild(el("div", "lp-unavailable", "Click Check for updates to see its code version and grading settings."));
-    comp.appendChild(el("h3", null, "Completion by period"));
+    comp.appendChild(el("h3", null, "Completion and average score by period"));
     detailCompletion(comp, a, periods);
     grid.appendChild(info); grid.appendChild(comp); cell.appendChild(grid);
     var expanded = lpExpanded.has(a.id);
@@ -1180,13 +1288,15 @@ document.addEventListener("DOMContentLoaded", function(){
       var p = d.periods.filter(function(x){ return x.period === name; })[0];
       dl.appendChild(el("dt", null, periodName(name)));
       dl.appendChild(el("dd", null, !p ? "No number from this sheet" : p.na ? "Not assigned" : p.unknown ? p.reason :
-        p.completed + " of " + p.assigned + " completed (" + pctOf(p.completed, p.assigned) + "%)" + (p.started != null ? ", " + p.started + " started" : "")));
+        p.completed + " of " + p.assigned + " completed (" + pctOf(p.completed, p.assigned) + "%)" + (p.started != null ? ", " + p.started + " started" : "") +
+        (d.scores ? (p.graded ? "; average score " + Math.round(p.scoreSum / p.graded) + "% (" + p.graded + " with a grade)" : "; no grades yet") : "")));
     });
     box.appendChild(dl);
     box.appendChild(el("p", "lp-unavailable", (d.game ? "Completed = played one whole try of the game to the end. Started = answered at least one question. " :
       "Completed = clicked I'm finished. Started = checked an answer, saved a draft or (Video Check) watched part of the video, not the same as completed. ") +
+      (d.scores ? "Average score = the Grade in Live Results of each student who has one, as a percent of Points possible, averaged (late penalties included; a review game's best try). " : noScoreWhy(d) + " ") +
       (d.estimate ? "Current-roster estimate: this sheet has no roster of its own (no Classroom classes linked), so it is counted against today's class list." :
-        "Assigned = the students in this sheet's Roster tab (its linked Classroom classes).") + " Counted " + time(d.at) + (d !== m ? "; the last refresh failed: " + m.reason : "") + "."));
+        "Assigned = the students in this sheet's Roster tab (its linked Classroom classes).") + " Counted " + dayTime(d.at) + (d !== m ? "; the last refresh failed: " + m.reason : "") + "." + savedNote(d)));
   }
   function draw(){
     if(work) return drawArranging();
@@ -1239,7 +1349,9 @@ document.addEventListener("DOMContentLoaded", function(){
       table.appendChild(body); syncGroup();
     });
     scroll.appendChild(table); list.appendChild(scroll);
-    list.appendChild(el("p", "lp-unavailable lp-legend", "Completion = students who clicked I'm finished (a review game: played one whole try), out of the students the assignment was given to (hover a number for the count). " +
+    list.appendChild(el("p", "lp-unavailable lp-legend", (metView === "avg" ?
+      "Average score = the average Grade (from Live Results, as a percent of Points possible) of the students in that period who have a grade; students with no grade yet are left out (hover a number for how many). " :
+      "Completion = students who clicked I'm finished (a review game: played one whole try), out of the students the assignment was given to (hover a number for the count). ") +
       "Green 90-100%, yellow 75-89%, orange 50-74%, red under 50%. Gray dash = not assigned to that period. Dashed box = no number (hover for why), never a zero. " +
       "Code status only says whether the sheet's code is up to date."));
     if(keep){ var back = list.querySelector('[data-focus="' + CSS.escape(keep) + '"]'); if(back && !back.closest("[hidden]")) back.focus({preventScroll: true}); }
