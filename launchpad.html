@@ -902,7 +902,7 @@ document.addEventListener("DOMContentLoaded", function(){
       if(p.started != null && (!isCount(p.started) || p.started > p.assigned || p.started < p.completed)) return bad;
       periods.push({period: name, assigned: p.assigned, completed: p.completed, started: p.started == null ? null : p.started});
     }
-    return {state: "done", periods: periods, estimate: c.roster === "current_roster_estimate",
+    return {state: "done", periods: periods, estimate: c.roster === "current_roster_estimate", game: c.basis === "game_finished",
       partial: c.status === "partial" || periods.some(function(x){ return x.unknown; }), at: Date.now()};
   }
   function refreshMetrics(){
@@ -1183,7 +1183,8 @@ document.addEventListener("DOMContentLoaded", function(){
         p.completed + " of " + p.assigned + " completed (" + pctOf(p.completed, p.assigned) + "%)" + (p.started != null ? ", " + p.started + " started" : "")));
     });
     box.appendChild(dl);
-    box.appendChild(el("p", "lp-unavailable", "Completed = clicked I'm finished. Started = checked an answer or saved a draft (not the same as completed). " +
+    box.appendChild(el("p", "lp-unavailable", (d.game ? "Completed = played one whole try of the game to the end. Started = answered at least one question. " :
+      "Completed = clicked I'm finished. Started = checked an answer, saved a draft or (Video Check) watched part of the video, not the same as completed. ") +
       (d.estimate ? "Current-roster estimate: this sheet has no roster of its own (no Classroom classes linked), so it is counted against today's class list." :
         "Assigned = the students in this sheet's Roster tab (its linked Classroom classes).") + " Counted " + time(d.at) + (d !== m ? "; the last refresh failed: " + m.reason : "") + "."));
   }
@@ -1238,7 +1239,7 @@ document.addEventListener("DOMContentLoaded", function(){
       table.appendChild(body); syncGroup();
     });
     scroll.appendChild(table); list.appendChild(scroll);
-    list.appendChild(el("p", "lp-unavailable lp-legend", "Completion = students who clicked I'm finished, out of the students the assignment was given to (hover a number for the count). " +
+    list.appendChild(el("p", "lp-unavailable lp-legend", "Completion = students who clicked I'm finished (a review game: played one whole try), out of the students the assignment was given to (hover a number for the count). " +
       "Green 90-100%, yellow 75-89%, orange 50-74%, red under 50%. Gray dash = not assigned to that period. Dashed box = no number (hover for why), never a zero. " +
       "Code status only says whether the sheet's code is up to date."));
     if(keep){ var back = list.querySelector('[data-focus="' + CSS.escape(keep) + '"]'); if(back && !back.closest("[hidden]")) back.focus({preventScroll: true}); }
