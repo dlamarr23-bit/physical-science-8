@@ -38,7 +38,7 @@
  */
 
 var CL_NAME = "class-list";
-var CL_VERSION = "2026.11.11";
+var CL_VERSION = "2026.12.08";
 var SITE_URL = "https://vocabulary-room901.pages.dev";                       // the Class Pass and Leaderboard site
 var RELEASES_URL = "https://physical-science-8.pages.dev/pass/releases/";    // released code for every kind, and for this sheet
 var SCRIPT_API = "https://script.googleapis.com/v1/";
@@ -547,6 +547,7 @@ function doPost(e) {
     else if (req.fn === "undo") result = undoAssignment_(req);
     else if (req.fn === "updateSelf") result = updateSelf_(true);
     else if (req.fn === "sync") { result = sync_({ force: false }); if (!result.ok) throw coded_(result.tooMany ? "TOO_MANY" : "SYNC", result.error); }
+    else if (req.fn === "launchpadMetrics") result = launchpadMetrics_(req, key);
     else throw coded_("BAD", "Unknown request.");
     out = { ok: true, result: result };
   } catch (err) {
@@ -778,6 +779,137 @@ function undoAssignment_(req) {
   props_().deleteProperty("UNDO:" + dep);
   log_(title, "Undid the update: back to " + u.from + ".");
   return { kind: u.kind, to: u.from };
+}
+
+/* ============================== completion numbers for the Launchpad (2026.12.08) ==============================
+   Donny, 2026-12-08 (Launchpad redesign, Phase B): how many students in each period finished each assignment.
+   launchpadMetrics { sheet } -> counts only, never a name, email, answer or grade. It only reads (one bulk read per tab, no lock),
+   so it never holds up a student's save. It reads a results sheet only when that sheet is on the teacher's saved Launchpad list
+   (the website hands this sheet the list's sheet IDs and student links, with the same Site key: /api/classlist/launchpad), so it is
+   not a way to read any spreadsheet. This sheet runs as its owner, who owns the results sheets, so SpreadsheetApp.openById needs no
+   new permission (the spreadsheets scope was already in appsscript.json).
+   Adapters, one family at a time (METRIC_KINDS): only a kind listed there gets numbers; every other kind answers "unsupported".
+     reading-activity (the two-column Self-Check page; Sim: Gravity and Force is one): completed = the student clicked I'm finished
+     (turnedIn in the _data tab, what Live Results shows as "Turned in"); started = checked an answer, saved a draft, or turned it in.
+   Who was assigned: the results sheet's own Roster tab (its linked Classroom classes; a period with nobody there was not given it).
+   A sheet with no Roster yet (no classes linked) is counted against this sheet's Students tab instead and says
+   basis "current_roster_estimate". Not counted: the teacher, anyone not on the roster, and a period or Added by hand row named Test. */
+var METRIC_KINDS = { "reading-activity": "final_submission" };
+var MET_DATA_TAB = "_data (do not edit)", MET_ROSTER_TAB = "Roster", LP_LIST_SECS = 120;
+
+/** The teacher's saved Launchpad list as [{ sheet, app }] (IDs only), from the website; kept 2 minutes. fresh: ask again. */
+function launchpadList_(key, fresh) {
+  var c = null;
+  try { c = CacheService.getScriptCache(); } catch (e) { c = null; }
+  if (c && !fresh) {
+    var hit = null;
+    try { hit = c.get("LP_LIST"); } catch (e) { hit = null; }
+    if (hit) { try { return JSON.parse(hit); } catch (e) { /* ask again */ } }
+  }
+  var res = UrlFetchApp.fetch(SITE_URL + "/api/classlist/launchpad", { method: "post", contentType: "application/json", muteHttpExceptions: true, payload: JSON.stringify({ key: key }) });
+  var j = null;
+  try { j = JSON.parse(res.getContentText()); } catch (e) { j = null; }
+  if (res.getResponseCode() !== 200 || !j || !Array.isArray(j.items)) throw coded_("NO_LIST", "The website did not send your Launchpad list (it answered " + res.getResponseCode() + "). Is the website up to date?");
+  var list = j.items.filter(function (it) { return it && SHEET_ID.test(String(it.sheet || "")); })
+    .map(function (it) { return { sheet: String(it.sheet), app: DEP_ID.test(String(it.app || "")) ? String(it.app) : "" }; });
+  if (c) { try { c.put("LP_LIST", JSON.stringify(list), LP_LIST_SECS); } catch (e) { /* only a shortcut */ } }
+  return list;
+}
+
+/** "4", "Period 4" -> "4"; a class or Added by hand row named Test -> true. */
+function metPeriod_(v) { return showsAs_(v, ""); }
+function metTest_(period, note) { return /\btest\b/i.test(String(period || "")) || /\btest\b/i.test(String(note || "")); }
+function metSort_(a, b) { return ((Number(a) || 999) - (Number(b) || 999)) || String(a).localeCompare(String(b)); }
+
+/** The periods this sheet shows (Classes tab, ticked), as the site calls them. */
+function metClassPeriods_() {
+  var out = [];
+  readClasses_().forEach(function (c) { if (!c.show) return; var p = showsAs_(c.showsAs, c.name); if (p && !metTest_(p) && out.indexOf(p) === -1) out.push(p); });
+  return out;
+}
+
+/** This sheet's Students tab as { email: period } (the current roster), test rows left out. */
+function metCurrentRoster_() {
+  var st = ss_().getSheetByName(TAB_STUDENTS), out = {};
+  if (!st || st.getLastRow() < 2) return out;
+  st.getRange(2, 1, st.getLastRow() - 1, STUDENT_HEADS.length).getValues().forEach(function (r) {
+    var email = String(r[4]).trim().toLowerCase(), p = metPeriod_(r[0]);
+    if (!/^[^@\s]+@[^@\s]+$/.test(email) || !p || metTest_(p, r[5])) return;
+    out[email] = p;
+  });
+  return out;
+}
+
+/** The results sheet's Roster tab (Period | Name | Email | ...) as { email: period }, or null when it has nobody. */
+function metSheetRoster_(ss) {
+  var sh = ss.getSheetByName(MET_ROSTER_TAB);
+  if (!sh || sh.getLastRow() < 2) return null;
+  var out = {}, n = 0;
+  sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues().forEach(function (r) {
+    var email = String(r[2]).trim().toLowerCase(), p = metPeriod_(r[0]);
+    if (!/^[^@\s]+@[^@\s]+$/.test(email) || !p || metTest_(p)) return;
+    out[email] = p; n++;
+  });
+  return n ? out : null;
+}
+
+/** The Launchpad's completion numbers for one results sheet. See the note above. */
+function launchpadMetrics_(req, key) {
+  var sheet = String(req.sheet || "");
+  if (!SHEET_ID.test(sheet)) throw coded_("BAD", "That card has no results sheet.");
+  function listed(list) { return list.filter(function (it) { return it.sheet === sheet; })[0] || null; }
+  var item = listed(launchpadList_(key, false)) || listed(launchpadList_(key, true));   // a card added in the last 2 minutes
+  if (!item) throw coded_("NOT_LISTED", "That sheet is not on your saved Launchpad list, so the Class List sheet will not read it.");
+  var periods = metClassPeriods_();
+  var out = { schemaVersion: 1, generatedAt: new Date().toISOString(), periods: periods.slice().sort(metSort_), assignment: { sheet: sheet } };
+  function done(status, why, extra) {
+    out.assignment.completion = { status: status };
+    if (why) out.assignment.completion.reason = why;
+    Object.keys(extra || {}).forEach(function (k) { out.assignment.completion[k] = extra[k]; });
+    return out;
+  }
+  if (!item.app) return done("unsupported", "This card has no student link, so the Class List sheet can't tell what kind of assignment it is.");
+  var asked = askSheet_(item.app);
+  if (!asked.ok) return done(asked.why === "old" ? "unsupported" : "error", asked.why === "old" ? "This sheet's code is from before Class Pass." :
+    asked.why === "auth" ? "The sheet is waiting for your OK (open it and run Set up / repair sheets)." : "The sheet's student link did not answer.");
+  var kind = String(asked.info.kind || ""), basis = METRIC_KINDS[kind];
+  out.assignment.kind = kind;
+  if (!basis) return done("unsupported", "Completion numbers are not set up for " + kindName_(kind) + " sheets yet.");
+  var ss;
+  try { ss = SpreadsheetApp.openById(sheet); } catch (e) { return done("error", "The Class List sheet could not open this results sheet."); }
+  var data = ss.getSheetByName(MET_DATA_TAB);
+  if (!data) return done("unsupported", "This results sheet has no " + MET_DATA_TAB + " tab.");
+  var roster = metSheetRoster_(ss), estimate = !roster;
+  if (estimate) roster = metCurrentRoster_();
+  var teacher = "";
+  try { teacher = String(Session.getEffectiveUser().getEmail() || "").toLowerCase(); } catch (e) { teacher = ""; }
+  if (teacher) delete roster[teacher];
+  // who finished and who started, each student once (a student's work is one row; a stray second row counts once)
+  var fin = {}, act = {};
+  if (data.getLastRow() > 1) data.getRange(2, 1, data.getLastRow() - 1, 2).getValues().forEach(function (r) {
+    var email = String(r[0]).trim().toLowerCase();
+    if (!roster[email]) return;
+    var rec = null;
+    try { rec = JSON.parse(String(r[1] || "")); } catch (e) { rec = null; }
+    if (!rec || typeof rec !== "object") return;
+    var drafts = Array.isArray(rec.drafts) && rec.drafts.some(function (d) { return d != null && d !== ""; });
+    if (rec.turnedIn) fin[email] = true;
+    if (rec.turnedIn || Number(rec.checks) > 0 || drafts) act[email] = true;
+  });
+  var by = {};
+  Object.keys(roster).forEach(function (email) {
+    var p = roster[email], b = by[p] || (by[p] = { assigned: 0, completed: 0, started: 0 });
+    b.assigned++;
+    if (fin[email]) b.completed++;
+    if (act[email]) b.started++;
+  });
+  Object.keys(by).forEach(function (p) { if (periods.indexOf(p) === -1) periods.push(p); });
+  periods.sort(metSort_);
+  out.periods = periods;
+  return done("ok", "", { basis: basis, roster: estimate ? "current_roster_estimate" : "sheet_roster", periods: periods.map(function (p) {
+    var b = by[p];
+    return b && b.assigned ? { period: p, status: "ok", assigned: b.assigned, completed: b.completed, started: b.started } : { period: p, status: "not_assigned" };
+  }) });
 }
 
 /* ============================== updating this sheet itself ============================== */

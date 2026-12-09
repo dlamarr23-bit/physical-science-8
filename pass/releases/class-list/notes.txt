@@ -1,14 +1,15 @@
-class-list v2026.11.11
+class-list v2026.12.08
 
-- Broken videos and links: your class website now checks its videos and web links every night. About once a week, when something new
-  has stopped working, this sheet emails you the list (from your own account, to you), with how many replacements are ready to pick
-  on the website's Site check page (Class Pass menu > Site check).
-- Settings tab: a new row, "Email me when videos or links stop working" (checked). Uncheck it to stop the emails.
-- Class List menu: "Email me about broken videos and links now" asks the website at once instead of waiting a day.
-- This update asks for ONE new permission (to send you email), which only you can approve, so the Launchpad's Update now can't install it.
-  To get it: open the Class List sheet, choose Class List > Update this sheet's code, reload the sheet, then choose
-  Class List > Email me about broken videos and links now. Google asks you to allow it to send email as you: press Allow.
-  Until you do, the hourly class list sync waits, so do it soon after updating.
+- Completion numbers for the Assignment Launchpad (pilot): the Launchpad's new Refresh metrics button asks this sheet how many students
+  in each period finished each assignment. It answers with counts only (no names, emails, answers or grades), and only for results
+  sheets on your saved Launchpad list. It only reads, so it never slows down a student's save.
+- First kind with numbers: the two-column Self-Check page (reading-activity), like Sim: Gravity and Force. Completed = the student
+  clicked I'm finished ("Turned in" in Live Results). Every other kind says "Completion not supported" for now.
+- No new permission: the Launchpad's Update now in its Class List box can install this one.
+
+Also from 2026.11.11, if this sheet skipped it:
+- Broken videos and links: about once a week this sheet emails you videos or web links on your class website that stopped working
+  (Settings tab: "Email me when videos or links stop working"). That update asked for one new permission (to send you email).
 
 Also from 2026.11.10f, if this sheet skipped it:
 - Every error from Google now shows Google's own words too, and a new message tells apart the two different "Apps Script API is off"
