@@ -599,9 +599,17 @@ document.addEventListener("DOMContentLoaded", function(){
       drawHelper();
     });
   }
-  function hello(){
-    askHelper("hello", {}, 60000).then(function(r){ helper.live = String(r.version || ""); helper.helloError = ""; drawHelper(); },
-      function(err){ helper.helloError = err.message; drawHelper(); });
+  // Right after Update now, Google can still answer from the old code for a few seconds: an older version than the one just
+  // installed is not believed (it asks again, 5 s apart, up to 6 times), so the box doesn't say the update is still waiting.
+  function hello(tries){
+    tries = tries || 0;
+    askHelper("hello", {}, 60000).then(function(r){
+      var v = String(r.version || "");
+      if(helper.updatedTo && v && v < helper.updatedTo){
+        if(tries < 6){ setTimeout(function(){ hello(tries + 1); }, 5000); return; }
+      } else helper.live = v;
+      helper.helloError = ""; drawHelper();
+    }, function(err){ helper.helloError = err.message; drawHelper(); });
   }
   // one request to the Class List sheet's web app; it checks the key
   function askHelper(fn, extra, ms){
@@ -754,6 +762,7 @@ document.addEventListener("DOMContentLoaded", function(){
         selfUp = {state: "running"};
         drawHelper();
         askHelper("updateSelf", {}).then(function(r){
+          if(!r.already && r.to){ helper.updatedTo = String(r.to); helper.live = helper.updatedTo; }
           selfUp = {text: r.already ? "Already up to date." : "✓ Updated the Class List sheet to " + r.to + "."};
         }, function(err){ selfUp = {text: "Not updated: " + err.message, bad: true}; }).then(function(){ drawHelper(); hello(); });
       });
