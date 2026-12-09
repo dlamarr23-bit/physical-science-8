@@ -1,11 +1,16 @@
-class-list v2026.12.08
+class-list v2026.12.08b
 
-- Completion numbers for the Assignment Launchpad (pilot): the Launchpad's new Refresh metrics button asks this sheet how many students
+- Completion numbers for every kind of assignment: Refresh metrics on the Launchpad now counts Self-Checks, Reading pages, the three
+  Friction kinds, the Escape Room, Review Games and Video Checks (before, only Reading pages).
+- Completed = the student clicked I'm finished ("Turned in" in Live Results). A Review Game has no I'm finished button, so there
+  completed = the student played one whole try to the end (the game turns it in by itself then). Video Check: watching part of the
+  video counts as started, not completed.
+- No new permission: the Launchpad's Update now in its Class List box can install this one.
+
+Also from 2026.12.08, if this sheet skipped it:
+- Completion numbers for the Assignment Launchpad: the Launchpad's Refresh metrics button asks this sheet how many students
   in each period finished each assignment. It answers with counts only (no names, emails, answers or grades), and only for results
   sheets on your saved Launchpad list. It only reads, so it never slows down a student's save.
-- First kind with numbers: the two-column Self-Check page (reading-activity), like Sim: Gravity and Force. Completed = the student
-  clicked I'm finished ("Turned in" in Live Results). Every other kind says "Completion not supported" for now.
-- No new permission: the Launchpad's Update now in its Class List box can install this one.
 
 Also from 2026.11.11, if this sheet skipped it:
 - Broken videos and links: about once a week this sheet emails you videos or web links on your class website that stopped working

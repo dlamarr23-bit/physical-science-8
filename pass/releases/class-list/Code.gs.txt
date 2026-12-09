@@ -38,7 +38,7 @@
  */
 
 var CL_NAME = "class-list";
-var CL_VERSION = "2026.12.08";
+var CL_VERSION = "2026.12.08b";
 var SITE_URL = "https://vocabulary-room901.pages.dev";                       // the Class Pass and Leaderboard site
 var RELEASES_URL = "https://physical-science-8.pages.dev/pass/releases/";    // released code for every kind, and for this sheet
 var SCRIPT_API = "https://script.googleapis.com/v1/";
@@ -788,13 +788,18 @@ function undoAssignment_(req) {
    (the website hands this sheet the list's sheet IDs and student links, with the same Site key: /api/classlist/launchpad), so it is
    not a way to read any spreadsheet. This sheet runs as its owner, who owns the results sheets, so SpreadsheetApp.openById needs no
    new permission (the spreadsheets scope was already in appsscript.json).
-   Adapters, one family at a time (METRIC_KINDS): only a kind listed there gets numbers; every other kind answers "unsupported".
-     reading-activity (the two-column Self-Check page; Sim: Gravity and Force is one): completed = the student clicked I'm finished
-     (turnedIn in the _data tab, what Live Results shows as "Turned in"); started = checked an answer, saved a draft, or turned it in.
+   Adapters (METRIC_KINDS): only a kind listed there gets numbers; any other kind answers "unsupported". 2026.12.08b (Donny: "turn on
+   completion for all assignment types"): all eight kinds. They all keep one JSON record per student in the _data tab with turnedIn,
+   what Live Results shows as "Turned in" (self-check/Code.gs turnIn, video-check/Code.gs turnIn):
+     the five Self-Check kinds, the escape room and Video Check: completed = the student clicked I'm finished (basis final_submission);
+     review-game: completed = finished the first whole try (the game sets turnedIn itself then, and Start over keeps it; basis game_finished);
+     started = checked an answer, saved a draft, turned it in, or (Video Check) watched some of the video.
    Who was assigned: the results sheet's own Roster tab (its linked Classroom classes; a period with nobody there was not given it).
    A sheet with no Roster yet (no classes linked) is counted against this sheet's Students tab instead and says
    basis "current_roster_estimate". Not counted: the teacher, anyone not on the roster, and a period or Added by hand row named Test. */
-var METRIC_KINDS = { "reading-activity": "final_submission" };
+var METRIC_KINDS = { "auto-grading-activity": "final_submission", "reading-activity": "final_submission", "friction-article": "final_submission",
+  "friction-speed-lab": "final_submission", "friction-sim-lab": "final_submission", "net-force-escape-room": "final_submission",
+  "review-game": "game_finished", "video-check": "final_submission" };
 var MET_DATA_TAB = "_data (do not edit)", MET_ROSTER_TAB = "Roster", LP_LIST_SECS = 120;
 
 /** The teacher's saved Launchpad list as [{ sheet, app }] (IDs only), from the website; kept 2 minutes. fresh: ask again. */
@@ -894,7 +899,7 @@ function launchpadMetrics_(req, key) {
     if (!rec || typeof rec !== "object") return;
     var drafts = Array.isArray(rec.drafts) && rec.drafts.some(function (d) { return d != null && d !== ""; });
     if (rec.turnedIn) fin[email] = true;
-    if (rec.turnedIn || Number(rec.checks) > 0 || drafts) act[email] = true;
+    if (rec.turnedIn || Number(rec.checks) > 0 || drafts || Number(rec.watched) > 0) act[email] = true;
   });
   var by = {};
   Object.keys(roster).forEach(function (email) {
