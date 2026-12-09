@@ -1,11 +1,17 @@
-class-list v2026.12.08b
+class-list v2026.12.08c
 
-- Completion numbers for every kind of assignment: Refresh metrics on the Launchpad now counts Self-Checks, Reading pages, the three
-  Friction kinds, the Escape Room, Review Games and Video Checks (before, only Reading pages).
-- Completed = the student clicked I'm finished ("Turned in" in Live Results). A Review Game has no I'm finished button, so there
-  completed = the student played one whole try to the end (the game turns it in by itself then). Video Check: watching part of the
-  video counts as started, not completed.
+- Average score for each class on each assignment: Refresh metrics on the Launchpad now also sends, for each period, how many students
+  have a grade and their grades added up (from each results sheet's Live Results Grade column, as a percent of its Points possible).
+  The Launchpad's new Completion / Average score switch shows it. Still no names, emails or single students' grades.
+- Faster Refresh metrics: numbers for assignments from a quarter that has ended are saved in this sheet and shown again without counting
+  (the quarter dates come from Google Classroom's grading periods; the Launchpad's Date column says which quarter a card is in).
+  Recount past quarters on the Launchpad counts them again. This sheet also remembers each assignment's kind for 6 hours, so every
+  count is quicker.
 - No new permission: the Launchpad's Update now in its Class List box can install this one.
+
+Also from 2026.12.08b, if this sheet skipped it:
+- Completion numbers for every kind of assignment (Self-Checks, Reading pages, the Friction kinds, the Escape Room, Review Games and
+  Video Checks). A Review Game counts as completed when the student played one whole try to the end.
 
 Also from 2026.12.08, if this sheet skipped it:
 - Completion numbers for the Assignment Launchpad: the Launchpad's Refresh metrics button asks this sheet how many students
