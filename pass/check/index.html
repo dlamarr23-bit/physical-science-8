@@ -3883,6 +3883,34 @@ function saveWaitingNow() { savesWaiting().forEach(function (k) { clearTimeout(s
 window.addEventListener("online", saveWaitingNow);
 document.addEventListener("visibilitychange", function () { if (!document.hidden) saveWaitingNow(); });
 function savesRunning() { return Object.keys(saving).some(function (k) { return saving[k]; }); }
+/** I'M FINISHED WAITS FOR EVERY SAVE (2026.12.08): the questions whose work hasn't reached the sheet yet, in page order. A question counts
+    while it is being checked or saved, while its newest checked answer isn't saved (even when no retry is running), while its drawing has
+    strokes not saved, or while its typed answer isn't checked (a limited-tries question is left out: checking it would use a try). */
+function unsavedQuestions() {
+  if (!S || !S.questions) return [];
+  return S.questions.map(function (_, i) { return i; }).filter(function (i) {
+    if (saving[i] || saving["u" + i] || pending[i]) return true;
+    if (typeof pads !== "undefined" && pads[i] && pads[i].dirty) return true;
+    if (saveWant[i] != null && saveWant[i] !== savedChecked[i]) return true;
+    return !isUploadQ(i) && !isTriedQ(i) && answerOf(i) !== saved[i];
+  });
+}
+/** "question 3", "questions 3 and 5", "questions 2, 4 and 6" (the numbers this student sees). */
+function questionsText(list) {
+  var n = list.map(function (i) { return qLabel(i + 1); });
+  if (n.length === 1) return "question " + n[0];
+  return "questions " + n.slice(0, -1).join(", ") + " and " + n[n.length - 1];
+}
+/** I'm finished found work that still isn't saved: it does NOT turn in (it used to turn in anyway after 90 seconds, so the teacher got an
+    older answer or none). Says which questions, next to the button and at the top of the page. */
+function notTurnedIn(list) {
+  var many = list.length > 1;
+  var text = !list.length ? "Not turned in yet: your answers are still saving. Keep this page open and click I'm finished again in a minute." :
+             "Not turned in yet: " + questionsText(list) + (many ? " haven't" : " hasn't") + " saved. Keep this page open and click I'm finished again in a minute.";
+  var meta = document.getElementById("finishMeta");
+  if (meta) { meta.textContent = text; meta.style.color = "#cc0000"; }
+  note(text);
+}
 
 function updateProgress() {
   var c = { correct: 0, partial: 0, incorrect: 0, blank: 0 };
@@ -3964,7 +3992,7 @@ function render() {
 }
 
 /* ---------- light / dark mode ---------- */
-var PAGE_VERSION = "2026.12.03g";   // shown small at the bottom with the sheet's version, to spot an old page or deployment
+var PAGE_VERSION = "2026.12.08";   // shown small at the bottom with the sheet's version, to spot an old page or deployment
 var THEME_ICONS = { dark: '<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/>',
                     light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' };
 // The Help button opens the class website's Chromebook help page (read aloud, dictation, translate, ctrl + F) in the same mode as this page.
@@ -5804,6 +5832,7 @@ function updateFinish() {
 }
 
 var FINISH_MESSAGE = "This will submit your assignment. Click Mark as done in Google Classroom.";
+var FINISH_WAIT_MS = 90000;   // I'm finished waits this long for saves still going, then says which questions aren't saved (never turns in without them)
 
 /* In-page OK/Cancel box (replaces the browser's built-in confirm box, which adds "An embedded page at ... says"). */
 function askConfirm(text, onYes, yesLabel, noLabel, onNo) {
@@ -5841,11 +5870,19 @@ function submitNow() {
   // Anything typed but not checked yet gets checked and saved first, so no work is lost.
   S.questions.forEach(function (_, i) { if (answerOf(i) !== saved[i]) check(i, true); });
   saveWaitingNow();   // and any checked answer still waiting to save
-  var waited = 0;
+  var meta = document.getElementById("finishMeta"); if (meta) meta.style.color = "";
+  var t0 = Date.now(), nudged = t0;
   (function whenSaved() {
     var busy = savesRunning() || savesWaiting().length || Object.keys(pending).some(function (k) { return pending[k]; });
-    if (busy && waited < 90000) { waited += 500; fin.textContent = "Saving your answers…"; return setTimeout(whenSaved, 500); }
+    var left = unsavedQuestions();
+    if (busy && Date.now() - t0 < FINISH_WAIT_MS) {
+      if (Date.now() - nudged >= 30000) { nudged = Date.now(); saveWaitingNow(); flushDrawings(); }   // a save waiting for its next try goes now
+      fin.textContent = "Saving your answers…" + (left.length ? " (" + left.length + " left)" : "");
+      return setTimeout(whenSaved, 500);
+    }
     fin.textContent = "I'm finished";
+    // I'M FINISHED WAITS FOR EVERY SAVE (2026.12.08): turn in only when every answer is saved (it used to turn in anyway after 90 s)
+    if (busy || left.length) { fin.disabled = false; updateFinish(); notTurnedIn(left.length ? left : unsavedQuestions()); return; }
     doTurnIn(fin);
   })();
 }

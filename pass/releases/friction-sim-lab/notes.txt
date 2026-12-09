@@ -1,14 +1,14 @@
-friction-sim-lab v2026.12.03g
+friction-sim-lab v2026.12.08
 
-Optional update: two more styles in the Style dropdown (90s Memphis and Pop Collage).
-
-- Two more styles in the Style dropdown, from your slide pictures, in both Self-Check layouts and the review game: 90s Memphis (teal grid,
-  purple and yellow, zigzags and a lightning bolt) and Pop Collage (blue with halftone dots, pink and yellow, a megaphone). Each has a
-  light and a dark look. Every student can pick them.
-- Fix in the review game: Field Notebook, Pixel Dungeon and Neon Arcade showed a plain white page behind the game instead of their
-  colors. They now show their own backgrounds.
-- Only the look changes: grading, the green / yellow / red answer colors (and the review game's right / wrong tiles), saving and every
-  question type work exactly the same. A style's fonts load only when a student picks it.
+- I'm finished never turns in while an answer still isn't saved. Before, it waited up to 90 seconds for answers that were still saving,
+  then turned the assignment in anyway, so you could get an older answer (or none) for a question the student thought was done. Now it
+  waits the same way, and if anything still hasn't reached the sheet (a checked answer, a drawing, or a typed answer it couldn't check),
+  it does NOT turn in. It says which questions, next to the button and at the top of the page, for example: "Not turned in yet:
+  questions 3 and 5 haven't saved. Keep this page open and click I'm finished again in a minute." Those answers keep trying to save by
+  themselves meanwhile.
+- Everything else about turning in works as before: "Submit anyway" for a missing drawing or picture, Turn in again after changes,
+  locking answers after turn-in when that Settings box is checked, and late penalties. Code.gs doesn't change (only its version number).
+- Also in this release, for a sheet that doesn't have 2026.12.03g yet: two more styles in the Style dropdown (90s Memphis and Pop Collage), each light and dark; only the look changes.
 - Also in this release, for a sheet that doesn't have 2026.12.03f yet: when you give full credit to an answer a student disputed, the
   student gets a short email ("Answer accepted: Q4 ...", signed Mr. LaMarr). Each disputed answer emails once; giving a whole column credit
   emails no one else. Two Settings rows after "Email me when a student disputes an answer" turn it off or change the signature.
@@ -18,6 +18,9 @@ Optional update: two more styles in the Style dropdown (90s Memphis and Pop Coll
   screenshot of it and paste that into the Doc instead), and an article's pictures must add up to under 4 MB.
 - Also in this release, for a sheet that doesn't have 2026.12.03d yet: seven new styles in the Style dropdown (Pixel Dungeon, Cosmic
   Mission, Music Studio, Ocean Explorer, Manga Quest, Neon Arcade and Ink Sketch), each light and dark. Only the look changes.
+- Also in this release, for a sheet that doesn't have 2026.12.02c yet: faster saving when a whole class checks answers at once (each save
+  holds the line only to save the student's own work; Live Results is redrawn right after), the hourly check no longer makes students
+  wait, and Dispute waits for an answer that is still saving instead of asking the student to try again.
 - To get it: Self-Check > Check for skill updates, paste Code.gs and Index, then Deploy > Manage deployments > pencil > New version > Deploy.
   (Or Update now on the Assignment Launchpad.) Then Self-Check > Set up / repair sheets adds 2026.12.03f's two Settings rows if they are missing (the hourly check
   adds them too). No new permissions.

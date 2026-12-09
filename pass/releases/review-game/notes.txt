@@ -1,14 +1,8 @@
-review-game v2026.12.03g
+review-game v2026.12.08
 
-Optional update: two more styles (90s Memphis and Pop Collage), and three game styles that showed a white page now show their colors.
+Optional update: nothing changes on this page (the I'm finished fix is on the Self-Check pages). It carries the new version number.
 
-- Two more styles in the Style dropdown, from your slide pictures, in both Self-Check layouts and the review game: 90s Memphis (teal grid,
-  purple and yellow, zigzags and a lightning bolt) and Pop Collage (blue with halftone dots, pink and yellow, a megaphone). Each has a
-  light and a dark look. Every student can pick them.
-- Fix in the review game: Field Notebook, Pixel Dungeon and Neon Arcade showed a plain white page behind the game instead of their
-  colors. They now show their own backgrounds.
-- Only the look changes: grading, the green / yellow / red answer colors (and the review game's right / wrong tiles), saving and every
-  question type work exactly the same. A style's fonts load only when a student picks it.
+- Also in this release, for a sheet that doesn't have 2026.12.03g yet: two more styles (90s Memphis and Pop Collage), and Field Notebook, Pixel Dungeon and Neon Arcade show their colors instead of a white page.
 - Also in this release, for a sheet that doesn't have 2026.12.03d yet: seven new styles in the Style dropdown (Pixel Dungeon, Cosmic Mission,
   Music Studio, Ocean Explorer, Manga Quest, Neon Arcade and Ink Sketch), each light and dark with a small drawing next to the title, in both
   Self-Check layouts and the review game. Only the look changes.

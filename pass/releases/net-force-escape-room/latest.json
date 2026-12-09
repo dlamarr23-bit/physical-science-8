@@ -1,7 +1,7 @@
 {
   "kind": "net-force-escape-room",
-  "version": "2026.12.03g",
-  "optional": "nothing changes on this page (the Style dropdown is on the Self-Check pages and the review game). It carries the new version number.",
+  "version": "2026.12.08",
+  "optional": "nothing changes on this page (the I'm finished fix is on the Self-Check pages). It carries the new version number.",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",
