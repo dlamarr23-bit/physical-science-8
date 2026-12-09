@@ -116,50 +116,79 @@
   .lp-sure{ display:inline-flex; flex-wrap:wrap; gap:6px; align-items:center; }
   @media (max-width:480px){ .lp h1{ font-size:1.5rem; } .lp-dlg .lp-two{ grid-template-columns:1fr; } }
 
-  /* Full-width teacher table. The existing card layout remains in Change order mode. */
-  main.container.lp{width:calc(100% - 40px);max-width:none;box-sizing:border-box;margin-left:auto;margin-right:auto;}
-  .lp .lp-helper{max-width:none;padding:10px 14px;}
-  .lp-table-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--card);}
-  .lp-table{width:100%;min-width:1140px;border-collapse:collapse;font-size:13px;text-align:left;table-layout:auto;}
-  .lp-table th,.lp-table td{padding:8px 7px;border-bottom:1px solid var(--line);vertical-align:middle;}
-  .lp-table thead th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-soft);white-space:nowrap;background:var(--card);}
-  .lp-table .lp-name-col{min-width:220px;width:28%;}
-  .lp-table .lp-period{width:46px;text-align:center;}
-  .lp-table .lp-action-col{width:1%;white-space:nowrap;}
-  .lp-table .lp-table-unit td{padding:0;border-bottom:1px solid var(--line);}
-  .lp-table-unit .lp-strip{margin:0;border:0;border-radius:0;min-height:38px;padding:6px 10px;background:var(--unit-bg,var(--lp-strip));}
-  .lp-table-unit .lp-name{font-size:15px;}
+  /* Full-width teacher table (Launchpad redesign, 2026-12-06 draft, finished 2026-12-08). Only this page: 20 px gutters
+     (12 px on a phone) instead of the site's centered column. The card layout stays for Change order. */
+  main.container.lp{ max-width:none; width:auto; padding:0 20px; box-sizing:border-box; }
+  .lp .lp-helper{ max-width:none; padding:10px 14px; }
+  .lp-tools .lp-btn.alt.big{ white-space:nowrap; }
+  .lp :focus-visible{ outline:3px solid var(--lp-btn); outline-offset:2px; }
+  .lp-table-scroll{ overflow-x:auto; border:1px solid var(--line); border-radius:8px; background:var(--card); margin-top:10px; }
+  .lp-table{ width:100%; min-width:1040px; border-collapse:collapse; font-size:13px; text-align:left; }
+  .lp-table th, .lp-table td{ padding:7px 7px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  .lp-table thead th{ font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--ink-soft); white-space:nowrap; background:var(--card); }
+  .lp-table .lp-name-col{ min-width:220px; width:26%; }
+  .lp-table .lp-period{ width:54px; text-align:center; }
+  .lp-table .lp-overall{ width:120px; }
+  .lp-table .lp-action-col{ width:1%; white-space:nowrap; }
+  .lp-table .lp-date-col{ white-space:nowrap; }
+  .lp-table .lp-table-unit td{ padding:0; }
+  .lp-table-unit .lp-strip{ margin:0; border:0; border-radius:0; min-height:38px; padding:6px 10px; background:var(--unit-bg, var(--lp-strip)); flex-wrap:wrap; }
+  .lp-table-unit .lp-name{ font-size:15px; flex:0 1 auto; }
+  .lp-unit-sum{ flex:1 1 auto; display:flex; flex-wrap:wrap; gap:4px 10px; align-items:center; justify-content:flex-end; font-size:12.5px; font-weight:600; }
   .lp-unit-blue{--unit-bg:#c9daf8}.lp-unit-purple{--unit-bg:#e6ddfa}.lp-unit-green{--unit-bg:#d5efdf}.lp-unit-gold{--unit-bg:#f8e8bd}.lp-unit-teal{--unit-bg:#cfebef}.lp-unit-rose{--unit-bg:#f4dce6}
   html[data-theme="dark"] .lp-unit-blue{--unit-bg:#243d66}html[data-theme="dark"] .lp-unit-purple{--unit-bg:#45365f}html[data-theme="dark"] .lp-unit-green{--unit-bg:#244937}html[data-theme="dark"] .lp-unit-gold{--unit-bg:#514225}html[data-theme="dark"] .lp-unit-teal{--unit-bg:#244953}html[data-theme="dark"] .lp-unit-rose{--unit-bg:#513746}
-  .lp-table-title{display:flex;gap:6px;align-items:center;font-weight:700;}
-  .lp-toggle{background:transparent;border:0;color:var(--ink);font:inherit;font-weight:700;cursor:pointer;min-width:28px;min-height:28px;border-radius:5px;}
-  .lp-toggle:hover,.lp-toggle:focus-visible{background:var(--lp-strip);outline:2px solid var(--lp-btn);outline-offset:1px;}
-  .lp-table-actions{display:flex;align-items:flex-start;gap:5px;flex-wrap:nowrap;}
-  .lp-table-actions .lp-btn{padding:5px 7px;font-size:12px;white-space:nowrap;}
-  .lp-table-menu{position:relative;display:inline-block;}
-  .lp-table-menu summary{list-style:none;text-align:center;min-width:26px;cursor:pointer;}
-  .lp-table-menu summary::-webkit-details-marker{display:none;}
-  .lp-menu-items{display:flex;flex-direction:column;align-items:stretch;margin-top:4px;gap:4px;}
-  .lp-table-menu[open] .lp-menu-items{padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--card);}
-  .lp-table .lp-tag{margin:0;white-space:nowrap;}
-  .lp-table .lp-detail-row td{padding:10px 14px 14px;background:var(--page,var(--card));}
-  .lp-detail-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}
-  .lp-detail-panel{min-width:0;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--card);display:flex;flex-direction:column;gap:8px;white-space:normal;}
-  .lp-detail-panel h3,.lp-diag-summary h2{font-size:14px;margin:0;}
-  .lp-diag-values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
-  .lp-diag-value{color:var(--ink-soft);font-size:11px;}
-  .lp-diag-value strong{display:block;color:var(--ink);font-size:19px;line-height:1.4;}
-  .lp-unavailable{font-size:12px;color:var(--ink-soft);font-weight:400;line-height:1.45;}
-  .lp-pct{display:inline-block;padding:3px 6px;border-radius:5px;min-width:32px;background:var(--lp-opt);color:var(--ink-soft);font-variant-numeric:tabular-nums;}
-  .lp-pct.good{background:#d5efdf;color:#185e32}.lp-pct.mid{background:#fff2cc;color:#775408}.lp-pct.low{background:#fce8e6;color:#9b2924}
-  html[data-theme="dark"] .lp-pct.good{background:#244937;color:#b9ecc8}html[data-theme="dark"] .lp-pct.mid{background:#514225;color:#ffe5a1}html[data-theme="dark"] .lp-pct.low{background:#5c1f1f;color:#ffb2ab}
-  .lp-status-link{border:0;background:transparent;color:var(--ink-soft);font:inherit;font-size:12px;font-weight:600;cursor:pointer;text-align:left;padding:2px 0;}
+  .lp-table-title{ display:flex; gap:6px; align-items:center; font-weight:700; }
+  .lp-row-flags{ display:flex; flex-wrap:wrap; gap:4px; margin:3px 0 0 34px; }
+  .lp-flag{ font-size:11px; font-weight:700; padding:1px 7px; border-radius:4px; background:var(--lp-warn); border-left:3px solid var(--lp-warnline); color:var(--ink); }
+  .lp-toggle{ background:transparent; border:0; color:var(--ink); font:inherit; font-weight:700; cursor:pointer; min-width:28px; min-height:28px; border-radius:5px; flex:none; }
+  .lp-toggle:hover, .lp-toggle:focus-visible{ background:var(--lp-strip); }
+  .lp-table-actions{ display:flex; align-items:center; gap:5px; flex-wrap:nowrap; }
+  .lp-table-actions .lp-btn{ padding:5px 8px; font-size:12px; white-space:nowrap; }
+  .lp-more{ min-width:34px; }
+  /* the row's More actions menu: on the page itself (not in the table), so the table's scroll box never cuts it off */
+  .lp-popmenu{ position:fixed; z-index:40; min-width:150px; padding:5px; border:1px solid var(--line); border-radius:8px; background:var(--card); box-shadow:0 6px 22px rgba(0,0,0,.18); display:flex; flex-direction:column; gap:2px; }
+  .lp-popmenu button{ text-align:left; border:0; background:transparent; color:var(--ink); font:inherit; font-size:14px; font-weight:600; padding:8px 10px; border-radius:5px; cursor:pointer; }
+  .lp-popmenu button:hover, .lp-popmenu button:focus-visible{ background:var(--lp-strip); }
+  .lp-table .lp-tag{ margin:0; white-space:nowrap; }
+  .lp-table .lp-detail-row > td{ padding:10px 14px 14px; background:var(--paper-soft, var(--card)); }
+  .lp-detail-grid{ display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:12px; }
+  .lp-detail-panel{ min-width:0; padding:12px; border:1px solid var(--line); border-radius:8px; background:var(--card); display:flex; flex-direction:column; gap:8px; white-space:normal; }
+  .lp-detail-panel h3{ font-size:14px; margin:0; }
+  .lp-unavailable{ font-size:12px; color:var(--ink-soft); font-weight:400; line-height:1.45; }
+  .lp-status-link{ border:0; background:transparent; color:var(--ink-soft); font:inherit; font-size:12px; font-weight:600; cursor:pointer; text-align:left; padding:2px 0; }
   .lp-status-link.ok{color:var(--lp-ok)}.lp-status-link.need{color:var(--lp-needline)}.lp-status-link.opt{color:var(--lp-warnline)}
-  .lp-status-link:hover{text-decoration:underline;}
-  .lp-diag-summary{display:grid;grid-template-columns:minmax(170px,1fr) minmax(380px,2fr);gap:12px;align-items:center;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--card);}
-  .lp-diag-summary .lp-diag-values{grid-template-columns:repeat(4,minmax(0,1fr));}
-  .lp-table [hidden],.lp-diag-summary[hidden]{display:none!important;}
-  @media(max-width:760px){main.container.lp{width:calc(100% - 20px)}.lp-diag-summary{grid-template-columns:1fr}.lp-diag-summary .lp-diag-values{grid-template-columns:repeat(2,minmax(0,1fr));}}
+  .lp-status-link:hover{ text-decoration:underline; }
+  .lp-status-link, .lp-overall .lp-note-small{ white-space:nowrap; }
+  /* completion: each band has its own color AND its number; a dash is never a zero */
+  .lp-pct{ display:inline-block; padding:3px 6px; border-radius:5px; min-width:38px; text-align:center; font-weight:700; font-variant-numeric:tabular-nums; background:transparent; color:var(--ink-soft); }
+  .lp-pct.g90{background:#d5efdf;color:#185e32}.lp-pct.g75{background:#fff2cc;color:#6b4c06}.lp-pct.g50{background:#fde2c8;color:#8a4508}.lp-pct.g0{background:#fce8e6;color:#9b2924}
+  html[data-theme="dark"] .lp-pct.g90{background:#244937;color:#b9ecc8}html[data-theme="dark"] .lp-pct.g75{background:#514225;color:#ffe5a1}html[data-theme="dark"] .lp-pct.g50{background:#5a3a1a;color:#ffcf9e}html[data-theme="dark"] .lp-pct.g0{background:#5c1f1f;color:#ffb2ab}
+  .lp-pct.na{ background:var(--lp-opt); color:var(--lp-optline); font-weight:400; }
+  .lp-pct.unk{ background:transparent; color:var(--ink-soft); font-weight:400; border:1px dashed var(--line); }
+  .lp-pct.old{ opacity:.6; }
+  .lp-skel{ display:inline-block; width:38px; height:20px; border-radius:5px; vertical-align:middle; background:linear-gradient(90deg, var(--lp-opt) 25%, var(--line) 50%, var(--lp-opt) 75%); background-size:200% 100%; animation:lpSkel 1.2s linear infinite; }
+  .lp-skel.wide{ width:90px; }
+  @keyframes lpSkel{ from{ background-position:200% 0; } to{ background-position:0 0; } }
+  @media (prefers-reduced-motion: reduce){ .lp-skel{ animation:none; } }
+  .lp-ov{ display:flex; flex-direction:column; gap:3px; }
+  .lp-ov-top{ display:flex; gap:6px; align-items:baseline; font-variant-numeric:tabular-nums; }
+  .lp-ov-top strong{ font-size:13px; }
+  .lp-ov-count{ font-size:11.5px; color:var(--ink-soft); }
+  .lp-bar{ display:block; height:5px; width:100%; max-width:110px; border-radius:3px; background:var(--lp-opt); overflow:hidden; }
+  .lp-bar > span{ display:block; height:100%; background:var(--lp-ok); }
+  .lp-bar.g75 > span{ background:#bf9000; } .lp-bar.g50 > span{ background:#e07a10; } .lp-bar.g0 > span{ background:#c5221f; }
+  .lp-label{ display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.03em; padding:0 5px; border-radius:3px; border:1px solid var(--line); color:var(--ink-soft); }
+  .lp-label.bad{ border-color:var(--lp-needline); color:var(--lp-needline); }
+  .lp-note-small{ font-size:11.5px; color:var(--ink-soft); }
+  .lp-tip{ position:fixed; z-index:50; max-width:280px; padding:6px 9px; border-radius:6px; background:#1f2329; color:#fff; font-size:12.5px; line-height:1.4; pointer-events:none; box-shadow:0 3px 12px rgba(0,0,0,.25); }
+  .lp-metrics{ display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; margin:8px 0 0; font-size:13px; color:var(--ink-soft); }
+  .lp-metrics[hidden]{ display:none; }
+  .lp-per-list{ display:grid; grid-template-columns:auto 1fr; gap:4px 10px; margin:0; font-size:13px; align-items:center; }
+  .lp-per-list dt{ font-weight:700; }
+  .lp-per-list dd{ margin:0; }
+  .lp-legend{ margin:10px 0 0; }
+  .lp-table [hidden]{ display:none !important; }
+  @media (max-width:760px){ main.container.lp{ padding:0 12px; } .lp-detail-grid{ grid-template-columns:1fr; } }
 
 </style>
 </head>
@@ -221,10 +250,13 @@
       <input id="lpQ" type="search" placeholder="Search assignments" aria-label="Search assignments">
       <button class="lp-btn big" type="button" id="lpAdd">+ Add assignment</button>
       <button class="lp-btn big alt" type="button" id="lpOrder">Change order</button>
+      <button class="lp-btn big alt" type="button" id="lpImport">Import from file</button>
+      <input type="file" id="lpFile" accept=".html,.htm" hidden>
     </div>
     <div class="lp-chips" id="lpChips" role="group" aria-label="Filter by type"></div>
     <p class="lp-codesum" id="lpCodeSum" role="status"></p>
     <div class="lp-helper" id="lpHelper" hidden></div>
+    <div class="lp-metrics" id="lpMetrics" hidden></div>
     <div id="lpList"></div>
     <div class="lp-arrange" id="lpArrange" hidden>
       <span class="lp-say">Drag topics and cards where you want them, or use the arrows. A card stays in its topic (to move it to another topic, change its Group with Edit).</span>
@@ -234,8 +266,6 @@
     </div>
     <div class="lp-foot" id="lpFoot">
       <span>To add a new assignment: open its sheet, choose Self-Check &gt; Show student link, then click Add assignment and paste.</span>
-      <button class="lp-btn quiet" type="button" id="lpImport">Bring in a list from a file</button>
-      <input type="file" id="lpFile" accept=".html,.htm" hidden>
     </div>
   </div>
 </main>
@@ -252,7 +282,7 @@
    sheet's address; the sheet's ID is taken out of the address. Edit on a card changes or removes it.
    Duplicates (Donny, 2026-10-30): an assignment whose student link (its app) or results sheet is already on another
    card can't be added or saved; a list that already has one shows "Duplicate entry" on each of the matching cards.
-   "Bring in a list from a file" reads the ASSIGNMENTS list out of an older Launchpad file (the one-page
+   "Import from file" (the top row since 2026-12-08) reads the ASSIGNMENTS list out of an older Launchpad file (the one-page
    index.html, Donny's first version) and adds the ones not here yet.
 
    Code check (Donny, 2026-10-28): each card with a student link asks its sheet which kind and code version it
@@ -359,6 +389,8 @@ document.addEventListener("DOMContentLoaded", function(){
   function status(text, bad){ var s = $("lpStatus"); s.className = "cp-msg" + (bad ? " bad" : ""); s.textContent = text || ""; }
   function locked(){
     items = []; base = 0; loaded = false;
+    clearMetrics();   // completion numbers live only in memory, and only for the teacher
+    if(typeof closeMenu === "function") closeMenu(false);
     stopArranging();
     $("lpMain").hidden = true;
     $("lpLocked").hidden = false;
@@ -816,143 +848,392 @@ document.addEventListener("DOMContentLoaded", function(){
     s.appendChild(el("span", "lp-name", name + " (" + count + ")"));
     return s;
   }
-  // Completion and student-save diagnostics are deliberately unavailable until a teacher-authenticated
-  // aggregate API exists. Never request these from the public, tokenless classPass("launchpad") endpoint.
-  // Dashes mean unknown, not zero or not assigned. No new student information is collected here.
+  /* ---------- the table (Launchpad redesign: Donny's draft 2026-12-06, finished 2026-12-08) ----------
+     One row per card, grouped under its topic's colored bar; the chevron (or Details in the row's More actions menu) opens the
+     card's settings, code and Update now underneath. Open, Copy link and Results stay on the row. Which rows and topics are open
+     is kept (lpExpanded, lpCollapsed) through every redraw: typing in search, the type chips, code check answers, updates.
+     Code status ("Up to date / Update needed") is only about the sheet's code. Completion is a separate thing (below). */
   var lpExpanded = new Set(), lpCollapsed = new Set();
   var lpUnitColors = ["blue","purple","green","gold","teal","rose"];
   function lpUnitColor(u){
     var n = 0;
-    for(var i=0;i<u.length;i++) n = (Math.imul(n,31)+u.charCodeAt(i))|0;
-    return "lp-unit-" + lpUnitColors[(n>>>0)%lpUnitColors.length];
+    for(var i = 0; i < u.length; i++) n = (Math.imul(n, 31) + u.charCodeAt(i)) | 0;
+    return "lp-unit-" + lpUnitColors[(n >>> 0) % lpUnitColors.length];
   }
-  function lpMetricPanel(){
-    var vals = el("div","lp-diag-values");
-    ["Average initial load","Average save time","Successful saves","Unresolved save failures"].forEach(function(label){
-      var x = el("div","lp-diag-value",label);
-      x.appendChild(el("strong",null,"—"));
-      vals.appendChild(x);
+  function lpCell(row, cls, value){ var cell = el("td", cls, value); row.appendChild(cell); return cell; }
+
+  /* ---------- completion numbers (Phase B, 2026-12-08) ----------
+     Refresh metrics asks the Class List sheet (the same helper as Update now, with the key the bridge gives the teacher only)
+     launchpadMetrics for each card with a results sheet, three at a time. The sheet reads only sheets on the saved list and sends
+     counts only. Nothing here is saved: the numbers live in this page's memory (metrics) and are wiped on sign-out, in student view,
+     or when the page loses the teacher (locked). They never come from the public classPass("launchpad") answer, which has none.
+     A number is only shown when it adds up (whole counts, completed <= assigned); anything else is a dash with the reason, never 0. */
+  var metrics = {}, metQueue = [], metRunning = 0, metRun = 0, metAt = 0, metTotal = 0;
+  function clearMetrics(){ metrics = {}; metQueue = []; metRun++; metAt = 0; metTotal = 0; }
+  function isCount(n){ return typeof n === "number" && isFinite(n) && Math.floor(n) === n && n >= 0; }
+  function cleanText(s, max){ return String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").slice(0, max || 200); }
+  function sortPeriod(a, b){ return ((Number(a) || 999) - (Number(b) || 999)) || String(a).localeCompare(String(b)); }
+  function periodName(p){ return /^\d{1,2}$/.test(p) ? "P" + p : p; }
+  function periodWords(p){ return /^\d{1,2}$/.test(p) ? "period " + p : p; }
+  // the helper's answer for one card -> what this page keeps for it (state done / unsupported / error)
+  function readMetrics(r){
+    var c = r && r.assignment && r.assignment.completion, bad = {state: "error", reason: "The Class List sheet sent numbers that don't add up, so none are shown."};
+    if(!r || r.schemaVersion !== 1 || !c || typeof c !== "object") return {state: "error", reason: "The Class List sheet sent an answer the Launchpad doesn't understand."};
+    if(c.status === "unsupported") return {state: "unsupported", reason: cleanText(c.reason) || "Completion not supported for this kind of assignment yet."};
+    if(c.status === "error") return {state: "error", reason: cleanText(c.reason) || "The Class List sheet couldn't count this one."};
+    if((c.status !== "ok" && c.status !== "partial") || !Array.isArray(c.periods) || c.periods.length > 40) return bad;
+    var periods = [], seen = {};
+    for(var i = 0; i < c.periods.length; i++){
+      var p = c.periods[i], name = p && cleanText(p.period, 20).trim();
+      if(!name || seen[name]) return bad;
+      seen[name] = 1;
+      if(p.status === "not_assigned"){ periods.push({period: name, na: true}); continue; }
+      if(p.status !== "ok"){ periods.push({period: name, unknown: true, reason: cleanText(p.reason) || "No number for this period."}); continue; }
+      if(!isCount(p.assigned) || !isCount(p.completed) || p.assigned < 1 || p.completed > p.assigned) return bad;
+      if(p.started != null && (!isCount(p.started) || p.started > p.assigned || p.started < p.completed)) return bad;
+      periods.push({period: name, assigned: p.assigned, completed: p.completed, started: p.started == null ? null : p.started});
+    }
+    return {state: "done", periods: periods, estimate: c.roster === "current_roster_estimate",
+      partial: c.status === "partial" || periods.some(function(x){ return x.unknown; }), at: Date.now()};
+  }
+  function refreshMetrics(){
+    if(!helperReady() || !loaded) return;
+    var run = ++metRun;
+    metQueue = []; metTotal = 0; metAt = 0;
+    items.forEach(function(a){
+      var was = metrics[a.id], last = was && (was.state === "done" ? was : was.last) || null;
+      if(!a.sheet){ metrics[a.id] = {state: "unsupported", reason: "This card has no results sheet (Edit to add it)."}; return; }
+      metrics[a.id] = {state: "loading", last: last};
+      metQueue.push(a);
+      metTotal++;
     });
-    return vals;
+    pumpMetrics(run);
+    draw();
   }
-  function lpDiagSummary(){
-    var box = el("section","lp-diag-summary"), intro = el("div",null);
-    intro.appendChild(el("h2",null,"Assignment diagnostics"));
-    intro.appendChild(el("div","lp-unavailable","No student-save telemetry connected."));
-    box.appendChild(intro); box.appendChild(lpMetricPanel());
+  function pumpMetrics(run){
+    while(run === metRun && metRunning < 3 && metQueue.length){
+      metRunning++;
+      (function(a){
+        askHelper("launchpadMetrics", {sheet: a.sheet}, 120000).then(function(r){ return readMetrics(r); }, function(err){
+          if(err.code === "BAD" && /Unknown request/i.test(err.message)) return {state: "unsupported", reason: "Your Class List sheet needs its update to 2026.12.08 for completion numbers (Update now in the Class List box)."};
+          if(err.code === "NOT_LISTED") return {state: "error", reason: "The Class List sheet didn't find this sheet on your saved list yet. Try Refresh metrics again in two minutes."};
+          return {state: "error", reason: err.message};
+        }).then(function(m){
+          metRunning--;
+          if(run !== metRun) return;   // signed out, or a newer refresh started
+          var was = metrics[a.id];
+          if(m.state !== "done" && was && was.last) m.last = was.last;   // keep the last numbers that worked, labeled with their time
+          metrics[a.id] = m;
+          if(!metQueue.length && !metRunning) metAt = Date.now();
+          pumpMetrics(run);
+          drawSoon();
+        });
+      })(metQueue.shift());
+    }
+  }
+  function metLoading(){ return Object.keys(metrics).filter(function(id){ return metrics[id].state === "loading"; }).length; }
+  // the columns: the periods the Class List sheet shows (its Classes tab, from the bridge), plus any a sheet answered with
+  function periodCols(){
+    var out = [];
+    (helper && Array.isArray(helper.classes) ? helper.classes : []).forEach(function(c){
+      var p = c && c.show ? cleanText(c.showsAs, 20).trim() : "";
+      if(p && !/\btest\b/i.test(p) && out.indexOf(p) === -1) out.push(p);
+    });
+    Object.keys(metrics).forEach(function(id){
+      var m = metrics[id].state === "done" ? metrics[id] : metrics[id].last;
+      if(m) m.periods.forEach(function(p){ if(out.indexOf(p.period) === -1) out.push(p.period); });
+    });
+    return out.sort(sortPeriod);
+  }
+  function band(pct){ return pct >= 90 ? "g90" : pct >= 75 ? "g75" : pct >= 50 ? "g50" : "g0"; }
+  function pctOf(done, of){ return Math.round(done / of * 100); }
+  function shown(a){ var m = metrics[a.id]; return m && (m.state === "done" ? m : m.last) || null; }
+  function sumOf(list){   // [m, ...] -> {completed, assigned, started}: sums of counts, never an average of percents
+    var s = {completed: 0, assigned: 0, started: 0, startedKnown: true};
+    list.forEach(function(m){ m.periods.forEach(function(p){ if(p.assigned){ s.completed += p.completed; s.assigned += p.assigned; if(p.started == null) s.startedKnown = false; else s.started += p.started; } }); });
+    return s;
+  }
+  function withTip(node, text){ node.dataset.tip = text; node.setAttribute("aria-label", text); return node; }
+  function dash(cls, text, tip){ var x = el("span", "lp-pct " + cls, "–"); withTip(x, tip || text); x.tabIndex = 0; return x; }
+  // one period cell
+  function periodCell(a, period){
+    var m = metrics[a.id], d = shown(a);
+    if(!m) return dash("unk", "", "Not loaded yet: click Refresh metrics.");
+    if(m.state === "loading" && !d){ var sk = el("span", "lp-skel"); sk.setAttribute("role", "img"); sk.setAttribute("aria-label", "Loading"); return sk; }
+    if(!d) return dash("unk", "", (m.state === "unsupported" ? "Completion not supported: " : "Couldn't load: ") + m.reason);
+    var p = d.periods.filter(function(x){ return x.period === period; })[0], who = periodWords(period);
+    if(!p) return dash("unk", "", "No number for " + who + " from this sheet.");
+    if(p.na) return dash("na", "", "Not assigned to " + who + ".");
+    if(p.unknown) return dash("unk", "", p.reason);
+    var pct = pctOf(p.completed, p.assigned), x = el("span", "lp-pct " + band(pct) + (d !== m ? " old" : ""), pct + "%");
+    withTip(x, p.completed + " of " + p.assigned + " completed in " + who + (p.started != null ? ", " + p.started + " started" : "") + "." +
+      (d.estimate ? " Current-roster estimate." : "") + (d !== m ? " From " + time(d.at) + "; the last refresh failed." : ""));
+    x.tabIndex = 0;
+    return x;
+  }
+  function time(t){ return new Date(t).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}); }
+  function overallCell(cell, a){
+    var m = metrics[a.id], d = shown(a);
+    if(!m){ cell.appendChild(dash("unk", "", "Not loaded yet: click Refresh metrics.")); return; }
+    if(m.state === "loading" && !d){ var sk = el("span", "lp-skel wide"); sk.setAttribute("role", "img"); sk.setAttribute("aria-label", "Loading"); cell.appendChild(sk); return; }
+    if(!d){
+      var t = el("span", "lp-note-small", m.state === "unsupported" ? "Completion not supported" : "Couldn't load");
+      withTip(t, m.reason); t.tabIndex = 0; cell.appendChild(t); return;
+    }
+    var s = sumOf([d]);
+    if(!s.assigned){ cell.appendChild(dash("na", "", "Not assigned to any period on the roster.")); return; }
+    var pct = pctOf(s.completed, s.assigned), box = el("div", "lp-ov"), top = el("div", "lp-ov-top");
+    var big = el("strong", null, pct + "%");
+    top.appendChild(big);
+    top.appendChild(el("span", "lp-ov-count", s.completed + "/" + s.assigned));
+    box.appendChild(top);
+    var bar = el("span", "lp-bar " + band(pct)), fill = el("span"); fill.style.width = pct + "%"; bar.appendChild(fill); bar.setAttribute("aria-hidden", "true");
+    box.appendChild(bar);
+    var labels = el("div", "lp-ov-top");
+    if(d.partial) labels.appendChild(el("span", "lp-label", "partial"));
+    if(d.estimate) labels.appendChild(el("span", "lp-label", "estimate"));
+    if(d !== m) labels.appendChild(el("span", "lp-label bad", "refresh failed"));
+    if(labels.childNodes.length) box.appendChild(labels);
+    withTip(box, s.completed + " of " + s.assigned + " completed" + (s.startedKnown ? ", " + s.started + " started" : "") + " (all periods it was given to)." +
+      (d.estimate ? " Current-roster estimate: this sheet has no roster of its own, so it is counted against today's class list." : "") +
+      (d.partial ? " Partial: some periods have no number." : "") + (d !== m ? " Numbers from " + time(d.at) + "; the last refresh failed: " + m.reason : ""));
+    box.tabIndex = 0;
+    cell.appendChild(box);
+  }
+  // under a topic's bar: its completion, summed over the cards that report, and how many report
+  function unitSummary(list){
+    var box = el("span", "lp-unit-sum"), rep = list.filter(function(a){ var d = shown(a); return d && sumOf([d]).assigned > 0; });
+    if(!Object.keys(metrics).length){ box.appendChild(el("span", "lp-unavailable", "Unit completion: –")); return box; }
+    if(list.some(function(a){ return metrics[a.id] && metrics[a.id].state === "loading" && !shown(a); }) && !rep.length){ box.appendChild(el("span", "lp-skel wide")); return box; }
+    if(!rep.length){ box.appendChild(el("span", "lp-unavailable", "Unit completion: – (no assignments reporting)")); return box; }
+    var s = sumOf(rep.map(shown)), pct = pctOf(s.completed, s.assigned);
+    box.appendChild(el("span", null, "Unit completion: " + pct + "% (" + s.completed + " of " + s.assigned + ")"));
+    var bar = el("span", "lp-bar " + band(pct)), fill = el("span"); fill.style.width = pct + "%"; bar.appendChild(fill); bar.style.width = "90px"; bar.setAttribute("aria-hidden", "true");
+    box.appendChild(bar);
+    box.appendChild(el("span", "lp-note-small", rep.length + " of " + list.length + " assignment" + (list.length === 1 ? "" : "s") + " reporting"));
+    if(rep.length < list.length || rep.some(function(a){ return shown(a).partial; })) box.appendChild(el("span", "lp-label", "partial"));
     return box;
   }
-  function lpCell(row, cls, value){
-    var cell = el("td",cls,value); row.appendChild(cell); return cell;
+  // the Refresh metrics line (its own button, not Check for updates)
+  function drawMetricsBar(){
+    var box = $("lpMetrics");
+    box.textContent = "";
+    box.hidden = !loaded;
+    if(!loaded) return;
+    var go = el("button", "lp-btn alt", "Refresh metrics"); go.type = "button"; go.id = "lpMetricsGo";
+    var busy = metLoading();
+    go.disabled = !helperReady() || busy > 0;
+    go.addEventListener("click", refreshMetrics);
+    box.appendChild(go);
+    var say = el("span", null);
+    say.setAttribute("role", "status");
+    if(!helperReady()) say.textContent = "Completion numbers come from your Class List sheet (see its box above).";
+    else if(busy) say.textContent = "Counting completion: " + (metTotal - busy) + " of " + metTotal + " assignments...";
+    else if(metAt) say.textContent = "Completion last refreshed " + time(metAt) + ".";
+    else say.textContent = "Completion numbers load only when you click Refresh metrics.";
+    box.appendChild(say);
   }
-  function lpUnknown(cell){
-    var x = el("span","lp-pct","—");
-    x.title = "Completion data unavailable";
-    x.setAttribute("aria-label","Completion data unavailable");
-    cell.appendChild(x);
+
+  /* ---------- the row's More actions menu (Edit, Details): Escape, a click outside, scrolling or a redraw elsewhere closes it ---------- */
+  var menuFor = "", menuBox = null;
+  function closeMenu(refocus){
+    if(menuBox){ menuBox.remove(); menuBox = null; }
+    var b = menuFor && $("lpList").querySelector('[data-focus="menu:' + CSS.escape(menuFor) + '"]');
+    if(b) b.setAttribute("aria-expanded", "false");
+    menuFor = "";
+    if(refocus && b) b.focus();
   }
-  function lpTableAssignment(a, body, cols, groupHidden){
-    var row = el("tr","lp-table-row"), detail = el("tr","lp-detail-row");
+  function openMenu(a, btn, onDetails){
+    closeMenu(false);
+    menuFor = a.id;
+    btn.setAttribute("aria-expanded", "true");
+    var m = el("div", "lp-popmenu"); m.setAttribute("role", "menu"); m.setAttribute("aria-label", "More actions for " + a.title);
+    var ed = el("button", null, "Edit"); ed.type = "button"; ed.setAttribute("role", "menuitem");
+    ed.addEventListener("click", function(){ closeMenu(false); form(a); });
+    var de = el("button", null, "Details"); de.type = "button"; de.setAttribute("role", "menuitem");
+    de.addEventListener("click", function(){ closeMenu(false); onDetails(); });
+    m.appendChild(ed); m.appendChild(de);
+    m.addEventListener("keydown", function(e){
+      var list = Array.prototype.slice.call(m.querySelectorAll("button")), i = list.indexOf(document.activeElement);
+      if(e.key === "ArrowDown" || e.key === "ArrowUp"){ e.preventDefault(); list[(i + (e.key === "ArrowDown" ? 1 : list.length - 1)) % list.length].focus(); }
+      else if(e.key === "Tab"){ closeMenu(false); }
+    });
+    document.body.appendChild(m);
+    menuBox = m;
+    placeMenu(btn);
+    ed.focus();
+  }
+  function placeMenu(btn){
+    if(!menuBox) return;
+    var r = btn.getBoundingClientRect(), w = menuBox.offsetWidth, h = menuBox.offsetHeight;
+    var top = r.bottom + 4 + h > window.innerHeight ? Math.max(4, r.top - 4 - h) : r.bottom + 4;
+    menuBox.style.top = top + "px";
+    menuBox.style.left = Math.max(4, Math.min(window.innerWidth - w - 4, r.right - w)) + "px";
+  }
+  document.addEventListener("keydown", function(e){ if(e.key === "Escape" && menuBox){ e.preventDefault(); closeMenu(true); } });
+  document.addEventListener("mousedown", function(e){
+    if(!menuBox || menuBox.contains(e.target)) return;
+    var b = e.target.closest && e.target.closest('[data-focus^="menu:"]');
+    if(b && b.dataset.focus === "menu:" + menuFor) return;   // its own button toggles it
+    closeMenu(false);
+  });
+  window.addEventListener("resize", function(){ closeMenu(false); });
+  document.addEventListener("scroll", function(e){ if(menuBox && !menuBox.contains(e.target)) closeMenu(false); }, true);
+
+  /* ---------- hover or focus a number: what it counts (one tip on the page, so the table's scroll box can't cut it off) ---------- */
+  var tipBox = null;
+  function showTip(node){
+    hideTip();
+    tipBox = el("div", "lp-tip", node.dataset.tip);
+    tipBox.setAttribute("aria-hidden", "true");
+    document.body.appendChild(tipBox);
+    var r = node.getBoundingClientRect(), w = tipBox.offsetWidth, h = tipBox.offsetHeight;
+    tipBox.style.left = Math.max(4, Math.min(window.innerWidth - w - 4, r.left + r.width / 2 - w / 2)) + "px";
+    tipBox.style.top = (r.top - h - 6 < 4 ? r.bottom + 6 : r.top - h - 6) + "px";
+  }
+  function hideTip(){ if(tipBox){ tipBox.remove(); tipBox = null; } }
+  ["mouseover", "focusin"].forEach(function(type){
+    $("lpList").addEventListener(type, function(e){ var t = e.target.closest && e.target.closest("[data-tip]"); if(t) showTip(t); });
+  });
+  ["mouseout", "focusout"].forEach(function(type){
+    $("lpList").addEventListener(type, function(e){ var t = e.target.closest && e.target.closest("[data-tip]"); if(t && !(e.relatedTarget && t.contains(e.relatedTarget))) hideTip(); });
+  });
+  document.addEventListener("scroll", hideTip, true);
+
+  function lpTableAssignment(a, body, periods, cols, groupHidden){
+    var row = el("tr", "lp-table-row"), detail = el("tr", "lp-detail-row");
     row.hidden = groupHidden;
-    var title = lpCell(row,"lp-name-col"), titleWrap = el("div","lp-table-title"), toggle = el("button","lp-toggle");
-    toggle.type="button"; toggle.setAttribute("aria-label","Show or hide details for "+a.title);
-    titleWrap.appendChild(toggle); titleWrap.appendChild(el("span",null,a.title)); title.appendChild(titleWrap);
-    var type=lpCell(row,null); if(a.kind)type.appendChild(el("span","lp-tag",a.kind));
-    lpCell(row,null,showDate(a.date));
-    for(var p=1;p<=6;p++) lpUnknown(lpCell(row,"lp-period"));
-    lpUnknown(lpCell(row,null));
-    var statusCell=lpCell(row,null), note=codeNote(a), id=appId(a.link), code=id&&codes[id];
-    var statusText = !note ? "Not checked" : note.need ? "Update needed" : note.opt ? "Optional update" : note.cls==="ok" ? "✓ Up to date" : code&&code.state==="checking" ? "Checking…" : code&&code.state==="fail" ? "Check failed" : "Code details";
-    var statusBtn=el("button","lp-status-link "+(note&&note.cls||""),statusText);
-    statusBtn.type="button"; if(note)statusBtn.title=note.text;
+    var title = el("th", "lp-name-col"), titleWrap = el("div", "lp-table-title"), toggle = el("button", "lp-toggle");
+    title.scope = "row";
+    row.appendChild(title);
+    toggle.type = "button"; toggle.setAttribute("aria-label", "Details for " + a.title); toggle.dataset.focus = "row:" + a.id;
+    titleWrap.appendChild(toggle); titleWrap.appendChild(el("span", null, a.title)); title.appendChild(titleWrap);
+    // the card's warnings, in words, on the row itself (the whole text is in Details)
+    var flags = el("div", "lp-row-flags"), dup = twins(a, items);
+    if(dup.length) flags.appendChild(el("span", "lp-flag", "Duplicate entry"));
+    if(!okLink(a.link)) flags.appendChild(el("span", "lp-flag", "No student link"));
+    if(flags.childNodes.length) title.appendChild(flags);
+    var type = lpCell(row, null); if(a.kind) type.appendChild(el("span", "lp-tag", a.kind));
+    lpCell(row, "lp-date-col", showDate(a.date));
+    periods.forEach(function(p){ lpCell(row, "lp-period").appendChild(periodCell(a, p)); });
+    overallCell(lpCell(row, "lp-overall"), a);
+    var statusCell = lpCell(row, null), note = codeNote(a), id = appId(a.link), code = id && codes[id];
+    var statusText = !id ? "No student link" : !note ? "Not checked" : code && code.state === "checking" ? "Checking..." : code && code.state === "fail" ? "Check failed" :
+      note.need ? "Update needed" : note.opt ? "Optional update" : note.cls === "ok" ? "✓ Up to date" : note.cls === "info" ? "Unreleased code" : "Code details";
+    var statusBtn = el("button", "lp-status-link " + (note && note.cls || ""), statusText);
+    statusBtn.type = "button"; statusBtn.dataset.focus = "status:" + a.id;
+    statusBtn.setAttribute("aria-label", "Code status: " + statusText + ". Show details for " + a.title);
+    if(note) statusBtn.title = note.text;
     statusCell.appendChild(statusBtn);
-    var actions = el("div","lp-table-actions"), actionCell=lpCell(row,"lp-action-col");
+    var actions = el("div", "lp-table-actions"), actionCell = lpCell(row, "lp-action-col");
     actionCell.appendChild(actions);
-    // Reuse the original card renderer's actual actions and details. This preserves existing
-    // link validation, warnings, grade settings, update queue, undo and editor behavior.
-    var original=card(a), buttons=original.querySelector(".lp-btns");
-    var menu=el("details","lp-table-menu"), trigger=el("summary","lp-btn alt","⋯"), menuItems=el("div","lp-menu-items");
-    trigger.setAttribute("aria-label","More actions for "+a.title);
-    menu.appendChild(trigger); menu.appendChild(menuItems);
+    // Open, Copy link and Results are the card's own buttons (same checks: a link only when it is a real https link)
+    var original = card(a), buttons = original.querySelector(".lp-btns");
     if(buttons) Array.from(buttons.children).forEach(function(b){
-      if(b.textContent==="Edit"){
-        b.className="lp-btn alt";
-        b.addEventListener("click",function(){menu.open=false;});
-        menuItems.appendChild(b);
-      }else{
-        if(b.textContent==="Open assignment"){b.textContent="Open";b.setAttribute("aria-label","Open assignment "+a.title);}
-        if(b.textContent==="Results sheet"){b.textContent="Results";b.setAttribute("aria-label","Open results sheet for "+a.title);}
-        actions.appendChild(b);
-      }
+      if(b.textContent === "Edit") return;   // Edit is in the More actions menu
+      if(b.textContent === "Open assignment"){ b.textContent = "Open"; b.setAttribute("aria-label", "Open assignment " + a.title); b.dataset.focus = "open:" + a.id; }
+      else if(b.textContent === "Results sheet"){ b.textContent = "Results"; b.setAttribute("aria-label", "Open results sheet for " + a.title); b.dataset.focus = "results:" + a.id; }
+      else if(b.textContent === "Copy link"){ b.setAttribute("aria-label", "Copy the student link for " + a.title); b.dataset.focus = "copy:" + a.id; }
+      actions.appendChild(b);
     });
-    var detailAction=el("button","lp-btn alt","Details"); detailAction.type="button";
-    menuItems.appendChild(detailAction);actions.appendChild(menu);
-    var cell=lpCell(detail,null);cell.colSpan=cols;
-    var grid=el("div","lp-detail-grid"), info=el("section","lp-detail-panel"), diagnostics=el("section","lp-detail-panel"), periods=el("section","lp-detail-panel");
-    info.appendChild(el("h3",null,"Assignment settings & code"));
+    var more = el("button", "lp-btn alt lp-more", "⋯"); more.type = "button";
+    more.setAttribute("aria-label", "More actions for " + a.title); more.setAttribute("aria-haspopup", "menu");
+    more.setAttribute("aria-expanded", String(menuFor === a.id)); more.dataset.focus = "menu:" + a.id;
+    actions.appendChild(more);
+    // Details: the card's settings, warnings, code note and Update now / Undo, then completion by period
+    var cell = lpCell(detail, null); cell.colSpan = cols;
+    var grid = el("div", "lp-detail-grid"), info = el("section", "lp-detail-panel"), comp = el("section", "lp-detail-panel");
+    info.appendChild(el("h3", null, "Settings, code and updates"));
     Array.from(original.children).forEach(function(n){
-      if(n.tagName!=="H2"&&!n.classList.contains("lp-meta")&&!n.classList.contains("lp-btns"))info.appendChild(n);
+      if(n.tagName !== "H2" && !n.classList.contains("lp-meta") && !n.classList.contains("lp-btns")) info.appendChild(n);
     });
-    if(info.children.length===1)info.appendChild(el("div","lp-unavailable","Check for updates to see code version and available grading settings."));
-    diagnostics.appendChild(el("h3",null,"Assignment diagnostics"));
-    diagnostics.appendChild(lpMetricPanel());
-    diagnostics.appendChild(el("p","lp-unavailable","No student-save telemetry connected."));
-    periods.appendChild(el("h3",null,"Completion by period"));
-    periods.appendChild(el("p","lp-unavailable","Completion counts and assigned periods are not yet available from a teacher-only source."));
-    grid.appendChild(info);grid.appendChild(diagnostics);grid.appendChild(periods);cell.appendChild(grid);
-    var expanded=lpExpanded.has(a.id);
-    function sync(){toggle.textContent=expanded?"▾":"▸";toggle.setAttribute("aria-expanded",String(expanded));detail.hidden=row.hidden||!expanded;}
-    function setOpen(v){expanded=v;if(v)lpExpanded.add(a.id);else lpExpanded.delete(a.id);sync();}
-    toggle.addEventListener("click",function(){setOpen(!expanded);});
-    statusBtn.addEventListener("click",function(){setOpen(!expanded);});
-    detailAction.addEventListener("click",function(){menu.open=false;setOpen(true);toggle.focus();});
-    menu.addEventListener("keydown",function(e){if(e.key==="Escape"){menu.open=false;trigger.focus();}});
-    body.appendChild(row);body.appendChild(detail);sync();
-    return function(hidden){row.hidden=hidden;sync();};
+    if(info.children.length === 1) info.appendChild(el("div", "lp-unavailable", "Click Check for updates to see its code version and grading settings."));
+    comp.appendChild(el("h3", null, "Completion by period"));
+    detailCompletion(comp, a, periods);
+    grid.appendChild(info); grid.appendChild(comp); cell.appendChild(grid);
+    var expanded = lpExpanded.has(a.id);
+    function sync(){ toggle.textContent = expanded ? "▾" : "▸"; toggle.setAttribute("aria-expanded", String(expanded)); detail.hidden = row.hidden || !expanded; }
+    function setOpen(v){ expanded = v; if(v) lpExpanded.add(a.id); else lpExpanded.delete(a.id); sync(); }
+    toggle.addEventListener("click", function(){ setOpen(!expanded); });
+    statusBtn.addEventListener("click", function(){ setOpen(!expanded); });
+    more.addEventListener("click", function(){ if(menuFor === a.id) closeMenu(true); else openMenu(a, more, function(){ setOpen(true); toggle.focus(); }); });
+    body.appendChild(row); body.appendChild(detail); sync();
+    return function(hidden){ row.hidden = hidden; sync(); };
+  }
+  function detailCompletion(box, a, periods){
+    var m = metrics[a.id], d = shown(a);
+    if(!m){ box.appendChild(el("p", "lp-unavailable", "Not loaded yet. Click Refresh metrics (above the table) to count who finished.")); return; }
+    if(m.state === "loading" && !d){ box.appendChild(el("p", "lp-unavailable", "Counting...")); return; }
+    if(!d){ box.appendChild(el("p", "lp-unavailable", (m.state === "unsupported" ? "Completion not supported: " : "Couldn't load: ") + m.reason)); return; }
+    var dl = el("dl", "lp-per-list"), list = periods.slice();
+    d.periods.forEach(function(p){ if(list.indexOf(p.period) === -1) list.push(p.period); });
+    list.forEach(function(name){
+      var p = d.periods.filter(function(x){ return x.period === name; })[0];
+      dl.appendChild(el("dt", null, periodName(name)));
+      dl.appendChild(el("dd", null, !p ? "No number from this sheet" : p.na ? "Not assigned" : p.unknown ? p.reason :
+        p.completed + " of " + p.assigned + " completed (" + pctOf(p.completed, p.assigned) + "%)" + (p.started != null ? ", " + p.started + " started" : "")));
+    });
+    box.appendChild(dl);
+    box.appendChild(el("p", "lp-unavailable", "Completed = clicked I'm finished. Started = checked an answer or saved a draft (not the same as completed). " +
+      (d.estimate ? "Current-roster estimate: this sheet has no roster of its own (no Classroom classes linked), so it is counted against today's class list." :
+        "Assigned = the students in this sheet's Roster tab (its linked Classroom classes).") + " Counted " + time(d.at) + (d !== m ? "; the last refresh failed: " + m.reason : "") + "."));
   }
   function draw(){
     if(work) return drawArranging();
     drawHelper();
     chips(codeSummary().need);
+    drawMetricsBar();
     var q = $("lpQ").value.trim().toLowerCase(), list = $("lpList");
+    // a redraw keeps the focus where it was (the button with the same data-focus), and the open menu with its row
+    var act = document.activeElement, keep = act && list.contains(act) && act.dataset ? act.dataset.focus : "";
+    hideTip();
     list.textContent = "";
     $("lpOrder").style.display = items.length < 2 ? "none" : "";
     if(!items.length){
-      list.appendChild(el("p", "lp-empty", "No assignments yet. Click Add assignment, or bring in your old Launchpad file below."));
+      closeMenu(false);
+      list.appendChild(el("p", "lp-empty", "No assignments yet. Click Add assignment, or Import from file."));
       return;
     }
     var rows = items.filter(function(a){
       var inPick = pick === "All" || (pick === NEED ? Boolean((codeNote(a) || {}).need) : a.kind === pick);
       return inPick && (!q || [a.title, a.kind, a.unit].join(" ").toLowerCase().indexOf(q) !== -1);
     });
-    if(!rows.length){ list.appendChild(el("p", "lp-empty", "No assignments match.")); return; }
-    var t=topics(rows), top=topics(items).order, scroll=el("div","lp-table-scroll"), table=el("table","lp-table");
-    table.setAttribute("aria-label","Assignments by unit");
-    var head=el("thead"), hr=el("tr"), headers=["Assignment","Type","Date","P1","P2","P3","P4","P5","P6","Overall","Code status","Actions"];
-    headers.forEach(function(label,i){
-      var th=el("th",i===0?"lp-name-col":i>=3&&i<=8?"lp-period":i===11?"lp-action-col":null,label);
-      th.scope="col";hr.appendChild(th);
-    });head.appendChild(hr);table.appendChild(head);
-    t.order.forEach(function(u,ti){
-      var name=u||(pick==="All"?"All assignments":pick), body=el("tbody"), unitRow=el("tr","lp-table-unit "+lpUnitColor(u)), unitCell=lpCell(unitRow,null);
-      unitCell.colSpan=headers.length;
-      var s=strip(name,t.by[u].length), fold=el("button","lp-toggle"), hidden=lpCollapsed.has(u), rowToggles=[];
-      fold.type="button";fold.setAttribute("aria-label","Show or hide "+name);
-      s.insertBefore(fold,s.firstChild);
-      s.appendChild(el("span","lp-unavailable","Unit completion: —"));
-      if(ti===0&&top.length>1&&top[0]===u){
-        var down=el("button","lp-arrow","▼ Move to bottom");down.type="button";
-        down.setAttribute("aria-label","Move "+name+" to the bottom of the list");down.disabled=shifting;
-        down.addEventListener("click",function(){shiftTopic(u,name,true);});s.appendChild(down);
-      }
-      function syncGroup(){fold.textContent=hidden?"▸":"▾";fold.setAttribute("aria-expanded",String(!hidden));rowToggles.forEach(function(fn){fn(hidden);});}
-      fold.addEventListener("click",function(){hidden=!hidden;if(hidden)lpCollapsed.add(u);else lpCollapsed.delete(u);syncGroup();});
-      unitCell.appendChild(s);body.appendChild(unitRow);
-      t.by[u].forEach(function(a){rowToggles.push(lpTableAssignment(a,body,headers.length,hidden));});
-      table.appendChild(body);syncGroup();
+    if(!rows.length){ closeMenu(false); list.appendChild(el("p", "lp-empty", "No assignments match.")); return; }
+    var t = topics(rows), top = topics(items).order, periods = periodCols(), scroll = el("div", "lp-table-scroll"), table = el("table", "lp-table");
+    var cap = el("caption", null, "Assignments by unit"); cap.className = "sr-only"; cap.style.cssText = "position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);";
+    table.appendChild(cap);
+    var head = el("thead"), hr = el("tr"), headers = [["Assignment", "lp-name-col"], ["Type", null], ["Date", null]];
+    periods.forEach(function(p){ headers.push([periodName(p), "lp-period"]); });
+    headers.push(["Overall", "lp-overall"], ["Code status", null], ["Actions", "lp-action-col"]);
+    headers.forEach(function(h){
+      var th = el("th", h[1], h[0]); th.scope = "col";
+      hr.appendChild(th);
     });
-    scroll.appendChild(table);list.appendChild(scroll);list.appendChild(lpDiagSummary());
-    list.appendChild(el("p","lp-unavailable","P1–P6 are provisional columns. A dash means data unavailable, not zero or unassigned. The existing code check does not measure student saves."));
+    head.appendChild(hr); table.appendChild(head);
+    t.order.forEach(function(u, ti){
+      var name = u || (pick === "All" ? "All assignments" : pick), body = el("tbody"), unitRow = el("tr", "lp-table-unit " + lpUnitColor(u)), unitCell = lpCell(unitRow, null);
+      unitCell.colSpan = headers.length;
+      var s = strip(name, t.by[u].length), fold = el("button", "lp-toggle"), hidden = lpCollapsed.has(u), rowToggles = [];
+      fold.type = "button"; fold.setAttribute("aria-label", "Show or hide " + name); fold.dataset.focus = "unit:" + u;
+      s.insertBefore(fold, s.firstChild);
+      s.appendChild(unitSummary(t.by[u]));
+      if(ti === 0 && top.length > 1 && top[0] === u){   // only the topic that is on top of the whole list
+        var down = el("button", "lp-arrow", "▼ Move to bottom"); down.type = "button";
+        down.setAttribute("aria-label", "Move " + name + " to the bottom of the list"); down.disabled = shifting; down.dataset.focus = "down:" + u;
+        down.addEventListener("click", function(){ shiftTopic(u, name, true); }); s.appendChild(down);
+      }
+      function syncGroup(){ fold.textContent = hidden ? "▸" : "▾"; fold.setAttribute("aria-expanded", String(!hidden)); rowToggles.forEach(function(fn){ fn(hidden); }); }
+      fold.addEventListener("click", function(){ hidden = !hidden; if(hidden) lpCollapsed.add(u); else lpCollapsed.delete(u); syncGroup(); });
+      unitCell.appendChild(s); body.appendChild(unitRow);
+      t.by[u].forEach(function(a){ rowToggles.push(lpTableAssignment(a, body, periods, headers.length, hidden)); });
+      table.appendChild(body); syncGroup();
+    });
+    scroll.appendChild(table); list.appendChild(scroll);
+    list.appendChild(el("p", "lp-unavailable lp-legend", "Completion = students who clicked I'm finished, out of the students the assignment was given to (hover a number for the count). " +
+      "Green 90-100%, yellow 75-89%, orange 50-74%, red under 50%. Gray dash = not assigned to that period. Dashed box = no number (hover for why), never a zero. " +
+      "Code status only says whether the sheet's code is up to date."));
+    if(keep){ var back = list.querySelector('[data-focus="' + CSS.escape(keep) + '"]'); if(back && !back.closest("[hidden]")) back.focus({preventScroll: true}); }
+    if(menuFor){ var mb = list.querySelector('[data-focus="menu:' + CSS.escape(menuFor) + '"]'); if(mb && !mb.closest("[hidden]")) placeMenu(mb); else closeMenu(false); }
   }
 
   /* ---------- Move to bottom: the topic on top goes to the end, saved at once (Undo puts it back on top) ---------- */
@@ -1050,7 +1331,7 @@ document.addEventListener("DOMContentLoaded", function(){
     if(old) old.remove();
     work = items.slice(); moved = false;
     document.body.classList.add("lp-arranging");
-    ["lpQ", "lpAdd", "lpOrder", "lpChips", "lpCodeSum", "lpHelper", "lpFoot"].forEach(function(id){ $(id).style.display = "none"; });
+    ["lpQ", "lpAdd", "lpOrder", "lpImport", "lpChips", "lpCodeSum", "lpHelper", "lpMetrics", "lpFoot"].forEach(function(id){ $(id).style.display = "none"; });
     $("lpArrange").hidden = false;
     $("lpOrderMsg").textContent = "";
     draw();
@@ -1059,7 +1340,7 @@ document.addEventListener("DOMContentLoaded", function(){
     if(!work) return;
     work = null; moved = false; drag = null;
     document.body.classList.remove("lp-arranging");
-    ["lpQ", "lpAdd", "lpOrder", "lpChips", "lpCodeSum", "lpHelper", "lpFoot"].forEach(function(id){ $(id).style.display = ""; });
+    ["lpQ", "lpAdd", "lpOrder", "lpImport", "lpChips", "lpCodeSum", "lpHelper", "lpMetrics", "lpFoot"].forEach(function(id){ $(id).style.display = ""; });
     $("lpArrange").hidden = true;
     if(loaded) draw();
   }

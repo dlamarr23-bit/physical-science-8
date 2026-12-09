@@ -566,6 +566,8 @@ async function api(request, env, url) {
   if (a === 'classlist' && b === 'sync' && !c && method === 'POST') return classListSync(request, env);
   // ... and asks for the nightly link check's weekly report, to email it (the same key).
   if (a === 'classlist' && b === 'links' && !c && method === 'POST') return classListLinks(request, env);
+  // ... and, for the Launchpad's completion numbers, which results sheets are on the saved Launchpad list (the same key; IDs only).
+  if (a === 'classlist' && b === 'launchpad' && !c && method === 'POST') return classListLaunchpad(request, env);
 
   if (!cloudReady(env)) return json({ error: 'Saving to the site is not switched on yet.' }, 503);
   // A page on another site can post a form here but cannot add this header,
@@ -1824,6 +1826,25 @@ async function classListLinks(request, env) {
   }
   const sent = (Array.isArray(body.sent) ? body.sent : []).slice(0, 50).map(Number).filter((n) => Number.isInteger(n) && n > 0);
   return boardJSON(await board(env, 'links-news', { sent }));
+}
+
+// The Class List sheet, for the Launchpad's completion numbers (Donny, 2026-12-08): the saved Launchpad list's results sheet IDs
+// and student link app IDs, nothing else, so the sheet reads only results sheets that are on the list. { key } -> { items: [{ sheet, app }] }
+async function classListLaunchpad(request, env) {
+  if (!env.EDIT_PASSWORD || !env.FLASHCARDS) return json({ error: 'This site has no teacher password or storage yet (README, step 3).' }, 503);
+  let body = null;
+  try { body = await request.json(); } catch { body = null; }
+  const given = String((body && body.key) || '').trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(given) || !same(given, await classListKey(env))) {
+    await new Promise((r) => setTimeout(r, 700));
+    return json({ error: 'That Site key is not right. Copy it again from the website’s Leaderboard page (Class list), into the sheet’s Settings tab.' }, 401);
+  }
+  const saved = await env.FLASHCARDS.get('launchpad', 'json');
+  const items = ((saved && saved.items) || []).filter((it) => it && LP_SHEET.test(String(it.sheet || ''))).map((it) => {
+    const m = /[?&]app=(AKfycb[\w-]{20,200})/.exec(String(it.link || ''));
+    return { sheet: String(it.sheet), app: m ? m[1] : '' };
+  });
+  return json({ items });
 }
 
 // The teacher pages (Leaderboard, Launchpad): is a Class List sheet sending the list, and the key it needs.
