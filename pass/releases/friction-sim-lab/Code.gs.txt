@@ -272,7 +272,7 @@ var ITEMS = [];   // website releases carry no starter questions or answer keys:
 // Used by Self-Check > Check for skill updates. Claude bumps SKILL_VERSION (YYYY.MM.DD)
 // every time the auto-grading-activity skill's template changes.
 var SKILL_NAME = "friction-sim-lab";   // a one-off Self-Check with its own page (self-check\custom\friction-sim-lab\)
-var SKILL_VERSION = "2026.12.08b";
+var SKILL_VERSION = "2026.12.08c";
 var SKILL_UPDATES_FOLDER = "Claude Skill Updates";
 var SKILL_UPDATES_URL = "https://physical-science-8.pages.dev/pass/releases/";   // releases on the class website (<kind>/latest.json); "" = only the Drive folder
 
@@ -392,11 +392,11 @@ if (triesPage_()) SETTING_DEFS = SETTING_DEFS.concat(BOOST_SETTING_DEFS);
 var DISPUTE_LABEL = "Students can dispute yellow or red answers", DISPUTE_EMAIL_LABEL = "Email me when a student disputes an answer";
 var ACCEPT_EMAIL_LABEL = "Email the student when I give a disputed answer full credit", ACCEPT_SIGN_LABEL = "Sign that email as";
 var CONTEST_SETTING_DEFS = [
-  [DISPUTE_LABEL, "CONTEST_ON", "bool", "Checked = a yellow or red answer gets a link under its feedback: Think your answer is right? Dispute it. The student can say why (or just send it), and the answer is listed in the Disputed Answers tab with [disputed] in front of it in Live Results. You can reply to the student or give full credit (Live Results: click the answer, then Self-Check > Give full credit to the selected answers). Each answer can be disputed once (a changed answer can be disputed again). Unchecked = no Dispute link. Takes effect the next time a student loads the page."],
-  [DISPUTE_EMAIL_LABEL, "CONTEST_EMAIL", "bool", "Checked = each disputed answer is also emailed to you right away, from your own Gmail to yourself: the question, the student's answer, why they think it's right (if they said), and the answer key. Press Reply to answer the student (it goes to their school email). Disputes of the same question share one email thread. At most 40 an hour; the rest are only in the Disputed Answers tab. Unchecked = only the Disputed Answers tab."],
+  [DISPUTE_LABEL, "CONTEST_ON", "bool", "Checked = a yellow or red answer gets a link under its feedback: Think your answer is right? Dispute it. The student can say why (or just send it), and the answer is listed in the Disputed Answers tab with [disputed] in front of it in Live Results. You can reply (type it in the tab's Your reply column, then Self-Check > Send replies to disputed answers: the student gets an email and sees it on the page) or give full credit (Live Results: click the answer, then Self-Check > Give full credit to the selected answers). Each answer can be disputed once (a changed answer can be disputed again). Unchecked = no Dispute link. Takes effect the next time a student loads the page."],
+  [DISPUTE_EMAIL_LABEL, "CONTEST_EMAIL", "bool", "Checked = each disputed answer is also emailed to you right away, from your own Gmail to yourself: the question, the student's answer, why they think it's right (if they said), and the answer key. Press Reply to answer the student (it goes to their school email), or type your reply in the Disputed Answers tab and use Self-Check > Send replies to disputed answers. Disputes of the same question share one email thread. At most 40 an hour; the rest are only in the Disputed Answers tab. Unchecked = only the Disputed Answers tab."],
   // 2026.12.03f (Donny: "If I give full credit, can you auto send an email that their answer has been accepted", "as brief as possible")
   [ACCEPT_EMAIL_LABEL, "CONTEST_ACCEPT_EMAIL", "bool", "Checked = when you give full credit to an answer the student disputed (Live Results: click it, then Self-Check > Give full credit to the selected answers), the student gets a short email from your Gmail right away: Answer accepted: Q4, (the assignment). Hi Maya, your dispute for question 4 was accepted. You now have full credit. Only disputed answers get one, once each, so giving a whole column full credit doesn't email the class. The Disputed Answers tab's Status says student emailed. Unchecked = no email."],
-  [ACCEPT_SIGN_LABEL, "CONTEST_ACCEPT_SIGN", "text", "The name at the bottom of that email, and the sender name students see (like Mr. LaMarr). Type none for no name at the bottom (the sender is then your Google account's name)."]
+  [ACCEPT_SIGN_LABEL, "CONTEST_ACCEPT_SIGN", "text", "The name at the bottom of the emails students get from you (Answer accepted, and your replies to disputed answers), and the sender name they see (like Mr. LaMarr). Type none for no name at the bottom (the sender is then your Google account's name)."]
 ];
 if (triesPage_()) SETTING_DEFS = SETTING_DEFS.concat(CONTEST_SETTING_DEFS);
 // LEVELS WITH STARS (2026.12.02): the one- and two-column Self-Check pages' rows (the page side is self-check/levels.js).
@@ -3113,7 +3113,7 @@ function classPass(ask) {
 function launchpadExtras_(out) {
   try { out.scriptId = ScriptApp.getScriptId(); } catch (e) {}
   try { out.questionsInTab = questionsInTab_(); } catch (e) {}
-  try { var m = missingPieces_(openSS_()), rep = m.settings.concat(m.columns); if (rep.length) out.repair = rep.slice(0, 8); } catch (e) {}
+  try { var m = missingPieces_(openSS_()), rep = missingAll_(m); if (rep.length) out.repair = rep.slice(0, 8); } catch (e) {}
 }
 
 /** The Google client ID for Sign in with Google: the Settings tab's, or Class Pass's own, or "" when it's "off". */
@@ -5240,8 +5240,9 @@ function fullCreditMenu_(give) {
 // Give full credit to the selected answers marks the tab's rows "Full credit given"; Recalculate all grades marks the ones that turned green.
 // The page never gets the key or anyone else's contests. Not on the review game or the escape room (triesPage_).
 var CONTEST_MARK = "[disputed] ";
-var CONTEST_HEADERS = ["Time", "Period", "Student", "Email", "Question", "Color", "Answer", "Why the student thinks it's right", "Emailed you", "Status"];
-var CONTEST_WIDTHS = [140, 60, 160, 210, 75, 70, 360, 420, 170, 190];
+var CONTEST_HEADERS = ["Time", "Period", "Student", "Email", "Question", "Color", "Answer", "Why the student thinks it's right", "Emailed you", "Your reply", "Status"];
+var CONTEST_WIDTHS = [140, 60, 160, 210, 75, 70, 360, 420, 170, 360, 230];
+var CONTEST_STATUSES = ["New", "Replied", "Full credit given", "Kept as is"];   // the Status dropdown (REPLIES TO DISPUTED ANSWERS)
 var CONTEST_NOTE_MAX = 1000, CONTEST_PER_HOUR = 10, CONTEST_MAIL_PER_HOUR = 40;
 
 /** Did the student contest their answer as it is now (the checked one)? */
@@ -5249,13 +5250,17 @@ function contestedNow_(rec, idx) {
   var c = rec && rec.contests ? rec.contests[idx] : null;
   return !!(c && c.a && c.a === String(rec.answers[idx] == null ? "" : rec.answers[idx]));
 }
-/** What the page gets: null when contesting is off (and always on the review game and escape room), else { sent: { "<idx>": { at, a } } }
- *  for the answers contested as they are now (a is the student's own answer, so the page knows which one it was). */
+/** What the page gets: null when contesting is off (and always on the review game and escape room), else { sent: { "<idx>": { at, a, r } } }
+ *  for the answers contested as they are now (a is the student's own answer, so the page knows which one it was; r = { text, at }, the
+ *  teacher's reply, once one was sent). */
 function contestState_(rec) {
   if (!triesPage_() || !CONTEST_ON) return null;
   var sent = {};
   if (rec && rec.contests) Object.keys(rec.contests).forEach(function (k) {
-    if (contestedNow_(rec, Number(k))) sent[k] = { at: rec.contests[k].at, a: rec.contests[k].a };
+    if (!contestedNow_(rec, Number(k))) return;
+    var c = rec.contests[k], s = { at: c.at, a: c.a };
+    if (c.r && c.r.text) s.r = { text: String(c.r.text), at: c.r.at };   // the teacher's reply (REPLIES TO DISPUTED ANSWERS)
+    sent[k] = s;
   });
   return { sent: sent };
 }
@@ -5336,8 +5341,11 @@ function contestNotify_(email, idx, made, note, roster) {
   var color = made.st === "partial" ? "yellow" : "red", answerText = contestText_(item, made.a), mailed;
   try { mailed = mailContest_(email, name, period, idx, color, answerText, note, made.rec); }
   catch (e) { mailed = "No: " + String(e.message || e).slice(0, 120); }
-  try {
-    sheet_(SH_CONTESTS).appendRow([new Date(made.at), period, name, email, "Q" + (idx + 1), color, safeCell_(answerText.slice(0, 5000)), safeCell_(note), mailed, "New"]);
+  try {   // by column titles, so a tab made before 2026.12.08c (no Your reply column until Set up / repair sheets) gets its row right too
+    var sh = sheet_(SH_CONTESTS), c = contestCols_(sh), vals = { "Time": new Date(made.at), "Period": period, "Student": name, "Email": email,
+      "Question": "Q" + (idx + 1), "Color": color, "Answer": safeCell_(answerText.slice(0, 5000)), "Why the student thinks it's right": safeCell_(note), "Emailed you": mailed, "Status": "New" };
+    sh.appendRow(c.heads.map(function (h) { return vals[h] == null ? "" : vals[h]; }));
+    if (c.reply) { try { sh.getRange(sh.getLastRow(), c.status).setDataValidation(contestStatusRule_()); } catch (e) {} }
   } catch (e) {}
   return mailed === "Yes";
 }
@@ -5361,7 +5369,7 @@ function mailContest_(email, name, period, idx, color, answerText, note, rec) {
     "", "The answer key:"
   ].concat(contestKeyText_(item).map(function (l) { return "  " + l; })).concat([
     "", "What you can do:",
-    "1. Reply to this email to answer " + first + ". Your reply goes to " + email + ".",
+    "1. Reply to this email to answer " + first + ". Your reply goes to " + email + ". Or type it in the " + SH_CONTESTS + " tab's Your reply column, then Self-Check > Send replies to disputed answers (" + first + " also sees it on the page).",
     "2. If the answer is right, give full credit: open the results sheet" + (url ? " (" + url + ")" : "") + ", click " + first + "'s " + q +
       " cell in the Live Results tab, then Self-Check > Give full credit to the selected answers.",
     "3. If the answer key missed a right answer, add its words in the Questions tab, then Self-Check > Recalculate all grades. That checks every student's answer again.",
@@ -5370,18 +5378,46 @@ function mailContest_(email, name, period, idx, color, answerText, note, rec) {
   MailApp.sendEmail({ to: to, replyTo: email, name: name + " (Self-Check)", subject: "Disputed answer: " + q + ", " + ASSIGNMENT_TITLE, body: body });
   return "Yes";
 }
-/** Sets the Status of the Contested Answers rows still "New" for these answers ([{ email, idx }]). Returns how many it changed. */
+/** Sets the Status of the Disputed Answers rows for these answers ([{ email, idx }]) whose Status is still New (or blank, or an earlier
+ *  automatic Replied note: contestStatusOpen_), so a Status the teacher picked or typed stays. Returns how many it changed. */
 function markContests_(list, status) {
   var sh = openSS_().getSheetByName(SH_CONTESTS);
   if (!sh || sh.getLastRow() < 2 || !list.length) return 0;
-  var want = {}, n = 0;
+  var c = contestCols_(sh), want = {}, n = 0;
   list.forEach(function (x) { want[String(x.email).toLowerCase() + "|Q" + (x.idx + 1)] = true; });
-  sh.getRange(2, 1, sh.getLastRow() - 1, CONTEST_HEADERS.length).getValues().forEach(function (r, k) {
-    if (want[String(r[3]).toLowerCase() + "|" + String(r[4])] && /^new\b/i.test(String(r[CONTEST_HEADERS.length - 1]).trim())) {
-      sh.getRange(k + 2, CONTEST_HEADERS.length).setValue(status); n++;
+  sh.getRange(2, 1, sh.getLastRow() - 1, c.n).getValues().forEach(function (r, k) {
+    if (want[String(r[c.email - 1]).toLowerCase() + "|" + String(r[c.q - 1]).trim()] && contestStatusOpen_(r[c.status - 1])) {
+      sh.getRange(k + 2, c.status).setValue(status); n++;
     }
   });
   return n;
+}
+/** The Disputed Answers tab's columns, found by their titles (a tab from before 2026.12.08c has no Your reply until Set up / repair sheets):
+ *  { heads, n, time, student, email, q, reply (0 = none), status } (column numbers, from 1). */
+function contestCols_(sh) {
+  var last = sh.getLastColumn(), heads = last ? sh.getRange(1, 1, 1, last).getValues()[0].map(function (h) { return String(h).trim(); }) : [];
+  if (heads.indexOf("Status") === -1 || heads.indexOf("Email") === -1) heads = CONTEST_HEADERS.slice();
+  function at(t) { return heads.indexOf(t) + 1; }
+  return { heads: heads, n: heads.length, time: at("Time"), student: at("Student"), email: at("Email"), q: at("Question"), reply: at("Your reply"), status: at("Status") };
+}
+/** May the code change this Status? Only New, a blank cell, or its own earlier Replied note (Replied 12/8, student emailed). Anything the
+ *  teacher picked from the dropdown or typed (Replied, Kept as is, Full credit given, their own words) stays as it is. */
+function contestStatusOpen_(v) {
+  var s = String(v == null ? "" : v).trim();
+  return !s || /^new\b/i.test(s) || /^replied\b.*\bstudent (not )?emailed/i.test(s);
+}
+/** The Status dropdown. The automatic notes (Full credit given 12/4, student emailed) are still allowed: Sheets only shows a warning corner. */
+function contestStatusRule_() {
+  return SpreadsheetApp.newDataValidation().requireValueInList(CONTEST_STATUSES, true).setAllowInvalid(true)
+    .setHelpText("Pick New, Replied, Full credit given or Kept as is, or type your own. Self-Check writes its own notes here too (like Replied 12/8, student emailed), but never changes what you picked or typed.").build();
+}
+/** Set up / repair sheets: a Disputed Answers tab made before 2026.12.08c gets the Your reply column just before Status, its rows kept. */
+function contestAddReplyColumn_(sh) {
+  if (!sh || !sh.getLastColumn()) return false;
+  var heads = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim(); }), st = heads.indexOf("Status") + 1;
+  if (!st || heads.indexOf("Your reply") !== -1) return false;
+  sh.insertColumnBefore(st);
+  return true;
 }
 
 // ============================== ANSWER ACCEPTED EMAIL (2026.12.03f) ==============================
@@ -5413,15 +5449,161 @@ function tellAccepted_(list, roster) {
 /** The student's email: "Answer accepted: Q4, <title>" / "Hi Maya, your dispute for question 4 was accepted. You now have full credit." Returns "" or why not. */
 function mailAccepted_(email, name, idx) {
   if (MailApp.getRemainingDailyQuota() <= SIGNIN_MAIL_RESERVE) return "daily email limit";
-  var first = String(name || "").split(" ")[0] || "there", sign = String(CONTEST_ACCEPT_SIGN == null ? "" : CONTEST_ACCEPT_SIGN).trim();
-  if (/^none$/i.test(sign)) sign = "";   // (a blank Settings cell keeps the default, like every Settings row)
-  var q = String(ITEMS[idx].q || "").split("\n")[0].replace(/\s+/g, " ").trim(), byWords = !!SHUFFLE_QUESTIONS && !!q;
-  if (q.length > 80) q = q.slice(0, 77).trim() + "...";
+  var first = String(name || "").split(" ")[0] || "there", sign = contestSign_();
+  var q = contestQWords_(idx), byWords = !!SHUFFLE_QUESTIONS && !!q;
   var mail = {
     to: email,
     subject: "Answer accepted: " + (byWords ? "" : "Q" + (idx + 1) + ", ") + ASSIGNMENT_TITLE,
     body: "Hi " + first + ", your dispute for " + (byWords ? "the question \"" + q + "\"" : "question " + (idx + 1)) + " was accepted. You now have full credit." +
           (sign ? "\n\n" + sign : "")
+  };
+  if (sign) mail.name = sign;
+  MailApp.sendEmail(mail);
+  return "";
+}
+/** Settings "Sign that email as" (the student emails' last line and sender name): "" for none. A blank cell keeps the default, like every Settings row. */
+function contestSign_() {
+  var sign = String(CONTEST_ACCEPT_SIGN == null ? "" : CONTEST_ACCEPT_SIGN).trim();
+  return /^none$/i.test(sign) ? "" : sign;
+}
+/** A question's first words, for a student email when Shuffle question order gives each student their own numbers. */
+function contestQWords_(idx) {
+  var q = String(ITEMS[idx].q || "").split("\n")[0].replace(/\s+/g, " ").trim();
+  return q.length > 80 ? q.slice(0, 77).trim() + "..." : q;
+}
+
+// ============================== REPLIES TO DISPUTED ANSWERS (2026.12.08c) ==============================
+// Donny: "Add teacher replies to disputed answers". The Disputed Answers tab has a Your reply column just before Status (Set up / repair
+// sheets inserts it into an older tab, rows kept: contestAddReplyColumn_; every reader finds the columns by their titles: contestCols_).
+// Status is a dropdown (CONTEST_STATUSES: New, Replied, Full credit given, Kept as is) that still allows the automatic notes (a warning
+// corner, never a rejection), and the code changes only a Status that is New, blank or its own earlier Replied note (contestStatusOpen_).
+// Self-Check > Send replies to disputed answers (sendContestReplies) emails every row with a reply that wasn't sent as it is now, from the
+// teacher's Gmail, signed with Settings "Sign that email as" (like ANSWER ACCEPTED EMAIL): "Reply to your dispute: Q4, <title>" /
+// "Hi Maya, your teacher looked at your dispute for question 4. Your answer stays as it is." then the reply. With Shuffle question order the
+// question is named by its first words. Each sent reply is marked by a note on its cell ("Sent to the student 12/8 3:05 PM:" and the text),
+// so sending again sends only new or edited replies. When the row is the student's dispute as it is now (the same time as rec.contests[idx].at
+// and the answer unchanged), the reply also goes in the record (rec.contests[idx].r = { text, at }), and the page says "Your teacher replied:".
+// Never below SIGNIN_MAIL_RESERVE emails left for the day.
+var CONTEST_REPLY_MAX = 1500;   // characters of a reply kept for the student's page (the email has all of it)
+var CONTEST_SENT_NOTE = "Sent to the student ";
+
+/** Menu: Self-Check > Send replies to disputed answers. */
+function sendContestReplies() { menuOnly_(); contestRepliesMenu_(); }
+
+/** A reply cell's text ("" for none). */
+function contestReplyText_(v) { return String(v == null ? "" : v).replace(/\r\n?/g, "\n").trim(); }
+/** The reply a cell's note says was sent ("" = never sent). */
+function contestSentText_(note) {
+  var s = String(note == null ? "" : note).replace(/\r\n?/g, "\n");
+  if (s.indexOf(CONTEST_SENT_NOTE) !== 0) return "";
+  var nl = s.indexOf("\n");
+  return nl === -1 ? "" : s.slice(nl + 1).trim();
+}
+/** Is this tab row (its Time) the student's dispute as it is now? */
+function contestRowIsNow_(rec, idx, rowTime) {
+  if (!rec || !contestedNow_(rec, idx)) return false;
+  var a = new Date(rec.contests[idx].at).getTime(), b = rowTime instanceof Date ? rowTime.getTime() : new Date(rowTime).getTime();
+  return !isNaN(a) && !isNaN(b) && Math.abs(a - b) < 61000;
+}
+/** What the email says about the answer now: full credit, counts as right, stays as it is, or nothing when the student changed it since. */
+function contestOutcome_(rec, idx, now) {
+  if (!now) return "";
+  if (isCredited_(rec.credited, idx, rec.answers[idx])) return "You now have full credit.";
+  return statusFor_(idx, rec, rec.credited) === "correct" ? "Your answer now counts as right." : "Your answer stays as it is.";
+}
+
+function contestRepliesMenu_() {
+  var ui = SpreadsheetApp.getUi();
+  if (!triesPage_()) { ui.alert("This kind of sheet has no disputed answers."); return; }
+  loadConfig_();
+  var sh = openSS_().getSheetByName(SH_CONTESTS);
+  if (!sh) { ui.alert("There is no " + SH_CONTESTS + " tab yet. Run Self-Check > Set up / repair sheets first."); return; }
+  var c = contestCols_(sh);
+  if (!c.reply) {
+    ui.alert("The " + SH_CONTESTS + " tab doesn't have its Your reply column yet. Run Self-Check > Set up / repair sheets (your rows are kept), " +
+      "type each reply in the Your reply column (just before Status), then choose Send replies to disputed answers again.");
+    return;
+  }
+  var last = sh.getLastRow();
+  if (last < 2) { ui.alert("No student has disputed an answer yet."); return; }
+  var vals = sh.getRange(2, 1, last - 1, c.n).getValues(), notes = sh.getRange(2, c.reply, last - 1, 1).getNotes();
+  var todo = [], bad = [];
+  vals.forEach(function (r, k) {
+    var text = contestReplyText_(r[c.reply - 1]);
+    if (!text || contestSentText_(notes[k] ? notes[k][0] : "") === text) return;   // no reply, or this reply was sent already
+    var email = String(r[c.email - 1] || "").trim().toLowerCase(), m = /^Q(\d+)$/i.exec(String(r[c.q - 1] || "").trim()), idx = m ? Number(m[1]) - 1 : -1;
+    var name = String(r[c.student - 1] || "").trim() || email.split("@")[0];
+    if (!/^[^@\s]+@[^@\s]+$/.test(email)) { bad.push("row " + (k + 2) + " (no student email)"); return; }
+    if (!(idx >= 0 && idx < ITEMS.length)) { bad.push("row " + (k + 2) + " (no question like Q4)"); return; }
+    todo.push({ row: k + 2, email: email, idx: idx, name: name, text: text, time: r[c.time - 1], status: r[c.status - 1] });
+  });
+  if (!todo.length) {
+    ui.alert("No replies to send." + (bad.length ? " Skipped: " + bad.join("; ") + "." : "") + "\n\nType a reply in the Your reply column of a disputed answer (just before Status), " +
+      "then choose this again. A reply that was sent already is sent again only if you change it.");
+    return;
+  }
+  var list = todo.map(function (p) { return p.name + " Q" + (p.idx + 1); });
+  var yes = ui.alert("Send replies?", "Email " + (todo.length === 1 ? "this reply" : "these " + todo.length + " replies") + " to the student" + (todo.length === 1 ? "" : "s") + " from your Gmail?\n\n" +
+    list.slice(0, 12).join("\n") + (list.length > 12 ? "\n(and " + (list.length - 12) + " more)" : "") +
+    "\n\nEach student also sees your reply under that question on their page (while the answer stays the same).", ui.ButtonSet.YES_NO);
+  if (yes !== ui.Button.YES) return;
+
+  // Inside the save line: read each student's record (never before the lock: SAFE SAVES), see whether the row is their dispute as it is now,
+  // and keep the reply there for their page. The emails go after the line.
+  var sent = [], notMailed = [], day = Utilities.formatDate(new Date(), tz_(), "M/d"), stamp = Utilities.formatDate(new Date(), tz_(), "M/d h:mm a");
+  var at = new Date().toISOString(), lock = lockOrBusy_(30000);
+  try {
+    var byEmail = {};
+    todo.forEach(function (p) { (byEmail[p.email] = byEmail[p.email] || []).push(p); });
+    Object.keys(byEmail).forEach(function (email) {
+      var rec = null, changed = false;
+      try { rec = readRecord_(email); } catch (e) { rec = null; }
+      byEmail[email].forEach(function (p) {
+        p.now = contestRowIsNow_(rec, p.idx, p.time);
+        p.outcome = contestOutcome_(rec, p.idx, p.now);
+        if (!p.now) return;
+        var t = p.text.length > CONTEST_REPLY_MAX ? p.text.slice(0, CONTEST_REPLY_MAX - 3).trim() + "..." : p.text;
+        rec.contests[p.idx].r = { text: t, at: at };
+        changed = true;
+      });
+      if (changed) writeRecord_(email, rec);
+    });
+  } finally {
+    unlock_(lock);
+  }
+  todo.forEach(function (p) {
+    var why;
+    try { why = mailReply_(p.email, p.name, p.idx, p.text, p.outcome); } catch (e) { why = String(e.message || e).slice(0, 120); }
+    p.why = why;
+    if (why) notMailed.push(p.name + " Q" + (p.idx + 1) + " (" + why + ")"); else sent.push(p);
+  });
+  todo.forEach(function (p) {
+    try {
+      if (!p.why) sh.getRange(p.row, c.reply).setNote(CONTEST_SENT_NOTE + stamp + ":\n" + p.text);
+      if (contestStatusOpen_(p.status)) sh.getRange(p.row, c.status).setValue("Replied " + day + (p.why ? " (student not emailed: " + p.why + ")" : ", student emailed"));
+    } catch (e) {}
+  });
+
+  var names = sent.slice(0, 4).map(function (p) { return p.name + " Q" + (p.idx + 1); }).join(", ") + (sent.length > 4 ? " and " + (sent.length - 4) + " more" : "");
+  var head = sent.length ? "Sent " + (sent.length === 1 ? "your reply to " : sent.length + " replies: ") + names + "." : "No replies were sent.";
+  var off = sent.filter(function (p) { return !p.now; }).length;
+  var page = !sent.length ? "" : off ? " " + off + (off === 1 ? " student changed that answer since, so the reply is only in the email." : " students changed those answers since, so those replies are only in the email.")
+                                   : " Students also see " + (sent.length === 1 ? "it" : "them") + " on their page.";
+  if (!notMailed.length && !bad.length) { SpreadsheetApp.getActiveSpreadsheet().toast(head + page, "Self-Check", 8); return; }
+  ui.alert(head + page + (notMailed.length ? "\n\nNot emailed: " + notMailed.join("; ") + ". Choose Send replies to disputed answers again later to try them again." : "") +
+    (bad.length ? "\n\nSkipped: " + bad.join("; ") + "." : ""));
+}
+/** The student's email: "Reply to your dispute: Q4, <title>" / "Hi Maya, your teacher looked at your dispute for question 4. Your answer stays
+ *  as it is." / the reply / the sign-off. Returns "" or why not. */
+function mailReply_(email, name, idx, text, outcome) {
+  if (MailApp.getRemainingDailyQuota() <= SIGNIN_MAIL_RESERVE) return "daily email limit";
+  var first = String(name || "").split(" ")[0] || "there", sign = contestSign_();
+  var q = contestQWords_(idx), byWords = !!SHUFFLE_QUESTIONS && !!q;
+  var mail = {
+    to: email,
+    subject: "Reply to your dispute: " + (byWords ? "" : "Q" + (idx + 1) + ", ") + ASSIGNMENT_TITLE,
+    body: "Hi " + first + ", your teacher looked at your dispute for " + (byWords ? "the question \"" + q + "\"" : "question " + (idx + 1)) + "." + (outcome ? " " + outcome : "") +
+          "\n\n" + text + (sign ? "\n\n" + sign : "")
   };
   if (sign) mail.name = sign;
   MailApp.sendEmail(mail);
@@ -5436,7 +5618,11 @@ function mailAccepted_(email, name, idx) {
  */
 function missingPieces_(ss) {
   ss = ss || SpreadsheetApp.getActiveSpreadsheet();
-  var out = { settings: [], columns: [] };
+  var out = { settings: [], columns: [], tabs: [] };
+  try {   // (REPLIES TO DISPUTED ANSWERS, 2026.12.08c) an older Disputed Answers tab gets Your reply from Set up / repair sheets
+    var dt = triesPage_() ? ss.getSheetByName(SH_CONTESTS) : null;
+    if (dt && dt.getLastColumn() && !contestCols_(dt).reply) out.tabs.push(SH_CONTESTS + " tab: the Your reply column");
+  } catch (e) {}
   var st = ss.getSheetByName(SH_SETTINGS);
   if (st && st.getLastRow() > 1) {
     var have = {};
@@ -5468,18 +5654,22 @@ function missingPieces_(ss) {
   return out;
 }
 function missingText_(m) {
-  return (m.settings.length ? "Settings tab is missing " + m.settings.length + " setting(s):\n  " + m.settings.join("\n  ") : "") +
-         (m.settings.length && m.columns.length ? "\n\n" : "") +
-         (m.columns.length ? "Questions tab is missing " + m.columns.length + " column(s):\n  " + m.columns.join("\n  ") : "");
+  var tabs = m.tabs || [];
+  return [m.settings.length ? "Settings tab is missing " + m.settings.length + " setting(s):\n  " + m.settings.join("\n  ") : "",
+          m.columns.length ? "Questions tab is missing " + m.columns.length + " column(s):\n  " + m.columns.join("\n  ") : "",
+          tabs.length ? "Also missing:\n  " + tabs.join("\n  ") : ""].filter(function (x) { return x; }).join("\n\n");
 }
+/** Everything Set up / repair sheets would add (missingPieces_), as one list. */
+function missingAll_(m) { return m.settings.concat(m.columns, m.tabs || []); }
 
 function onOpen() {
   if (wrongKind_()) return wrongKindMenu_("Self-Check");
   buildMenu_();
   try {   // new code pasted but Set up / repair sheets not run yet: say so
     var m = missingPieces_();
-    if (m.settings.length || m.columns.length) SpreadsheetApp.getActiveSpreadsheet().toast("This sheet is missing " +
-      (m.settings.length + m.columns.length) + " newer option(s), like " + (m.settings[0] || m.columns[0]) +
+    var all = missingAll_(m);
+    if (all.length) SpreadsheetApp.getActiveSpreadsheet().toast("This sheet is missing " +
+      all.length + " newer option(s), like " + all[0] +
       ". Run Self-Check > Set up / repair sheets to add them.", "Self-Check", 15);
   } catch (e) { /* never block opening the sheet */ }
 }
@@ -5493,7 +5683,7 @@ function buildMenu_() {
     .addSeparator()
     .addItem("1. Link Google Classroom classes (checkboxes)", "linkClassroom")
     .addItem("2. Create the assignment in each class (draft)", "createClassroomAssignment");
-  uploadMenus_(ui, menu)
+  menu = uploadMenus_(ui, menu)
     .addSubMenu(SpreadsheetApp.getUi().createMenu("Automatic grades after the due date")
       .addItem("Turn on", "autoGradesOn")
       .addItem("Show status", "autoGradesStatus")
@@ -5504,7 +5694,9 @@ function buildMenu_() {
     .addItem("Refresh roster from Classroom", "refreshRoster")
     .addItem("Recalculate all grades (after editing the rubric)", "recalculateAll")
     .addItem("Give full credit to the selected answers", "giveFullCredit")
-    .addItem("Take back full credit from the selected answers", "takeBackFullCredit")
+    .addItem("Take back full credit from the selected answers", "takeBackFullCredit");
+  if (triesPage_()) menu.addItem("Send replies to disputed answers", "sendContestReplies");   // (REPLIES TO DISPUTED ANSWERS; not on the escape room)
+  menu
     .addItem("Restore answers from the Answer Log", "restoreFromLog")
     .addItem("Show student link", "showStudentLink")
     .addItem("Test an answer against the key", "testAnswer")
@@ -5655,7 +5847,7 @@ function setupSheets() {
   writeHubStatus_();
   var picNote = "";
   if (hasUploads_()) { try { picNote = "Student pictures (upload questions) are saved privately in the Drive folder \"" + uploadFolder_().getName() + "\".\n\n"; } catch (e) {} }
-  var addNote = (added.settings.length && added.settings.length < SETTING_DEFS.length) || added.columns.length
+  var addNote = (added.settings.length && added.settings.length < SETTING_DEFS.length) || added.columns.length || added.tabs.length
     ? "Added to this sheet (check their values):\n" + missingText_(added) + "\n\n" : "";
   SpreadsheetApp.getUi().alert(addNote + picNote + "Sheets are ready. Edit questions, answer keys, pictures and simulation buttons in the Questions tab, and grading options in the Settings tab. No redeploy needed.\n\n" +
     "Automatic grades are " + (AUTO_GRADES ? "ON" : "OFF") + " (Settings tab: Automatic grades after the due date, or the Self-Check Hub).\n\n" +
@@ -5698,7 +5890,9 @@ function ensureSheets_() {
   if (triesPage_()) {   // (CONTESTED ANSWERS; 2026.12.01's Contested Answers tab is renamed, its rows kept)
     var oldTab = ss.getSheetByName(SH_CONTESTS_OLD);
     if (oldTab && !ss.getSheetByName(SH_CONTESTS)) { try { oldTab.setName(SH_CONTESTS); } catch (e) {} }
-    mk(SH_CONTESTS, CONTEST_HEADERS, CONTEST_WIDTHS);
+    try { contestAddReplyColumn_(ss.getSheetByName(SH_CONTESTS)); } catch (e) {}   // (REPLIES TO DISPUTED ANSWERS: Your reply, rows kept)
+    var ct = mk(SH_CONTESTS, CONTEST_HEADERS, CONTEST_WIDTHS);
+    try { if (ct.getMaxRows() > 1) ct.getRange(2, CONTEST_HEADERS.indexOf("Status") + 1, ct.getMaxRows() - 1, 1).setDataValidation(contestStatusRule_()); } catch (e) {}
   }
   mk(SH_STATE, ["Email", "Record (JSON)"]).hideSheet();
   try { ss.setActiveSheet(live); ss.moveActiveSheet(1); } catch (e) { /* not possible from the web app; harmless */ }
@@ -6496,7 +6690,7 @@ function checkForSkillUpdates() {
     "b.textContent=ok?'Copied!':'Copy failed - use open file';}</script>";
   if (rel.version <= SKILL_VERSION) {
     var miss = missingPieces_();
-    if (miss.settings.length || miss.columns.length) {
+    if (missingAll_(miss).length) {
       var fix = ui.alert("Code is up to date, but the tabs aren't",
         "This sheet's code is version " + SKILL_VERSION + " (the newest is " + rel.version + "), but its tabs were made by an older version.\n\n" +
         missingText_(miss) + "\n\nAdd them now? (Same as Self-Check > Set up / repair sheets. Your current settings, questions and student work are not changed. New settings start at their usual defaults.)",

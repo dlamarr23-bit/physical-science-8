@@ -1,7 +1,7 @@
 {
   "kind": "review-game",
-  "version": "2026.12.08b",
-  "optional": "nothing changes on this page (the I'm finished fix in this release is for the escape room and Video Check). It carries the new version number.",
+  "version": "2026.12.08c",
+  "optional": "nothing changes here (this release adds replies to disputed answers, which this kind of sheet doesn't have). It carries the new version number.",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

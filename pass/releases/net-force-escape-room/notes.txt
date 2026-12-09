@@ -1,6 +1,8 @@
-net-force-escape-room v2026.12.08b
+net-force-escape-room v2026.12.08c
 
-- I'm finished never turns in while an answer still isn't saved. Before, it waited up to 90 seconds for answers that were still saving,
+Optional update: nothing changes here (this release adds replies to disputed answers, which this kind of sheet doesn't have). It carries the new version number.
+
+- Also in this release, for a sheet that doesn't have 2026.12.08b yet: I'm finished never turns in while an answer still isn't saved. Before, it waited up to 90 seconds for answers that were still saving,
   then turned the assignment in anyway, so you could get an older answer (or none) for a problem the student thought was done. Now it
   waits the same way, and if anything still hasn't reached the sheet (a checked answer, or a typed answer it couldn't check), it does NOT
   turn in. It says which problems, under the I'm finished button and at the top of the page, for example: "Not turned in yet: problem 3 hasn't saved. Keep this page open and click

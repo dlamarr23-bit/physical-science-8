@@ -1,7 +1,7 @@
 {
   "kind": "net-force-escape-room",
-  "version": "2026.12.08b",
-  "optional": "",
+  "version": "2026.12.08c",
+  "optional": "nothing changes here (this release adds replies to disputed answers, which this kind of sheet doesn't have). It carries the new version number.",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

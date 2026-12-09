@@ -473,6 +473,7 @@
   .fbbar button.contestbtn[hidden] { display:none; }
   .contestsent { color:#8fd19e; font-weight:600; }
   .contestsent:empty { display:none; }
+  .contestline.replied .contestsent { white-space:pre-line; overflow-wrap:anywhere; }   /* (2026.12.08c: the teacher's reply keeps its line breaks) */
   .modal-card.contestcard { max-width:520px; }
   .contestcard h2 { font-size:19px; margin:0 0 8px; }
   .modal-card.contestcard p { font-size:15px; font-weight:400; margin:0 0 12px; }
@@ -4319,7 +4320,7 @@ function render() {
 }
 
 /* ---------- light / dark mode ---------- */
-var PAGE_VERSION = "2026.12.08b";   // shown small at the bottom with the sheet's version, to spot an old page or deployment
+var PAGE_VERSION = "2026.12.08c";   // shown small at the bottom with the sheet's version, to spot an old page or deployment
 var THEME_ICONS = { dark: '<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/>',
                     light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' };
 // The Help button opens the class website's Chromebook help page (read aloud, dictation, translate, ctrl + F) in the same mode as this page.
@@ -5427,7 +5428,10 @@ var BOOST_PICS = [
    Answers tab, marks it [contested] in Live Results and emails the teacher. The line then says the answer was contested, also after a reload
    (S.contest.sent, kept per answer: a changed and checked answer can be contested again). Only when the sheet offers it (S.contest is an
    object; an older sheet sends none, so there is no link).
-   Hooks: renderQuestions() calls contestItem(i, item) after boostItem; paint() and paintTried() end with contestPaint(i). */
+   Hooks: renderQuestions() calls contestItem(i, item) after boostItem; paint() and paintTried() end with contestPaint(i).
+   2026.12.08c (Donny: teacher replies to disputed answers): once the teacher sends a reply (Code.gs REPLIES TO DISPUTED ANSWERS), the sheet sends
+   it as S.contest.sent[i].r = { text, at }, and the line says "Your teacher replied: <reply>" instead of "Your teacher will look at it." (textContent
+   only, never HTML). A changed and checked answer can still be disputed again: its reply belongs to the old answer, so it goes away with it. */
 var contestNotes = {}, contestOpenQ = -1;
 var CONTEST_RETRY = [1500, 4000, 9000];
 function contestOn() { return !!(S && S.contest && typeof S.contest === "object"); }
@@ -5440,6 +5444,11 @@ function contestSent(i) {
 function contestWhen(at) {
   var d = new Date(at);
   return isNaN(d.getTime()) ? "" : d.toLocaleString([], { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+/** The teacher's reply to the student's dispute of their answer as it is now, or "". */
+function contestReply(i) {
+  var s = contestSent(i) ? S.contest.sent[i] : null;
+  return s && s.r && s.r.text ? String(s.r.text) : "";
 }
 /** The Contest line under a question's feedback (renderQuestions calls it once the question is on the page). */
 function contestItem(i, item) {
@@ -5458,12 +5467,13 @@ function contestItem(i, item) {
 function contestPaint(i) {
   var line = document.getElementById("ct" + i);
   if (!line || !S) return;
-  var r = S.results[i], st = (r && r.status) || "blank", at = contestSent(i);
+  var r = S.results[i], st = (r && r.status) || "blank", at = contestSent(i), reply = at ? contestReply(i) : "";
   var btn = line.querySelector(".contestbtn"), sent = line.querySelector(".contestsent");
-  line.hidden = !(st === "partial" || st === "incorrect") || (!!S.locked && !at);
+  line.hidden = !(st === "partial" || st === "incorrect" || reply) || (!!S.locked && !at);   // (a reply still shows once the answer is green, say with full credit)
   btn.hidden = !!at;
   btn.disabled = !!S.locked;
-  sent.textContent = at ? "You disputed this answer (" + contestWhen(at) + "). Your teacher will look at it." : "";
+  sent.textContent = at ? "You disputed this answer (" + contestWhen(at) + "). " + (reply ? "Your teacher replied: " + reply : "Your teacher will look at it.") : "";
+  line.classList.toggle("replied", !!reply);
 }
 /** The checked answer, as the student sees it in the box. */
 function contestAnswerText(i) {

@@ -1,7 +1,19 @@
-friction-article v2026.12.08b
+friction-article v2026.12.08c
 
-Optional update: nothing changes on this page (the I'm finished fix in this release is for the escape room and Video Check). It carries the new version number.
+Optional update: reply to a disputed answer from the Disputed Answers tab; the student gets a short email and sees your reply on their page.
 
+- The Disputed Answers tab has a new Your reply column, just before Status. Type your answer to the student there (Ctrl+Enter starts a
+  new line in a cell).
+- New menu item, right under Take back full credit: Self-Check > Send replies to disputed answers. It lists the replies and asks first,
+  then emails each student from your Gmail, signed with Settings "Sign that email as" (Mr. LaMarr). Subject: "Reply to your dispute: Q4,
+  (the assignment)". Email: "Hi Maya, your teacher looked at your dispute for question 4. Your answer stays as it is." and then your reply.
+  After you give full credit it says "You now have full credit." instead. With Shuffle question order it names the question by its first words.
+- Each sent reply gets a small note on its cell that says when it was sent. Choosing Send replies again sends only new replies and replies
+  you changed, never the same one twice. No reply goes out when 50 or fewer emails are left for the day (the Status says so: send again later).
+- The student's page now says "Your teacher replied: (your reply)" under that answer, in place of "Your teacher will look at it." (both
+  layouts). If the student changes the answer and checks it again, the reply goes away and the new answer can be disputed, as before.
+- Status is now a dropdown: New, Replied, Full credit given, Kept as is. You can still type your own words in it. Self-Check only changes a
+  Status that says New (or its own "Replied ..." note), never one you picked or typed. Sending a reply sets it to "Replied 12/8, student emailed".
 - Also in this release, for a sheet that doesn't have 2026.12.08 yet: I'm finished never turns in while an answer still isn't saved. Before, it waited up to 90 seconds for answers that were still saving,
   then turned the assignment in anyway, so you could get an older answer (or none) for a question the student thought was done. Now it
   waits the same way, and if anything still hasn't reached the sheet (a checked answer, a drawing, or a typed answer it couldn't check),
@@ -24,5 +36,6 @@ Optional update: nothing changes on this page (the I'm finished fix in this rele
   holds the line only to save the student's own work; Live Results is redrawn right after), the hourly check no longer makes students
   wait, and Dispute waits for an answer that is still saving instead of asking the student to try again.
 - To get it: Self-Check > Check for skill updates, paste Code.gs and Index, then Deploy > Manage deployments > pencil > New version > Deploy.
-  (Or Update now on the Assignment Launchpad.) Then Self-Check > Set up / repair sheets adds 2026.12.03f's two Settings rows if they are missing (the hourly check
-  adds them too). No new permissions.
+  (Or Update now on the Assignment Launchpad.) Then Self-Check > Set up / repair sheets adds the Your reply column, the Status dropdown, and 2026.12.03f's two Settings rows if they are missing
+  (every row is kept; Check for skill updates offers to do it for you). No new permissions. The class website's pages are ready for replies
+  as soon as this is published.
