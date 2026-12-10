@@ -278,6 +278,18 @@
   html[data-theme="dark"] .tcopycap { color:#b6bcc6; }
   html[data-theme="dark"] table.dtable.tcopytable { background:#1d2128; }
   html[data-theme="dark"] table.dtable.tcopytable tbody tr td.empty { background:#14171c; }
+  /* STARS FROM A GAME (Answer type stars): the game in a frame, its border and the line under it take the answer's color */
+  .starsq { margin:0 12px 10px; border:3px solid #c7ccd4; border-radius:12px; overflow:hidden; background:#fff; }
+  .starsq .starsframe { display:block; width:100%; height:640px; border:0; background:#eef2f7; }
+  .starsq .starsline { padding:8px 12px; font-weight:700; font-size:15px; background:#f1f3f5; color:#222; }
+  .starsq.correct { border-color:#38761d; } .starsq.correct .starsline { background:var(--green); }
+  .starsq.partial { border-color:#bf9000; } .starsq.partial .starsline { background:var(--yellow); }
+  .starsq.incorrect { border-color:#cc0000; } .starsq.incorrect .starsline { background:var(--red); }
+  html[data-theme="dark"] .starsq { background:#1d2128; border-color:#3a414d; }
+  html[data-theme="dark"] .starsq .starsframe { background:#10151d; }
+  html[data-theme="dark"] .starsq .starsline { background:#262b33; color:#e8eaed; }
+  html[data-theme="dark"] .starsq.correct .starsline { background:var(--green); } html[data-theme="dark"] .starsq.partial .starsline { background:var(--yellow); }
+  html[data-theme="dark"] .starsq.incorrect .starsline { background:var(--red); }
   /* @@QUESTIONS-CSS-END */
   .artpane.hassim { padding-top:0; }
   .simbar { position:sticky; top:0; z-index:3; display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 0; margin:0 0 6px; background:#fff; border-bottom:2px solid #111; }
@@ -2868,7 +2880,7 @@ function isBoxQ(i) { return !!(S.questions[i].boxes && S.questions[i].boxes.leng
  *  question, like boxes with no picture. A short answer goes beside the question even with an older Code.gs. */
 function isSideQ(i) {
   var q = S.questions[i];
-  if (q.table || q.upload || q.draw || (q.boxes && q.boxes.length)) return false;
+  if (q.table || q.upload || q.draw || q.stars || (q.boxes && q.boxes.length)) return false;
   if (q.kind) return q.kind === "short";
   return !!q.side;
 }
@@ -2879,6 +2891,7 @@ function boxInputs(i) { return Array.prototype.slice.call(document.querySelector
 /** The text saved for a question. Picture boxes are joined as  box1 | box2 | box3 */
 function answerOf(i) {
   if (isTriedQ(i)) return saved[i] || "";   // limited tries: only Check sends an answer (one try)
+  if (isStarsQ(i)) return (STARS[i] && STARS[i].now) || saved[i] || "";   // STARS FROM A GAME: the stars the game sent (nothing to type)
   if (isUploadQ(i)) return saved[i] || "";   // a picture's saved link (uploads don't type)
   if (isTableQ(i)) return tableAnswerOf(i);
   if (!isBoxQ(i)) return document.getElementById("a" + i).value.trim();
@@ -2956,6 +2969,8 @@ function renderQuestions(box) {
     var ta;
     if (q.kind) {   // choice, truefalse or short: limited tries (the LIMITED TRIES block)
       ta = triedBox(i);
+    } else if (q.stars) {   // STARS FROM A GAME: the game, right in the question
+      ta = starsBox(i);
     } else if (q.table) {
       ta = q.table.graph ? graphBox(i) : q.table.lab ? labBox(i) : tableBox(i);
     } else if (q.draw) {
@@ -3017,6 +3032,7 @@ function renderQuestions(box) {
     boostItem(i, item);   // sentence starters, word bank and Say it (the HELPERS AND SMALL WINS block)
     contestItem(i, item);   // the Contest link under a yellow or red answer (the CONTESTED ANSWERS block)
     if (q.kind) { wireTried(i, item); return; }
+    if (q.stars) { btn.textContent = "Save my stars"; btn.addEventListener("click", function () { check(i, true); }); starsLine(i); return; }
     if (q.draw) { if (saved[i]) loadDrawing(i); return; }
     if (q.table) { btn.addEventListener("click", function () { check(i, true); }); wireTable(i); return; }
     if (q.upload) { if (saved[i]) showMyUpload(i); return; }
@@ -3941,6 +3957,8 @@ function paint(i, res) {
   var ta = document.getElementById("a" + i), fb = document.getElementById("f" + i);
   if (isTableQ(i)) {
     paintTable(i, res);
+  } else if (isStarsQ(i)) {
+    ta.className = "starsq" + (res && res.status !== "blank" ? " " + res.status : "");
   } else if (isUploadQ(i)) {
     ta.className = (S.questions[i].draw ? "drawpad" : "dropzone") + (res && res.status === "correct" ? " correct" : "") + (S.locked ? " viewonly" : "");
   } else if (isBoxQ(i)) {
@@ -3982,6 +4000,7 @@ function localGrade() {
     if (isUngradedQ(i)) return;
     var q = S.questions[i], w = q.points == null ? 1 : q.points, c = S.credit[(r && r.status) || "blank"] || 0;
     if (q.kind) c = r && typeof r.credit === "number" ? r.credit : 0;   // limited tries: the share its tries earned (100%, 90% ... or 50%)
+    if (q.stars) c = r && r.status !== "blank" && typeof r.frac === "number" ? r.frac : 0;   // STARS FROM A GAME: stars / 5, every level alike
     if (q.points != null && r && r.status !== "blank" && typeof r.frac === "number") c = r.frac;   // a question worth Points earns the share of its ideas the answer shows
     n += w; earned += w * c;
   });
@@ -4055,6 +4074,7 @@ function queueSave(i, val) {
     if (resp && typeof resp.grade === "number" && !Object.keys(saving).some(function (k) { return saving[k]; })) S.grade = resp.grade;
     updateProgress();
     if (saveWant[i] !== v) { queueSave(i, saveWant[i]); return; }
+    if (isStarsQ(i) && resp && typeof resp.answer === "string" && resp.answer !== v) starsFromSheet(i, resp.answer, resp.result);   // the sheet kept stars this page didn't know
     if (answerOf(i) === v) setMeta(i, "Saved " + stamp(), "#666");
   }, function (err) {
     saving[i] = false;
@@ -4129,6 +4149,91 @@ function updateProgress() {
   document.getElementById("grade").textContent = S.showGrade ? ((isClosedNow() ? "Final grade: " : "Grade: ") + S.grade + " / " + S.maxPoints) : "";
   boostProgress();   // the mystery picture and the Finisher badge (HELPERS AND SMALL WINS)
   levelsProgress();   // each level's stars, and the Level cleared pop-up (LEVELS WITH STARS)
+}
+/* ---------- STARS FROM A GAME (2026.12.09c, Donny: "I want the scores to be sent to my sheet like an auto grading activity") ----------
+   Answer type stars: a game from the sim library (q.stars.url, from the sheet: pages.dev only) plays right in the question. The game sends
+   { simStars: { levels: [best stars per level] } } after each level; this page keeps the best of what it had and what came, and saves it as the
+   answer "Level 1: 4.5 stars | Level 2: 3 stars | ..." through check() (grade and color from the sheet, as for any answer). The game asks with
+   { simStarsReady: 1 } and gets { simStars: { best, own: true, unlockAll, compact: true, note } }: own = the sheet is the record (its locks follow
+   the saved stars, not the device), unlockAll = the teacher's own page (S.teacher). { simHeight } sizes the frame. Messages count only from that
+   frame, from its own site. Nothing to type: Save my stars sends them again (after a failed save, say). */
+var STARS = {};   // question index -> { frame, origin, now: the stars text to save }
+var STARS_LISTENING = false;
+function isStarsQ(i) { return !!(S.questions[i] && S.questions[i].stars); }
+function starsUrlOk(u) {
+  u = String(u || "");
+  if (/^https:\/\/([a-z0-9-]+\.)+pages\.dev(:\d+)?([\/?#]|$)/i.test(u)) return u;
+  return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(u) && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? u : "";   // a local test server, from a local page only
+}
+function starsList(text) {   // the same reading as the sheet's starsParse_
+  var out = [], re = /level\s*(\d{1,2})\s*:\s*(\d+(?:\.\d+)?)\s*star/gi, m;
+  while ((m = re.exec(String(text || ""))) !== null) { var n = +m[1]; if (n >= 1 && n <= 12) out[n - 1] = Math.max(out[n - 1] || 0, Math.max(0, Math.min(5, Math.floor(+m[2] * 2) / 2))); }
+  for (var k = 0; k < out.length; k++) if (out[k] == null) out[k] = 0;
+  return out;
+}
+function starsText(list) { return list.map(function (s, k) { return "Level " + (k + 1) + ": " + s + (s === 1 ? " star" : " stars"); }).join(" | "); }
+function starsBox(i) {
+  var box = el("div", "starsq"); box.id = "a" + i;
+  var line = el("div", "starsline"); line.id = "sl" + i;
+  var url = starsUrlOk(S.questions[i].stars.url);
+  if (!url) { line.textContent = "This game can't show here (its address isn't allowed). Tell your teacher."; box.appendChild(line); return box; }
+  var src = url;
+  try { var u = new URL(url); u.searchParams.set("theme", typeof currentTheme === "function" ? currentTheme() : "light"); src = u.href; } catch (e) {}
+  var f = document.createElement("iframe");
+  f.className = "starsframe"; f.title = "Game for question " + (i + 1); f.setAttribute("allow", "fullscreen");
+  STARS[i] = { frame: f, origin: (function () { try { return new URL(src).origin; } catch (e) { return ""; } })(), now: "" };
+  if (!STARS_LISTENING) { STARS_LISTENING = true; window.addEventListener("message", starsMessage); }
+  f.addEventListener("load", function () { starsTell(i); });
+  f.src = src;
+  box.appendChild(f); box.appendChild(line);
+  return box;
+}
+function starsMessage(e) {
+  Object.keys(STARS).forEach(function (k) {
+    var s = STARS[k], i = Number(k), d = e.data;
+    if (!s.frame || e.source !== s.frame.contentWindow || e.origin !== s.origin || !d || typeof d !== "object") return;
+    if (d.simStarsReady) starsTell(i);
+    if (typeof d.simHeight === "number" && isFinite(d.simHeight)) s.frame.style.height = Math.max(320, Math.min(2400, Math.round(d.simHeight))) + "px";
+    if (d.simStars && Array.isArray(d.simStars.levels)) starsGot(i, d.simStars.levels);
+  });
+}
+/** Tells the game the stars this student already has (the sheet's, plus any not saved yet), and whether stars are being saved. */
+function starsTell(i) {
+  var s = STARS[i];
+  if (!s || !s.frame.contentWindow) return;
+  var note = S.locked ? "This assignment is closed, so new stars aren't saved." : "Your best stars on each level save to this assignment by themselves.";
+  try { s.frame.contentWindow.postMessage({ simStars: { best: starsList(answerOf(i)), own: true, unlockAll: !!S.teacher, compact: true, note: note } }, s.origin); } catch (e) {}
+}
+/** The game finished a level: keep the best of each level and save when anything went up. */
+function starsGot(i, levels) {
+  var before = starsList(answerOf(i)), got = levels.slice(0, 12).map(function (x) { x = Number(x); return isFinite(x) ? Math.max(0, Math.min(5, Math.floor(x * 2) / 2)) : 0; });
+  var n = Math.max(before.length, got.length), out = [], up = got.length > before.length;
+  for (var k = 0; k < n; k++) { out.push(Math.max(before[k] || 0, got[k] || 0)); if (out[k] > (before[k] || 0)) up = true; }
+  if (!up) return;
+  STARS[i].now = starsText(out);
+  starsLine(i);
+  starsSave(i);
+}
+function starsSave(i) {
+  if (!S || S.locked || answerOf(i) === saved[i]) return;
+  if (pending[i]) { setTimeout(function () { starsSave(i); }, 700); return; }   // a check is still running: send the newest stars after it
+  check(i, true);
+}
+/** The sheet answered with more stars than this page had (another tab, another day): show them and tell the game. */
+function starsFromSheet(i, text, res) {
+  if (STARS[i]) STARS[i].now = text;
+  saved[i] = saveWant[i] = savedChecked[i] = draftSaved[i] = text;
+  if (res) paint(i, res);
+  S.grade = localGrade(); updateProgress();
+  starsLine(i); starsTell(i);
+}
+/** The line under the game: the stars saved for each level. */
+function starsLine(i) {
+  var line = document.getElementById("sl" + i);
+  if (!line || (STARS[i] === undefined && line.textContent)) return;
+  var list = starsList(answerOf(i));
+  line.textContent = list.length ? "Your best: " + list.map(function (s, k) { return "Level " + (k + 1) + " " + s + "★"; }).join("   ") :
+                     "Play the game: your best stars on each level save here by themselves.";
 }
 /* ============================== (@@QUESTIONS-END) ============================== */
 
@@ -4430,7 +4535,7 @@ function render() {
 }
 
 /* ---------- light / dark mode ---------- */
-var PAGE_VERSION = "2026.12.09b";   // shown small at the bottom with the sheet's version, to spot an old page or deployment
+var PAGE_VERSION = "2026.12.09c";   // shown small at the bottom with the sheet's version, to spot an old page or deployment
 var THEME_ICONS = { dark: '<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/>',
                     light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' };
 // The Help button opens the class website's Chromebook help page (read aloud, dictation, translate, ctrl + F) in the same mode as this page.
@@ -5567,7 +5672,7 @@ function contestReply(i) {
 }
 /** The Contest line under a question's feedback (renderQuestions calls it once the question is on the page). */
 function contestItem(i, item) {
-  if (!contestOn() || isUngradedQ(i)) return;
+  if (!contestOn() || isUngradedQ(i) || isStarsQ(i)) return;   // (a stars game: the game's own scoring, nothing to dispute)
   var fbt = item.querySelector(".fbbar .fbtext");
   if (!fbt) return;
   var line = el("div", "contestline"); line.id = "ct" + i; line.hidden = true;

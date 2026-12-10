@@ -269,7 +269,7 @@ var ITEMS = [];   // website releases carry no starter questions or answer keys:
 // Used by Self-Check > Check for skill updates. Claude bumps SKILL_VERSION (YYYY.MM.DD)
 // every time the auto-grading-activity skill's template changes.
 var SKILL_NAME = "friction-article";   // a one-off Self-Check with its own page (self-check\custom\friction-article\)
-var SKILL_VERSION = "2026.12.09b";
+var SKILL_VERSION = "2026.12.09c";
 var SKILL_UPDATES_FOLDER = "Claude Skill Updates";
 var SKILL_UPDATES_URL = "https://physical-science-8.pages.dev/pass/releases/";   // releases on the class website (<kind>/latest.json); "" = only the Drive folder
 
@@ -552,6 +552,7 @@ function loadConfig_() {
 //    All on the page (the streak and badges are kept in the browser); grades never change.
 /** HELPERS: Sentence starters and a Word bank only go on typed answers (Answer type blank) and short answers. */
 function helpersFit_(item) {
+  if (item.stars) return false;   // STARS FROM A GAME: nothing to type
   if (item.kind) return item.kind === "short";
   return !item.upload && !item.table && !(item.boxes && item.boxes.length);
 }
@@ -676,6 +677,11 @@ function parseQuestions_(rows) {
       if (tk) item.hints = hints;
       else if (!game) warnings.push(at + " has hints, but hints only show on choice, truefalse, short and dropdown questions (Answer type), so they're ignored.");
     }
+    if (isStarsType_(ty)) {   // STARS FROM A GAME: the game's address comes from Question button link (starsReady_ below)
+      if (triesPage_()) item.stars = true;
+      else warnings.push(at + ": Answer type \"stars\" (a game in the question) needs the one-column or two-column Self-Check page, so it's a typed answer here.");
+      ty = "";
+    }
     if (isDrawType_(ty)) { item.upload = true; item.draw = true; }
     else if (isUploadType_(ty)) item.upload = true;
     else if (/^(table|data)/.test(ty)) {
@@ -684,7 +690,7 @@ function parseQuestions_(rows) {
       else warnings.push("Q" + (items.length + 1) + " (row " + rowNo + "): " + tc.error + " So it's a typed answer for now.");
     }
     else if (answerRule_(ty)) item.rule = answerRule_(ty);   // ONE OR TWO WORDS: exact, elements, element word (see ruleFeedback_)
-    else if (ty && !/^(text|typed|answer|rubric)$/.test(ty)) warnings.push("Q" + (items.length + 1) + " (row " + rowNo + "): Answer type \"" + ty + "\" isn't one this version knows (blank = typed answer, choice, truefalse, short, exact, elements, element word, dropdown, table, draw = drawing pad, upload = picture upload), so it's a typed answer.");
+    else if (ty && !/^(text|typed|answer|rubric)$/.test(ty)) warnings.push("Q" + (items.length + 1) + " (row " + rowNo + "): Answer type \"" + ty + "\" isn't one this version knows (blank = typed answer, choice, truefalse, short, exact, elements, element word, dropdown, table, draw = drawing pad, upload = picture upload, stars = a game), so it's a typed answer.");
     var stc = cell(r, c.table);   // SHOW A TABLE (2026.11.14): {"showTable": 9} on any other question = a copy of Q9's data table under its text
     if (stc && !item.table && item.kind !== "dropdown" && /showTable/.test(stc)) {
       var sj = null;
@@ -716,6 +722,7 @@ function parseQuestions_(rows) {
       if (qu) item.links = [{ label: cell(r, c.btnLabel) || (isTimerUrl_(qu) ? "Show the timer" : "Open link"), url: qu }];
       else warnings.push("Row " + rowNo + ": the question button link must start with https:// or be a timer like timer:120 (seconds)");
     }
+    if (item.stars) starsReady_(item, at, warnings);
     var stv = cell(r, c.starters), wbv = cell(r, c.words);   // HELPERS: buttons that type a sentence starter or a word into the answer
     if ((stv || wbv) && !game) {
       if (!triesPage_()) warnings.push(at + ": Sentence starters and a Word bank need the one-column or two-column Self-Check page, so they're ignored here.");
@@ -786,6 +793,9 @@ function parseQuestions_(rows) {
       if (item.criteria.length) warnings.push("Q" + (items.length + 1) + " (row " + rowNo + ") is a picture upload, so its key words are ignored (uploads aren't graded).");
       if (item.boxes) warnings.push("Q" + (items.length + 1) + " (row " + rowNo + ") is a picture upload, so its picture boxes are ignored.");
       item.criteria = []; delete item.boxes;
+    } else if (item.stars) {   // STARS FROM A GAME: the game's stars grade it
+      if (item.criteria.length || item.boxes) warnings.push("Q" + (items.length + 1) + " (row " + rowNo + ") is a stars game, so its key words and picture boxes are ignored (the game's stars grade it).");
+      item.criteria = []; delete item.boxes;
     } else if (!item.criteria.length && !item.table && !item.choices && !item.kind && !item.rule) warnings.push("Q" + (items.length + 1) + " (row " + rowNo + ") has no key words, so any answer at least the minimum length counts as green.");
     if (item.mis && (item.upload || item.table || item.boxes)) {
       warnings.push("Q" + (items.length + 1) + " (row " + rowNo + "): misconceptions only check typed answers (not tables, picture boxes or uploads), so this question's are ignored.");
@@ -828,6 +838,8 @@ function typeCol_(head) {
 function isUploadType_(t) { return /^(upload|picture|photo|image)/i.test(String(t || "").trim()); }
 /** "draw" (also drawing, sketch) = a drawing pad: students draw right on the page; saved like a picture upload. */
 function isDrawType_(t) { return /^(draw|drawing|sketch)/i.test(String(t || "").trim()); }
+/** "stars" = a game shown right in the question that sends the stars each level earned (see STARS FROM A GAME). */
+function isStarsType_(t) { return /^stars?$/i.test(String(t || "").trim()); }
 
 /** A review game sheet (SKILL_NAME "review-game"): multiple choice questions only, its own page (/pass/review/). See REVIEW GAME. */
 function isGame_() { return SKILL_NAME === "review-game"; }
@@ -1528,7 +1540,7 @@ function seedConfigTabs_() {
         if (it.rule) { row.push(n === 0 ? it.ruleHint || "" : "", (it.ruleKeys || [])[n] || ""); continue; }   // ONE OR TWO WORDS: the key words as typed
         row.push(cr ? (cr.row ? "[" + cr.row + "] " : "") + cr.nudge : "", cr ? keyWordsText_(cr.need) : "");
       }
-      row.push(it.kind ? it.kind : it.draw ? "draw" : it.upload ? "upload" : it.table ? "table" : it.rule ? answerRuleName_(it.rule) : "",
+      row.push(it.kind ? it.kind : it.stars ? "stars" : it.draw ? "draw" : it.upload ? "upload" : it.table ? "table" : it.rule ? answerRuleName_(it.rule) : "",
                it.table ? JSON.stringify(it.table.graph ? { graph: it.table.graph } : it.table.lab ? { lab: it.table.lab } : tableConfigOut_(it.table)) :
                it.kind === "dropdown" && it.dtable ? JSON.stringify(it.dtable) : it.showTable ? JSON.stringify({ showTable: it.showTable }) : "",
                it.minSentences || "", it.short ? "x" : "", it.points == null ? "" : it.points);
@@ -1706,7 +1718,7 @@ var POINTS_NOTE_ = "OPTIONAL: what this question is worth. Blank = 1, the same a
 var MIS_HINT_NOTE_ = "OPTIONAL: what students see when their answer shows this WRONG idea (the misconception's key words are in it), e.g. Seconds only measure time. Speed also needs a distance unit, like cm. Coach them toward the right idea instead of just saying it's wrong. They see it as  Check this: ...  and the box can't turn green until they fix that part.";
 var MIS_KEYS_NOTE_ = "OPTIONAL: words that show a common WRONG idea (misconception) for this question. Typed the same way as the Idea key words: commas mean OR, + means AND, capital NOT forbids words. Example for the units of speed (a time unit with no distance unit):\n  second, sec + NOT cm, meter, mile, per\nWhen an answer has these words, the student sees this misconception's hint, and the box can't turn green (it earns at most the yellow share of its points). Only typed answers are checked (not tables, picture boxes or uploads). Leave blank when there's no common wrong idea. Try it with Self-Check > Test an answer against the key.";
 var TABLE_NOTE_ = "For Answer type  dropdown: OPTIONAL, a small table shown above the sentences, only for reading (no boxes, not graded, no graph), e.g.\n{\"cols\":[\"Mammal\",\"Mass (kg)\",\"Speed (m/s)\"],\"rows\":[[\"lion\",125,16],[\"wildebeest\",250,16]]}\nFor Answer type  table: JSON with the column names and rows. A number is a fixed cell, null is a box students fill in, e.g.\n{\"cols\":[\"Mass (g)\",\"Force (N)\"],\"rows\":[[0,0],[200,null],[400,null]]}\nThe graph plots the first column (x) against the second (y). Add \"pairs\":true (4, 6 or 8 columns) to graph columns 1+2, 3+4, ... as separate colored lines with a key, e.g. Trial 1 and Trial 2. Add \"origin\":true when the data go through 0, 0 (directly proportional): the line then starts at 0, 0. Idea 1 checks the graph title, Idea 2 the x-axis label, Idea 3 the y-axis label.\nAdd \"noGraph\":true for just the table (no graph, title or axis labels; graded on its data only).\nAdd \"calc\" to check the student's own math box by box (column numbers counted from 0, each optional), e.g. {\"blocks\":0,\"mass\":1,\"length\":2,\"width\":3,\"height\":4,\"volume\":5,\"density\":6,\"edge\":[2.4,2.5]}: volume = their length x width x height, density = their mass / volume; each box turns green, yellow (a rounding slip) or red.\nA column formula in \"calc\" checks a column the student works out, like a difference: {\"col3\":\"col1 - col2\"} (column 3 = column 1 minus column 2, counted from 0) or {\"col3\":\"95 - col1\"}; numbers, + - * / and ( ) work.\nAny other question: {\"showTable\":9} shows a copy of question 9's data table under the question, filled in with what the student typed there.\nA graph of numbers typed in an earlier question (no table): {\"graph\":{\"lines\":[{\"name\":\"Experiment 1\",\"from\":1,\"x\":[1,2,3]}]}} (from = that question's number, x = one number for each of its boxes; \"top\":true puts a second line's numbers along the top; lines start at 0, 0 unless \"origin\":false). Idea 1 checks the x-axis label, Idea 2 the y-axis label, Idea 3 the top axis label.\nA graph of data tables: lines like {\"name\":\"Brass\",\"from\":1,\"col\":1,\"xcol\":5,\"color\":\"#3366cc\"} (col = the column up the side, xcol = the column along the bottom, counted from 0; up to 8 lines). \"title\":true adds a title box (the idea after the axis labels checks it); \"labels\":false = no label boxes, and the graph isn't graded.";
-var TYPE_NOTE_ = "Leave blank for a typed answer (students revise until it's right). Limited tries (Settings: Tries for ..., Credit by try): type  choice  for multiple choice (the Choice columns and Right choice),  truefalse  for TRUE / FALSE (Right choice TRUE or FALSE), or  short  for a one-line answer checked by its key words (all numbers = a number answer: 25, 25 J and 25.0 all count), or  dropdown  for sentences with dropdowns in them (like IXL): type ___ in the question where each dropdown goes (Ctrl+Enter starts a new line), the options in the Choice columns, and one Right choice per ___ (2, 3, 2); one Check sends them all. These show their Explanation once done, and their Hint columns under a light bulb. One or two words (no tries, each sits beside its question):  exact  = Idea 1 key words is the answer, letter for letter (capital letters count, like MoUSe);  elements  = Idea 1 key words are element NAMES with commas between (carbon, oxygen), listed in any order;  element word  = two boxes, a word of at least 5 letters and the same word in element symbols (bacon | BaCoN). Type  table  for a data table with a live graph (set it up in Table config). Type  draw  to give this question a drawing pad (pen, marker, shapes, arrows, labels, colors) that students draw on right on the page. A drawing question's Picture (like blank graphs) becomes the paper they draw on. Type  upload  to make it a picture upload box instead: students drag a picture in, paste one (Ctrl+V), or choose a file. Drawings and uploads aren't graded, and their key words are ignored. Pictures are saved privately in a \"student pictures\" folder in your Google Drive, next to this spreadsheet.";
+var TYPE_NOTE_ = "Leave blank for a typed answer (students revise until it's right). Limited tries (Settings: Tries for ..., Credit by try): type  choice  for multiple choice (the Choice columns and Right choice),  truefalse  for TRUE / FALSE (Right choice TRUE or FALSE), or  short  for a one-line answer checked by its key words (all numbers = a number answer: 25, 25 J and 25.0 all count), or  dropdown  for sentences with dropdowns in them (like IXL): type ___ in the question where each dropdown goes (Ctrl+Enter starts a new line), the options in the Choice columns, and one Right choice per ___ (2, 3, 2); one Check sends them all. These show their Explanation once done, and their Hint columns under a light bulb. One or two words (no tries, each sits beside its question):  exact  = Idea 1 key words is the answer, letter for letter (capital letters count, like MoUSe);  elements  = Idea 1 key words are element NAMES with commas between (carbon, oxygen), listed in any order;  element word  = two boxes, a word of at least 5 letters and the same word in element symbols (bacon | BaCoN). Type  table  for a data table with a live graph (set it up in Table config). Type  draw  to give this question a drawing pad (pen, marker, shapes, arrows, labels, colors) that students draw on right on the page. A drawing question's Picture (like blank graphs) becomes the paper they draw on. Type  upload  to make it a picture upload box instead: students drag a picture in, paste one (Ctrl+V), or choose a file. Drawings and uploads aren't graded, and their key words are ignored. Type  stars  to put a game from your simulation library right in the question (the Atom Challenge, or the game's address in Question button link): each level's best stars save by themselves as the answer, every level counts the same (5 stars on every level = all the points), and the box is green once every level has 4 stars. Pictures are saved privately in a \"student pictures\" folder in your Google Drive, next to this spreadsheet.";
 
 /** Existing Settings tab: add any settings that are newer than the tab (existing values are never changed).
     Returns how many rows were added (or taken out as duplicates).
@@ -2081,6 +2093,7 @@ function checkAnswer(idx, answer, token) {
     rec = readRecord_(email) || newRecord_();
     if (LOCK_AFTER_TURN_IN && rec.turnedIn) throw new Error("You already turned this in, so answers are locked.");
     keepOnTimeCopy_(rec, due);   // first save after the due date: remember the work as it was at the due date
+    if (ITEMS[idx].stars) { answer = starsMerge_(rec.answers[idx], answer); result = feedbackFor_(idx, answer); }   // STARS FROM A GAME: a save never lowers a level's stars
     if (isCredited_(rec.credited, idx, answer)) result = fullResult_(idx, result);   // the teacher gave this answer full credit
     changed = rec.answers[idx] !== answer;
     rec.answers[idx] = answer;
@@ -2091,6 +2104,7 @@ function checkAnswer(idx, answer, token) {
     writeRecord_(email, rec);
     liveRowLater_(email, rec, roster, due);
     out = { result: result, grade: lateGrade_(rec, due).grade };
+    if (ITEMS[idx].stars) out.answer = answer;   // STARS FROM A GAME: the merged stars, so the page and its game follow the sheet
   } finally {
     unlock_(lock);
   }
@@ -3012,6 +3026,7 @@ function questionsForClient_() {
              hints: isTried_(it) && it.hints ? { clue: it.hints.clue || "", example: it.hints.example || "", video: it.hints.video || "" } : null,   // the light bulb (hints never cost points)
              boxes: (it.boxes || []).map(function (b) { return { label: b.label, x: b.x, y: b.y, w: b.w, h: b.h }; }),
              links: (it.links || []).filter(function (l) { return l && buttonUrl_(l.url); }) };
+    if (it.stars) { o.stars = { url: starsUrl_(it.links && it.links[0] && it.links[0].url) }; o.links = []; }   // STARS FROM A GAME: the link is the game, not a button
     if (it.showTable) o.showTable = it.showTable;   // SHOW A TABLE: the page draws a copy of that question's table under this one's text
     if (sideAnswer_(it)) o.side = true;   // ONE OR TWO WORDS: the answer box sits beside the question (never which answer is right)
     if (triesPage_() && helpersFit_(it)) {   // HELPERS: the buttons that type a sentence starter or a word into the answer (only when there are some)
@@ -4036,12 +4051,70 @@ function docToArticle_(doc, docId) {
 }
 
 
+// ============================== STARS FROM A GAME (2026.12.09c) ==============================
+// Donny, 2026-12-09, with recordings of an atom game: "I want the scores to be sent to my sheet like an auto grading activity. I want each level to
+// have more that five questions and they need to be randomized so students cannot just copy off each other. they need at least 4 stars to unlock
+// the next round." The game is the sim library's Atom Challenge (sim-library atom-challenge/: 4 levels, 8 random questions each, 2 points first try,
+// 1 second try, stars = points / most x 5 in half stars rounded down, 4 stars unlocks the next level).
+// Answer type  stars  = that game right in the question (a frame). Question button link = the game's address (pages.dev only; a class website
+// /sims/<folder> link becomes the sim library's own address; blank = STARS_DEFAULT_URL). The game tells the page each level's best stars and the page
+// saves "Level 1: 4.5 stars | Level 2: 3 stars | ..." through the usual check and save (questions.js STARS FROM A GAME). Grade: every level counts the
+// same, stars / 5 (5 stars on every level = all the points). Green = 4 stars or more on every level, yellow = some stars, red = none. A save never
+// lowers a level (starsMerge_ inside the save line), so a second tab or an old page can't take stars away.
+var STARS_DEFAULT_URL = "https://sim-library-87y.pages.dev/atom-challenge/";
+var STARS_GOAL = 4, STARS_MAX_LEVELS = 12;
+/** The game's address: "" = not allowed (only pages.dev, or a local test server). */
+function starsUrl_(u) {
+  u = String(u || "").trim();
+  if (!u) return STARS_DEFAULT_URL;
+  var w = /^https:\/\/physical-science-8\.pages\.dev\/sims\/([a-z0-9-]+)\/?(?:[?#].*)?$/i.exec(u);
+  if (w) return "https://sim-library-87y.pages.dev/" + w[1].toLowerCase() + "/";
+  if (/^https:\/\/([a-z0-9-]+\.)+pages\.dev(?::\d+)?(?:[\/?#][^\s"'<>\\]*)?$/i.test(u)) return u;
+  return /^http:\/\/(localhost|127\.0\.0\.1)(?::\d+)?\/[^\s"'<>\\]*$/i.test(u) ? u : "";
+}
+/** Check the Questions tab: a link that isn't a pages.dev game is replaced by the Atom Challenge, with a warning. */
+function starsReady_(item, at, warnings) {
+  var l = item.links && item.links[0];
+  if (l && l.url && !starsUrl_(l.url)) {
+    warnings.push(at + " is a stars game, but its Question button link isn't a simulation on pages.dev (like your simulation library), so it shows the Atom Challenge.");
+    delete item.links;
+  }
+}
+/** "Level 1: 4.5 stars | Level 2: 3 stars" -> [4.5, 3] (0 to 5 in half stars; a missing level = 0). */
+function starsParse_(answer) {
+  var out = [], re = /level\s*(\d{1,2})\s*:\s*(\d+(?:\.\d+)?)\s*star/gi, m;
+  while ((m = re.exec(String(answer || ""))) !== null) {
+    var n = +m[1];
+    if (n >= 1 && n <= STARS_MAX_LEVELS) out[n - 1] = Math.max(out[n - 1] || 0, Math.max(0, Math.min(5, Math.floor(+m[2] * 2) / 2)));
+  }
+  for (var i = 0; i < out.length; i++) if (out[i] == null) out[i] = 0;
+  return out;
+}
+function starsText_(list) { return list.map(function (s, i) { return "Level " + (i + 1) + ": " + s + (s === 1 ? " star" : " stars"); }).join(" | "); }
+/** The best of both, level by level. */
+function starsMerge_(before, after) {
+  var a = starsParse_(before), b = starsParse_(after), n = Math.max(a.length, b.length), out = [];
+  for (var i = 0; i < n; i++) out.push(Math.max(a[i] || 0, b[i] || 0));
+  return n ? starsText_(out) : String(after || "");
+}
+function starsFeedback_(item, answer) {
+  var s = starsParse_(answer);
+  if (!s.length) return { status: "blank", message: "" };
+  var sum = 0, goal = 0;
+  s.forEach(function (x) { sum += x; if (x >= STARS_GOAL) goal++; });
+  var frac = Math.round(sum / (5 * s.length) * 1000) / 1000;
+  if (goal === s.length) return { status: "correct", frac: frac, message: "4 stars or more on every level. Great work!" + (frac < 1 ? " Want every point? Get 5 stars on each level." : "") };
+  if (sum > 0) return { status: "partial", frac: frac, message: goal + " of " + s.length + " levels have 4 stars. Keep playing: 4 stars on a level unlocks the next one, and only your best counts." };
+  return { status: "incorrect", frac: 0, message: "No stars yet. Play Level 1 in the game above." };
+}
+
 // ============================== FEEDBACK + GRADE ==============================
 function feedbackFor_(idx, answer) {
   answer = String(answer || "").trim();
   if (!answer) return { status: "blank", message: "" };
   if (isTried_(ITEMS[idx])) return tryGrade_(ITEMS[idx], answer);   // one try on its own (the page gets triedFeedback_ instead)
   if (ITEMS[idx].choices) return choiceFeedback_(ITEMS[idx], answer);
+  if (ITEMS[idx].stars) return starsFeedback_(ITEMS[idx], answer);   // STARS FROM A GAME
   if (ITEMS[idx].upload) return { status: "correct", message: ITEMS[idx].draw ? "Drawing saved. Thanks!" : "Picture added. Thanks!" };
   if (ITEMS[idx].table) return tableFeedback_(ITEMS[idx], answer);
   if (ITEMS[idx].rule) return ruleFeedback_(ITEMS[idx], answer);   // exact, elements, element word (before boxes: an element word has two)
@@ -4317,7 +4390,7 @@ function elementWordFeedback_(item, answer) {
  *  and elements answers, and a typed answer marked "Allow short answer" with no Minimum sentences. (Boxes with no picture, an element
  *  word's too, are beside the question already.) */
 function sideAnswer_(it) {
-  if (!it || it.upload || it.table) return false;
+  if (!it || it.upload || it.table || it.stars) return false;
   if (it.kind) return it.kind === "short" && isTried_(it);
   if (it.boxes && it.boxes.length) return false;
   if (it.rule === "exact" || it.rule === "elements") return true;
@@ -4347,6 +4420,7 @@ function creditFrac_(statuses, answers, tries, only, credited) {
     var w = it.points == null ? 1 : it.points, st = statuses[i] || "blank", c = CREDIT[st] || 0;
     if (credited && answers && isCredited_(credited, i, answers[i])) c = isTried_(it) || it.points != null ? 1 : CREDIT.correct || 0;   // (the page's running grade does the same)
     else if (isTried_(it)) c = tryState_(i, tries ? tries[i] : null).credit;
+    else if (it.stars && answers) c = st === "blank" ? 0 : starsFeedback_(it, answers[i]).frac || 0;   // STARS FROM A GAME: stars / 5, levels alike
     else if (it.points != null && st !== "blank" && answers) {
       var fb = feedbackFor_(i, answers[i]);
       if (typeof fb.frac === "number") c = fb.frac;

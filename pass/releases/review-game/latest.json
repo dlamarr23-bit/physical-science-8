@@ -1,7 +1,7 @@
 {
   "kind": "review-game",
-  "version": "2026.12.09b",
-  "optional": "",
+  "version": "2026.12.09c",
+  "optional": "nothing changes for a review game that already has 2026.12.09b (this release adds a game question type to the Self-Checks).",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

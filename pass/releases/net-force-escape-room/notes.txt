@@ -1,13 +1,13 @@
-net-force-escape-room v2026.12.09b
+net-force-escape-room v2026.12.09c
 
-Optional update: nothing changes here (this release fixes the review game). It carries the new version number.
+Optional update: nothing changes here (this release adds a game question type to the Self-Check pages). It carries the new version number.
 
-- The rest of this release fixes the review game freezing on Start Over after a student finishes.
+- The new Answer type "stars" (a game whose stars save to the sheet) is for the one- and two-column Self-Checks, not this page.
 - Also in this release, for a sheet that doesn't have 2026.12.09 yet: a picture upload now just says "Picture added. Thanks!" (no
   "(This one isn't graded.)").
-- To get it: Self-Check > Check for skill updates, paste Code.gs and Index, then Deploy > Manage deployments > pencil > New version > Deploy.
-  (Or Update now on the Assignment Launchpad.) No Settings rows change, and no new permissions.
 - Also in this release, for a sheet that doesn't have 2026.12.08b yet (NOT optional for those sheets): I'm finished never turns in while an
   answer still isn't saved; it says which problems haven't saved and asks the student to keep the page open and click I'm finished again in a minute.
 - Also in this release, for a sheet that doesn't have 2026.12.02c yet: faster saving when a whole class checks answers at once (each save
   holds the line only to save the student's own work; Live Results is redrawn right after), and the hourly check no longer makes students wait.
+- To get it: Self-Check > Check for skill updates, paste Code.gs and Index, then Deploy > Manage deployments > pencil > New version > Deploy.
+  (Or Update now on the Assignment Launchpad.) No Settings rows change, and no new permissions.

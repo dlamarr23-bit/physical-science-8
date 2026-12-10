@@ -1,6 +1,6 @@
-video-check v2026.12.09b
+video-check v2026.12.09c
 
-Optional update: nothing changes for Video Check (this release fixes the review game). It just carries the new version number.
+Optional update: nothing changes for Video Check (this release adds a game question type to the Self-Checks). It just carries the new version number.
 
 - Also in this release, for a sheet that doesn't have 2026.12.08b yet (NOT optional for those sheets): I'm finished never turns in while an
   answer still isn't saved. It waits up to 90 seconds, and if a checked answer or a typed answer it couldn't check still hasn't reached the

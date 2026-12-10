@@ -1,8 +1,21 @@
-friction-sim-lab v2026.12.09b
+friction-sim-lab v2026.12.09c
 
-Optional update: nothing changes here for a sheet that already has 2026.12.09 (this release fixes the review game). It carries the new version number.
+Optional update: adds Answer type "stars", a game in a question whose stars save to the sheet (the Atom Challenge).
 
-- The rest of this release fixes the review game freezing on Start Over after a student finishes.
+- NEW Answer type "stars": a game sits right inside the question, and the student's best stars on each level save to the sheet by
+  themselves, like any auto-graded answer. The first game is the Atom Challenge (from the simulation library): 4 levels (Name that
+  element, Charge and mass, Finish the symbol, Build the atom), 8 random atoms in every game so students can't copy each other, up to
+  5 stars a level, and 4 stars unlock the next level.
+  - To use it: one row in the Questions tab with "stars" in Answer type. Leave Question button link blank for the Atom Challenge (or
+    paste https://physical-science-8.pages.dev/sims/atom-challenge). Points = what the game is worth, like 4. No key words.
+  - Grading: all the stars earned out of 5 on every level (4 stars on each of the 4 levels = 80%). Green = 4 or more stars on every
+    level, yellow = some stars, red = none. Live Results shows "Level 1: 4.5 stars | Level 2: 3 stars | ...".
+  - The sheet keeps each level's best, so a worse game never lowers the grade, and a student on another Chromebook starts where they
+    left off (their levels stay unlocked). Your own page has every level open so you can project any level.
+  - It works in both layouts (one column gives the game the most room). No Dispute link on a game.
+  - Nothing changes for a sheet without a "stars" row.
+- Also in this release, for a sheet that doesn't have 2026.12.09b yet: the review game no longer freezes on Start Over (nothing
+  changes in this kind for that one).
 - Also in this release, for a sheet that doesn't have 2026.12.09 yet (NOT optional for those sheets):
   - NEW Settings row "Word bank (checked = on)", right before "Word bank clicks per question". UNCHECKED = no word bank on any question in
     this assignment. Students click word bank words without reading, so it starts unchecked, on new sheets AND on older sheets: when this
@@ -36,6 +49,6 @@ Optional update: nothing changes here for a sheet that already has 2026.12.09 (t
 - Also in this release, for a sheet that doesn't have 2026.12.02c yet: faster saving when a whole class checks answers at once, the hourly
   check no longer makes students wait, and Dispute waits for an answer that is still saving instead of asking the student to try again.
 - To get it: Self-Check > Check for skill updates, paste Code.gs and Index, then Deploy > Manage deployments > pencil > New version > Deploy.
-  (Or Update now on the Assignment Launchpad.) A sheet coming from before 2026.12.09: then Self-Check > Set up / repair sheets adds the
+  (Or Update now on the Assignment Launchpad.) No new Settings rows for stars. A sheet coming from before 2026.12.09: then Self-Check > Set up / repair sheets adds the
   Word bank row (unchecked) and anything else that is missing (every row is kept; Check for skill updates offers to do it for you).
   No new permissions.

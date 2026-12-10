@@ -1,7 +1,7 @@
 {
   "kind": "friction-speed-lab",
-  "version": "2026.12.09b",
-  "optional": "nothing changes here for a sheet that already has 2026.12.09 (this release fixes the review game). It carries the new version number.",
+  "version": "2026.12.09c",
+  "optional": "adds Answer type \"stars\", a game in a question whose stars save to the sheet (the Atom Challenge).",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",
