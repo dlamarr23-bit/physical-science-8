@@ -1,7 +1,12 @@
-friction-article v2026.12.09c
+friction-article v2026.12.09d
 
-Optional update: adds Answer type "stars", a game in a question whose stars save to the sheet (the Atom Challenge).
+Optional update: the Atom Challenge's green message no longer asks for 5 stars when the student already has every point.
 
+- Answer type "stars" (the Atom Challenge game): a student with 4 stars or more on every level no longer reads "Want every point?
+  Get 5 stars on each level." when the game already earns every point. The line now says "More stars on any level raise your grade."
+  and shows only while more stars can still raise the grade (it follows Settings "Full credit at": at 0.8, 4 stars on every level is
+  already full credit, so it never shows). Grades don't change.
+- For a sheet that doesn't have 2026.12.09c yet, everything below is new too:
 - NEW Answer type "stars": a game sits right inside the question, and the student's best stars on each level save to the sheet by
   themselves, like any auto-graded answer. The first game is the Atom Challenge (from the simulation library): 4 levels (Name that
   element, Charge and mass, Finish the symbol, Build the atom), 8 random atoms in every game so students can't copy each other, up to

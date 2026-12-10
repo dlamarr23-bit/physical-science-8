@@ -1,7 +1,7 @@
 {
   "kind": "reading-activity",
-  "version": "2026.12.09c",
-  "optional": "adds Answer type \"stars\", a game in a question whose stars save to the sheet (the Atom Challenge).",
+  "version": "2026.12.09d",
+  "optional": "the Atom Challenge's green message no longer asks for 5 stars when the student already has every point.",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

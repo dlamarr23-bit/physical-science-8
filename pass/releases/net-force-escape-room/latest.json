@@ -1,7 +1,7 @@
 {
   "kind": "net-force-escape-room",
-  "version": "2026.12.09c",
-  "optional": "nothing changes here (this release adds a game question type to the Self-Check pages). It carries the new version number.",
+  "version": "2026.12.09d",
+  "optional": "nothing changes here (this release fixes a message on the Self-Checks' game questions). It carries the new version number.",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

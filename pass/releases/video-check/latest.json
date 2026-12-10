@@ -1,7 +1,7 @@
 {
   "kind": "video-check",
-  "version": "2026.12.09c",
-  "optional": "nothing changes for Video Check (this release adds a game question type to the Self-Checks). It just carries the new version number.",
+  "version": "2026.12.09d",
+  "optional": "nothing changes for Video Check (this release fixes a message on the Self-Checks' game questions). It just carries the new version number.",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

@@ -1,8 +1,8 @@
-review-game v2026.12.09c
+review-game v2026.12.09d
 
-Optional update: nothing changes for a review game that already has 2026.12.09b (this release adds a game question type to the Self-Checks).
+Optional update: nothing changes here (this release fixes a message on the Self-Checks' game questions). It carries the new version number.
 
-- Nothing new in the review game itself: this release adds Answer type "stars" (a game whose stars save to the sheet) to the one- and
+- Nothing new in the review game itself: 2026.12.09c added Answer type "stars" (a game whose stars save to the sheet) to the one- and
   two-column Self-Checks. A review game sheet that already has 2026.12.09b can skip it.
 - For a review game sheet that doesn't have 2026.12.09b yet (NOT optional for those sheets): the review game no longer freezes on
   Start Over after a student finishes. Before, if the last answer was still saving (or kept failing), Start Over waited forever with
