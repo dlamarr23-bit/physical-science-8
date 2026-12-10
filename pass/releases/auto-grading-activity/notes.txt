@@ -1,19 +1,23 @@
-auto-grading-activity v2026.12.09
+auto-grading-activity v2026.12.09b
 
-- NEW Settings row "Word bank (checked = on)", right before "Word bank clicks per question". UNCHECKED = no word bank on any question in
-  this assignment. Students click word bank words without reading, so it starts unchecked, on new sheets AND on older sheets: when this
-  update adds the row to a sheet you already have (Set up / repair sheets, or by itself at the next hourly check), it adds it UNCHECKED,
-  at the bottom of the Settings tab. So after this update, word banks are off until you check the box.
-- With the box unchecked:
-  - The page shows no word bank. Help me write still opens the Sentence starters, and they work as before.
-  - A question that has a word bank but no Sentence starters gets no Help me write button at all.
-  - The word bank rules are off: a wrong word (the ones with a ! in the Word bank cell) no longer holds an answer at yellow, and neither
-    does an answer made mostly of word bank words. A starter's ___ left in the answer still keeps it yellow.
-  - Your Word bank cells in the Questions tab are kept, not deleted. Check the box and every word bank (and its rules) comes back.
-- The Self-Check Hub can flip it for each sheet too: each sheet's hidden _hub tab now has a "Word bank ON / OFF" line, and the hub can
-  turn it on or off (or change the Settings row itself), like "Automatic grades after the due date".
-- A picture upload now just says "Picture added. Thanks!" (no more "(This one isn't graded.)"). "Drawing saved. Thanks!" is the same.
-  Grading doesn't change: pictures and drawings still aren't graded and turn green once they are saved.
+Optional update: nothing changes here for a sheet that already has 2026.12.09 (this release fixes the review game). It carries the new version number.
+
+- The rest of this release fixes the review game freezing on Start Over after a student finishes.
+- Also in this release, for a sheet that doesn't have 2026.12.09 yet (NOT optional for those sheets):
+  - NEW Settings row "Word bank (checked = on)", right before "Word bank clicks per question". UNCHECKED = no word bank on any question in
+    this assignment. Students click word bank words without reading, so it starts unchecked, on new sheets AND on older sheets: when this
+    update adds the row to a sheet you already have (Set up / repair sheets, or by itself at the next hourly check), it adds it UNCHECKED,
+    at the bottom of the Settings tab. So after this update, word banks are off until you check the box.
+  - With the box unchecked:
+    - The page shows no word bank. Help me write still opens the Sentence starters, and they work as before.
+    - A question that has a word bank but no Sentence starters gets no Help me write button at all.
+    - The word bank rules are off: a wrong word (the ones with a ! in the Word bank cell) no longer holds an answer at yellow, and neither
+      does an answer made mostly of word bank words. A starter's ___ left in the answer still keeps it yellow.
+    - Your Word bank cells in the Questions tab are kept, not deleted. Check the box and every word bank (and its rules) comes back.
+  - The Self-Check Hub can flip it for each sheet too: each sheet's hidden _hub tab now has a "Word bank ON / OFF" line, and the hub can
+    turn it on or off (or change the Settings row itself), like "Automatic grades after the due date".
+  - A picture upload now just says "Picture added. Thanks!" (no more "(This one isn't graded.)"). "Drawing saved. Thanks!" is the same.
+    Grading doesn't change: pictures and drawings still aren't graded and turn green once they are saved.
 - Also in this release, for a sheet that doesn't have 2026.12.08c yet: you can reply to a disputed answer. Type it in the Disputed Answers
   tab's new Your reply column, then Self-Check > Send replies to disputed answers: the student gets a short email (signed with Settings
   "Sign that email as") and sees "Your teacher replied: ..." under that answer. Status is now a dropdown (New, Replied, Full credit given,
@@ -32,6 +36,6 @@ auto-grading-activity v2026.12.09
 - Also in this release, for a sheet that doesn't have 2026.12.02c yet: faster saving when a whole class checks answers at once, the hourly
   check no longer makes students wait, and Dispute waits for an answer that is still saving instead of asking the student to try again.
 - To get it: Self-Check > Check for skill updates, paste Code.gs and Index, then Deploy > Manage deployments > pencil > New version > Deploy.
-  (Or Update now on the Assignment Launchpad.) Then Self-Check > Set up / repair sheets adds the Word bank row (unchecked) and anything else
-  that is missing (every row is kept; Check for skill updates offers to do it for you). No new permissions. The class website's pages
-  already hide the word bank for a sheet whose box is unchecked as soon as this is published.
+  (Or Update now on the Assignment Launchpad.) A sheet coming from before 2026.12.09: then Self-Check > Set up / repair sheets adds the
+  Word bank row (unchecked) and anything else that is missing (every row is kept; Check for skill updates offers to do it for you).
+  No new permissions.

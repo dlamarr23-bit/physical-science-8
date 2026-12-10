@@ -1,12 +1,13 @@
-net-force-escape-room v2026.12.09
+net-force-escape-room v2026.12.09b
 
-Optional update: nothing you'd notice changes here, except that a picture upload now just says "Picture added. Thanks!" (no "(This one isn't graded.)"). It carries the new version number.
+Optional update: nothing changes here (this release fixes the review game). It carries the new version number.
 
-- The rest of this release (a Settings row that turns word banks off, and a shorter "Picture added. Thanks!" message) is for the
-  Self-Check pages, which have word banks.
-- Also in this release, for a sheet that doesn't have 2026.12.02c yet: faster saving when a whole class checks answers at once (each save
-  holds the line only to save the student's own work; Live Results is redrawn right after), and the hourly check no longer makes students wait.
+- The rest of this release fixes the review game freezing on Start Over after a student finishes.
+- Also in this release, for a sheet that doesn't have 2026.12.09 yet: a picture upload now just says "Picture added. Thanks!" (no
+  "(This one isn't graded.)").
 - To get it: Self-Check > Check for skill updates, paste Code.gs and Index, then Deploy > Manage deployments > pencil > New version > Deploy.
   (Or Update now on the Assignment Launchpad.) No Settings rows change, and no new permissions.
-- Also in this release, for a sheet that doesn't have 2026.12.08b yet: I'm finished never turns in while an answer still isn't saved; it says
-  which problems haven't saved and asks the student to keep the page open and click I'm finished again in a minute.
+- Also in this release, for a sheet that doesn't have 2026.12.08b yet (NOT optional for those sheets): I'm finished never turns in while an
+  answer still isn't saved; it says which problems haven't saved and asks the student to keep the page open and click I'm finished again in a minute.
+- Also in this release, for a sheet that doesn't have 2026.12.02c yet: faster saving when a whole class checks answers at once (each save
+  holds the line only to save the student's own work; Live Results is redrawn right after), and the hourly check no longer makes students wait.

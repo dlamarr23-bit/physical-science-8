@@ -1,12 +1,19 @@
-review-game v2026.12.09
+review-game v2026.12.09b
 
-Optional update: nothing changes here (this release turns word banks off in the Self-Check pages, and the review game has none). It carries the new version number.
-
-- The rest of this release (a Settings row that turns word banks off, and a shorter "Picture added. Thanks!" message) is for the
-  Self-Check pages, which have word banks.
-- Also in this release, for a sheet that doesn't have 2026.12.02c yet: faster saving when a whole class checks answers at once (each save
-  holds the line only to save the student's own work; Live Results is redrawn right after), and the hourly check no longer makes students wait.
+- The review game no longer freezes on Start Over after a student finishes. Before, if the last answer was still saving (or kept
+  failing), Start Over waited forever with no message. Now:
+  - Start Over says "Saving your last answer before starting over…" (then "Still saving your last answer…" every few seconds),
+    sends an answer that was waiting to try again right away, and starts over as soon as it is saved. Pressing again while it waits
+    does nothing, and the buttons are grayed out while it waits.
+  - If the answer still hasn't saved after 45 seconds, the buttons come back and it says "Your last answer hasn't saved yet. Wait a
+    minute, then press Start Over again." The answer is NOT thrown away: it keeps trying to save.
+  - An answer the sheet refuses three times (for a reason that isn't a busy sheet or a bad connection) is shown as an error and taken
+    out of line, so it can't hold up the answers after it.
+  - Finishing the game no longer sends the student's points to the website leaderboard right then (that made the last answer's save
+    slow). The hourly check already sends changed points, so the leaderboard still gets them within the hour.
 - To get it: Self-Check > Check for skill updates, paste Code.gs and Index, then Deploy > Manage deployments > pencil > New version > Deploy.
   (Or Update now on the Assignment Launchpad.) No Settings rows change, and no new permissions.
 - Also in this release, for a sheet that doesn't have 2026.12.03g yet: two more styles (90s Memphis and Pop Collage), and Field Notebook,
   Pixel Dungeon and Neon Arcade show their colors instead of a white page.
+- Also in this release, for a sheet that doesn't have 2026.12.02c yet: faster saving when a whole class answers at once (each save
+  holds the line only to save the student's own work; Live Results is redrawn right after), and the hourly check no longer makes students wait.

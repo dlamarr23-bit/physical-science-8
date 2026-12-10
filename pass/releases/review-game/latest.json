@@ -1,7 +1,7 @@
 {
   "kind": "review-game",
-  "version": "2026.12.09",
-  "optional": "nothing changes here (this release turns word banks off in the Self-Check pages, and the review game has none). It carries the new version number.",
+  "version": "2026.12.09b",
+  "optional": "",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

@@ -2176,8 +2176,11 @@ function flushSaves() {
     if (cpIsSignInError(err)) { signedOutMidway(); return; }   // stays in line: sent once they sign in again
     if (closedMidway(err)) { SAVE_Q = []; keepPending(); return; }
     if (notInGame(err)) { SAVE_Q.shift(); keepPending(); showError(err); flushSaves(); return; }   // never saves: don't send it again
+    job.fails = (job.fails || 0) + 1;
+    if (job.fails >= 3 && !isRetryable(err)) { SAVE_Q.shift(); keepPending(); showError(err); flushSaves(); return; }   // the sheet keeps refusing it: stop blocking the line
+    keepPending();
     toast(null, "Your answers are still saving. Check your internet connection.", 4000);
-    clearTimeout(saveRetry); saveRetry = setTimeout(flushSaves, 15000);
+    clearTimeout(saveRetry); saveRetry = setTimeout(function () { saveRetry = 0; flushSaves(); }, 15000);
   });
 }
 /** The sheet saved an answer: its result, grade and game are final. */
@@ -2241,10 +2244,28 @@ function resumePending() {
   keepPending();
   flushSaves();
 }
-/** Waits for the answers on their way before fn (Start Over clears them on the sheet). */
+/** Waits for the answers on their way before fn (Start Over clears them on the sheet). A second press while waiting does nothing;
+ *  a save waiting on its 15-second retry is sent now. After 45 s the buttons come back (SAVE_Q is kept: the answer still saves). */
+var startWaiting = false;
 function whenSaved(fn) {
-  if (SAVE_Q.length || saving) toast(null, "Saving your answers first…", 2500);
-  afterSaves(fn);
+  if (!SAVE_Q.length && !saving) { fn(); return; }
+  if (startWaiting) return;
+  startWaiting = true;
+  function setBtns(off) { [].forEach.call(document.querySelectorAll("#done button, #lobby button"), function (b) { b.disabled = off; }); }
+  setBtns(true);
+  if (!saving) { clearTimeout(saveRetry); saveRetry = 0; flushSaves(); }
+  toast(null, "Saving your last answer before starting over…", 3200);
+  var started = Date.now(), lastToast = started;
+  var t = setInterval(function () {
+    var now = Date.now();
+    if (!SAVE_Q.length && !saving) { clearInterval(t); startWaiting = false; setBtns(false); fn(); return; }
+    if (now - started >= 45000) {
+      clearInterval(t); startWaiting = false; setBtns(false);
+      toast(null, "Your last answer hasn't saved yet. Wait a minute, then press Start Over again.", 8000);
+      return;
+    }
+    if (now - lastToast >= 3000) { lastToast = now; toast(null, "Still saving your last answer…", 3200); }
+  }, 500);
 }
 function afterSaves(fn) {
   if (!SAVE_Q.length && !saving) { fn(); return; }

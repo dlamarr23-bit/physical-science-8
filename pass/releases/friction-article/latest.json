@@ -1,7 +1,7 @@
 {
   "kind": "friction-article",
-  "version": "2026.12.09",
-  "optional": "",
+  "version": "2026.12.09b",
+  "optional": "nothing changes here for a sheet that already has 2026.12.09 (this release fixes the review game). It carries the new version number.",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

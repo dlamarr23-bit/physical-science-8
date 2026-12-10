@@ -1,16 +1,20 @@
 {
-  "auto-grading-activity": "2026.12.09",
+  "auto-grading-activity": "2026.12.09b",
   "class-list": "2026.12.08c",
-  "friction-article": "2026.12.09",
-  "friction-sim-lab": "2026.12.09",
-  "friction-speed-lab": "2026.12.09",
-  "net-force-escape-room": "2026.12.09",
-  "reading-activity": "2026.12.09",
-  "review-game": "2026.12.09",
-  "video-check": "2026.12.09",
+  "friction-article": "2026.12.09b",
+  "friction-sim-lab": "2026.12.09b",
+  "friction-speed-lab": "2026.12.09b",
+  "net-force-escape-room": "2026.12.09b",
+  "reading-activity": "2026.12.09b",
+  "review-game": "2026.12.09b",
+  "video-check": "2026.12.09b",
   "_optional": {
-    "net-force-escape-room": {"needed":"2026.12.08b","notes":[["2026.12.08c","nothing changes here (this release adds replies to disputed answers, which this kind of sheet doesn't have). It carries the new version number."],["2026.12.09","nothing you'd notice changes here, except that a picture upload now just says \"Picture added. Thanks!\" (no \"(This one isn't graded.)\"). It carries the new version number."]]},
-    "review-game": {"needed":"2026.12.02c","notes":[["2026.12.03","nothing changes on this page (the new Style dropdown is only on the one-column and two-column Self-Check pages). It carries the new version number."],["2026.12.03b","nothing changes on this page (the Style dropdown and the holiday styles are only on the one-column and two-column Self-Check pages). It carries the new version number."],["2026.12.03c","the Style dropdown comes to the review game (the same styles as the Self-Checks, and the same saved pick)."],["2026.12.03d","seven new styles in the Style dropdown."],["2026.12.03e","nothing changes for the review game (this release makes article pictures smaller, and a review game has no article)."],["2026.12.03f","nothing changes for the review game (this release emails students when a disputed answer gets full credit, and a review game has no Dispute link)."],["2026.12.03g","two more styles (90s Memphis and Pop Collage), and three game styles that showed a white page now show their colors."],["2026.12.08","nothing changes on this page (the I'm finished fix is on the Self-Check pages). It carries the new version number."],["2026.12.08b","nothing changes on this page (the I'm finished fix in this release is for the escape room and Video Check). It carries the new version number."],["2026.12.08c","nothing changes here (this release adds replies to disputed answers, which this kind of sheet doesn't have). It carries the new version number."],["2026.12.09","nothing changes here (this release turns word banks off in the Self-Check pages, and the review game has none). It carries the new version number."]]},
-    "video-check": {"needed":"2026.12.08b","notes":[["2026.12.08c","nothing changes for Video Check. It just carries the new version number."],["2026.12.09","nothing changes for Video Check. It just carries the new version number."]]}
+    "auto-grading-activity": {"needed":"2026.12.09","notes":[["2026.12.09b","nothing changes here for a sheet that already has 2026.12.09 (this release fixes the review game). It carries the new version number."]]},
+    "friction-article": {"needed":"2026.12.09","notes":[["2026.12.09b","nothing changes here for a sheet that already has 2026.12.09 (this release fixes the review game). It carries the new version number."]]},
+    "friction-sim-lab": {"needed":"2026.12.09","notes":[["2026.12.09b","nothing changes here for a sheet that already has 2026.12.09 (this release fixes the review game). It carries the new version number."]]},
+    "friction-speed-lab": {"needed":"2026.12.09","notes":[["2026.12.09b","nothing changes here for a sheet that already has 2026.12.09 (this release fixes the review game). It carries the new version number."]]},
+    "net-force-escape-room": {"needed":"2026.12.08b","notes":[["2026.12.08c","nothing changes here (this release adds replies to disputed answers, which this kind of sheet doesn't have). It carries the new version number."],["2026.12.09","nothing you'd notice changes here, except that a picture upload now just says \"Picture added. Thanks!\" (no \"(This one isn't graded.)\"). It carries the new version number."],["2026.12.09b","nothing changes here (this release fixes the review game). It carries the new version number."]]},
+    "reading-activity": {"needed":"2026.12.09","notes":[["2026.12.09b","nothing changes here for a sheet that already has 2026.12.09 (this release fixes the review game). It carries the new version number."]]},
+    "video-check": {"needed":"2026.12.08b","notes":[["2026.12.08c","nothing changes for Video Check. It just carries the new version number."],["2026.12.09","nothing changes for Video Check. It just carries the new version number."],["2026.12.09b","nothing changes for Video Check (this release fixes the review game). It just carries the new version number."]]}
   }
 }
