@@ -22,6 +22,11 @@
   body{ display:flex; flex-direction:column; margin:0; }
   .topbar{ flex:none; }
   .embed-frame{ flex:1 1 auto; min-height:0; width:100%; border:0; display:block; }
+  /* the bar above an open sim: its name and a Copy link button (hidden on the library home) */
+  .sim-bar{ flex:none; display:flex; align-items:center; gap:12px; padding:6px 16px; background:var(--card); border-bottom:1px solid var(--line); }
+  .sim-bar[hidden]{ display:none; }
+  .sim-bar-name{ flex:1 1 auto; min-width:0; font-weight:700; font-size:.92rem; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sim-bar .btn{ flex:none; padding:6px 16px; font-size:.85rem; }
 </style>
 </head>
 <body>
@@ -67,11 +72,18 @@
       <ul><li><a class="" href="/molecular-composition.html"><span class="check" data-chapter="u6-t1"></span> Molecular Composition</a></li><li><a class="" href="/physical-and-chemical-properties.html"><span class="check" data-chapter="u6-t2"></span> Physical and Chemical Properties</a></li><li><a class="" href="/conservation-of-matter.html"><span class="check" data-chapter="u6-t3"></span> Conservation of Matter</a></li><li><a class="" href="/synthetic-vs-natural.html"><span class="check" data-chapter="u6-t4"></span> Synthetic vs. Natural</a></li></ul>
     </div>
 </div>
+<div class="sim-bar" id="simBar" hidden>
+  <span class="sim-bar-name" id="simName"></span>
+  <button class="btn secondary" type="button" id="copyLink" title="Copy this sim's link, e.g. to paste into a Google Classroom assignment">Copy link</button>
+</div>
 <iframe class="embed-frame" id="simFrame" title="Simulation library" allow="fullscreen; autoplay; clipboard-write" allowfullscreen></iframe>
 <script>
 /* Each sim has its own address: /sims/<the sim's folder in the library>, e.g. /sims/how-friction-affects-speed.
    (_redirects serves this page at every /sims/... address.) The library's pages say which sim is open,
-   and the address follows along; opening a sim's address opens that sim.
+   and the address follows along; opening a sim's address opens that sim. Links written /sims?sim=<sim> or
+   /sims#sim=<sim> work too (they turn into /sims/<sim>); a name that is not letters, numbers and dashes opens
+   the library home. The library shows its home page for a folder it has no sim in, and the home always says
+   path "/", so a made-up name ends up back at /sims. "Copy link" above an open sim copies its address.
    Light or dark: the library and its sims open in this site's mode (?theme=), hear about a change from the
    Class Pass menu ({simTheme} message). The sims have no light/dark button of their own since 2026-11-11; one
    uploaded later that still has one and sends {simTheme} switches this site too. */
@@ -81,8 +93,44 @@
   var pageTitle = document.title;
   function theme(){ return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light"; }
   function tellTheme(){ try { frame.contentWindow.postMessage({simTheme: theme()}, LIBRARY); } catch(e){ /* still loading */ } }
-  var m = location.pathname.match(/^\/sims\/([a-z0-9-]+)\/?$/);
-  frame.src = LIBRARY + "/" + (m ? m[1] + "/" : "") + "?theme=" + theme();
+  var SIM_NAME = /^[a-z0-9-]+$/;
+  var bar = document.getElementById("simBar"), nameBox = document.getElementById("simName"), copyBtn = document.getElementById("copyLink");
+
+  // the address for a sim (or the home, sim = null), keeping any other ?... or #... the address had, minus sim=
+  function addressFor(sim){
+    var q = new URLSearchParams(location.search); q.delete("sim");
+    var h = new URLSearchParams(location.hash.replace(/^#/, "")); var hadSim = h.has("sim"); h.delete("sim");
+    var hash = hadSim ? (String(h) ? "#" + h : "") : location.hash;
+    return (sim ? "/sims/" + sim : "/sims") + (String(q) ? "?" + q : "") + hash;
+  }
+  function showBar(sim, title){
+    bar.hidden = !sim;
+    nameBox.textContent = sim ? (title || sim) : "";
+  }
+
+  var fromPath = (location.pathname.match(/^\/sims\/([^\/]+)\/?$/) || [])[1];
+  var asked = fromPath || new URLSearchParams(location.search).get("sim") || new URLSearchParams(location.hash.replace(/^#/, "")).get("sim");
+  var sim = asked && SIM_NAME.test(asked) ? asked : null;
+  if(location.pathname + location.search + location.hash !== addressFor(sim)) history.replaceState(null, "", addressFor(sim));
+  frame.src = LIBRARY + "/" + (sim ? sim + "/" : "") + "?theme=" + theme();
+
+  copyBtn.addEventListener("click", function(){
+    var link = location.href;
+    function done(){
+      copyBtn.textContent = "Copied!";
+      clearTimeout(copyBtn._t);
+      copyBtn._t = setTimeout(function(){ copyBtn.textContent = "Copy link"; }, 1600);
+    }
+    function fallback(){
+      var t = document.createElement("textarea");
+      t.value = link; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.opacity = "0";
+      document.body.appendChild(t); t.select();
+      try { document.execCommand("copy"); done(); } catch(e){ window.prompt("Copy this link:", link); }
+      t.remove();
+    }
+    if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, fallback);
+    else fallback();
+  });
   window.addEventListener("ps8:theme", tellTheme);
 
   window.addEventListener("message", function(e){
@@ -97,10 +145,12 @@
     // a page of the library just opened: it shows this site's mode (one opened from a link may not know it yet)
     tellTheme();
     var sim = (info.path.match(/^\/([a-z0-9-]+)\/?$/) || [])[1];
-    var address = sim ? "/sims/" + sim : "/sims";
+    var address = addressFor(sim);
     // replace, not push: the frame's own move is already a step in the Back button's history
-    if(location.pathname !== address) history.replaceState(null, "", address);
-    document.title = sim && info.title ? String(info.title).slice(0, 120) + " · " + pageTitle : pageTitle;
+    if(location.pathname + location.search + location.hash !== address) history.replaceState(null, "", address);
+    var title = sim && info.title ? String(info.title).slice(0, 120) : "";
+    document.title = title ? title + " · " + pageTitle : pageTitle;
+    showBar(sim, title);
   });
 })();
 </script>
