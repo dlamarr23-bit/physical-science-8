@@ -1,7 +1,7 @@
 {
   "kind": "friction-speed-lab",
-  "version": "2026.12.08c",
-  "optional": "reply to a disputed answer from the Disputed Answers tab; the student gets a short email and sees your reply on their page.",
+  "version": "2026.12.09",
+  "optional": "",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

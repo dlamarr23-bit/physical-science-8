@@ -1,21 +1,12 @@
-review-game v2026.12.08c
+review-game v2026.12.09
 
-Optional update: nothing changes here (this release adds replies to disputed answers, which this kind of sheet doesn't have). It carries the new version number.
+Optional update: nothing changes here (this release turns word banks off in the Self-Check pages, and the review game has none). It carries the new version number.
 
-- Also in this release, for a sheet that doesn't have 2026.12.03g yet: two more styles (90s Memphis and Pop Collage), and Field Notebook, Pixel Dungeon and Neon Arcade show their colors instead of a white page.
-- Also in this release, for a sheet that doesn't have 2026.12.03d yet: seven new styles in the Style dropdown (Pixel Dungeon, Cosmic Mission,
-  Music Studio, Ocean Explorer, Manga Quest, Neon Arcade and Ink Sketch), each light and dark with a small drawing next to the title, in both
-  Self-Check layouts and the review game. Only the look changes.
-- Also in this release, for a sheet that doesn't have 2026.12.03c yet: the review game has the same Style dropdown (one saved pick for
-  Self-Checks and games), and the light looks have colored pages instead of white and beige.
-- Also in this release, for a sheet that doesn't have 2026.12.03b yet: five holiday styles under "Holiday (limited time)" (Snow Day,
-  Candy Cane Garland, Festival of Lights, Gingerbread House, Cozy Sweater), every year from the day after Thanksgiving; Garland and
-  Festival of Lights until December 31, the other three until the end of February.
-- Also in this release, for a sheet that doesn't have 2026.12.03 yet: the Style dropdown itself (Classic, your look, is the default;
-  students can pick Editorial Ink, Magazine, Field Notebook, Bold Sticker, Save File, Comic Panel, Skate Zine, Varsity or Trail Map, each
-  light and dark, remembered on their device).
+- The rest of this release (a Settings row that turns word banks off, and a shorter "Picture added. Thanks!" message) is for the
+  Self-Check pages, which have word banks.
 - Also in this release, for a sheet that doesn't have 2026.12.02c yet: faster saving when a whole class checks answers at once (each save
-  holds the line only to save the student's own work; Live Results is redrawn right after), the hourly check no longer makes students
-  wait, and Dispute waits for an answer that is still saving instead of asking the student to try again.
+  holds the line only to save the student's own work; Live Results is redrawn right after), and the hourly check no longer makes students wait.
 - To get it: Self-Check > Check for skill updates, paste Code.gs and Index, then Deploy > Manage deployments > pencil > New version > Deploy.
   (Or Update now on the Assignment Launchpad.) No Settings rows change, and no new permissions.
+- Also in this release, for a sheet that doesn't have 2026.12.03g yet: two more styles (90s Memphis and Pop Collage), and Field Notebook,
+  Pixel Dungeon and Neon Arcade show their colors instead of a white page.

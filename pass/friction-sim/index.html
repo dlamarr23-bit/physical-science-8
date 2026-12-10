@@ -4370,7 +4370,7 @@ function render() {
 }
 
 /* ---------- light / dark mode ---------- */
-var PAGE_VERSION = "2026.12.08c";   // shown small at the bottom with the sheet's version, to spot an old page or deployment
+var PAGE_VERSION = "2026.12.09";   // shown small at the bottom with the sheet's version, to spot an old page or deployment
 var THEME_ICONS = { dark: '<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/>',
                     light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' };
 // The Help button opens the class website's Chromebook help page (read aloud, dictation, translate, ctrl + F) in the same mode as this page.
@@ -4914,7 +4914,7 @@ window.addEventListener("pagehide", function () { if (S && !S.locked) flushDrawi
    2026.11.12b (Donny: his students lacked motivation this year).
    HELPERS: a typed or short answer's Sentence starters and Word bank (Questions tab) are buttons that type into the answer. They sit in a
      box that starts closed: Help me write in the black bar opens it (2026.11.13c; Settings "Starters only after a wrong answer" keeps
-     the button away until a yellow or red Check). Each question allows a few word bank clicks (WORD BANK CLICKS). Say it (Settings "Say it button") types what the
+     the button away until a yellow or red Check). Each question allows a few word bank clicks (WORD BANK CLICKS); Settings "Word bank (checked = on)" turns every word bank off (WORD BANK ON OR OFF, 2026.12.09). Say it (Settings "Say it button") types what the
      student says. Google blocks the microphone on the sheet's own page (/exec: school Chromebooks), so there Say it opens the class
      website's Say it window (S.sayUrl, made from class-pass/say.html), which sends the words back with postMessage.
    SMALL WINS (Settings "Small wins", S.wins): a streak counter in the progress bar, a +1 when an answer turns green, a mystery picture that
@@ -4937,6 +4937,10 @@ function boostField(i) {   // the box a starter, a word or Say it types into (a 
   var f = document.getElementById("a" + i);
   return f && f.tagName === "TEXTAREA" ? f : null;
 }
+/** WORD BANK ON OR OFF (2026.12.09; Settings "Word bank (checked = on)", S.wordBank): off = no question shows a word bank, so a question
+    with only a word bank gets no Help me write button. A sheet older than the setting sends no wordBank: on, as before. */
+function boostWordsOn() { return S.wordBank !== false; }
+function boostWords(q) { return boostWordsOn() && q.words && q.words.length ? q.words : []; }
 function boostStatus(r) { return (r && r.status) || "blank"; }
 function boostGraded(i) { return typeof isUngradedQ === "function" ? !isUngradedQ(i) : !isUploadQ(i); }
 function boostDone(i) { var r = S.results[i]; return isTriedQ(i) ? !!(r && r.tries && r.tries.done) : boostStatus(r) === "correct"; }
@@ -4949,17 +4953,18 @@ function boostItem(i, item) {
   if (!field) return;
   var anchor = document.getElementById("a" + i);   // the textarea, or a short answer's box: the helpers go right above it
   var bar = item.querySelector(".fbbar"), hb = null;
-  if (((q.starters && q.starters.length) || (q.words && q.words.length)) && anchor && anchor.parentNode === item) {
+  var words = boostWords(q);
+  if (((q.starters && q.starters.length) || words.length) && anchor && anchor.parentNode === item) {
     var hp = el("div", "helpers"); hp.id = "hp" + i;
     hp.appendChild(el("p", "hptip", boostTip(q)));
     if (q.starters && q.starters.length) hp.appendChild(boostRow(i, "Start with", q.starters, true));
-    if (q.words && q.words.length) hp.appendChild(boostRow(i, "Word bank", q.words, false));
+    if (words.length) hp.appendChild(boostRow(i, "Word bank", words, false));
     item.insertBefore(hp, anchor);
     boostHp[i] = hp;
     if (bar) {   // Help me write: opens and closes the box (no black bar = the box just shows)
       hb = el("button", "secondary hpbtn"); hb.type = "button"; hb.id = "hb" + i;
       hb.innerHTML = BOOST_BULB + "<span>Help me write</span>" + BOOST_CHEV;
-      hb.title = "Sentence starters and a word bank for this question";
+      hb.title = words.length ? (q.starters && q.starters.length ? "Sentence starters and a word bank for this question" : "A word bank for this question") : "Sentence starters for this question";
       hb.setAttribute("aria-controls", hp.id);
       hb.addEventListener("mousedown", function (e) { e.preventDefault(); });   // keep the answer box from losing focus (that would check it)
       hb.addEventListener("click", function () { boostOpenQ[i] = !boostOpenQ[i]; boostShowHelpers(i, true); });
@@ -4982,7 +4987,7 @@ function boostItem(i, item) {
 }
 /** The directions at the top of the box. */
 function boostTip(q) {
-  var st = q.starters && q.starters.length, wd = q.words && q.words.length, max = boostClickMax(), t = "How to use this: ";
+  var st = q.starters && q.starters.length, wd = boostWords(q).length, max = boostClickMax(), t = "How to use this: ";
   if (st) t += "Click a starter to begin your sentence, then type over the blank. ";
   if (wd) {
     t += "The word bank saves you typing: click a word to add it. ";

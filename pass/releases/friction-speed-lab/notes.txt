@@ -1,41 +1,37 @@
-friction-speed-lab v2026.12.08c
+friction-speed-lab v2026.12.09
 
-Optional update: reply to a disputed answer from the Disputed Answers tab; the student gets a short email and sees your reply on their page.
-
-- The Disputed Answers tab has a new Your reply column, just before Status. Type your answer to the student there (Ctrl+Enter starts a
-  new line in a cell).
-- New menu item, right under Take back full credit: Self-Check > Send replies to disputed answers. It lists the replies and asks first,
-  then emails each student from your Gmail, signed with Settings "Sign that email as" (Mr. LaMarr). Subject: "Reply to your dispute: Q4,
-  (the assignment)". Email: "Hi Maya, your teacher looked at your dispute for question 4. Your answer stays as it is." and then your reply.
-  After you give full credit it says "You now have full credit." instead. With Shuffle question order it names the question by its first words.
-- Each sent reply gets a small note on its cell that says when it was sent. Choosing Send replies again sends only new replies and replies
-  you changed, never the same one twice. No reply goes out when 50 or fewer emails are left for the day (the Status says so: send again later).
-- The student's page now says "Your teacher replied: (your reply)" under that answer, in place of "Your teacher will look at it." (both
-  layouts). If the student changes the answer and checks it again, the reply goes away and the new answer can be disputed, as before.
-- Status is now a dropdown: New, Replied, Full credit given, Kept as is. You can still type your own words in it. Self-Check only changes a
-  Status that says New (or its own "Replied ..." note), never one you picked or typed. Sending a reply sets it to "Replied 12/8, student emailed".
-- Also in this release, for a sheet that doesn't have 2026.12.08 yet: I'm finished never turns in while an answer still isn't saved. Before, it waited up to 90 seconds for answers that were still saving,
-  then turned the assignment in anyway, so you could get an older answer (or none) for a question the student thought was done. Now it
-  waits the same way, and if anything still hasn't reached the sheet (a checked answer, a drawing, or a typed answer it couldn't check),
-  it does NOT turn in. It says which questions, next to the button and at the top of the page, for example: "Not turned in yet:
-  questions 3 and 5 haven't saved. Keep this page open and click I'm finished again in a minute." Those answers keep trying to save by
-  themselves meanwhile.
-- With 2026.12.08, everything else about turning in works as before: "Submit anyway" for a missing drawing or picture, Turn in again after changes,
-  locking answers after turn-in when that Settings box is checked, and late penalties. Code.gs doesn't change (only its version number).
+- NEW Settings row "Word bank (checked = on)", right before "Word bank clicks per question". UNCHECKED = no word bank on any question in
+  this assignment. Students click word bank words without reading, so it starts unchecked, on new sheets AND on older sheets: when this
+  update adds the row to a sheet you already have (Set up / repair sheets, or by itself at the next hourly check), it adds it UNCHECKED,
+  at the bottom of the Settings tab. So after this update, word banks are off until you check the box.
+- With the box unchecked:
+  - The page shows no word bank. Help me write still opens the Sentence starters, and they work as before.
+  - A question that has a word bank but no Sentence starters gets no Help me write button at all.
+  - The word bank rules are off: a wrong word (the ones with a ! in the Word bank cell) no longer holds an answer at yellow, and neither
+    does an answer made mostly of word bank words. A starter's ___ left in the answer still keeps it yellow.
+  - Your Word bank cells in the Questions tab are kept, not deleted. Check the box and every word bank (and its rules) comes back.
+- The Self-Check Hub can flip it for each sheet too: each sheet's hidden _hub tab now has a "Word bank ON / OFF" line, and the hub can
+  turn it on or off (or change the Settings row itself), like "Automatic grades after the due date".
+- A picture upload now just says "Picture added. Thanks!" (no more "(This one isn't graded.)"). "Drawing saved. Thanks!" is the same.
+  Grading doesn't change: pictures and drawings still aren't graded and turn green once they are saved.
+- Also in this release, for a sheet that doesn't have 2026.12.08c yet: you can reply to a disputed answer. Type it in the Disputed Answers
+  tab's new Your reply column, then Self-Check > Send replies to disputed answers: the student gets a short email (signed with Settings
+  "Sign that email as") and sees "Your teacher replied: ..." under that answer. Status is now a dropdown (New, Replied, Full credit given,
+  Kept as is); Self-Check only changes a Status that says New or its own "Replied ..." note.
+- Also in this release, for a sheet that doesn't have 2026.12.08 yet: I'm finished never turns in while an answer still isn't saved. It
+  waits up to 90 seconds, and if a checked answer, a drawing or a typed answer still hasn't reached the sheet, it does NOT turn in and says
+  which questions ("Not turned in yet: questions 3 and 5 haven't saved. Keep this page open and click I'm finished again in a minute.").
 - Also in this release, for a sheet that doesn't have 2026.12.03g yet: two more styles in the Style dropdown (90s Memphis and Pop Collage), each light and dark; only the look changes.
 - Also in this release, for a sheet that doesn't have 2026.12.03f yet: when you give full credit to an answer a student disputed, the
   student gets a short email ("Answer accepted: Q4 ...", signed Mr. LaMarr). Each disputed answer emails once; giving a whole column credit
   emails no one else. Two Settings rows after "Email me when a student disputes an answer" turn it off or change the signature.
 - Also in this release, for a sheet that doesn't have 2026.12.03e yet: pictures in your article are made as small as they can be for
-  students automatically (each picture is stored only as wide as it is shown, 800 pixels at most), so an article with big pictures no
-  longer slows Check down for the whole class. The Update pop-up says how much it saved. A picture still over 1 MB is left out (take a
-  screenshot of it and paste that into the Doc instead), and an article's pictures must add up to under 4 MB.
+  students automatically (800 pixels wide at most), so an article with big pictures no longer slows Check down for the whole class.
 - Also in this release, for a sheet that doesn't have 2026.12.03d yet: seven new styles in the Style dropdown (Pixel Dungeon, Cosmic
   Mission, Music Studio, Ocean Explorer, Manga Quest, Neon Arcade and Ink Sketch), each light and dark. Only the look changes.
-- Also in this release, for a sheet that doesn't have 2026.12.02c yet: faster saving when a whole class checks answers at once (each save
-  holds the line only to save the student's own work; Live Results is redrawn right after), the hourly check no longer makes students
-  wait, and Dispute waits for an answer that is still saving instead of asking the student to try again.
+- Also in this release, for a sheet that doesn't have 2026.12.02c yet: faster saving when a whole class checks answers at once, the hourly
+  check no longer makes students wait, and Dispute waits for an answer that is still saving instead of asking the student to try again.
 - To get it: Self-Check > Check for skill updates, paste Code.gs and Index, then Deploy > Manage deployments > pencil > New version > Deploy.
-  (Or Update now on the Assignment Launchpad.) Then Self-Check > Set up / repair sheets adds the Your reply column, the Status dropdown, and 2026.12.03f's two Settings rows if they are missing
-  (every row is kept; Check for skill updates offers to do it for you). No new permissions. The class website's pages are ready for replies
-  as soon as this is published.
+  (Or Update now on the Assignment Launchpad.) Then Self-Check > Set up / repair sheets adds the Word bank row (unchecked) and anything else
+  that is missing (every row is kept; Check for skill updates offers to do it for you). No new permissions. The class website's pages
+  already hide the word bank for a sheet whose box is unchecked as soon as this is published.

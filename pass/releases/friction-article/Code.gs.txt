@@ -269,7 +269,7 @@ var ITEMS = [];   // website releases carry no starter questions or answer keys:
 // Used by Self-Check > Check for skill updates. Claude bumps SKILL_VERSION (YYYY.MM.DD)
 // every time the auto-grading-activity skill's template changes.
 var SKILL_NAME = "friction-article";   // a one-off Self-Check with its own page (self-check\custom\friction-article\)
-var SKILL_VERSION = "2026.12.08c";
+var SKILL_VERSION = "2026.12.09";
 var SKILL_UPDATES_FOLDER = "Claude Skill Updates";
 var SKILL_UPDATES_URL = "https://physical-science-8.pages.dev/pass/releases/";   // releases on the class website (<kind>/latest.json); "" = only the Drive folder
 
@@ -376,10 +376,17 @@ if (triesPage_()) SETTING_DEFS = SETTING_DEFS.concat([SHUFFLE_QUESTIONS_DEF]);  
  *  not the review game (its own multiple choice) or the escape room (its page is an older copy without the choice buttons). */
 function triesPage_() { return SKILL_NAME !== "review-game" && SKILL_NAME !== "net-force-escape-room"; }
 if (SKILL_NAME === "review-game") SETTING_DEFS = SETTING_DEFS.concat(GAME_SETTING_DEFS);
+// WORD BANK ON OR OFF (2026.12.09, Donny: students click word bank words without reading, and he wants word banks off on every assignment from
+// one place). Unchecked = the page gets no words, and helperRule_ skips the wrong word and word dump rules (a starter's ___ still counts).
+// The Questions tab's Word bank cells stay, so checking the box brings them back. The Self-Check Hub can flip it (Settings tab, or "word bank on/off").
+var WORD_BANK_LABEL = "Word bank (checked = on)";
+/** Is the word bank on? (Settings "Word bank (checked = on)"; only the Self-Check pages have word banks.) */
+function wordBankOn_() { return triesPage_() && WORD_BANK === true; }
 // HELPERS AND SMALL WINS (2026.11.12b): the one- and two-column Self-Check pages' rows (not the review game's or the escape room's).
 var BOOST_SETTING_DEFS = [
   ["Say it button", "SAY_IT", "bool", "Checked = every typed answer gets a Say it button: the student talks, their words are typed into the answer, and they fix any word it got wrong. On the class website it listens right on the page. On this sheet's own page (school Chromebooks) Google doesn't allow the microphone, so Say it opens a small window from the class website that listens and sends the words back. Chrome asks once to allow the microphone. Takes effect the next time a student loads the page."],
   ["Starters only after a wrong answer", "HELPERS_AFTER_WRONG", "bool", "Only for questions with Sentence starters or a Word bank (Questions tab). Checked = they stay hidden until the question's first Check comes back yellow or red. Unchecked = they show from the start. Takes effect the next time a student loads the page."],
+  [WORD_BANK_LABEL, "WORD_BANK", "bool", "Checked = questions with a Word bank (Questions tab) show it under Help me write, and its rules count: a wrong word (marked with a ! in the Word bank cell) or an answer that is mostly clicked words stays yellow. Unchecked = no word bank on any question, and those rules are off. Sentence starters still show, and a question with only a word bank gets no Help me write button. The Word bank cells in the Questions tab are kept, so checking this box brings them back. You can also flip this from the Self-Check Hub. Takes effect the next time a student loads the page (grading changes at once)."],
   ["Word bank clicks per question", "WORD_BANK_CLICKS", "number", "Only for questions with a Word bank (Questions tab). How many word bank words a student may click into each answer. A click is used up for good: deleting the word or pressing Check doesn't give it back, so students can't click words and Check over and over. After that they type. 0 = no limit. Takes effect the next time a student loads the page."],
   ["Small wins", "SMALL_WINS", "bool", "Checked = students see a streak counter (green answers in a row), a +1 each time an answer turns green, a mystery picture that uncovers squares as answers turn green, and badges (First Try, Comeback, Hot Streak, Finisher). Grades don't change. Takes effect the next time a student loads the page."],
   ["Mystery picture", "MYSTERY_PICTURE", "text", "Only with Small wins. Blank = one of the built-in science pictures (each assignment gets its own). Or paste a Google Drive link (Share > Hart District: anyone with the link) or an https picture link: a funny photo works great. Type none for no mystery picture (the streak, +1 and badges still show). Takes effect the next time a student loads the page."]
@@ -424,6 +431,7 @@ var CONTEST_ON = true;      // Settings "Students can dispute yellow or red answ
 var CONTEST_EMAIL = true;   // Settings "Email me when a student disputes an answer"
 var CONTEST_ACCEPT_EMAIL = true;          // Settings "Email the student when I give a disputed answer full credit" (see ANSWER ACCEPTED EMAIL)
 var CONTEST_ACCEPT_SIGN = "Mr. LaMarr";   // Settings "Sign that email as"
+var WORD_BANK = false;      // Settings "Word bank (checked = on)" (the Self-Check pages; see WORD BANK ON OR OFF). Off by default, also on an older sheet that gets the row
 var LEVELS = false;         // Settings "Levels with stars" (the Self-Check pages; see LEVELS WITH STARS)
 var LEVELS_LOCK = true;     // Settings "Unlock levels in order"
 var TWO_COLUMNS = SKILL_NAME === "reading-activity";   // Settings "Two columns (article beside the questions)" (see LAYOUT SWITCH)
@@ -1629,7 +1637,7 @@ function tryColNote_(h) {
   if (h === Q_COLS.hintEx) return "OPTIONAL, for choice, truefalse and short questions: a worked example of a similar problem, opened from the light bulb (Show me an example).";
   if (h === Q_COLS.hintVideo) return "OPTIONAL, for choice, truefalse and short questions: an https:// link (a YouTube video is fine) that opens in a new tab from the light bulb (Watch a video).";
   if (h === Q_COLS.starters) return "OPTIONAL, for typed answers (Answer type blank) and short answers: ways to begin the answer, one per line (Ctrl+Enter starts a new line in the cell), like\nCar ___ has more kinetic energy because ...\nStudents tap one and it's typed into their answer: ___ is selected so they type over it, and ... is left off. Up to 6. Grading doesn't change. Settings: Starters only after a wrong answer.";
-  if (h === Q_COLS.words) return "OPTIONAL, for typed answers and short answers: words or phrases students can tap to add to their answer, commas between, like  speed, mass, kinetic energy, 4 times. Up to 16. The answer still needs the right ideas to turn green. Put a ! in front of a wrong word, like  !gravity : students see it like the others (no !), and an answer that uses it can't turn green. Students get a few clicks per question (Settings: Word bank clicks per question).";
+  if (h === Q_COLS.words) return "OPTIONAL, for typed answers and short answers: words or phrases students can tap to add to their answer, commas between, like  speed, mass, kinetic energy, 4 times. Up to 16. The answer still needs the right ideas to turn green. Put a ! in front of a wrong word, like  !gravity : students see it like the others (no !), and an answer that uses it can't turn green. Students get a few clicks per question (Settings: Word bank clicks per question). Shows only while Settings Word bank (checked = on) is checked; unchecked, this cell is kept but not used.";
   return "";
 }
 function tryColWidth_(h) {
@@ -1948,6 +1956,7 @@ function getStudentState(token) {
     sayIt: triesPage_() && !!SAY_IT, sayUrl: classPassOrigin_() ? classPassOrigin_() + "/pass/say/" : "",
     helpersAfterWrong: !!HELPERS_AFTER_WRONG,
     wordClicks: wordBankClicks_(),   // word bank clicks per question (0 = no limit)
+    wordBank: wordBankOn_(),   // 2026.12.09: WORD BANK ON OR OFF (false = the page shows no word bank; a page treats a missing wordBank, from an older sheet, as on)
     wins: triesPage_() && SMALL_WINS ? { pic: mysteryPicture_() } : null,
     // grade formula only (no answers) so the page can update the running grade instantly.
     // After the due date it's left out, so the page shows the server's grade (with the late penalty) after each save.
@@ -3007,7 +3016,7 @@ function questionsForClient_() {
     if (sideAnswer_(it)) o.side = true;   // ONE OR TWO WORDS: the answer box sits beside the question (never which answer is right)
     if (triesPage_() && helpersFit_(it)) {   // HELPERS: the buttons that type a sentence starter or a word into the answer (only when there are some)
       if (it.starters && it.starters.length) o.starters = it.starters.slice(0, HELPER_MAX_STARTERS);
-      if (it.words && it.words.length) o.words = it.words.slice(0, HELPER_MAX_WORDS);
+      if (wordBankOn_() && it.words && it.words.length) o.words = it.words.slice(0, HELPER_MAX_WORDS);   // WORD BANK ON OR OFF: off = no words at all
       if (o.words && it.wrongWords && it.wrongWords.length) o.wordTrap = true;   // the directions say some words are wrong (never which ones)
     }
     return o;
@@ -4033,7 +4042,7 @@ function feedbackFor_(idx, answer) {
   if (!answer) return { status: "blank", message: "" };
   if (isTried_(ITEMS[idx])) return tryGrade_(ITEMS[idx], answer);   // one try on its own (the page gets triedFeedback_ instead)
   if (ITEMS[idx].choices) return choiceFeedback_(ITEMS[idx], answer);
-  if (ITEMS[idx].upload) return { status: "correct", message: ITEMS[idx].draw ? "Drawing saved. Thanks!" : "Picture added. Thanks! (This one isn't graded.)" };
+  if (ITEMS[idx].upload) return { status: "correct", message: ITEMS[idx].draw ? "Drawing saved. Thanks!" : "Picture added. Thanks!" };
   if (ITEMS[idx].table) return tableFeedback_(ITEMS[idx], answer);
   if (ITEMS[idx].rule) return ruleFeedback_(ITEMS[idx], answer);   // exact, elements, element word (before boxes: an element word has two)
   if (ITEMS[idx].boxes && ITEMS[idx].boxes.length) return boxFeedback_(ITEMS[idx], answer);
@@ -4048,7 +4057,7 @@ function helperRule_(item, answer, fb) {
   if (!fb || fb.status === "blank" || !helpersFit_(item)) return fb;
   var tips = [];
   if (item.starters && item.starters.length && /_{2,}/.test(answer)) tips.push("Type over the ___ blank from your sentence starter.");
-  if (item.words && item.words.length) {
+  if (wordBankOn_() && item.words && item.words.length) {   // WORD BANK ON OR OFF: off = its words aren't on the page, so these rules don't apply
     var u = bankUse_(item, answer);
     if (u.wrong) tips.push("A word you used from the word bank doesn't fit here (some of its words are wrong on purpose). Find it and fix it.");
     if (item.kind !== "short" && u.used >= 2 && u.own < u.used + 2) tips.push("Use the word bank words in your own complete sentences: clicking words isn't enough.");
@@ -5287,7 +5296,7 @@ function contestKeyText_(item) {
     out.push(lab + ": " + (cr.row ? "[" + cr.row + "] " : "") + cr.nudge + " (key words: " + keyWordsText_(cr.need) + ")");
   });
   (item.mis || []).forEach(function (m, k) { out.push("Misconception " + (k + 1) + ": " + m.nudge + " (key words: " + keyWordsText_(m.need) + ")"); });
-  if (item.wrongWords && item.wrongWords.length) out.push("Wrong words in the word bank: " + item.wrongWords.join(", "));
+  if (wordBankOn_() && item.wrongWords && item.wrongWords.length) out.push("Wrong words in the word bank: " + item.wrongWords.join(", "));
   if (item.table && !item.table.graph) out.push("Data table: " + (item.table.calc ? "each box is checked against the student's own math" : "every box needs a number"));
   if (!out.length) out.push(item.kind ? "No key words, so any answer counts as right." :
     "No key words: any answer at least " + MIN_ANSWER_LENGTH + " characters long is green" + (item.minSentences ? ", with at least " + item.minSentences + " sentences" : "") + ".");
@@ -6522,7 +6531,7 @@ function stopTimerIfFinished_() {
 // ============================== SELF-CHECK HUB ==============================
 // The hub (a separate spreadsheet) reads the Settings tab and this hidden status tab, and can change Settings values.
 // It asks for anything else (for now: "recalc") by typing it in the Hub request cell; the hourly check does it.
-var HUB_REQ_ROW = 8, HUB_RESULT_ROW = 9;
+var HUB_REQ_ROW = 8, HUB_RESULT_ROW = 9, HUB_WORD_BANK_ROW = 10;
 
 /** Writes this sheet's status to the hidden _hub tab. Never shows pop-ups and never fails the caller. */
 function writeHubStatus_() {
@@ -6555,6 +6564,7 @@ function writeHubStatus_() {
     ]);
     sh.getRange(HUB_REQ_ROW, 1).setValue("Hub request");
     sh.getRange(HUB_RESULT_ROW, 1).setValue("Last hub request");
+    if (triesPage_()) sh.getRange(HUB_WORD_BANK_ROW, 1, 1, 2).setValues([["Word bank", wordBankOn_() ? "ON" : "OFF"]]);   // WORD BANK ON OR OFF (2026.12.09)
   } catch (e) { /* the hub status must never stop anything else */ }
 }
 
@@ -6568,6 +6578,13 @@ function hubRequests_() {
   var result;
   try {
     if (req === "recalc") result = "Recalculated " + recalcCore_() + " students.";
+    else if (/^word ?bank (on|off)$/.test(req) && triesPage_()) {   // WORD BANK ON OR OFF: the Settings row, added first on an older sheet
+      var on = /on$/.test(req);
+      addMissingSettings_(openSS_().getSheetByName(SH_SETTINGS));
+      result = setSetting_(WORD_BANK_LABEL, on) ? "Word bank turned " + (on ? "ON" : "OFF") + "." : "Couldn't find the Word bank row in the Settings tab.";
+      WORD_BANK = on;
+      writeHubStatus_();
+    }
     else result = "Didn't understand the request \"" + req + "\".";
   } catch (e) { result = "Problem: " + e.message; }
   sh.getRange(HUB_RESULT_ROW, 2).setValue(Utilities.formatDate(new Date(), tz_(), "M/d h:mm a") + ": " + result);
