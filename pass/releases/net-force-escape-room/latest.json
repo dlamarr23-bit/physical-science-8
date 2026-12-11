@@ -1,7 +1,7 @@
 {
   "kind": "net-force-escape-room",
-  "version": "2026.12.09d",
-  "optional": "nothing changes here (this release fixes a message on the Self-Checks' game questions). It carries the new version number.",
+  "version": "2026.12.10",
+  "optional": "nothing changes on this page (the new seasonal styles (New Year, Valentine's Day, St. Patrick's Day, Spring, Halloween) are on the Self-Check pages and the review game). It carries the new version number.",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

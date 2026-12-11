@@ -1,7 +1,7 @@
 {
   "kind": "reading-activity",
-  "version": "2026.12.09d",
-  "optional": "the Atom Challenge's green message no longer asks for 5 stars when the student already has every point.",
+  "version": "2026.12.10",
+  "optional": "fireworks for a perfect score, and fourteen seasonal styles in the Style dropdown (New Year, Valentine's Day, St. Patrick's Day, Spring and Halloween).",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

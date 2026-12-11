@@ -1,7 +1,22 @@
-friction-speed-lab v2026.12.09d
+friction-speed-lab v2026.12.10
 
-Optional update: the Atom Challenge's green message no longer asks for 5 stars when the student already has every point.
+Optional update: fireworks for a perfect score, and fourteen seasonal styles in the Style dropdown (New Year, Valentine's Day, St. Patrick's Day, Spring and Halloween).
 
+- Fireworks for a perfect score: when a student clicks I'm finished and the turn-in comes back with every point (10 / 10 on a 10-point
+  assignment), about 6 seconds of fireworks burst over the page with a "10 / 10. Perfect score!" message, in the colors of the student's style.
+  It never blocks a click, plays no sound, and doesn't play when the page first opens.
+- Fourteen new styles from your pictures, in both Self-Check layouts and the review game, under "Seasonal (limited time)" in the Style dropdown:
+  - New Year, all of January: Start Bright, Afterglow, Midnight Spark.
+  - Valentine's Day, all of February: Pixel Hearts Co-op, Friendship Mixtape, Pop Heart Studio.
+  - St. Patrick's Day, all of March: Clover Quest, Green and Gold Game Day.
+  - Spring, March 18 to May 31: Blossom Club, Spring Field Day, Butterfly Field Notes.
+  - Halloween, all of October: Potion Lab, Haunted Arcade, Monster Comics.
+- The same dates every year, by the student's computer clock. Outside its season a style isn't in the dropdown, and a student who picked
+  it sees Classic until the season comes back (their pick stays saved). The holiday styles keep their dates.
+- Each has a light and a dark look and a small drawing next to the title. Only the look changes: grading, the green / yellow / red answer
+  colors (and the review game's right / wrong tiles), saving and every question type work exactly the same. A style's fonts load only
+  when a student picks it.
+- Also in this release, for a sheet that doesn't have 2026.12.09d yet, what that release changed:
 - Answer type "stars" (the Atom Challenge game): a student with 4 stars or more on every level no longer reads "Want every point?
   Get 5 stars on each level." when the game already earns every point. The line now says "More stars on any level raise your grade."
   and shows only while more stars can still raise the grade (it follows Settings "Full credit at": at 0.8, 4 stars on every level is

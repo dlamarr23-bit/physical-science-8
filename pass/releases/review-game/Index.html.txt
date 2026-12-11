@@ -371,6 +371,24 @@
   html[data-style="memphis"] { --g-bg:linear-gradient(rgba(20,33,61,.18) 2px, transparent 2px) 0 0/48px 48px, linear-gradient(90deg, rgba(20,33,61,.18) 2px, transparent 2px) 0 0/48px 48px, #2CD5DF; --bg1:#2CD5DF; --bg2:#2CD5DF; --ink:#1D1B3A; --muted:#4A4870; --card:#FFFFFF; --g-chip:#FFFFFF; --line:#14213D; --g-bw:2px; --g-r:0; --g-cr:0; --g-shadow:8px 8px 0 #B79CFF; --gold:#7B2FF7; --t0:#7B2FF7; --t1:#1A9AA3; --t2:#14213D; --t3:#E0457B; --t4:#5B3FD0; --t5:#2B6CB0; --g-tink:#FFFFFF; --g-tr:0; --g-tline:2px solid #14213D; --g-tsh:6px 6px 0 #B79CFF; --g-body:Nunito, Verdana, sans-serif; --g-head:"Rubik Mono One", Arial, sans-serif; --g-q:Nunito, Verdana, sans-serif; --g-tf:Nunito, Verdana, sans-serif; --g-secbg:#7B2FF7; --g-sec:#F2E14C; --g-onstage:#1D1B3A; }
   html[data-style="popart"] { --g-bg:radial-gradient(rgba(17,17,17,.35) 2.4px, transparent 3px) 0 0/16px 16px, #2F6BF2; --bg1:#2F6BF2; --bg2:#2F6BF2; --ink:#111111; --muted:#444444; --card:#FFFFFF; --g-chip:#FFFFFF; --line:#111111; --g-bw:3px; --g-r:2px; --g-cr:999px; --g-shadow:14px 14px 0 #F79BDA; --gold:#2F6BF2; --t0:#FFE14D; --t1:#F79BDA; --t2:#5DB8F7; --t3:#FFFFFF; --t4:#B7F27A; --t5:#FFB45C; --g-tink:#111111; --g-tr:2px; --g-tline:3px solid #111111; --g-tsh:6px 6px 0 #111111; --g-body:Nunito, Verdana, sans-serif; --g-head:Anton, Impact, sans-serif; --g-q:Nunito, Verdana, sans-serif; --g-tf:Anton, Impact, sans-serif; --g-secbg:#FFE14D; --g-sec:#111111; --g-onstage:#FFFFFF; }
   html[data-style="popart"] .tile .key { background:#111; } html[data-style="popart"] .tile .box { border-color:#111; }
+
+  /* SEASONAL STYLES (2026.12.10): St. Patrick's Day, Valentine's Day, Spring, Halloween (offered only in season) */
+  html[data-style="hearts"] { --g-bg:#402552; --bg1:#402552; --bg2:#402552; --ink:#2A1638; --muted:#2A1638; --card:#FFF3E8; --g-chip:#FFF3E8; --line:#EF5D8F; --g-bw:4px; --g-r:0; --g-cr:0; --g-shadow:0 0 0 4px #2A1638; --gold:#C2386B; --t0:#C2386B; --t1:#7A4FA0; --t2:#2A1638; --t3:#D9752B; --t4:#7A4FA0; --t5:#2A1638; --g-tink:#FFF3E8; --g-tr:0; --g-tline:4px solid #2A1638; --g-tsh:inset -6px -6px 0 rgba(0,0,0,.25); --g-body:Rubik, Verdana, sans-serif; --g-head:"Press Start 2P", monospace; --g-q:Rubik, Verdana, sans-serif; --g-tf:Rubik, Verdana, sans-serif; --g-secbg:#EF5D8F; --g-sec:#FFF3E8; --g-onstage:#FFF3E8; }
+  html[data-style="mixtape"] { --g-bg:#E89F83; --bg1:#E89F83; --bg2:#E89F83; --ink:#4A1428; --muted:#4A1428; --card:#FFF4E6; --g-chip:#FFF4E6; --line:#4A1428; --g-bw:0; --g-r:20px; --g-cr:999px; --g-shadow:0 8px 0 rgba(94,26,51,.25); --gold:#A7395E; --t0:#A7395E; --t1:#5E1A33; --t2:#C0612F; --t3:#7A3E8F; --t4:#5E1A33; --t5:#C0612F; --g-tink:#FFF4E6; --g-tr:16px; --g-tline:0; --g-tsh:inset 0 -6px 0 rgba(0,0,0,.2); --g-body:Outfit, Verdana, sans-serif; --g-head:Righteous, Arial, sans-serif; --g-q:Outfit, Verdana, sans-serif; --g-tf:Righteous, Arial, sans-serif; --g-secbg:#A7395E; --g-sec:#FFF4E6; --g-onstage:#4A1428; }
+  html[data-style="popheart"] { --g-bg:radial-gradient(rgba(59,26,92,.18) 2px, transparent 2.6px) 0 0/14px 14px, #F4DD43; --bg1:#F4DD43; --bg2:#F4DD43; --ink:#3B1A5C; --muted:#3B1A5C; --card:#FFF5E7; --g-chip:#FFF5E7; --line:#3B1A5C; --g-bw:3px; --g-r:6px; --g-cr:8px; --g-shadow:8px 8px 0 #3B1A5C; --gold:#F04D58; --t0:#F04D58; --t1:#8D58B5; --t2:#3B1A5C; --t3:#E07A1F; --t4:#8D58B5; --t5:#3B1A5C; --g-tink:#FFFFFF; --g-tr:6px; --g-tline:3px solid #3B1A5C; --g-tsh:5px 5px 0 #3B1A5C; --g-body:"DM Sans", Verdana, sans-serif; --g-head:Bungee, Impact, sans-serif; --g-q:"DM Sans", Verdana, sans-serif; --g-tf:"DM Sans", Verdana, sans-serif; --g-secbg:#8D58B5; --g-sec:#FFFFFF; --g-onstage:#3B1A5C; }
+  html[data-style="clover"] { --g-bg:linear-gradient(90deg, rgba(165,219,82,.06) 50%, transparent 50%) 0 0/16px 16px, linear-gradient(rgba(165,219,82,.06) 50%, transparent 50%) 0 0/16px 16px, #125C43; --bg1:#125C43; --bg2:#125C43; --ink:#0F3D2E; --muted:#0F3D2E; --card:#FFF8DF; --g-chip:#FFF8DF; --line:#A5DB52; --g-bw:4px; --g-r:0; --g-cr:0; --g-shadow:0 0 0 4px #0A2E21; --gold:#125C43; --t0:#2E8B57; --t1:#C98A1E; --t2:#0F3D2E; --t3:#5A8F1E; --t4:#C98A1E; --t5:#0F3D2E; --g-tink:#FFF8DF; --g-tr:0; --g-tline:4px solid #0A2E21; --g-tsh:inset -6px -6px 0 rgba(0,0,0,.25); --g-body:Rubik, Verdana, sans-serif; --g-head:"Press Start 2P", monospace; --g-q:Rubik, Verdana, sans-serif; --g-tf:Rubik, Verdana, sans-serif; --g-secbg:#A5DB52; --g-sec:#0F3D2E; --g-onstage:#FFF8DF; }
+  html[data-style="gold"] { --g-bg:repeating-linear-gradient(120deg, transparent 0 40px, rgba(19,74,53,.06) 40px 80px), #DDEEDB; --bg1:#DDEEDB; --bg2:#DDEEDB; --ink:#103A2A; --muted:#103A2A; --card:#FFFDF2; --g-chip:#FFFDF2; --line:#134A35; --g-bw:2px; --g-r:0; --g-cr:0; --g-shadow:10px 10px 0 #F4CB54; --gold:#134A35; --t0:#134A35; --t1:#B8860B; --t2:#2E7D55; --t3:#0E2E22; --t4:#B8860B; --t5:#2E7D55; --g-tink:#FFFFFF; --g-tr:0; --g-tline:0; --g-tsh:inset 0 -6px 0 rgba(0,0,0,.22); --g-body:Outfit, Verdana, sans-serif; --g-head:"Barlow Condensed", "Arial Narrow", sans-serif; --g-q:Outfit, Verdana, sans-serif; --g-tf:"Barlow Condensed", "Arial Narrow", sans-serif; --g-secbg:#F4CB54; --g-sec:#134A35; --g-onstage:#134A35; }
+  html[data-style="blossom"] { --g-bg:#B7DDE0; --bg1:#B7DDE0; --bg2:#B7DDE0; --ink:#293D43; --muted:#293D43; --card:#FFF4E8; --g-chip:#FFF4E8; --line:#293D43; --g-bw:2px; --g-r:18px; --g-cr:999px; --g-shadow:0 6px 0 rgba(41,61,67,.2); --gold:#C2405A; --t0:#C2405A; --t1:#2F7F87; --t2:#293D43; --t3:#8C5BA8; --t4:#2F7F87; --t5:#293D43; --g-tink:#FFFFFF; --g-tr:16px; --g-tline:2px solid #293D43; --g-tsh:inset 0 -6px 0 rgba(0,0,0,.18); --g-body:"Noto Sans", Verdana, sans-serif; --g-head:"Mochiy Pop One", Arial, sans-serif; --g-q:"Noto Sans", Verdana, sans-serif; --g-tf:"Noto Sans", Verdana, sans-serif; --g-secbg:#EA637B; --g-sec:#293D43; --g-onstage:#293D43; }
+  html[data-style="fieldday"] { --g-bg:#8DD4ED; --bg1:#8DD4ED; --bg2:#8DD4ED; --ink:#172F3A; --muted:#172F3A; --card:#FFFFFF; --g-chip:#FFFFFF; --line:#172F3A; --g-bw:2px; --g-r:0; --g-cr:0; --g-shadow:10px 10px 0 #D8EB46; --gold:#F05238; --t0:#F05238; --t1:#172F3A; --t2:#1F7FA6; --t3:#5E8A10; --t4:#172F3A; --t5:#1F7FA6; --g-tink:#FFFFFF; --g-tr:0; --g-tline:0; --g-tsh:inset 0 -6px 0 rgba(0,0,0,.22); --g-body:Outfit, Verdana, sans-serif; --g-head:"Barlow Condensed", "Arial Narrow", sans-serif; --g-q:Outfit, Verdana, sans-serif; --g-tf:"Barlow Condensed", "Arial Narrow", sans-serif; --g-secbg:#F05238; --g-sec:#FFFFFF; --g-onstage:#172F3A; }
+  html[data-style="butterfly"] { --g-bg:#A4C8A8; --bg1:#A4C8A8; --bg2:#A4C8A8; --ink:#3B2A63; --muted:#3B2A63; --card:#F9F6EE; --g-chip:#F9F6EE; --line:#3B2A63; --g-bw:2px; --g-r:6px; --g-cr:999px; --g-shadow:0 6px 0 rgba(59,42,99,.2); --gold:#7257A8; --t0:#7257A8; --t1:#3E7D4A; --t2:#3B2A63; --t3:#B0702A; --t4:#3E7D4A; --t5:#3B2A63; --g-tink:#FFFFFF; --g-tr:8px; --g-tline:0; --g-tsh:inset 0 -6px 0 rgba(0,0,0,.2); --g-body:"DM Sans", Verdana, sans-serif; --g-head:"Space Grotesk", Arial, sans-serif; --g-q:"Space Grotesk", Arial, sans-serif; --g-tf:"Space Grotesk", Arial, sans-serif; --g-secbg:#F5D98A; --g-sec:#3B2A63; --g-onstage:#3B2A63; }
+  html[data-style="potion"] { --g-bg:#34234C; --bg1:#34234C; --bg2:#34234C; --ink:#2A1C3D; --muted:#2A1C3D; --card:#F6F0DD; --g-chip:#F6F0DD; --line:#BDE33F; --g-bw:2px; --g-r:0; --g-cr:0; --g-shadow:0 0 0 2px #BDE33F, 10px 10px 0 #1F1530; --gold:#6B3FA0; --t0:#ED7B44; --t1:#6B3FA0; --t2:#3E7D2A; --t3:#2A1C3D; --t4:#6B3FA0; --t5:#3E7D2A; --g-tink:#FFFFFF; --g-tr:0; --g-tline:0; --g-tsh:inset 0 -6px 0 rgba(0,0,0,.25); --g-body:"IBM Plex Sans", Verdana, sans-serif; --g-head:"Chakra Petch", Arial, sans-serif; --g-q:"IBM Plex Sans", Verdana, sans-serif; --g-tf:"Chakra Petch", Arial, sans-serif; --g-secbg:#BDE33F; --g-sec:#34234C; --g-onstage:#F6F0DD; }
+  html[data-style="ghost"] { --g-bg:#252038; --bg1:#252038; --bg2:#252038; --ink:#1D1A2C; --muted:#1D1A2C; --card:#F9F4E6; --g-chip:#F9F4E6; --line:#AD9BE2; --g-bw:4px; --g-r:0; --g-cr:0; --g-shadow:0 0 0 4px #121019; --gold:#6A55B8; --t0:#6A55B8; --t1:#C0601A; --t2:#1D1A2C; --t3:#3F7F6E; --t4:#C0601A; --t5:#1D1A2C; --g-tink:#F9F4E6; --g-tr:0; --g-tline:4px solid #121019; --g-tsh:inset -6px -6px 0 rgba(0,0,0,.25); --g-body:Rubik, Verdana, sans-serif; --g-head:"Press Start 2P", monospace; --g-q:Rubik, Verdana, sans-serif; --g-tf:Rubik, Verdana, sans-serif; --g-secbg:#AD9BE2; --g-sec:#1D1A2C; --g-onstage:#F9F4E6; }
+  html[data-style="monster"] { --g-bg:radial-gradient(rgba(34,35,54,.16) 2px, transparent 2.6px) 0 0/14px 14px, #975DB5; --bg1:#975DB5; --bg2:#975DB5; --ink:#222336; --muted:#222336; --card:#FFF8EC; --g-chip:#FFF8EC; --line:#222336; --g-bw:3px; --g-r:0; --g-cr:0; --g-shadow:6px 6px 0 #222336; --gold:#F37434; --t0:#F37434; --t1:#CFEA62; --t2:#FFD36B; --t3:#FFF8EC; --t4:#CFEA62; --t5:#FFD36B; --g-tink:#222336; --g-tr:0; --g-tline:3px solid #222336; --g-tsh:5px 5px 0 #222336; --g-body:"Nunito Sans", Verdana, sans-serif; --g-head:Bungee, Impact, sans-serif; --g-q:"Nunito Sans", Verdana, sans-serif; --g-tf:Bungee, Impact, sans-serif; --g-secbg:#CFEA62; --g-sec:#222336; --g-onstage:#FFF8EC; }
+
+  /* NEW YEAR STYLES (2026.12.10): Start Bright, Afterglow, Midnight Spark (January only) */
+  html[data-style="startbright"] { --g-bg:#087C79; --bg1:#087C79; --bg2:#087C79; --ink:#0B3B3A; --muted:#0B3B3A; --card:#FFFFFF; --g-chip:#FFFFFF; --line:#0B3B3A; --g-bw:3px; --g-r:0; --g-cr:0; --g-shadow:8px 8px 0 #F45B50; --gold:#C9372D; --t0:#F45B50; --t1:#0B3B3A; --t2:#C78A00; --t3:#2F7FA8; --t4:#0B3B3A; --t5:#C78A00; --g-tink:#FFFFFF; --g-tr:0; --g-tline:3px solid #0B3B3A; --g-tsh:5px 5px 0 #0B3B3A; --g-body:Outfit, Verdana, sans-serif; --g-head:Bungee, Impact, sans-serif; --g-q:Outfit, Verdana, sans-serif; --g-tf:Outfit, Verdana, sans-serif; --g-secbg:#0B3B3A; --g-sec:#FFF7DF; --g-onstage:#FFF7DF; }
+  html[data-style="afterglow"] { --g-bg:radial-gradient(rgba(255,242,222,.45) 1px, transparent 1.6px) 0 0/46px 46px, #251C35; --bg1:#251C35; --bg2:#251C35; --ink:#251C35; --muted:#251C35; --card:#FFF2DE; --g-chip:#FFF2DE; --line:#AA8DE5; --g-bw:2px; --g-r:14px; --g-cr:999px; --g-shadow:0 0 0 5px rgba(170,141,229,.3); --gold:#7A55C2; --t0:#7A55C2; --t1:#C2457A; --t2:#3B2E52; --t3:#B0782A; --t4:#C2457A; --t5:#3B2E52; --g-tink:#FFF2DE; --g-tr:12px; --g-tline:0; --g-tsh:inset 0 -6px 0 rgba(0,0,0,.25); --g-body:"DM Sans", Verdana, sans-serif; --g-head:Righteous, Arial, sans-serif; --g-q:"DM Sans", Verdana, sans-serif; --g-tf:Righteous, Arial, sans-serif; --g-secbg:#EC9CB5; --g-sec:#251C35; --g-onstage:#FFF2DE; }
+  html[data-style="midnight"] { --g-bg:radial-gradient(#fff 0 1px, transparent 1.6px) 0 0/90px 90px, radial-gradient(rgba(249,214,74,.8) 0 1.2px, transparent 1.8px) 0 0/140px 140px, #111A38; --bg1:#111A38; --bg2:#111A38; --ink:#111A38; --muted:#111A38; --card:#FBF8F0; --g-chip:#FBF8F0; --line:#19C7DD; --g-bw:2px; --g-r:12px; --g-cr:8px; --g-shadow:0 0 22px rgba(25,199,221,.35); --gold:#0E8FA3; --t0:#0E8FA3; --t1:#C2306E; --t2:#26305E; --t3:#B8860B; --t4:#C2306E; --t5:#26305E; --g-tink:#FFFFFF; --g-tr:10px; --g-tline:0; --g-tsh:0 0 16px rgba(25,199,221,.35); --g-body:"Nunito Sans", Verdana, sans-serif; --g-head:Orbitron, Arial, sans-serif; --g-q:"Nunito Sans", Verdana, sans-serif; --g-tf:Orbitron, Arial, sans-serif; --g-secbg:#19C7DD; --g-sec:#111A38; --g-onstage:#F2F4FA; }
   /* @@GAMESTYLES-CSS-END */
 </style>
 </head>
@@ -1487,6 +1505,8 @@ function setUpLens() {
    REVIEW GAME (2026.12.03c, Donny: "let's do something similar for the review game"): this same block runs on the review game page, with
    the same STYLES and the same saved pick, so a student's style follows them between Self-Checks and review games. The game's look for each
    style is in self-check/gamestyles.css (its page has no Self-Check classes); its dropdowns go in its two .styleslot spots.
+   SEASONAL STYLES (2026.12.10): an entry with season: "jan" (New Year), "feb" (Valentine's Day), "mar" (St. Patrick's Day), "spring" (March 18 to May 31) or "oct"
+   (Halloween) shows under "Seasonal (limited time)" only in that window (STYLE_SEASONS), every year; out of season it shows Classic like a holiday one.
    ADD A STYLE: one entry in STYLES below (id, name, its Google Fonts families) and one html[data-style="<id>"] section in styles.css
    (its light and dark colors). Then npm run build, the tests (dev/stylestests.js), and a release. */
 var STYLE_KEY = "selfcheck-style";
@@ -1517,7 +1537,22 @@ var STYLES = [
   { id: "garland", name: "Candy Cane Garland", until: "dec", fonts: "family=Mountains+of+Christmas:wght@700&family=Bitter:wght@600;700;800&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" },
   { id: "lights", name: "Festival of Lights", until: "dec", fonts: "family=Suez+One&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" },
   { id: "gingerbread", name: "Gingerbread House", until: "feb", fonts: "family=Sniglet:wght@400;800&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" },
-  { id: "sweater", name: "Cozy Sweater", until: "feb", fonts: "family=Bitter:wght@700;800;900&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" }
+  { id: "sweater", name: "Cozy Sweater", until: "feb", fonts: "family=Bitter:wght@700;800;900&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" },
+  // SEASONAL STYLES (2026.12.10): only in their season (STYLE_SEASONS below): jan = New Year, feb = Valentine's Day, mar = St. Patrick's Day, spring = March 18 to May 31, oct = Halloween.
+  { id: "startbright", name: "Start Bright", season: "jan", fonts: "family=Bungee&family=Outfit:wght@400;600;700;800" },
+  { id: "afterglow", name: "Afterglow", season: "jan", fonts: "family=Righteous&family=DM+Sans:ital,wght@0,400;0,600;0,700;0,800;1,600" },
+  { id: "midnight", name: "Midnight Spark", season: "jan", fonts: "family=Orbitron:wght@700;800;900&family=Nunito+Sans:ital,wght@0,400;0,600;0,700;0,800;1,600" },
+  { id: "hearts", name: "Pixel Hearts Co-op", season: "feb", fonts: "family=Press+Start+2P&family=Rubik:ital,wght@0,400;0,500;0,700;0,800;1,500;1,700" },
+  { id: "mixtape", name: "Friendship Mixtape", season: "feb", fonts: "family=Righteous&family=Outfit:wght@400;600;700;800" },
+  { id: "popheart", name: "Pop Heart Studio", season: "feb", fonts: "family=Bungee&family=DM+Sans:ital,wght@0,400;0,600;0,700;0,800;1,600" },
+  { id: "clover", name: "Clover Quest", season: "mar", fonts: "family=Press+Start+2P&family=Rubik:ital,wght@0,400;0,500;0,700;0,800;1,500;1,700" },
+  { id: "gold", name: "Green and Gold Game Day", season: "mar", fonts: "family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Outfit:wght@400;600;700;800" },
+  { id: "blossom", name: "Blossom Club", season: "spring", fonts: "family=Mochiy+Pop+One&family=Noto+Sans:ital,wght@0,400;0,600;0,700;0,800;1,600" },
+  { id: "fieldday", name: "Spring Field Day", season: "spring", fonts: "family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Outfit:wght@400;600;700;800" },
+  { id: "butterfly", name: "Butterfly Field Notes", season: "spring", fonts: "family=Space+Grotesk:wght@500;700&family=DM+Sans:ital,wght@0,400;0,600;0,700;0,800;1,600" },
+  { id: "potion", name: "Potion Lab", season: "oct", fonts: "family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,600;0,700;1,600" },
+  { id: "ghost", name: "Haunted Arcade", season: "oct", fonts: "family=Press+Start+2P&family=Rubik:ital,wght@0,400;0,500;0,700;0,800;1,500;1,700" },
+  { id: "monster", name: "Monster Comics", season: "oct", fonts: "family=Bungee&family=Nunito+Sans:ital,wght@0,400;0,600;0,700;0,800;1,600" }
 ];
 var STYLE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
   '<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.7-.9 1.4-1.9-.3-.9.3-1.9 1.3-1.9H17a4 4 0 0 0 4-4c0-5.5-4-10.2-9-10.2z"/>' +
@@ -1543,7 +1578,16 @@ function styleSeasonStart(year) {
 }
 /** A style with no "until" is always offered. A holiday style is offered from the day after Thanksgiving through Dec 31 ("dec")
     or through the last day of February ("feb"). */
+/** SEASONAL STYLES (2026.12.10, Donny: Valentine's Day and St. Patrick's Day "for the whole month", Spring from March 18 to the end of May,
+    Halloween all of October; New Year all of January): an entry's season names one window, the same every year, by the device's date (first and last day included). */
+var STYLE_SEASONS = { jan: [1, 1, 1, 31], feb: [2, 1, 2, 29], mar: [3, 1, 3, 31], spring: [3, 18, 5, 31], oct: [10, 1, 10, 31] };
 function styleInSeason(st, now) {
+  if (st && st.season) {
+    var w = STYLE_SEASONS[st.season], t = now || styleToday();
+    if (!w) return false;
+    var md = (t.getMonth() + 1) * 100 + t.getDate();
+    return md >= w[0] * 100 + w[1] && md <= w[2] * 100 + w[3];
+  }
   if (!st || !st.until) return true;
   now = now || styleToday();
   var m = now.getMonth(), day = new Date(now.getFullYear(), m, now.getDate());
@@ -1589,14 +1633,17 @@ function stylesStart() {
     if (k === 0) sel.id = "styleSel";
     sel.className = "stylesel";
     sel.setAttribute("aria-label", "Page style");
-    var holiday = null;
+    var holiday = null, seasonal = null;
     STYLES.forEach(function (st) {
-      if (!styleInSeason(st)) return;   // a holiday style out of season isn't offered
+      if (!styleInSeason(st)) return;   // a holiday or seasonal style out of season isn't offered
       var o = document.createElement("option");
       o.value = st.id; o.textContent = st.name;
       if (st.until) {
         if (!holiday) { holiday = document.createElement("optgroup"); holiday.label = "Holiday (limited time)"; sel.appendChild(holiday); }
         holiday.appendChild(o);
+      } else if (st.season) {
+        if (!seasonal) { seasonal = document.createElement("optgroup"); seasonal.label = "Seasonal (limited time)"; sel.appendChild(seasonal); }
+        seasonal.appendChild(o);
       } else sel.appendChild(o);
     });
     sel.addEventListener("change", function () { applyStyle(sel.value, true); });

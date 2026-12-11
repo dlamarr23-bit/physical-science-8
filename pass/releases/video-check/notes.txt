@@ -1,10 +1,3 @@
-video-check v2026.12.09d
+video-check v2026.12.10
 
-Optional update: nothing changes for Video Check (this release fixes a message on the Self-Checks' game questions). It just carries the new version number.
-
-- Also in this release, for a sheet that doesn't have 2026.12.08b yet (NOT optional for those sheets): I'm finished never turns in while an
-  answer still isn't saved. It waits up to 90 seconds, and if a checked answer or a typed answer it couldn't check still hasn't reached the
-  sheet, it does NOT turn in and says which questions ("Not turned in yet: question 3 hasn't saved. Keep this page open and click I'm
-  finished again in a minute.").
-- To get it: Video Check > Check for skill updates, paste Code.gs and Index, then Deploy > Manage deployments > pencil > New version > Deploy.
-  (Or Update now on the Assignment Launchpad.) No Settings rows change, and no new permissions.
+Optional update: nothing changes for Video Check. It just carries the new version number.
