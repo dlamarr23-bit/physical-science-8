@@ -565,3 +565,74 @@ html[data-mh-style] .mh-play .mh-ans button:nth-child(4n+3){ --tile:var(--mt-t2)
 html[data-mh-style] .mh-play .mh-ans button:nth-child(4n+4){ --tile:var(--mt-t3) !important; }
 /* The site's own top bar (shown only outside the site's frame): a dark style's background behind its light text. */
 html[data-mh-tone="dark"] .topbar{ background:var(--mt-card); }
+
+/* ---------------- every theme fits the screen (2026-12-10) ---------------- */
+/* Donny, 2026-12-10: the cost badges sat on top of the card titles and the
+   top bar ran off the screen in the pixel-font theme. Checked in every theme
+   at 1366x768, 1280x720 and a 380px phone. */
+/* A lab tool card: the cost has its own line above the title, so a long or
+   wide title can never run under it. */
+.mh-toolbtn{ display:grid; grid-template-columns:auto minmax(0, 1fr); grid-template-areas:"ic price" "ic text"; column-gap:.6rem; row-gap:.1rem; align-items:start; align-content:start; }
+.mh-toolbtn > .ic{ grid-area:ic; }
+.mh-toolbtn > span:not(.ic):not(.price){ grid-area:text; min-width:0; }
+.mh-toolbtn > .price{ grid-area:price; position:static; justify-self:end; line-height:1.1; white-space:nowrap; }
+.mh-toolbtn b, .mh-toolbtn small{ overflow-wrap:break-word; }
+.mh-toolbtn small{ padding-right:0; }
+/* The top bar wraps onto more lines before anything leaves the screen. */
+.mh-me-bar > *{ min-width:0; max-width:100%; }
+.mh-me-bar .who > span{ overflow-wrap:anywhere; }
+.mh-me-bar .grow{ flex:1 1 0; }
+.mh-game .mh-role{ white-space:normal; text-align:left; overflow-wrap:break-word; }
+/* Tabs and the Theme dropdown: when they don't fit on one line, the
+   dropdown moves up a line (wrap-reverse) and the tabs stay on the page. */
+.mh-tabrow{ flex-wrap:wrap-reverse; }
+.mh-tabrow > .mh-tabs{ min-width:0; }
+.mh-game .mh-tab{ max-width:100%; overflow-wrap:break-word; }
+.mh-game .mh-pane, .mh-game .mh-panes{ min-width:0; }
+.mh-game h2, .mh-game h3, .mh-game h4, .mh-game .btn, .mh-game .mh-person span, .mh-game .mh-chip{ overflow-wrap:break-word; }
+.mh-game .btn{ max-width:100%; white-space:normal; }
+/* A style with a wide heading font (Press Start 2P, Rubik Mono One, Bungee,
+   Orbitron...) uses smaller heading sizes: --mt-hs, set by
+   molehunt-themes.js, is how much narrower the notebook's Kalam is. */
+html[data-mh-style] .mh-game .mh-me-bar .who{ font-size:calc(1.5rem * var(--mt-hs, 1)); }
+html[data-mh-style] .mh-game .mh-role{ font-size:calc(1.1rem * var(--mt-hs, 1)); }
+html[data-mh-style] .mh-game .mh-en{ font-size:calc(1.45rem * var(--mt-hs, 1)); }
+html[data-mh-style] .mh-game .mh-mini-clock{ font-size:calc(1.4rem * var(--mt-hs, 1)); }
+html[data-mh-style] .mh-game .mh-streak, html[data-mh-style] .mh-game .mh-mates, html[data-mh-style] .mh-game .mh-nb .mh-nb-say, html[data-mh-style] .mh-game .mh-mynotes-head h4, html[data-mh-style] .mh-game .mh-case-sec h4, html[data-mh-style] .mh-game .mh-clues h4{ font-size:calc(1.15rem * var(--mt-hs, 1)); }
+html[data-mh-style] .mh-banner, html[data-mh-style] .mh-game .mh-person, html[data-mh-style] .mh-game .mh-streak-meter{ font-size:calc(1.1rem * var(--mt-hs, 1)); }
+html[data-mh-style] .mh-game .mh-tab{ font-size:calc(1.15rem * var(--mt-hs, 1)); }
+html[data-mh-style] .mh-game .mh-tab[aria-selected="true"]{ font-size:calc(1.25rem * var(--mt-hs, 1)); }
+html[data-mh-style] .mh-game .mh-toolbtn b{ font-size:calc(1.25rem * var(--mt-hs, 1)); }
+html[data-mh-style] .mh-game .mh-toolbtn .price, html[data-mh-style] .mh-game .mh-col .mh-chip{ font-size:calc(1.05rem * var(--mt-hs, 1)); }
+html[data-mh-style] .mh-game .mh-drawer h4, html[data-mh-style] .mh-game .mh-pickwho h4, html[data-mh-style] .mh-game .mh-missions h4{ font-size:calc(1.3rem * var(--mt-hs, 1)); }
+html[data-mh-style] .mh-game .mh-col h4, html[data-mh-style] .mh-game .mh-secret .txt{ font-size:calc(1.2rem * var(--mt-hs, 1)); }
+html[data-mh-style] .mh-game .mh-lock h3, html[data-mh-style] .mh-game .mh-feedback{ font-size:calc(1.6rem * var(--mt-hs, 1)); }
+html[data-mh-style] .mh-game .mh-overlay h2{ font-size:calc(clamp(1.8rem, 4.4vw, 2.8rem) * var(--mt-hs, 1)); }
+html[data-mh-style] .mh-game .mh-rolecard .rn{ font-size:calc(2.6rem * var(--mt-hs, 1)); }
+html[data-mh-style] .mh-game .mh-cover-btn{ font-size:calc(1.5rem * var(--mt-hs, 1)); }
+html[data-mh-style] .mh-game .mh-timer-pill{ font-size:calc(1.3rem * var(--mt-hs, 1)); }
+html[data-mh-style] .mh-popup h3{ font-size:calc(1.7rem * var(--mt-hs, 1)); }
+html[data-mh-style] .mh-game .mh-reason-pick button, html[data-mh-style] .mh-game .btn, html[data-mh-style] #mpDone .btn{ font-size:calc(1rem * var(--mt-hs, 1)); }
+html[data-mh-style] .mh-game .btn.lv-big{ font-size:calc(1.05rem * var(--mt-hs, 1)); }
+html[data-mh-style] .mh-game .mh-tell{ font-size:calc(.95rem * var(--mt-hs, 1)); }
+html[data-mh-style] .mh-game .mh-ans button{ font-size:calc(clamp(1.3rem, 2.5vw, 2.3rem) * var(--fit, 1) * var(--mt-hs, 1)); }
+/* The hand-drawn outlines (molehunt-ink.js) leave a little room around each
+   box for their wobble; at the screen's edge that room made the page scroll
+   sideways by a pixel or two. */
+body.mh-body main.mh-play{ overflow-x:clip; }
+/* Long hero names ("Dr. Doofenshmirtz") wrap inside their tile on a phone. */
+.mh-play .rp-pick{ min-width:0; }
+.mh-play .rp-pick-name{ max-width:100%; overflow-wrap:anywhere; }
+/* In a style the "paper" boxes (energy, rumors, sticky notes, buttons) are
+   mixed from the style's own card color, which is dark in the dark styles:
+   their writing takes the style's ink instead of the notebook's black, or it
+   vanished (the rumor banner and energy box in Save File). */
+html[data-mh-style] :is(.nb-dark-ink, .mh-clue, .mh-game .mh-en, .mh-banner.rumor, .mh-badges span, .mh-game .btn:not(.secondary), #mpDone .btn:not(.secondary), .mh-nb .mh-nb-say){
+  color:var(--mt-ink); --ink-line:var(--mt-ink); --mhi-line:var(--mt-ink);
+}
+html[data-mh-style] .mh-game .mh-clues h4{ color:var(--mt-ink); }
+/* A rumor is written in the style's body font, which needs no shrinking. */
+html[data-mh-style] .mh-banner.rumor{ font-size:1.25rem; }
+html[data-mh-style] .mh-game .mh-role .mh-hide-left{ font-size:.85rem; }
+/* On a phone the dropdown has its own line: room for "Original Mole Hunt". */
+@media (max-width:640px){ .mh-theme-pick select{ max-width:12.5rem; } }
