@@ -15,15 +15,17 @@
 <script src="../../assets/pass.js?v=ecdd6bef" defer></script>
 <link rel="stylesheet" href="../../assets/flashcards.css?v=6e3fe404">
 <link rel="stylesheet" href="../../assets/live.css?v=49908209">
-<link rel="stylesheet" href="../../assets/royale.css?v=60017ca2">
+<link rel="stylesheet" href="../../assets/royale.css?v=b315cb7b">
 <link rel="stylesheet" href="../../assets/molehunt.css?v=0b0a8f98">
-<link rel="stylesheet" href="../../assets/molehunt-notebook.css?v=78bb9af0">
+<link rel="stylesheet" href="../../assets/molehunt-notebook.css?v=16c0148c">
 <script src="../../assets/live-celebrate.js?v=457dddd6" defer></script>
-<script src="../../assets/heroes.js?v=73f7b2b4" defer></script>
+<script src="../../assets/heroes.js?v=561b52c9" defer></script>
 <script src="../../assets/royale-zoom.js?v=459261f4" defer></script>
 <script src="../../assets/molehunt-common.js?v=faa87e16" defer></script>
 <script src="../../assets/molehunt-ink.js?v=7084be34" defer></script>
-<script src="../../assets/molehunt-play.js?v=25a11af1" defer></script>
+<script src="../../assets/molehunt-themes-data.js?v=1852bca4" defer></script>
+<script src="../../assets/molehunt-themes.js?v=f4994367" defer></script>
+<script src="../../assets/molehunt-play.js?v=add77fa2" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to the page</a><div class="topbar"><div class="topbar-inner">
@@ -90,6 +92,7 @@
 </div>
 <div class="mh-me-mole"><img class="mh-mole mh-mole-pic" src="../../assets/review-icons/mole-hunt.webp?v=944cc183" alt=""></div>
 </div>
+<div class="mh-theme-row"><div class="mh-theme-slot" id="mpThemeLobby"></div></div>
 <div class="rp-picker" id="mpPicker">
 <h2 class="rp-pick-title">Pick your hero</h2>
 <p class="rp-pick-msg" id="mpPickMsg" role="status"></p>
@@ -100,7 +103,7 @@
 <section class="lv-step mh-game" id="mpGame" hidden>
 <header class="mh-me-bar" id="mpBar"></header>
 <div class="mh-banners" id="mpBanners"></div>
-<nav class="mh-tabs" id="mpTabs" role="tablist"></nav>
+<div class="mh-tabrow"><nav class="mh-tabs" id="mpTabs" role="tablist"></nav><div class="mh-theme-slot" id="mpThemeGame"></div></div>
 <div class="mh-panes" id="mpPanes"></div>
 <div class="mh-overlay" id="mpOverlay" hidden></div>
 <div class="mh-popup-back" id="mpPopBack" hidden><div class="mh-popup" id="mpPop" role="dialog" aria-modal="true"></div></div>

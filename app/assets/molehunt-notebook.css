@@ -489,3 +489,79 @@ body[data-mh-step="mhLobby"] main.mh-page, body[data-mh-step="mhDone"] main.mh-p
 #mhDone .mh-report h4{ font-family:var(--nb-hand); font-size:1.2rem; }
 
 .mh-popup .mh-pop-mission{ font-family:var(--nb-hand); font-weight:700; color:var(--nb-sci-ink); margin:.2rem 0 .7rem; }
+
+/* ---------------- the teacher's lobby list (2026-12-10) ---------------- */
+/* "In the game: N" over the list; each name with its tags wraps inside its
+   box ("picking a hero" used to hang below the box and spill out). */
+#mhLobby .mh-joined-head{ margin:1rem 0 .5rem; font-size:1.3rem; font-family:var(--nb-hand); color:var(--nb-ink); }
+#mhLobby .rb-player-text{ display:flex; flex-direction:column; align-items:flex-start; gap:.15rem; min-width:0; flex:1 1 auto; }
+#mhLobby .rb-player-name{ max-width:100%; }
+#mhLobby .rb-player-tags{ display:flex; flex-wrap:wrap; gap:.25rem; max-width:100%; }
+#mhLobby .rb-picking, #mhLobby .rb-left{ position:static; display:inline-block; max-width:100%; white-space:normal; line-height:1.2; font-family:var(--nb-read); font-size:.72rem; font-weight:700; border-radius:99px; padding:.05rem .45rem; }
+#mhLobby .rb-left{ background:var(--nb-card2); color:var(--nb-pencil); }
+#mhLobby .rb-player .rb-x{ flex:none; }
+
+/* ---------------- the students' lobby: never wider than the screen ---------------- */
+.mh-play .rp-me-card{ flex-wrap:wrap; }
+.mh-play .rp-me-text{ min-width:0; flex:1 1 12rem; }
+.mh-play .rp-me-text p{ overflow-wrap:anywhere; }
+.mh-play .rp-pick-title, .mh-play .rp-pick-msg{ overflow-wrap:anywhere; }
+
+/* ---------------- the Theme dropdown (molehunt-themes.js) ---------------- */
+.mh-theme-row{ display:flex; justify-content:flex-end; margin:.4rem 0; }
+.mh-tabrow{ display:flex; align-items:center; gap:.4rem .6rem; flex-wrap:wrap; }
+.mh-tabrow .mh-tabs{ flex:1 1 auto; min-width:0; }
+.mh-tabrow .mh-theme-slot{ margin-left:auto; }
+.mh-theme-pick{ display:inline-flex; align-items:center; gap:.35rem; max-width:100%; padding:.15rem .3rem .15rem .55rem; border:.12rem solid var(--nb-ink); border-radius:.5rem; background:var(--nb-card); color:var(--nb-ink); font-family:var(--nb-hand); font-weight:700; font-size:.95rem; cursor:pointer; }
+.mh-theme-pick svg{ width:1.05rem; height:1.05rem; flex:none; }
+.mh-theme-pick select{ font:inherit; font-family:var(--nb-read); font-size:.9rem; color:inherit; background:transparent; border:0; padding:.2rem .1rem; max-width:11rem; min-width:0; cursor:pointer; }
+.mh-theme-pick select option, .mh-theme-pick select optgroup{ color:#111; background:#fff; }
+@media (max-width:640px){ .mh-tabrow .mh-theme-lbl{ display:none; } .mh-theme-pick select{ max-width:8.5rem; } }
+
+/* ---------------- Undercover mode and the corner badge (2026-12-10) ---------------- */
+/* The badge is on every student's screen and looks the same on all of them. */
+.mh-corner{ position:fixed; right:.6rem; bottom:.6rem; z-index:30; width:2.4rem; height:2.4rem; display:grid; place-items:center; padding:0; border-radius:50%; border:.12rem solid var(--nb-ink); background:var(--nb-card); color:var(--nb-ink); font-size:1.15rem; line-height:1; opacity:.7; cursor:pointer; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; transition:transform .8s linear, opacity .2s; }
+.mh-corner:hover, .mh-corner:focus-visible{ opacity:1; }
+.mh-corner.pressing{ transform:scale(.86); opacity:1; }
+.mh-under{ display:flex; flex-direction:column; align-items:flex-start; gap:.3rem; margin:.7rem 0 .2rem; text-align:left; }
+.mh-under-btn{ font:inherit; font-family:var(--nb-hand); font-weight:700; font-size:1.05rem; padding:.35rem .8rem .2rem; border:.12rem solid var(--nb-ink); border-radius:.5rem; background:var(--nb-card2); color:var(--nb-ink); cursor:pointer; }
+.mh-under.on .mh-under-btn{ background:var(--nb-hl); }
+.mh-under small{ font-family:var(--nb-read); font-size:.85rem; color:var(--nb-pencil); line-height:1.3; }
+.mh-rolecard .mh-under{ align-items:center; text-align:center; }
+
+/* ---------------- a student's theme (molehunt-themes.js) ---------------- */
+/* A style's own colors and fonts (--mt-*, copied from Donny's Self-Check
+   styles) take the place of the notebook's paper, cards, ink and pens. Its
+   light or dark marker colors come from the notebook's own light and dark
+   looks (the style sets the page's light / dark). Its background shows
+   around the game. */
+html[data-mh-style] .mh-page{
+  --nb-paper:var(--mt-card); --nb-grid:color-mix(in srgb, var(--mt-ink) 7%, transparent); --nb-vignette:transparent; --nb-noise:0;
+  --nb-card:var(--mt-chip); --nb-card2:color-mix(in srgb, var(--mt-chip) 86%, var(--mt-ink));
+  --nb-ink:var(--mt-ink); --nb-pencil:var(--mt-muted); --nb-blue:var(--mt-ink);
+  --nb-rule:color-mix(in srgb, var(--mt-line) 45%, transparent); --nb-margin:color-mix(in srgb, var(--mt-gold) 55%, transparent);
+  --nb-shade:color-mix(in srgb, var(--mt-ink) 28%, transparent);
+  --nb-hl:color-mix(in srgb, var(--mt-gold) 28%, var(--mt-chip));
+  --nb-sticky:color-mix(in srgb, var(--mt-t2) 32%, var(--mt-chip)); --nb-sticky2:color-mix(in srgb, var(--mt-t0) 28%, var(--mt-chip));
+  --nb-kraft:color-mix(in srgb, var(--mt-t1) 24%, var(--mt-chip)); --nb-kraft-d:color-mix(in srgb, var(--mt-t1) 44%, var(--mt-chip));
+  --nb-tab2:color-mix(in srgb, var(--mt-t0) 28%, var(--mt-chip)); --nb-tab3:color-mix(in srgb, var(--mt-t2) 28%, var(--mt-chip)); --nb-tab4:color-mix(in srgb, var(--mt-t3) 28%, var(--mt-chip)); --nb-tab-ink:var(--mt-ink);
+  --nb-hand:var(--mt-head); --nb-note:var(--mt-body); --nb-read:var(--mt-body);
+  --mh-line:color-mix(in srgb, var(--mt-ink) 40%, transparent);
+  --mh-en:var(--mt-ink); --mh-en-bg:var(--nb-hl); --mh-en-line:var(--mt-gold);
+  --mh-paper:var(--nb-sticky); --mh-paper-ink:var(--mt-ink);
+}
+html[data-mh-style] body.mh-body{ background:var(--mt-bg); }
+html[data-mh-style] body.mh-body main.mh-play{ background:var(--mt-card); color:var(--mt-ink); border:var(--mt-bw) solid var(--mt-line); border-radius:var(--mt-r); box-shadow:var(--mt-shadow); margin-top:.5rem; margin-bottom:.5rem; }
+html[data-mh-style] .mh-game .mh-ans button:not(.right):not(.wrong){ color:var(--mt-tink); text-shadow:none; }
+html[data-mh-style] .mh-game .mh-ans button:nth-child(4n+1):not(.right):not(.wrong){ color:var(--mt-tk0); }
+html[data-mh-style] .mh-game .mh-ans button:nth-child(4n+2):not(.right):not(.wrong){ color:var(--mt-tk1); }
+html[data-mh-style] .mh-game .mh-ans button:nth-child(4n+3):not(.right):not(.wrong){ color:var(--mt-tk2); }
+html[data-mh-style] .mh-game .mh-ans button:nth-child(4n+4):not(.right):not(.wrong){ color:var(--mt-tk3); }
+/* Mole red a little lighter on the dark styles, so it reads on their darker paper. */
+html[data-mh-tone="dark"][data-mh-style] .mh-page{ --nb-mole-ink:#ffb4aa; }
+html[data-mh-style] .mh-play .mh-ans button:nth-child(4n+1){ --tile:var(--mt-t0) !important; }
+html[data-mh-style] .mh-play .mh-ans button:nth-child(4n+2){ --tile:var(--mt-t1) !important; }
+html[data-mh-style] .mh-play .mh-ans button:nth-child(4n+3){ --tile:var(--mt-t2) !important; }
+html[data-mh-style] .mh-play .mh-ans button:nth-child(4n+4){ --tile:var(--mt-t3) !important; }
+/* The site's own top bar (shown only outside the site's frame): a dark style's background behind its light text. */
+html[data-mh-tone="dark"] .topbar{ background:var(--mt-card); }

@@ -14,7 +14,7 @@ const tag = (up, file) => file.endsWith('.css')
   : `<script src="${up}assets/${file}?v=${assetVersion(file)}" defer></script>\n`;
 
 const HOST_FILES = ['flashcards.css', 'live.css', 'royale.css', 'molehunt.css', 'molehunt-notebook.css', 'editor.js', 'vendor/qrcode.js', 'live-celebrate.js', 'heroes.js', 'live-roster.js', 'molehunt-common.js', 'molehunt-ink.js', 'host-name.js', 'molehunt-host.js'];
-const PLAY_FILES = ['flashcards.css', 'live.css', 'royale.css', 'molehunt.css', 'molehunt-notebook.css', 'live-celebrate.js', 'heroes.js', 'royale-zoom.js', 'molehunt-common.js', 'molehunt-ink.js', 'molehunt-play.js'];
+const PLAY_FILES = ['flashcards.css', 'live.css', 'royale.css', 'molehunt.css', 'molehunt-notebook.css', 'live-celebrate.js', 'heroes.js', 'royale-zoom.js', 'molehunt-common.js', 'molehunt-ink.js', 'molehunt-themes-data.js', 'molehunt-themes.js', 'molehunt-play.js'];
 const REMOTE_FILES = ['flashcards.css', 'live.css', 'royale.css', 'molehunt.css', 'molehunt-notebook.css', 'editor.js', 'heroes.js', 'molehunt-common.js', 'molehunt-ink.js', 'molehunt-remote.js'];
 
 // The game's mole: the hand-drawn Mole Hunt picture from Host a game (Donny,
@@ -187,6 +187,7 @@ ${nameBar('mh')}
 </div>
 <div class="rb-lobby-opts" id="mhLobbyOpts"></div>
 ${lobbyRoll('mh')}
+<h2 class="mh-joined-head" id="mhJoinedHead">In the game: 0</h2>
 <ul class="rb-players" id="mhPlayers"></ul>
 </section>
 
@@ -308,6 +309,7 @@ ${passStep('mp')}
 </div>
 <div class="mh-me-mole">${molePic('../../')}</div>
 </div>
+<div class="mh-theme-row"><div class="mh-theme-slot" id="mpThemeLobby"></div></div>
 <div class="rp-picker" id="mpPicker">
 <h2 class="rp-pick-title">Pick your hero</h2>
 <p class="rp-pick-msg" id="mpPickMsg" role="status"></p>
@@ -318,7 +320,7 @@ ${passStep('mp')}
 <section class="lv-step mh-game" id="mpGame" hidden>
 <header class="mh-me-bar" id="mpBar"></header>
 <div class="mh-banners" id="mpBanners"></div>
-<nav class="mh-tabs" id="mpTabs" role="tablist"></nav>
+<div class="mh-tabrow"><nav class="mh-tabs" id="mpTabs" role="tablist"></nav><div class="mh-theme-slot" id="mpThemeGame"></div></div>
 <div class="mh-panes" id="mpPanes"></div>
 <div class="mh-overlay" id="mpOverlay" hidden></div>
 <div class="mh-popup-back" id="mpPopBack" hidden><div class="mh-popup" id="mpPop" role="dialog" aria-modal="true"></div></div>

@@ -266,6 +266,7 @@
   function shut() {
     clearTimeout(secretTimer);
     secretOpen = false;
+    trueOpen = false;
     picking = '';
     drawer = false;
     if (popSecret) { $('mpPopBack').hidden = true; popSecret = false; }
@@ -298,6 +299,84 @@
     return box;
   }
 
+  // The other Moles are secret, even from a Mole (Donny, 2026-12-10): the
+  // game tells only how many Moles there are, as it tells everyone.
+  function otherMoles(v) {
+    var n = (v.stats && v.stats.molesStart) || 0;
+    return n > 1 ? 'There are ' + n + ' Moles, but nobody knows who the others are, not even you. Keep your role secret!' : 'You are the only Mole. Good luck!';
+  }
+
+  // Undercover mode (Donny, 2026-12-10: "Let a mole make their screen look
+  // exactly like a scientist's screen, so a neighbor glancing over can't
+  // tell"). A Mole can switch it on (on the role card, or in their real
+  // Secret tools drawer). Then every tap-to-see shows what a Scientist with
+  // no secret job sees: "Scientist" in green, an empty Secret tools drawer,
+  // Missions still covered. Every screen has the same 🧪 badge in the bottom
+  // corner; pressing and holding it does nothing on a Scientist's screen, and
+  // on an undercover Mole's shows the real role, sabotage tools and missions
+  // until they cover up again (the usual 20 seconds, longer while tapping), so
+  // the sabotage tools still work. It is called Undercover, not Disguise,
+  // because Disguise is already a Mole tool (the next scan says Clear).
+  // The switch is kept in this browser for this game and role.
+  var trueOpen = false;
+  function undercover() { return !!view && view.role === 'mole' && readSaved().under === seenKey(); }
+  function masked(v) { return v.role === 'mole' && undercover() && !trueOpen; }
+  function shownRole(v) { return masked(v) ? 'sci' : v.role; }
+  function shownJob(v) { return masked(v) ? '' : v.job; }
+  function underSwitch() {
+    var on = undercover();
+    var w = mk('div', 'mh-under' + (on ? ' on' : ''));
+    var b = mk('button', 'mh-under-btn', '🕶️ Undercover mode: ' + (on ? 'On' : 'Off'));
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(on));
+    b.addEventListener('click', function () {
+      var now = !undercover();
+      keep(function (s) { s.under = now ? seenKey() : ''; });
+      // Switched on from the real drawer: cover up at once.
+      if (now && trueOpen) { closeSecret(); return; }
+      $('mpOverlay').dataset.key = '';
+      redrawAll();
+      if (!view || view.phase !== 'play') return;
+      drawOverlay(view);
+    });
+    w.appendChild(b);
+    w.appendChild(mk('small', '', on
+      ? 'Your screen looks like a Scientist’s. Press and hold the 🧪 badge in the bottom corner for a second to see your real role and sabotage tools.'
+      : 'Turn it on to make your screen look just like a Scientist’s.'));
+    return w;
+  }
+  // The badge: on every student's screen, the same.
+  var corner = mk('button', 'mh-corner', '🧪');
+  corner.type = 'button';
+  corner.setAttribute('aria-label', 'Lab badge');
+  corner.title = 'Lab badge';
+  $('mpGame').appendChild(corner);
+  var holdTimer = null;
+  function holdStart(e) {
+    if (e && e.type === 'pointerdown' && e.button > 0) return;
+    if (e && e.type === 'keydown') { if ((e.key !== 'Enter' && e.key !== ' ') || e.repeat) return; e.preventDefault(); }
+    clearTimeout(holdTimer);
+    corner.classList.add('pressing');
+    holdTimer = setTimeout(held, 800);
+  }
+  function holdEnd() { clearTimeout(holdTimer); corner.classList.remove('pressing'); }
+  function held() {
+    corner.classList.remove('pressing');
+    // A Scientist's badge (and a Mole's, not undercover) does nothing.
+    if (!view || view.phase !== 'play' || !undercover()) return;
+    trueOpen = true;
+    secretOpen = true;
+    armSecret();
+    redrawAll();
+    try { if (navigator.vibrate) navigator.vibrate(25); } catch (e) { /* no buzz */ }
+  }
+  corner.addEventListener('pointerdown', holdStart);
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (k) { corner.addEventListener(k, holdEnd); });
+  corner.addEventListener('keydown', holdStart);
+  corner.addEventListener('keyup', holdEnd);
+  corner.addEventListener('blur', holdEnd);
+  corner.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
   function drawGame(v, was) {
     var at = v.meeting ? v.meeting.n + ':' + v.meeting.step : '';
     if (at !== meetAt) { meetAt = at; if (secretOpen) shut(); }
@@ -314,15 +393,16 @@
   }
 
   function drawBar(v) {
-    part($('mpBar'), JSON.stringify([v.name, v.hero, v.role, v.job, v.alive, v.ghost, secretOpen, v.energy, v.jar, v.streak, !!v.endsAt]), function (el) {
+    var role = shownRole(v), job = shownJob(v);
+    part($('mpBar'), JSON.stringify([v.name, v.hero, role, job, v.alive, v.ghost, secretOpen, v.energy, v.jar, v.streak, !!v.endsAt]), function (el) {
       var who = mk('span', 'who');
       who.appendChild(M.heroImg(v.hero, '', !v.alive));
       who.appendChild(mk('span', '', v.name));
       el.appendChild(who);
-      var r = mk('button', 'mh-role ' + (secretOpen ? (v.ghost ? 'ghost' : v.role) : 'hidden'));
+      var r = mk('button', 'mh-role ' + (secretOpen ? (v.ghost ? 'ghost' : role) : 'hidden'));
       r.type = 'button';
       r.title = secretOpen ? 'Tap to cover your role now' : 'Make sure nobody can see your screen, then tap';
-      r.textContent = secretOpen ? (v.ghost ? 'Ghost ' : '') + (v.role === 'mole' ? 'Mole (secret)' : 'Scientist') + (v.job && M.JOBS[v.job] ? ' · ' + M.JOBS[v.job].name : '') : '🔒 Tap to see your role';
+      r.textContent = secretOpen ? (v.ghost ? 'Ghost ' : '') + (role === 'mole' ? 'Mole (secret)' : 'Scientist') + (job && M.JOBS[job] ? ' · ' + M.JOBS[job].name : '') : '🔒 Tap to see your role';
       if (secretOpen) r.appendChild(mk('span', 'mh-hide-left', ''));
       r.addEventListener('click', function () { if (secretOpen) closeSecret(); else openSecret(); });
       el.appendChild(r);
@@ -517,9 +597,10 @@
     // a Secret tools button on every screen. Only inside that drawer does a
     // Mole find the sabotage tools (and a Medic or Detective their job).
     var freeReady = v.job === 'detective' && v.freeScanAt && now >= local(v.freeScanAt);
-    var secret = (v.secret || []).slice();
+    // Undercover, a Mole's drawer is a Scientist's with no job: empty.
+    var secret = masked(v) ? [] : (v.secret || []).slice();
     if (v.job === 'medic') secret.unshift({ key: 'protect', cost: 0 });
-    var key = JSON.stringify([v.tools, secret, v.energy, picking, drawer, freeReady, v.canProtect, v.people.map(function (p) { return [p.id, p.alive, p.clear]; }), v.stats, v.scansLeft]);
+    var key = JSON.stringify([v.tools, secret, v.energy, picking, drawer, freeReady, v.canProtect, v.people.map(function (p) { return [p.id, p.alive, p.clear]; }), v.stats, v.scansLeft, masked(v), undercover()]);
     function toolBtn(t, freeNow, pickKey) {
       var d = M.TOOLS[t.key];
       pickKey = pickKey || t.key;
@@ -543,13 +624,13 @@
       });
       return b;
     }
-    function picker(markMates) {
+    function picker() {
       var pk = mk('div', 'mh-pickwho');
       var pt = M.TOOLS[toolOf(picking)];
       pk.appendChild(mk('h4', '', pt.icon + ' ' + (picking === 'freescan' ? 'Free Detective scan' : pt.name) + ': pick a classmate'));
       var ppl = mk('div', 'mh-people');
       v.people.filter(function (p) { return p.alive; }).forEach(function (p) {
-        var b = mk('button', 'mh-person' + (p.clear ? ' clear' : '') + (markMates && p.mate ? ' mate' : ''));
+        var b = mk('button', 'mh-person' + (p.clear ? ' clear' : ''));
         b.type = 'button';
         b.appendChild(M.heroImg(p.hero));
         b.appendChild(mk('span', '', p.name));
@@ -584,11 +665,10 @@
       grid.appendChild(db);
       x.appendChild(grid);
       var sharedPick = picking && shared.some(function (t) { return t.key === picking; });
-      if (sharedPick && !drawer) x.appendChild(picker(false));
+      if (sharedPick && !drawer) x.appendChild(picker());
       if (!drawer) return;
       var box = mk('div', 'mh-drawer');
       box.appendChild(mk('h4', '', '🗝️ Your secret tools'));
-      if (v.role === 'mole' && v.mates.length) box.appendChild(mk('p', 'mh-mates', '🕳️ Your fellow Moles: ' + v.mates.map(function (m) { return m.name + (m.alive ? '' : ' (caught)'); }).join(', ')));
       var sg = mk('div', 'mh-tools');
       if (v.job === 'detective') sg.appendChild(toolBtn({ key: 'scan', cost: 0 }, freeReady, 'freescan'));
       secret.forEach(function (t) { sg.appendChild(toolBtn(t, false)); });
@@ -596,7 +676,10 @@
       if (v.job === 'detective' && !freeReady && v.freeScanAt) box.appendChild(mk('p', 'lv-small mh-free-left', ''));
       if (v.job === 'tech') box.appendChild(mk('p', '', M.JOBS.tech.icon + ' Lab Tech: ' + M.JOBS.tech.text + ' Nothing to tap.'));
       if (!sg.children.length && v.job !== 'tech') box.appendChild(mk('p', '', 'You have no secret tools. Use the lab tools above, answer questions, and keep your eyes open.'));
-      if (picking && !sharedPick) box.appendChild(picker(true));
+      if (picking && !sharedPick) box.appendChild(picker());
+      // A Mole's real drawer (never a Scientist's, never while undercover)
+      // has the Undercover switch.
+      if (v.role === 'mole' && !masked(v)) box.appendChild(underSwitch());
       x.appendChild(box);
     });
     return el;
@@ -637,7 +720,7 @@
         s[c[0]].forEach(function (id) {
           var p = by[id];
           if (!p) return;
-          var ch = M.chip(p, (boardSel === id ? 'sel' : '') + (secretOpen && p.mate ? ' mole' : ''));
+          var ch = M.chip(p, boardSel === id ? 'sel' : '');
           ch.draggable = true;
           ch.tabIndex = 0;
           ch.setAttribute('role', 'button');
@@ -829,7 +912,10 @@
 
   function drawMissions(v) {
     var el = pane('missions');
-    if (!secretOpen) {
+    // Undercover, a Mole's missions stay covered (they would give the Mole
+    // away): the covered box every screen shows. Holding the corner badge
+    // shows them.
+    if (!secretOpen || masked(v)) {
       var left = (v.missions || []).filter(function (x) { return !x.done; }).length;
       part(el, JSON.stringify(['lock', left]), function (x) {
         x.appendChild(lockBox('Your missions are secret', 'Show my missions', left ? M.plural(left, 'mission') + ' to go this round.' : 'All done this round! New missions after the next Lab Meeting.'));
@@ -862,9 +948,7 @@
 
   function drawGhost(v) {
     var el = pane('ghost');
-    // Fellow Moles are marked (and listed first) only while secrets show.
-    var mate = function (p) { return secretOpen && p.mate; };
-    part(el, JSON.stringify([v.jar, v.whisper, v.people.map(function (p) { return [p.id, p.alive, p.clear, mate(p)]; }), v.stage, secretOpen]), function (x) {
+    part(el, JSON.stringify([v.jar, v.whisper, v.people.map(function (p) { return [p.id, p.alive, p.clear]; }), v.stage]), function (x) {
       var top = mk('div', 'mh-ghost-top');
       top.appendChild(M.heroImg(v.hero, 'big'));
       var t = mk('div');
@@ -881,8 +965,8 @@
       var give = mk('div', 'mh-pickwho');
       give.appendChild(mk('h4', '', v.jar ? 'Give your jar (' + v.jar + ' ⚡) to someone still in the lab' : 'Answer questions to fill your jar, then give it away here.'));
       var ppl = mk('div', 'mh-people');
-      v.people.filter(function (p) { return p.alive; }).sort(function (a, b) { return (mate(b) ? 1 : 0) - (mate(a) ? 1 : 0) || (b.clear ? 1 : 0) - (a.clear ? 1 : 0); }).forEach(function (p) {
-        var b = mk('button', 'mh-person' + (p.clear ? ' clear' : '') + (mate(p) ? ' mate' : ''));
+      v.people.filter(function (p) { return p.alive; }).sort(function (a, b) { return (b.clear ? 1 : 0) - (a.clear ? 1 : 0); }).forEach(function (p) {
+        var b = mk('button', 'mh-person' + (p.clear ? ' clear' : ''));
         b.type = 'button';
         b.disabled = !v.jar || v.stage !== 'work';
         b.appendChild(M.heroImg(p.hero));
@@ -932,7 +1016,7 @@
 
   var revealing = false;
   function drawRole(o, v) {
-    part(o, JSON.stringify(['role', revealing, v.role, v.job, v.stage, v.mates.length]), function (x) {
+    part(o, JSON.stringify(['role', revealing, v.role, v.job, v.stage, v.stats.molesStart, undercover()]), function (x) {
       x.className = 'mh-overlay mh-story';
       if (!revealing) {
         x.appendChild(mk('h2', '', v.stage === 'story' ? 'Look up at the board!' : 'Your secret role'));
@@ -952,9 +1036,10 @@
       var n = v.stats.molesStart;
       (mole ? [
         'Sabotage the lab without getting caught.',
-        v.mates.length ? M.stop('Your fellow Moles: ' + v.mates.map(function (m) { return m.name; }).join(', ')) + ' Keep it secret!' : 'You are the only Mole. Good luck!',
+        otherMoles(v),
         'Answer questions for energy. In Lab tools, tap Secret tools for your sabotage: fake scans, cutting scans, smudges, disguises. Everyone has that button, so it gives nothing away.',
-        'At meetings, blend in and vote for a Scientist.'
+        'At meetings, blend in and vote like a Scientist would.',
+        'Undercover mode (below) makes your screen look just like a Scientist’s. Then press and hold the 🧪 badge in the bottom corner for a second to see your real role and sabotage tools.'
       ] : [
         M.plural(n, 'Mole is', 'Moles are') + ' hiding in the lab. Find them and vote them out!',
         'Answer questions for energy. Scan classmates in Lab tools to clear them.',
@@ -964,6 +1049,7 @@
       if (v.late) ul.appendChild(mk('li', '', 'You joined late, so you are a Scientist.'));
       card.appendChild(ul);
       if (v.job && M.JOBS[v.job]) card.appendChild(mk('div', 'job', M.JOBS[v.job].icon + ' Secret job: ' + M.JOBS[v.job].name + '. ' + M.JOBS[v.job].text));
+      if (mole) card.appendChild(underSwitch());
       var ok = mk('button', 'btn lv-big', 'Got it');
       ok.type = 'button';
       ok.addEventListener('click', function () { keep(function (s) { s.seen = seenKey(); }); revealing = false; o.dataset.key = ''; drawGame(view); });
@@ -1050,14 +1136,14 @@
   // too) until they cover it or 20 seconds pass (Donny, 2026-11-18: "keep
   // them hidden and the mole can click somehow to reveal it privately").
   function secretStrip(v) {
-    var box = mk('div', 'mh-secret' + (secretOpen ? ' open ' + v.role : ''));
+    var role = shownRole(v), job = shownJob(v);
+    var box = mk('div', 'mh-secret' + (secretOpen ? ' open ' + role : ''));
     var b = mk('button', 'mh-secret-btn', secretOpen ? '🔒 Cover it' : '🔒 Tap to see your secret role');
     b.type = 'button';
     if (secretOpen) {
-      var mole = v.role === 'mole';
-      box.appendChild(mk('span', 'txt', mole
-        ? 'You are a Mole. ' + (v.mates.length ? M.stop('Your fellow Moles: ' + v.mates.map(function (x) { return x.name + (x.alive ? '' : ' (caught)'); }).join(', ')) : 'You are the only Mole.')
-        : 'You are a Scientist' + (v.job && M.JOBS[v.job] ? ' (' + M.JOBS[v.job].name + ')' : '') + '.'));
+      box.appendChild(mk('span', 'txt', role === 'mole'
+        ? 'You are a Mole. ' + otherMoles(v)
+        : 'You are a Scientist' + (job && M.JOBS[job] ? ' (' + M.JOBS[job].name + ')' : '') + '.'));
       b.appendChild(mk('span', 'mh-hide-left', ''));
       b.addEventListener('click', closeSecret);
     } else b.addEventListener('click', openSecret);
@@ -1113,18 +1199,17 @@
         var grid = mk('div', 'mh-meet-grid');
         var left = mk('div', 'mh-meet-main');
         var sus = b.suspect || [], tru = b.trust || [];
-        var showMates = secretOpen && v.role === 'mole';
-        left.appendChild(mk('p', 'mh-vote-key', '🚩 your suspects  ·  ✅ you trust  ·  ✓ on the Clear list' + (showMates ? '  ·  🕳️ a fellow Mole' : '')));
+        left.appendChild(mk('p', 'mh-vote-key', '🚩 your suspects  ·  ✅ you trust  ·  ✓ on the Clear list'));
         var list = mk('div', 'mh-people mh-vote-list');
         // Suspects first, then everyone else, then the ones trusted.
         var rank = function (p) { return sus.indexOf(p.id) >= 0 ? 0 : tru.indexOf(p.id) >= 0 ? 2 : 1; };
         v.people.filter(function (p) { return p.alive; }).sort(function (p, q) { return rank(p) - rank(q); }).forEach(function (p) {
-          var isSus = sus.indexOf(p.id) >= 0, isTru = tru.indexOf(p.id) >= 0, isMate = showMates && p.mate;
-          var bt = mk('button', 'mh-person' + (p.clear ? ' clear' : '') + (isMate ? ' mate' : '') + (isSus ? ' sus' : '') + (isTru ? ' tru' : ''));
+          var isSus = sus.indexOf(p.id) >= 0, isTru = tru.indexOf(p.id) >= 0;
+          var bt = mk('button', 'mh-person' + (p.clear ? ' clear' : '') + (isSus ? ' sus' : '') + (isTru ? ' tru' : ''));
           bt.type = 'button';
           bt.setAttribute('aria-pressed', String(voteFor === p.id));
           bt.appendChild(M.heroImg(p.hero));
-          bt.appendChild(mk('span', '', (isMate ? '🕳️ ' : isSus ? '🚩 ' : isTru ? '✅ ' : '') + p.name));
+          bt.appendChild(mk('span', '', (isSus ? '🚩 ' : isTru ? '✅ ' : '') + p.name));
           bt.addEventListener('click', function () { voteFor = p.id; o.dataset.key = ''; drawOverlay(view); });
           list.appendChild(bt);
         });
@@ -1200,7 +1285,9 @@
     // A Mole's missions are different, so with the secrets covered a finished
     // mission says only the energy. Everything else here is the student's own
     // private result: it closes when the secrets cover up.
-    popSecret = p.t !== 'mission' || secretOpen;
+    // Undercover, a Mole's finished mission says only the energy too.
+    var missionOpen = secretOpen && !masked(v);
+    popSecret = p.t !== 'mission' || missionOpen;
     if (p.t === 'scan') {
       box.appendChild(mk('div', 'big', p.clear ? '✅' : '❔'));
       box.appendChild(mk('h3', p.clear ? 'ok' : 'no', p.clear ? 'Clear!' : 'Not sure'));
@@ -1215,7 +1302,7 @@
     } else if (p.t === 'mission') {
       box.appendChild(mk('div', 'big', '🎯'));
       box.appendChild(mk('h3', 'ok', 'Mission complete!'));
-      box.appendChild(mk('p', '', secretOpen ? p.text + ': +' + p.reward + ' ⚡' : '+' + p.reward + ' ⚡. Your missions are on the Missions tab.'));
+      box.appendChild(mk('p', '', missionOpen ? p.text + ': +' + p.reward + ' ⚡' : '+' + p.reward + ' ⚡. Your missions are on the Missions tab.'));
     } else if (p.t === 'protect') {
       box.appendChild(mk('div', 'big', '🩹'));
       box.appendChild(mk('h3', 'ok', 'Protected'));
@@ -1227,7 +1314,7 @@
     // A mission the tool just finished comes along under its result (the
     // result is never hidden behind it). A Mole's missions say only the energy
     // while the secrets are covered.
-    if (p.mission) box.appendChild(mk('p', 'mh-pop-mission', '🎯 ' + (secretOpen ? 'Mission complete: ' + p.mission.text + ': +' + p.mission.reward + ' ⚡' : 'Mission complete! +' + p.mission.reward + ' ⚡')));
+    if (p.mission) box.appendChild(mk('p', 'mh-pop-mission', '🎯 ' + (missionOpen ? 'Mission complete: ' + p.mission.text + ': +' + p.mission.reward + ' ⚡' : 'Mission complete! +' + p.mission.reward + ' ⚡')));
     var ok = mk('button', 'btn', 'OK');
     ok.type = 'button';
     ok.addEventListener('click', function () { $('mpPopBack').hidden = true; popSecret = false; });

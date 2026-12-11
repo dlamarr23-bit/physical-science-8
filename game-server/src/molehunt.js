@@ -1617,7 +1617,9 @@ export const molehunt = {
       stats: g.phase === 'lobby' ? null : this.mhStats(),
       players: g.order.map((pid) => {
         const p = g.players[pid];
-        const x = { ...this.mhPerson(p), on: this.online(pid), bot: !!p.bot, pass: !!p.stu, guest: !!p.guest, late: !!p.late };
+        // email: only the teacher's screens get the board; it ticks off the
+        // class list in the lobby (live-roster.js), as in the other games.
+        const x = { ...this.mhPerson(p), on: this.online(pid), bot: !!p.bot, pass: !!p.stu, email: p.stu || '', guest: !!p.guest, late: !!p.late };
         if (secretToo || done) Object.assign(x, { role: p.role, job: p.job, energy: p.energy, jar: p.jar, right: p.right, wrong: p.wrong, smudged: !!p.smudged, disguise: !!p.disguise, frozen: p.frozenUntil > now && !(p.slowUntil > now), slow: p.slowUntil > now, slowed: p.slowed || 0, frozenUntil: p.frozenUntil || 0 });
         return x;
       }),
@@ -1734,7 +1736,11 @@ export const molehunt = {
     Object.assign(out, {
       role: p.role,
       job: p.job,
-      mates: mole ? g.order.filter((id) => id !== pid && g.players[id] && g.players[id].role === 'mole').map((id) => this.mhPerson(g.players[id])) : [],
+      // Moles do not learn who the other Moles are (Donny, 2026-12-10: "Each
+      // mole should only learn their own role"): no student's screen is sent
+      // anyone else's role until the game ends. mates stays, always empty,
+      // for a student screen loaded before this change.
+      mates: [],
       alive: !!p.alive,
       ghost: !!p.ghost,
       outAt: p.outAt || 0,
@@ -1747,7 +1753,7 @@ export const molehunt = {
       frozenUntil: p.frozenUntil > now ? p.frozenUntil : 0,
       slowUntil: p.slowUntil > now ? p.slowUntil : 0,
       stats: this.mhStats(),
-      people: g.order.filter((id) => id !== pid && g.players[id]).map((id) => ({ ...this.mhPerson(g.players[id]), mate: mole && g.players[id].role === 'mole' })),
+      people: g.order.filter((id) => id !== pid && g.players[id]).map((id) => this.mhPerson(g.players[id])),
       q: g.phase === 'play' ? this.mhQuestionView(p) : null,
       last: p.last,
       pop: p.pop,

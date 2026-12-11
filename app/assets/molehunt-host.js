@@ -325,15 +325,28 @@
     $('mhStart').disabled = n < 3;
     $('mhStart').title = n < 3 ? 'Mole Hunt needs at least 3 players.' : '';
     drawLobbyOpts(b);
+    // Who is in the game (Donny, 2026-12-10: "Show a live list of joined
+    // students (name + hero if chosen) with a count"), with or without a class
+    // period picked. A student whose screen closed shows faded, as "left".
+    var here = b.players.filter(function (p) { return p.on || p.bot; }).length;
+    $('mhJoinedHead').textContent = 'In the game: ' + here + (n > here ? ' (' + (n - here) + ' left)' : '');
     var list = $('mhPlayers');
     list.textContent = '';
     b.players.forEach(function (p) {
-      var li = mk('li', 'rb-player' + (p.on || p.bot ? '' : ' gone') + (seen[p.id] ? '' : ' new'));
+      var gone = !(p.on || p.bot);
+      var li = mk('li', 'rb-player' + (gone ? ' gone' : '') + (seen[p.id] ? '' : ' new'));
       seen[p.id] = true;
       li.appendChild(M.heroImg(p.hero));
-      li.appendChild(mk('span', 'rb-player-name', p.name));
-      if (p.guest) li.appendChild(mk('span', 'lv-guest-tag', 'Guest'));
-      if (!p.hero) li.appendChild(mk('span', 'rb-picking', 'picking a hero'));
+      // The name and its tags wrap together inside the box (Donny,
+      // 2026-12-10: "picking a hero" spilled out of its box).
+      var tx = mk('span', 'rb-player-text');
+      tx.appendChild(mk('span', 'rb-player-name', p.name));
+      var tags = mk('span', 'rb-player-tags');
+      if (p.guest) tags.appendChild(mk('span', 'lv-guest-tag', 'Guest'));
+      if (gone) tags.appendChild(mk('span', 'rb-left', 'left'));
+      else if (!p.hero) tags.appendChild(mk('span', 'rb-picking', 'picking a hero'));
+      if (tags.children.length) tx.appendChild(tags);
+      li.appendChild(tx);
       var x = mk('button', 'rb-x', '×');
       x.type = 'button';
       x.title = 'Take ' + p.name + ' out of the game';
