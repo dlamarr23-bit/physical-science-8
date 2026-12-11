@@ -1,7 +1,26 @@
-friction-article v2026.12.10
+friction-article v2026.12.10b
 
-Optional update: fireworks for a perfect score, and fourteen seasonal styles in the Style dropdown (New Year, Valentine's Day, St. Patrick's Day, Spring and Halloween).
-
+- Every assignment now opens on the class website, on school Chromebooks too. Students no longer go to the sheet's own Google
+  page (the one with Google's gray "This application was created by another user" bar at the top). The class website's page
+  has no Google bar and shows the class website's icon in the tab.
+- No sign-in screen when Google already knows the student: Class Pass asks Google quietly who is signed in on the Chromebook,
+  and the assignment opens. The first time a student does this, Google may show a one-time "Allow" page; after that it is quiet.
+  A student whose Google sign-in Class Pass can't use still gets the Class Pass card (Sign in with Google), as before.
+- Old links keep working. Classroom posts that link to the sheet's own /exec address now show students a small page,
+  "This assignment opens on the class website now.", with an Open the assignment button that takes them to the Class Pass link.
+  Your own /exec page (the teacher's) stays as it was.
+  This part needs the new code AND a New version deployment (see To get it below). Without it, old /exec links still open the sheet's page.
+- Students who come back open their assignment at once: the page keeps a copy of what it showed on that Chromebook and draws it
+  right away with a small "Syncing…" note at the top. Until the sheet answers, the buttons (Check, I'm finished) are off and
+  the answer boxes can't be typed in, so nothing is saved from an old copy. When the sheet answers, the page shows the sheet's
+  answers (if anything changed, it redraws once, a quick blink) and everything turns back on.
+  - The copy is kept only on that device, only for the student who is signed in, never with rubric details, at most 8 assignments
+    and 14 days old. Sign out and Reset my answers delete it.
+- Grading, saving and your sheet's tabs don't change. No new Settings rows and no new permissions.
+- Students sign in on the class website the same way the Class Pass link always worked: when your Classroom classes are linked,
+  only students on those rosters (the roster refreshes every hour, or with step 2). A student who joined a class today may need
+  that refresh before the assignment opens.
+- Also in this release, for a sheet that doesn't have 2026.12.10 yet (everything below):
 - Fireworks for a perfect score: when a student clicks I'm finished and the turn-in comes back with every point (10 / 10 on a 10-point
   assignment), about 6 seconds of fireworks burst over the page with a "10 / 10. Perfect score!" message, in the colors of the student's style.
   It never blocks a click, plays no sound, and doesn't play when the page first opens.

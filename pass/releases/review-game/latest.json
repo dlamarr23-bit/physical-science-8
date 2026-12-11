@@ -1,7 +1,7 @@
 {
   "kind": "review-game",
-  "version": "2026.12.10",
-  "optional": "fourteen seasonal styles in the Style dropdown (New Year, Valentine's Day, St. Patrick's Day, Spring and Halloween), each only in its season.",
+  "version": "2026.12.10b",
+  "optional": "",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

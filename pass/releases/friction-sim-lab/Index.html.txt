@@ -689,7 +689,13 @@
   a.si-pass { background:#1b4587; border-color:#1b4587; color:#fff; }
   .cp-brand { display:inline-block; font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#fff; background:#1b4587;
               border-radius:4px; padding:2px 8px; margin:8px 0 2px; }
-  .probewait { margin-top:14px; font-weight:400; font-size:14px; }
+  /* RETURN VISITS (2026.12.10b): the saved copy on the page while the sheet answers (cpSyncStart) */
+  .cp-sync { position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:9000; background:#1b4587; color:#fff;
+             font-family:Poppins, Arial, sans-serif; font-weight:700; font-size:14px; padding:6px 16px; border-radius:16px;
+             box-shadow:0 2px 8px rgba(0,0,0,.25); pointer-events:none; }
+  html.cp-syncing .cp-synclock canvas, html.cp-syncing .cp-synclock iframe, html.cp-syncing .cp-synclock video,
+  html.cp-syncing .cp-synclock textarea, html.cp-syncing .cp-synclock input, html.cp-syncing .cp-synclock select,
+  html.cp-syncing .cp-synclock button { pointer-events:none; }
   /* the loading screen's progress bar (cpStep) */
   .cp-load { max-width:400px; margin:0 auto; font-family:Poppins, Arial, sans-serif; text-align:center; }
   .cp-step { font-size:16px; font-weight:600; color:#111; line-height:1.4; }
@@ -1604,9 +1610,9 @@ var TOKEN_ARGS = { getStudentState: 0, gradeAnswer: 2, checkAnswer: 2, saveDraft
 
    Where it runs (window.CLASS_PASS_PAGE, set by the page):
      (not set) "exec": the web app's own page, script.google.com/.../exec. Google usually says who it is.
-     "pass": the Class Pass page, /pass/?app=<deployment ID>, the link students get. It checks out of sight
-             whether Google will open the web app itself (school Chromebooks go straight there) and signs
-             everyone else in, then opens the assignment's page under /pass/.
+     "pass": the Class Pass page, /pass/?app=<deployment ID>, the link students get. It asks Google quietly who
+             the student is (a school Chromebook: no box at all) or shows the sign-in card, then opens the
+             assignment's page under /pass/. Never the sheet's /exec page (2026.12.10b).
      "app":  an assignment's page on the class website (/pass/video/, /pass/check/). It talks to the sheet
              with fetch (see doPost in Code.gs), so no Google sign-in rides along and nothing can mix up.
 
@@ -1653,7 +1659,7 @@ function cpLog(what) { try { console.info("Class Pass " + (performance.now() / 1
 
 /* ---------- the loading screen: a thin progress bar with the step in words ----------
    Every wait before the assignment is on the page says which step it's on:
-     Step 1 of 3: Checking your school sign-in…  the out-of-sight check (the Class Pass page)
+     Step 1 of 3: Checking your school sign-in…  the quiet Google try (the Class Pass page)
      Step 2 of 3: Signing you in…               Google's answer, checked by the sheet
      Step 3 of 3: Opening your assignment…      the Class Pass page, then the assignment's page
    The /exec page shows the bar with no step number. After CP_SLOW_MS on one step it adds "Still working", after
@@ -1789,7 +1795,11 @@ function cpSetToken(t, email, kind) {
 }
 /** The school account last signed in with Class Pass on this device (for 14 days): { e: email, g: with Google, at } or null. */
 function cpMe() { var m = cpJSON("classpass-me"); return m && m.e && Date.now() - m.at < CP_DAYS * 86400000 ? m : null; }
-function cpRemember(email, google) { if (CP_SITE && /^[^@\s"<>]+@[^@\s"<>]+\.[a-z]{2,}$/i.test(String(email || ""))) cpPut("classpass-me", JSON.stringify({ e: String(email).toLowerCase(), g: !!google, at: Date.now() })); }
+function cpRemember(email, google) {
+  if (!CP_SITE || !/^[^@\s"<>]+@[^@\s"<>]+\.[a-z]{2,}$/i.test(String(email || ""))) return;
+  cpPut("classpass-me", JSON.stringify({ e: String(email).toLowerCase(), g: !!google, at: Date.now() }));
+  cpPut("classpass-out", null);   // someone signed in here again: quiet Google tries are back on (see cpPassBoot)
+}
 /** "Not you? Sign out": ends this assignment's sign-in on the sheet, and forgets every Class Pass sign-in on this device.
     done() runs once the sheet has answered (or after 4 s), so leaving the page can't cut the request off. */
 function cpSignOut(done) {
@@ -1801,8 +1811,11 @@ function cpSignOut(done) {
   var keys = [];
   try { for (var i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i)); } catch (e) {}
   keys.concat(Object.keys(cpMem)).forEach(function (k) {
-    if (/^(classpass[:\-]|videocheck-signin|videocheck-code-sent)/.test(String(k))) cpPut(k, null);
+    if (/^(classpass[:\-]|videocheck-signin|videocheck-code-sent)/.test(String(k))) cpPut(k, null);   // (the saved copies, classpass-saved:, too)
   });
+  // A different student may use this device next, so the Class Pass page won't sign in whoever Google knows on its own (no quiet
+  // try without a known account) until someone signs in here again (cpRemember).
+  cpPut("classpass-out", String(Date.now()));
 }
 
 /* ---------- talking to the sheet ---------- */
@@ -1835,6 +1848,9 @@ function cpFetch(fn, args, ok, fail) {
     Calls on their way are listed in cpCalls (for the loading screen's small print) and timed in the console. */
 function cpRun(fn, args, ok, fail) {
   fail = fail || function () {};
+  // RETURN VISITS: while the saved copy is on the page, everything but the sheet's answer waits (pictures, the article, drawings),
+  // so a page that then redraws (or reloads) from the sheet's answer never asks the sheet twice for them
+  if (cpSync && CP_SITE && fn !== "getStudentState" && fn !== "signOut") { cpSync.queue.push([fn, args, ok, fail]); return; }
   var id = ++cpCallN, t0 = Date.now();
   cpCalls[id] = { fn: fn, at: t0 };
   function done(f, how) {
@@ -2058,8 +2074,11 @@ function cpGoogle(client, opt, say) {
   // Google only returns to the exact address registered with the client ID: .../pass/ (never .../pass/index.html)
   var p = { client_id: client, redirect_uri: location.origin + location.pathname.replace(/index\.html$/, ""), response_type: "id_token",
             scope: "openid email", nonce: nonce, state: CP_APP, hd: "*" };
-  if (opt.silent) { p.prompt = "none"; p.login_hint = opt.hint; }   // no box: Google answers at once, or says it needs the student
-  else p.prompt = "select_account";
+  // silent: no box at all, Google answers at once (or says it needs the student). consent: Google's own one-time Allow page for the
+  // account it already knows (a quiet try said consent_required), with no account list. Otherwise the account list.
+  if (opt.silent) p.prompt = "none";
+  else if (!opt.consent) p.prompt = "select_account";
+  if ((opt.silent || opt.consent) && opt.hint) p.login_hint = opt.hint;   // the account this device used before (none = whoever Google knows)
   cpGo("https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams(p).toString());
   return true;
 }
@@ -2080,8 +2099,9 @@ function cpClaims(t) {
     return JSON.parse(decodeURIComponent(escape(atob(p))));
   } catch (e) { return null; }
 }
-/** done(note, r, how): r = { token, email } when signed in; note = what to tell the student otherwise ("" = nothing:
-    the quiet try just needs the student to pick). how = { s: quiet try, t: sign in for another tab }. */
+/** done(note, r, how, error): r = { token, email } when signed in; note = what to tell the student otherwise ("" = nothing:
+    the quiet try just needs the student to pick). how = { s: quiet try, t: sign in for another tab }; error = Google's word for why
+    a quiet try came back without a sign-in (consent_required, login_required, interaction_required ...). */
 function cpFinishGoogle(back, kind, done) {
   var want = null;
   try { want = JSON.parse(sessionStorage.getItem("classpass-google") || "null"); sessionStorage.removeItem("classpass-google"); } catch (e) { want = null; }
@@ -2090,7 +2110,7 @@ function cpFinishGoogle(back, kind, done) {
   }
   want = want || {};
   if (back.error) {
-    if (want.s) return done("", null, want);
+    if (want.s) return done("", null, want, back.error);
     return done(back.error === "access_denied" ? "Google sign-in was canceled. Press Sign in with Google to try again."
               : "Google sign-in didn't work here (" + back.error + "). Try again, or ask your teacher.", null, want);
   }
@@ -2113,54 +2133,25 @@ function cpMayTryQuietly() {
   } catch (e) { return false; }
 }
 
-/* ---------- the out-of-sight check (the Class Pass page) ----------
-   Loads the web app itself in a hidden frame. Its tiny probe page (doGet with ?probe=1) tells this page whether
-   Google said who is signed in. Google's error page says nothing, so no answer in time means "sign in here". */
-var CP_CROS = /\bCrOS\b/.test(navigator.userAgent);
-// The probe page loads inside Google's page, so its answer usually comes before that page's load event: elsewhere
-// 1.5 s after the load is plenty (it was 4 s). Chromebooks wait longer: at school it's almost always "yes", and a slow
-// start on Google's side shouldn't send a whole class to the sign-in card.
-var CP_KNOWN_DAYS = 30;   // a Chromebook that passed the check skips it for this long (see cpPassBoot)
-var CP_PROBE_MAX_MS = 15000, CP_PROBE_AFTER_LOAD_MS = CP_CROS ? 8000 : 1500, CP_PROBE_SKIP_MS = 5000;
-function cpProbe(done) {
-  var over = false, f = document.createElement("iframe"), t1 = 0, t2 = 0, t3 = 0;
-  function end(known) {
-    if (over) return;
-    over = true;
-    clearTimeout(t1); clearTimeout(t2); clearTimeout(t3);
-    window.removeEventListener("message", onMsg);
-    f.remove();
-    var sk = document.getElementById("probeSkip"); if (sk) sk.remove();
-    cpLog("the school sign-in check: " + (known === 1 ? "Google knows the student" : known === 0 ? "Google doesn't know the student" : "no answer (Google's error page, or too slow)"));
-    done(known);
-  }
-  function onMsg(e) {
-    // (The probe's message is named videoCheckProbe for every app: sheets from before Class Pass send that name.)
-    if (!e.data || typeof e.data !== "object" || !("videoCheckProbe" in e.data)) return;
-    if (!/^https:\/\/[\w-]+\.googleusercontent\.com$/.test(e.origin) && e.origin !== location.origin) return;
-    if (!fromProbe(e.source)) return;   // only the hidden frame's own page (Google puts it a frame or two inside)
-    end(e.data.videoCheckProbe === 1 ? 1 : 0);
-  }
-  function fromProbe(w) {
-    try {
-      for (var i = 0; w && i < 8; i++) { if (w === f.contentWindow) return true; if (w === w.parent) return false; w = w.parent; }
-    } catch (err) {}
-    return false;
-  }
-  window.addEventListener("message", onMsg);
-  f.title = "Checking your school sign-in";
-  f.setAttribute("aria-hidden", "true"); f.tabIndex = -1;
-  f.style.cssText = "position:absolute;left:-9999px;top:0;width:10px;height:10px;border:0";
-  f.addEventListener("load", function () { clearTimeout(t2); t2 = setTimeout(function () { end(null); }, CP_PROBE_AFTER_LOAD_MS); });
-  f.src = window.CLASS_PASS_PROBE_URL ? window.CLASS_PASS_PROBE_URL(CP_APP, location.origin)   // local tests only
-        : CP_EXEC + "?probe=1&from=" + encodeURIComponent(location.origin);
-  document.body.appendChild(f);
-  t1 = setTimeout(function () { end(null); }, CP_PROBE_MAX_MS);
-  t3 = setTimeout(function () {   // taking a while (a slow start on Google's side): let the student skip ahead to signing in
-    var ld = document.getElementById("cpLoad") || document.getElementById("loading"), b = cpBtn("Sign in with Class Pass instead", "secondary", function () { end(null); });
-    var box = cpEl("div", "probewait", "Taking a while? ");
-    box.id = "probeSkip"; box.appendChild(b); if (ld) ld.appendChild(box);
-  }, CP_PROBE_SKIP_MS);
+/* ---------- ALWAYS THE CLASS WEBSITE (2026.12.10b) ----------
+   Until 2026.12.10b the Class Pass page loaded the sheet's /exec page out of sight (cpProbe) and sent a school Chromebook (Google
+   knows the student) on to that plain /exec link. Donny, 2026-12-10: no more /exec for students (Google's banner across the top and
+   Google's icon in the tab). Now every student opens the assignment's page here on the class website, and the page that used to
+   check out of sight asks Google quietly instead (prompt=none, no box): on a school Chromebook Google answers at once with the
+   student's school account, the sheet checks that answer (signInWithGoogle), and the assignment opens. No sign-in card unless
+   Google says it doesn't know the student.
+   Google's client ID for that quiet try is remembered on the device (classpass-client), so a class opening at once makes no trip
+   to the sheet before Google answers (the sheet's own answer after it says what it is and sends the assignment). */
+var CP_CLIENT_RE = /^[\w.-]+\.apps\.googleusercontent\.com$/;
+function cpClient() { var c = cpGet("classpass-client"); return c && CP_CLIENT_RE.test(c) ? c : ""; }
+/** Google's one-time Allow page (a quiet try said consent_required) at most once in 10 minutes in a tab, so it can't loop. */
+function cpMayAskConsent() {
+  try {
+    var k = "classpass-consent:" + CP_APP, last = Number(sessionStorage.getItem(k)) || 0;
+    if (Date.now() - last >= 0 && Date.now() - last < 600000) return false;
+    sessionStorage.setItem(k, String(Date.now()));
+    return true;
+  } catch (e) { return false; }
 }
 
 /** What the sheet says about itself: { kind, title, domain, googleClient, code, minutes }. A Video Check sheet from
@@ -2182,17 +2173,17 @@ function cpFail(err) {
 
 /**
  * The Class Pass page (/pass/?app=<deployment ID>), start to finish:
- *   1. Just back from Google: finish that sign-in.
+ *   1. Just back from Google: finish that sign-in (a quiet try that needs the student's one-time Allow goes to Google's Allow page).
  *   2. Already signed in to this assignment on this device: open it.
- *   3. This device signed in with Class Pass before (or ?signin=1): skip the check; ask Google quietly for the
- *      account it used, or show the card.
- *   4. Otherwise the out-of-sight check: Google knows the student (school Chromebooks): the plain /exec link.
- *      Not: the card.
- * Meanwhile it asks the sheet what it is (Video Check or Self-Check), which picks the page that opens, and it
+ *   3. Otherwise ask Google quietly who this is (the account this device used before, or whoever Google knows: on a school
+ *      Chromebook that's the student). No answer: the card. Never the sheet's /exec page (2026.12.10b).
+ *      After "Not you? Sign out" on this device the quiet try only asks for a known account, so the next student picks their own.
+ * Meanwhile it asks the sheet what it is (Video Check or Self-Check) when it needs to, which picks the page that opens, and it
  * prefetches both assignment pages. With a Google sign-in the sheet sends the assignment too (2026.09.30 on); after
  * any other sign-in it asks for it (getStudentState). Either way it hands the answer to the assignment's page
  * (cpKeepState), which then draws without asking again.
  * ?tab=1: opened by an assignment's page to sign in again. It signs in, then sends the student back to that tab.
+ * ?signin=1 (older links: the /exec page's card, Sign out) means the same as no flag now: there is no out-of-sight check to skip.
  */
 function cpPassBoot() {
   document.title = "Class Pass";
@@ -2203,8 +2194,11 @@ function cpPassBoot() {
   function getInfo() {   // asks the sheet once, the first time anything needs it
     if (asked) return;
     asked = true;
-    cpInfo(function (i) { info = i; waiting.splice(0).forEach(function (f) { f(i); }); },
-           function (err) { failed = err; waiting.splice(0); if (!left) cpFail(err); });   // (already on the way to the assignment: no matter)
+    cpInfo(function (i) {
+      info = i;
+      if (i && CP_CLIENT_RE.test(String(i.googleClient || ""))) cpPut("classpass-client", i.googleClient);   // for the next quiet try
+      waiting.splice(0).forEach(function (f) { f(i); });
+    }, function (err) { failed = err; waiting.splice(0); if (!left) cpFail(err); });   // (already on the way to the assignment: no matter)
   }
   function page(kind) { return cpPageFor(kind) ? new URL(cpPageFor(kind) + "/?app=" + encodeURIComponent(CP_APP), location.href).href : ""; }
   function preload() {   // just signed in: ask for the assignment now (once, no retries), for its page
@@ -2235,24 +2229,37 @@ function cpPassBoot() {
   function card(note) {
     withInfo(function (i) { cpCard(CP_HOST.clear(i.title), i, { tab: tab, note: note, done: open }); });
   }
-  function signIn(note) {   // a quiet Google try for the account this device used before, else the card
+  /** Asks Google quietly (no box) for the account this device used before, or whoever Google knows (a school Chromebook: the
+      student), unless someone signed out here; else the card. */
+  function signIn(note) {
     cpPrefetch();
-    cpStep(2, "Signing you in…");
+    var me = cpMe(), hint = me && me.g ? me.e : "", quiet = !note && (!!hint || !cpGet("classpass-out")), client = cpClient();
+    if (quiet) cpStep(1, "Checking your school sign-in…"); else cpStep(2, "Signing you in…");
+    if (quiet && client) {   // no trip to the sheet first
+      if (cpMayTryQuietly() && cpGoogle(client, { silent: true, hint: hint, tab: tab })) return;
+      quiet = false;
+    }
     withInfo(function (i) {
-      var me = cpMe();
-      if (!note && me && me.g && i.googleClient && cpMayTryQuietly()) {
-        if (cpGoogle(i.googleClient, { silent: true, hint: me.e, tab: tab })) return;
-      }
+      if (quiet && i.googleClient && cpMayTryQuietly() && cpGoogle(i.googleClient, { silent: true, hint: hint, tab: tab })) return;
       card(note);
     });
+  }
+  /** A quiet try said Google knows the student but they haven't said Allow to Class Pass yet: Google's own Allow page, once
+      (no account list, no password), then back here signed in. */
+  function consent() {
+    var me = cpMe(), hint = me && me.g ? me.e : "";
+    function go(client) { return client && cpMayAskConsent() && cpGoogle(client, { consent: true, hint: hint, tab: tab }); }
+    if (go(cpClient())) return;
+    withInfo(function (i) { if (!go(i.googleClient)) card(""); });
   }
   if (CP_BACK) {
     cpStep(2, "Signing you in…");
     cpPrefetch();
-    getInfo();
-    return cpFinishGoogle(CP_BACK, "", function (note, r, how) {
+    return cpFinishGoogle(CP_BACK, "", function (note, r, how, error) {
       if (how && how.t) tab = true;
-      if (r) open(r); else card(note);
+      if (r) return open(r);
+      if (how && how.s && error === "consent_required") return consent();
+      card(note);
     });
   }
   var rec = tab ? null : cpPass();   // ?tab=1: the sign-in here just ran out, so it doesn't count
@@ -2261,44 +2268,7 @@ function cpPassBoot() {
     if (page(rec.k)) return cpGo(page(rec.k), true);
     getInfo(); return open();
   }
-  // A school Chromebook almost always goes on to the plain link (the check below), which never needs classPass, so it asks only
-  // if it ends up signing in here: a class opening at once makes about half as many trips to the sheet. Elsewhere it asks now.
-  if (!CP_CROS) getInfo();
-  if (tab || q.get("signin") === "1" || cpMe()) return signIn("");
-  // A Chromebook where Google knew the student before (classpass-known, kept CP_KNOWN_DAYS) skips the check and goes straight to the
-  // plain link (2026.11.11c): the check is a trip to the sheet of its own, so a class opening at once makes half as many trips and
-  // each student waits a few seconds less. If the same device is back here within 10 minutes the assignment may not have opened,
-  // so it is forgotten and the check runs as before.
-  var kk = "classpass-known", wk0 = "classpass-went:" + CP_APP, knownAt = CP_CROS ? Number(cpGet(kk)) || 0 : 0;
-  if (knownAt && Date.now() - knownAt >= 0 && Date.now() - knownAt < CP_KNOWN_DAYS * 86400000) {
-    if (Date.now() - (Number(cpGet(wk0)) || 0) > 600000) {
-      cpStep(3, "Opening your assignment…");
-      cpLog("this Chromebook passed the school sign-in check before: straight to the assignment");
-      cpPut(wk0, String(Date.now()));
-      return cpGo(CP_EXEC, true);
-    }
-    cpPut(kk, null); cpPut(wk0, null);
-  }
-  cpStep(1, "Checking your school sign-in…");
-  cpProbe(function (known) {
-    if (known === 1) { if (CP_CROS) cpPut(kk, String(Date.now())); return cpGo(CP_EXEC, true); }
-    if (known === 0 && CP_CROS) {
-      // A Chromebook the check couldn't see into. Almost always a school one (only the school account), so go on.
-      // But if this device was just sent on the same way and is back, the assignment may not have opened: let the student choose.
-      var wk = "classpass-went:" + CP_APP, last = Number(cpGet(wk)) || 0;
-      if (Date.now() - last > 600000) { cpPut(wk, String(Date.now())); return cpGo(CP_EXEC, true); }
-      cpPut(wk, null);
-      var box = CP_HOST.clear(""), c = cpEl("div", "signin");
-      c.appendChild(cpEl("h2", null, "Open the assignment"));
-      c.appendChild(cpEl("p", null, "If it didn't open a minute ago (Google said \"Sorry, unable to open the file\"), sign in with Class Pass instead."));
-      var row = cpEl("div", "si-buttons");
-      row.appendChild(cpBtn("Open the assignment", "", function () { cpPut(wk, String(Date.now())); cpGo(CP_EXEC, true); }));
-      row.appendChild(cpBtn("Sign in with Class Pass", "secondary", function () { signIn(""); }));
-      c.appendChild(row); box.appendChild(c);
-      return;
-    }
-    signIn("");
-  });
+  signIn("");
 }
 /** ?tab=1 is done: the assignment's own tab carries on by itself (it watches for the new sign-in). */
 function cpSignedInTab() {
@@ -2340,8 +2310,155 @@ function cpTakeState() {
   if (!h || !r || h.a !== CP_APP || h.t !== r.t.slice(-16)) return null;
   age = Date.now() - Number(h.at);
   if (!(age >= 0 && age < CP_HANDOFF_MS) || !h.s || typeof h.s !== "object" || h.s.needSignIn) return null;
+  try { sessionStorage.removeItem("classpass-resync"); } catch (e) {}   // RETURN VISITS: the reload got its copy, so the next visit may draw the saved one again
   cpLog("the assignment came with the sign-in (" + (age / 1000).toFixed(1) + " s old)");
   return h.s;
+}
+
+/* ---------- RETURN VISITS (2026.12.10b) ----------
+   Donny: make Self-Checks and Video Check open instantly on return visits. After every answer from the sheet with the assignment in
+   it (getStudentState, or the one a sign-in brings), the page keeps a copy on this device: localStorage classpass-saved:<deployment
+   ID>:<email> = { at, s }. Never anything named rubric, never more than CP_SAVED_MAX characters (a bigger one isn't kept), at most
+   CP_SAVED_KEEP copies and CP_SAVED_TOTAL characters in all (the oldest go first), CP_DAYS days at most. Not for a review game, a
+   live lesson or a Video Check that isn't open yet. Next time, the page draws that copy at once (cpSavedState) while it asks the
+   sheet, with "Syncing…" at the top and the answer boxes, Check / Submit and I'm finished locked (cpSyncStart); every other trip to
+   the sheet waits (cpRun). When the sheet answers: nothing a student would see changed (cpSameAsKept) = unlock, and the waiting
+   trips go (cpSyncEnd(true)); something changed = the page draws the sheet's answer instead. Sign out forgets every copy on the
+   device (cpSignOut), a refused sign-in this assignment's (cpNeedSignIn), Reset my answers the page's own (cpForgetState).
+   Every read and write of the storage is in try / catch: a browser that blocks it just opens the way it always did. */
+var CP_SAVED_PREFIX = "classpass-saved:", CP_SAVED_MAX = 250000, CP_SAVED_TOTAL = 1200000, CP_SAVED_KEEP = 8;
+var cpSync = null, cpKeptText = "";   // cpSync while a saved copy is on the page and the sheet hasn't answered: { roots, locked, queue, obs, pill }
+function cpSavedKey(email) { return CP_SAVED_PREFIX + CP_APP + ":" + String(email || "").toLowerCase(); }
+/** The state as text, without what changes on every answer (the sheet's clock) and without anything named rubric. */
+function cpStateText(s) {
+  try { return JSON.stringify(s, function (k, v) { return k === "now" || /rubric/i.test(k) ? undefined : v; }); } catch (e) { return ""; }
+}
+/** Keeps the sheet's answer for next time (on an assignment's page on the class website, for the student signed in here). */
+function cpSaveState(s) {
+  if (CP_WHERE !== "app" || !CP_APP || !s || typeof s !== "object" || s.needSignIn || !s.email || !Array.isArray(s.questions)) return;
+  if (s.game || (s.mode && s.mode !== "self")) return;   // a review game (its own saves), a live lesson or a lesson not open yet: always fresh
+  var rec = cpPass();
+  if (!rec || !rec.e || String(rec.e).toLowerCase() !== String(s.email).toLowerCase()) return;
+  var key = cpSavedKey(s.email), text = "";
+  try { text = JSON.stringify({ at: Date.now(), s: s }, function (k, v) { return /rubric/i.test(k) ? undefined : v; }); } catch (e) { text = ""; }
+  try {
+    if (!text || text.length > CP_SAVED_MAX) { localStorage.removeItem(key); return; }
+    cpSavedPrune(key, text.length);
+    localStorage.setItem(key, text);
+  } catch (e) {
+    try { localStorage.removeItem(key); } catch (e2) {}   // full, or blocked: no copy (the page opens as it always did)
+  }
+}
+/** Room for a new copy: the oldest copies go when there are too many, or too much in all, or they're too old. */
+function cpSavedPrune(keep, adding) {
+  try {
+    var list = [], now = Date.now(), total = adding;
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (!k || k.indexOf(CP_SAVED_PREFIX) !== 0 || k === keep) continue;
+      var v = localStorage.getItem(k) || "", m = /^\{"at":(\d+)/.exec(v);
+      list.push({ k: k, n: v.length, at: m ? Number(m[1]) : 0 });
+    }
+    list.sort(function (a, b) { return b.at - a.at; });   // newest first
+    list.forEach(function (x, j) {
+      total += x.n;
+      if (j >= CP_SAVED_KEEP - 1 || total > CP_SAVED_TOTAL || !(now - x.at < CP_DAYS * 86400000)) localStorage.removeItem(x.k);
+    });
+  } catch (e) {}
+}
+/** This student's saved copy of this assignment, or null. Its clock is moved on to now (the sheet's clock, as the page knew it). */
+function cpSavedState() {
+  cpKeptText = "";
+  if (CP_WHERE !== "app" || !CP_APP) return null;
+  try {
+    // the page just reloaded itself to draw the sheet's answer (cpSyncReload) and that answer wasn't handed over: ask the sheet
+    var re = Number(sessionStorage.getItem("classpass-resync")) || 0;
+    sessionStorage.removeItem("classpass-resync");
+    if (Date.now() - re >= 0 && Date.now() - re < 30000) return null;
+  } catch (e) {}
+  var rec = cpPass(), box = null;
+  if (!rec || !rec.e) return null;
+  try { box = JSON.parse(localStorage.getItem(cpSavedKey(rec.e)) || "null"); } catch (e) { box = null; }
+  var s = box && box.s;
+  if (!s || typeof s !== "object" || !Array.isArray(s.questions) || String(s.email || "").toLowerCase() !== String(rec.e).toLowerCase() ||
+      s.needSignIn || !(Date.now() - Number(box.at) < CP_DAYS * 86400000)) return null;
+  if (cpOtherPageName(s)) return null;   // kept on the other layout's page: wait for the sheet, which moves this page there
+  cpKeptText = cpStateText(s);   // before the page draws it (drawing can add to it)
+  if (typeof s.now === "number") s.now = Date.now() + (s.now - Number(box.at));
+  cpLog("drew the copy saved on this device (" + Math.round((Date.now() - Number(box.at)) / 60000) + " min old)");
+  return s;
+}
+/** Forgets this assignment's saved copies on this device. */
+function cpForgetState() {
+  if (!CP_SITE || !CP_APP) return;
+  try {
+    var gone = [];
+    for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(CP_SAVED_PREFIX + CP_APP + ":") === 0) gone.push(k); }
+    gone.forEach(function (k) { localStorage.removeItem(k); });
+  } catch (e) {}
+}
+/** The sheet's answer shows nothing new compared with the saved copy on the page. */
+function cpSameAsKept(s) { return !!cpKeptText && cpStateText(s) === cpKeptText; }
+/** The saved copy is on the page: lock what saves (inside roots: typing boxes read-only, buttons and the rest disabled, also
+    what's drawn later), say "Syncing…", and hold every trip to the sheet but the one for the assignment (cpRun). */
+var CP_SYNC_CONTROLS = "button, input, textarea, select";
+function cpSyncStart(roots) {
+  cpSyncEnd(false);
+  var sy = cpSync = { roots: roots.filter(Boolean), locked: [], queue: [], obs: null, pill: null };
+  document.documentElement.classList.add("cp-syncing");
+  sy.roots.forEach(function (r) { r.classList.add("cp-synclock"); cpSyncLock(r); });
+  try {
+    sy.obs = new MutationObserver(function (list) {
+      list.forEach(function (m) { [].forEach.call(m.addedNodes, function (n) { if (n.nodeType === 1) cpSyncLock(n); }); });
+    });
+    sy.roots.forEach(function (r) { sy.obs.observe(r, { childList: true, subtree: true }); });
+  } catch (e) { sy.obs = null; }
+  var pill = sy.pill = cpEl("div", "cp-sync", "Syncing…");
+  pill.id = "cpSync"; pill.setAttribute("role", "status");
+  document.body.appendChild(pill);
+}
+function cpSyncLock(root) {
+  var sy = cpSync;
+  if (!sy) return;
+  var all = root.matches && root.matches(CP_SYNC_CONTROLS) ? [root] : [];
+  if (root.querySelectorAll) all = all.concat([].slice.call(root.querySelectorAll(CP_SYNC_CONTROLS)));
+  all.forEach(function (x) {
+    var typing = x.tagName === "TEXTAREA" || (x.tagName === "INPUT" && /^(text|search|number|email|url|tel)?$/i.test(x.getAttribute("type") || ""));
+    if (typing) { if (!x.readOnly) { x.readOnly = true; sy.locked.push([x, "readOnly"]); } }
+    else if (!x.disabled) { x.disabled = true; sy.locked.push([x, "disabled"]); }
+  });
+}
+/** The sheet answered. keep = the saved copy stays on the page: unlock it and send the trips that waited. Not kept = the page
+    draws the sheet's answer itself (whatever was locked goes with the old drawing). */
+function cpSyncEnd(keep) {
+  var sy = cpSync;
+  if (!sy) return;
+  cpSync = null;
+  if (sy.obs) sy.obs.disconnect();
+  if (keep) sy.locked.forEach(function (p) { if (p[0].isConnected) p[0][p[1]] = false; });
+  sy.roots.forEach(function (r) { r.classList.remove("cp-synclock"); });
+  document.documentElement.classList.remove("cp-syncing");
+  if (sy.pill) sy.pill.remove();
+  if (keep) sy.queue.forEach(function (j) { cpRun(j[0], j[1], j[2], j[3]); });
+}
+/** The sheet never answered: the saved copy stays on the page, still locked, with the page's own error message. */
+function cpSyncFail() {
+  if (!cpSync) return;
+  if (cpSync.pill) cpSync.pill.remove();
+  cpSync.pill = null; cpSync.queue = [];
+}
+/** A page that can't draw itself twice (Self-Check): reload, and draw the sheet's answer, handed over, with no second wait. */
+function cpSyncReload(state) {
+  cpKeepState(state);
+  try { sessionStorage.setItem("classpass-resync", String(Date.now())); } catch (e) {}
+  cpLog("the sheet's copy is newer than this device's: drawing it");
+  cpGo(location.href, true);
+}
+/** LAYOUT SWITCH: the other layout's page name when the state opens there, else "" (no side effects). */
+function cpOtherPageName(state) {
+  if (CP_WHERE !== "app" || !state || !state.pageKind) return "";
+  var want = cpPageFor(state.pageKind), m = /\/pass\/([^\/]+)\/(index\.html)?$/.exec(location.pathname);
+  return want && m && m[1] !== want && CP_LAYOUT_PAGES[want] && CP_LAYOUT_PAGES[m[1]] ? want : "";
 }
 
 /** An assignment's page on the class website: signed in to it on this device? Then start(). If not, the Class Pass page. */
@@ -2357,6 +2474,7 @@ function cpAppBoot(start) {
     Open with Class Pass button usually stays. */
 function cpNeedSignIn(state) {
   cpSetToken("");
+  cpForgetState();   // RETURN VISITS: that sign-in's saved copy goes too
   if (CP_WHERE === "exec") {
     var link = state && /^https:\/\//.test(state.passLink || "") ? cpSignInLink(state.passLink) : "";
     if (link && window.__classPassGo) window.__classPassGo(link, true);   // local tests only
@@ -2851,6 +2969,7 @@ function resetMine() {
     api.run("resetMyAnswers", [], function () {
       S.locked = true;   // nothing more saves from this copy of the page
       if (typeof boostClicksReset === "function") boostClicksReset();   // the word bank clicks start over too
+      if (typeof cpForgetState === "function") cpForgetState();   // and the copy saved on this device for return visits (the Class Pass block)
       document.querySelectorAll(QUESTION_CONTROLS + ", #finishBtn").forEach(function (x) { x.disabled = true; });
       if (CP_SITE) { note("Your answers are erased. Starting over…"); setTimeout(function () { location.reload(); }, 600); }
       else note("Your answers are erased. Reload this page (the reload button, or Ctrl+R) to start over.");
@@ -4637,7 +4756,7 @@ function render() {
 }
 
 /* ---------- light / dark mode ---------- */
-var PAGE_VERSION = "2026.12.10";   // shown small at the bottom with the sheet's version, to spot an old page or deployment
+var PAGE_VERSION = "2026.12.10b";   // shown small at the bottom with the sheet's version, to spot an old page or deployment
 var THEME_ICONS = { dark: '<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/>',
                     light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' };
 // The Help button opens the class website's Chromebook help page (read aloud, dictation, translate, ctrl + F) in the same mode as this page.
@@ -6763,9 +6882,25 @@ function start() {
   if (CP_SITE) cpStep(3, "Opening your assignment…"); else cpStep(0, "Loading your self-check…");
   var handed = cpTakeState() || bootState();   // the Class Pass page already asked for it while signing in, or the sheet sent it with this page
   if (handed) return gotState(handed);
-  withRetry(function (ok, fail) { api.getState(ok, fail); }, gotState, function (err) {
+  // RETURN VISITS (2026.12.10b): the copy saved on this device the last time, drawn at once and locked ("Syncing…") until the sheet answers
+  var kept = cpSavedState();
+  if (kept) { cpSyncStart([document.getElementById("items"), document.getElementById("finishBtn")]); S = kept; render(); }   // locked first, so a trip render() starts (pictures) waits too
+  withRetry(function (ok, fail) { api.getState(ok, fail); }, function (state) {
+    if (!kept) return gotState(state);
+    if (S !== kept) return;   // signed out meanwhile
+    if (state && !state.needSignIn && cpSameAsKept(state)) {   // nothing new: the saved copy is the sheet's, so it stays on the page
+      S.now = state.now;
+      cpSaveState(state);
+      return cpSyncEnd(true);
+    }
+    cpSyncEnd(false);
+    if (!state || state.needSignIn) { S = null; return gotState(state); }   // signed out on the sheet: Class Pass
+    cpSaveState(state);
+    if (!cpOtherPage(state)) cpSyncReload(state);   // this page draws only once: it reloads and draws the sheet's copy at once (or the other layout's page does)
+  }, function (err) {
     // The class website can't reach the sheet at all: most often the deployment isn't set to "Anyone" yet.
     if (CP_SITE && /^NETWORK/.test(String(err && err.message))) err = new Error(err.message + " If it still won't open, please tell your teacher.");
+    if (kept && S === kept) cpSyncFail();
     showError(err);
   }, 0, function () { cpStepNote("Lots of students are opening this, so hang on."); });
 }
@@ -6780,6 +6915,7 @@ function bootState() {
 function gotState(state) {
   if (cpOtherPage(state)) return;   // the teacher switched one / two columns (LAYOUT SWITCH in the Class Pass block)
   if (state && state.needSignIn) { S = null; if (!cpNeedSignIn(state)) showSignIn(state, false); return; }
+  cpSaveState(state);   // RETURN VISITS: drawn at once next time (kept before render(), which adds to the state)
   S = state; render();
 }
 if (window.MOCK_API) start();

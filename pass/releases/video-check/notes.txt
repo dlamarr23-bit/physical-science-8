@@ -1,3 +1,24 @@
-video-check v2026.12.10
+video-check v2026.12.10b
 
-Optional update: nothing changes for Video Check. It just carries the new version number.
+- Every video now opens on the class website, on school Chromebooks too. Students no longer go to the sheet's own Google
+  page (the one with Google's gray "This application was created by another user" bar at the top). The class website's page
+  has no Google bar and shows the class website's icon in the tab.
+- No sign-in screen when Google already knows the student: Class Pass asks Google quietly who is signed in on the Chromebook,
+  and the video opens. The first time a student does this, Google may show a one-time "Allow" page; after that it is quiet.
+  A student whose Google sign-in Class Pass can't use still gets the Class Pass card (Sign in with Google), as before.
+- Old links keep working. Classroom posts that link to the sheet's own /exec address now show students a small page,
+  "This assignment opens on the class website now.", with an Open the assignment button that takes them to the Class Pass link.
+  Your own /exec page (the teacher's) and the live lesson screen stay as they were.
+  This part needs the new code AND a New version deployment (see To get it below). Without it, old /exec links still open the sheet's page.
+- Students who come back open their video at once: the page keeps a copy of what it showed on that Chromebook and draws it
+  right away with a small "Syncing…" note at the top. Until the sheet answers, the buttons (Submit, I'm finished) are off and
+  the answer boxes can't be typed in, so nothing is saved from an old copy. When the sheet answers, the page shows the sheet's
+  answers (if anything changed, it redraws once, a quick blink) and everything turns back on.
+  - The copy is kept only on that device, only for the student who is signed in, at most 8 videos
+    and 14 days old. Sign out deletes it.
+- Grading, saving and your sheet's tabs don't change. No new Settings rows and no new permissions.
+- Students sign in on the class website the same way the Class Pass link always worked: when your Classroom classes are linked,
+  only students on those rosters (the roster refreshes every hour, or with step 2). A student who joined a class today may need
+  that refresh before the video opens.
+- To get it: Video Check > Check for skill updates, paste Code.gs and Index, then Deploy > Manage deployments > pencil >
+  New version > Deploy. (Or Update now on the Assignment Launchpad.) No new permissions.

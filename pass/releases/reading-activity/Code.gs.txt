@@ -23,11 +23,11 @@
  *      setting) in a browser where a personal or family Google account is
  *      signed in before the school one, before this script even runs. So the
  *      link students get opens CLASS PASS on the class website first (see
- *      CLASS PASS below). It checks out of sight whether Google will open this
- *      web app for them. If it will (school Chromebooks), they go right in,
- *      recognized by their school account. If it won't, Class Pass asks them
- *      to sign in with their school account instead of showing Google's error,
- *      and runs the assignment on the class website. Its requests carry no
+ *      CLASS PASS below). Since 2026.12.10b every assignment runs on the class
+ *      website, school Chromebooks too: Class Pass asks Google quietly who the
+ *      student is (no screen when Google already knows them), else they sign in
+ *      with their school account. A student on the plain /exec link is sent
+ *      on to the Class Pass link. Its requests carry no
  *      Google sign-in, which is why the access must be "Anyone". Only students
  *      on the Roster tab can sign in that way.
  *   6. Back in the Sheet: Self-Check > 1. Link Google Classroom classes
@@ -275,7 +275,7 @@ var ITEMS = [];   // website releases carry no starter questions or answer keys:
 // Used by Self-Check > Check for skill updates. Claude bumps SKILL_VERSION (YYYY.MM.DD)
 // every time the auto-grading-activity skill's template changes.
 var SKILL_NAME = "reading-activity";   // a one-off Self-Check with its own page (self-check\custom\reading-activity\)
-var SKILL_VERSION = "2026.12.10";
+var SKILL_VERSION = "2026.12.10b";
 var SKILL_UPDATES_FOLDER = "Claude Skill Updates";
 var SKILL_UPDATES_URL = "https://physical-science-8.pages.dev/pass/releases/";   // releases on the class website (<kind>/latest.json); "" = only the Drive folder
 
@@ -1872,8 +1872,10 @@ function onEdit(e) {
 // then asking the sheet in a second trip. A page without the tag, a student Google doesn't name, or any problem: the page asks as before.
 var BOOT_TAG_ = '<script id="bootState" type="application/json"></script>';
 function doGet(e) {
-  if (e && e.parameter && e.parameter.probe) return probePage_(e.parameter.from);   // Class Pass's out-of-sight check
+  if (e && e.parameter && e.parameter.probe) return probePage_(e.parameter.from);   // Class Pass's out-of-sight check (pages before 2026.12.10b)
   try { loadConfig_(); } catch (err) { /* page shows the error after it loads */ }
+  var go = toClassWebsite_(teacherEmail_());   // ALWAYS THE CLASS WEBSITE (2026.12.10b): a student on this /exec link goes to Class Pass
+  if (go) return go;
   var out = null, want = "";
   try { want = pageKind_(); } catch (err) { want = SKILL_NAME; }
   if (want !== SKILL_NAME) { var other = layoutPage_(want, false); if (other) out = HtmlService.createHtmlOutput(other); }   // LAYOUT SWITCH
@@ -3406,14 +3408,13 @@ function sessionEmail_(token) {
 // school one, whatever the access setting, before any of this code runs. So the link students get is
 // CLASS PASS, a page on the class website: CLASS_PASS_URL + "?app=" + this deployment's ID. The same page
 // serves every Video Check and Self-Check sheet (it asks classPass() which one this is).
-//   1. It loads this web app out of sight (doGet with ?probe=1, probePage_), which only reports whether
-//      Google told this script who is signed in.
-//   2. If Google did (school Chromebooks), the student goes on to the plain /exec link, exactly as before.
-//   3. If not, the student signs in with Class Pass (WHO IS THIS STUDENT above), and the assignment runs on the class
-//      website (/pass/check/, this same Index.html). It talks to doPost with fetch, and those requests carry no
-//      Google sign-in (so there's nothing for two accounts to mix up), which is why the deployment's access is
-//      "Anyone".
-// Both ways save to this spreadsheet.
+//   1. It asks Google quietly who the student is (no box; on a school Chromebook Google answers at once), else the student
+//      signs in with Class Pass (WHO IS THIS STUDENT above). This sheet checks Google's answer itself (signInWithGoogle).
+//   2. The assignment then runs on the class website (/pass/check/, this same Index.html). It talks to doPost with fetch, and
+//      those requests carry no Google sign-in (so there's nothing for two accounts to mix up), which is why the deployment's
+//      access is "Anyone". Since 2026.12.10b no student is sent to the plain /exec link any more, and that link itself sends
+//      a student to Class Pass (toClassWebsite_); the teacher still opens it (and probePage_ stays for older Class Pass pages).
+// Everything saves to this spreadsheet.
 var CLASS_PASS_URL = "https://physical-science-8.pages.dev/pass/";   // "" = students get the plain /exec link
 
 /** Everything the class website may call, and nothing else (no teacher or menu functions, ever). */
@@ -3482,6 +3483,38 @@ function passLink_() {
   if (!url) try { url = ScriptApp.getService().getUrl() || ""; } catch (e) { url = ""; }
   var link = classPassLink_(url);
   return CLASS_PASS_URL && link.indexOf(CLASS_PASS_URL) === 0 ? link : "";
+}
+
+// ALWAYS THE CLASS WEBSITE (2026.12.10b; the same in video-check/Code.gs). Donny: students should never use the plain /exec page any more
+// (Google's banner across the top, Google's icon in the tab). The Class Pass page now opens every assignment on the class website, but
+// older Classroom posts still link here. So this page sends a student on to the Class Pass link: one tap on "Open the assignment",
+// because Google's frame lets a page leave only after a tap. The teacher (the sheet's owner) keeps this page (previews, live lessons).
+// No Class Pass link known (no CLASS_PASS_URL, or no web app address yet) = the page as before.
+/** The page that sends a student to the Class Pass link, or null (the teacher, or no Class Pass link). */
+function toClassWebsite_(teacher) {
+  var link = "", me = "";
+  try { link = passLink_(); } catch (e) { link = ""; }
+  if (!/^https:\/\/[^\s"'<>\\]+$/.test(link)) return null;
+  try { me = String(Session.getActiveUser().getEmail() || "").toLowerCase(); } catch (e) { me = ""; }
+  if (me && me === String(teacher || "").toLowerCase()) return null;
+  return HtmlService.createHtmlOutput(toClassWebsiteHtml_(link, ASSIGNMENT_TITLE))
+    .setTitle(String(ASSIGNMENT_TITLE || "Your assignment"))
+    .addMetaTag("viewport", "width=device-width, initial-scale=1");
+}
+function toClassWebsiteHtml_(link, title) {
+  function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  return '<!DOCTYPE html><html lang="en"><head><base target="_top"><meta charset="utf-8"><style>' +
+    "body{margin:0;background:#f3f3f3;font-family:Poppins,Arial,sans-serif;color:#111;}" +
+    ".box{max-width:520px;margin:12vh auto 0;padding:28px 24px;background:#fff;border:2px solid #111;border-radius:10px;text-align:center;}" +
+    "h1{font-size:22px;margin:0 0 10px;}p{font-size:16px;line-height:1.5;margin:0 0 20px;}" +
+    "a.go{display:inline-block;background:#1b4587;color:#fff;font-weight:700;font-size:18px;text-decoration:none;padding:12px 28px;border-radius:8px;}" +
+    "a.go:focus-visible{outline:3px solid #3c78d8;outline-offset:3px;}" +
+    '</style></head><body><div class="box"><h1>' + esc(title) + "</h1>" +
+    "<p>This assignment opens on the class website now.</p>" +
+    '<a class="go" id="go" href="' + esc(link) + '" target="_top" rel="noopener">Open the assignment</a></div>' +
+    // Google's frame only lets a page leave after a tap, so this usually stays put and the button does it.
+    "<script>try { document.getElementById(\"go\").focus(); window.top.location.replace(" + JSON.stringify(link).replace(/</g, "\\u003c") + "); } catch (e) {}</script>" +
+    "</body></html>";
 }
 
 /**
