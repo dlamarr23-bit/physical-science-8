@@ -195,6 +195,91 @@
   .lp-table [hidden]{ display:none !important; }
   @media (max-width:760px){ main.container.lp{ padding:0 12px; } .lp-detail-grid{ grid-template-columns:1fr; } }
 
+  /* Compact table with a side panel (Donny, 2026-12-11: "A with B's Panel"). A row is one line: type badge and title, date,
+     the periods, overall, a code dot, and icon buttons. Clicking a row opens its controls on the right. */
+  .lp-table{ min-width:720px; }
+  .lp-table th, .lp-table td{ padding:5px 6px; }
+  .lp-table .lp-name-col{ width:auto; min-width:240px; }
+  .lp-table .lp-date-col{ width:1%; color:var(--ink-soft); font-size:12.5px; }
+  .lp-table .lp-period{ width:50px; }
+  .lp-table .lp-code-col{ width:1%; text-align:center; }
+  .lp-table-row{ cursor:pointer; }
+  .lp-table-row:hover > *{ background:color-mix(in srgb, var(--lp-strip) 35%, transparent); }
+  .lp-table-row.lp-sel > *{ background:color-mix(in srgb, var(--lp-strip) 70%, transparent); }
+  .lp-table-row.lp-sel > th{ box-shadow:inset 4px 0 0 var(--lp-btn); }
+  .lp-title-btn{ border:0; background:transparent; color:var(--ink); font:inherit; font-weight:700; font-size:13.5px; text-align:left; padding:2px 0; cursor:pointer; line-height:1.3; }
+  .lp-title-btn:hover{ text-decoration:underline; }
+  .lp-row-flags{ margin-left:36px; }
+  .lp-kind{ flex:none; display:inline-flex; align-items:center; justify-content:center; width:28px; height:20px; border-radius:4px; font-size:10.5px; font-weight:800; letter-spacing:.02em; background:var(--lp-opt); color:var(--ink); border:1px solid var(--line); }
+  .lp-kind-sc{background:#dbe7fb;border-color:#9db8e8}.lp-kind-rd{background:#e6ddfa;border-color:#b9a6ea}.lp-kind-lb{background:#d5efdf;border-color:#92cfa8}
+  .lp-kind-vc{background:#fde2c8;border-color:#efb27a}.lp-kind-rg{background:#f8e8bd;border-color:#dcc06a}.lp-kind-er{background:#f4dce6;border-color:#dca3ba}
+  html[data-theme="dark"] .lp-kind-sc{background:#243d66;border-color:#3b5d94}html[data-theme="dark"] .lp-kind-rd{background:#45365f;border-color:#67548c}html[data-theme="dark"] .lp-kind-lb{background:#244937;border-color:#3d7358}
+  html[data-theme="dark"] .lp-kind-vc{background:#5a3a1a;border-color:#8a5a2a}html[data-theme="dark"] .lp-kind-rg{background:#514225;border-color:#7d6738}html[data-theme="dark"] .lp-kind-er{background:#513746;border-color:#7d5568}
+  .lp-dot{ width:22px; height:22px; border-radius:50%; border:0; background:transparent; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; padding:0; }
+  .lp-dot::before{ content:""; width:11px; height:11px; border-radius:50%; background:var(--lp-optline); }
+  .lp-dot.ok::before{ background:var(--lp-ok); } .lp-dot.need::before{ background:var(--lp-needline); } .lp-dot.opt::before{ background:var(--lp-warnline); }
+  .lp-dot.info::before{ background:var(--lp-btn); } .lp-dot.none::before{ background:transparent; border:1.5px solid var(--lp-optline); }
+  .lp-dot.checking::before{ animation:lpPulse 1s ease-in-out infinite alternate; } @keyframes lpPulse{ from{ opacity:.25; } to{ opacity:1; } }
+  .lp-dot:hover, .lp-dot:focus-visible{ background:var(--lp-strip); }
+  .lp-table-actions{ gap:2px; }
+  .lp-ico{ display:inline-flex; align-items:center; justify-content:center; width:30px; height:28px; border-radius:6px; border:1px solid transparent; background:transparent; color:var(--ink); cursor:pointer; padding:0; text-decoration:none; }
+  .lp-ico svg{ width:17px; height:17px; }
+  .lp-ico:hover, .lp-ico:focus-visible{ background:var(--lp-strip); border-color:var(--line); }
+  .lp-ico.done{ color:var(--lp-ok); }
+  .lp-ico-off{ visibility:hidden; }
+  .lp-more{ min-width:30px; height:28px; padding:0 6px; }
+  /* the topic bars in the book's unit colors (u1 to u6, assets/style.css; dark mode has its own) */
+  .lp-table-unit.lp-book .lp-strip{ background:var(--book); color:var(--book-on); }
+  .lp-table-unit.lp-book .lp-unavailable, .lp-table-unit.lp-book .lp-note-small{ color:inherit; opacity:.85; }
+  .lp-table-unit.lp-book .lp-label{ color:inherit; border-color:currentColor; }
+  .lp-table-unit.lp-book .lp-toggle{ color:inherit; }
+  .lp-table-unit.lp-book .lp-toggle:hover, .lp-table-unit.lp-book .lp-toggle:focus-visible{ background:rgba(255,255,255,.2); }
+  .lp-book-u1{--book:var(--u1);--book-on:var(--u1-on)}.lp-book-u2{--book:var(--u2);--book-on:var(--u2-on)}.lp-book-u3{--book:var(--u3);--book-on:var(--u3-on)}
+  .lp-book-u4{--book:var(--u4);--book-on:var(--u4-on)}.lp-book-u5{--book:var(--u5);--book-on:var(--u5-on)}.lp-book-u6{--book:var(--u6);--book-on:var(--u6-on)}
+  /* the side panel */
+  .lp-panel{ position:fixed; top:0; right:0; bottom:0; z-index:90; width:min(460px, 100vw); overflow-y:auto; background:var(--card); border-left:2px solid var(--lp-btn); box-shadow:-8px 0 24px rgba(0,0,0,.14); padding:0 16px 30px; box-sizing:border-box; font-size:14px; }
+  .lp-panel[hidden]{ display:none; }
+  .lp-panel [hidden]{ display:none !important; }
+  @media (min-width:1180px){ body.lp-panel-open main.container.lp{ padding-right:480px; } }
+  .lp-p-head{ position:sticky; top:0; z-index:2; background:var(--card); padding:14px 0 10px; border-bottom:1px solid var(--line); margin-bottom:8px; }
+  .lp-p-head h2{ font-size:18px; margin:0 34px 6px 0; line-height:1.3; outline:none; }
+  .lp-p-x{ position:absolute; top:10px; right:0; width:32px; height:32px; border-radius:6px; border:1px solid var(--line); background:var(--card); color:var(--ink); font-size:20px; line-height:1; cursor:pointer; }
+  .lp-p-x:hover, .lp-p-x:focus-visible{ background:var(--lp-strip); }
+  .lp-p-meta{ display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; font-size:13px; color:var(--ink-soft); margin-bottom:8px; }
+  .lp-p-head .lp-btns{ padding-top:0; }
+  .lp-p-head .lp-btn{ padding:5px 9px; font-size:12.5px; }
+  .lp-p-msg{ margin:8px 0; display:flex; flex-direction:column; gap:4px; }
+  .lp-p-msg:empty{ display:none; }
+  .lp-p-sec{ border-top:1px solid var(--line); padding:12px 0 4px; }
+  .lp-p-sec h3{ font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-soft); margin:0 0 8px; }
+  .lp-p-sec p{ margin:0 0 8px; }
+  .lp-p-sec.lp-flash{ animation:lpFlash 1.4s ease-out; } @keyframes lpFlash{ from{ background:var(--lp-strip); } to{ background:transparent; } }
+  .lp-cls{ width:100%; border-collapse:collapse; font-size:13px; margin-bottom:6px; }
+  .lp-cls th, .lp-cls td{ text-align:left; padding:4px 4px; border-bottom:1px solid var(--line); vertical-align:top; }
+  .lp-cls th{ font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--ink-soft); font-weight:700; }
+  .lp-cls td:first-child, .lp-cls th:first-child{ width:24px; }
+  .lp-cls input[type=checkbox]{ width:17px; height:17px; margin:1px 0 0; cursor:pointer; }
+  .lp-cls .lp-st-pub{ color:var(--lp-ok); font-weight:700; } .lp-cls .lp-st-draft{ color:var(--lp-warnline); font-weight:700; } .lp-cls .lp-st-none{ color:var(--ink-soft); }
+  .lp-cls .lp-st-err{ color:var(--lp-needline); }
+  .lp-cls a{ color:var(--ink); font-size:12px; }
+  .lp-pick{ display:flex; gap:10px; font-size:12.5px; margin:0 0 10px; color:var(--ink-soft); align-items:center; flex-wrap:wrap; }
+  .lp-fs{ border:1px solid var(--line); border-radius:8px; padding:10px 12px 12px; margin:0 0 10px; }
+  .lp-fs legend{ font-weight:700; font-size:13.5px; padding:0 4px; }
+  .lp-row2{ display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; margin:6px 0; }
+  .lp-row2 label{ display:flex; flex-direction:column; gap:3px; font-size:12px; font-weight:700; color:var(--ink-soft); }
+  .lp-panel input[type=date], .lp-panel input[type=time], .lp-panel input[type=number], .lp-panel input[type=text], .lp-panel select{ font:inherit; font-size:14px; padding:6px 8px; border:1px solid var(--line); border-radius:7px; background:var(--card); color:var(--ink); }
+  .lp-panel input[type=number]{ width:84px; }
+  .lp-panel input:focus, .lp-panel select:focus{ outline:none; border-color:var(--lp-btn); box-shadow:0 0 0 3px var(--lp-strip); }
+  .lp-panel .lp-btn{ padding:6px 11px; font-size:13px; }
+  .lp-toggles{ display:flex; flex-direction:column; gap:2px; }
+  .lp-tg{ display:grid; grid-template-columns:auto 1fr; gap:0 9px; align-items:start; padding:6px 4px; border-radius:6px; cursor:pointer; }
+  .lp-tg:hover{ background:var(--lp-opt); }
+  .lp-tg input{ width:18px; height:18px; margin:1px 0 0; cursor:pointer; }
+  .lp-tg b{ font-size:13.5px; }
+  .lp-tg small{ grid-column:2; color:var(--ink-soft); font-size:12px; line-height:1.4; }
+  .lp-tg.lp-first{ background:var(--lp-strip); }
+  .lp-panel .lp-per-list{ font-size:12.5px; }
+
 </style>
 </head>
 <body>
@@ -274,6 +359,7 @@
     </div>
   </div>
 </main>
+<aside class="lp-panel" id="lpPanel" hidden aria-labelledby="lpPanelTitle"></aside>
 <script>
 /* The Assignment Launchpad (Donny, 2026-10-28): every assignment's student link and results sheet in one place,
    for the teacher only.
@@ -328,7 +414,18 @@
    above the list says how the Class List sheet is doing, and installs its own newer release (Update now there);
    its Open Class List sheet button opens the sheet itself (CLASS_LIST_SHEET, Donny, 2026-11-11).
    Updating by hand (in the sheet: Check for skill updates) works exactly as before.
-   Student view (the Class Pass menu): this page is locked, the way students see it. */
+   Student view (the Class Pass menu): this page is locked, the way students see it.
+
+   Compact table and side panel (Donny, 2026-12-11: "A with B's Panel"): one line per card (type badge, title, date, the periods,
+   overall, a code dot, icon buttons). Clicking a row opens its side panel on the right: Google Classroom for each class (post,
+   with a topic, now, as a draft or scheduled; due dates; topics; drafts), points and the late penalty, the checklist settings
+   (Small wins first; the word bank is left off: he uses sentence starters only), grades, completion and the code. The ⋯ menu
+   opens the panel at one of those (no more Details, which did what the row does). The panel asks the Class List sheet
+   (sheetAction): it writes the request in the assignment sheet's hidden _hub tab and asks the sheet to run it (launchpadAction),
+   because Classroom only lets the sheet that made an assignment change it. The Class List sheet finds or adds the topic.
+   Saved numbers (2026-12-11): the Class List sheet counts every card each hour and saves it; this page shows the saved numbers
+   as soon as it opens (launchpadSaved), with the time they were counted, and reads them again every 15 minutes. Refresh metrics
+   still counts now (and saves what it counts). The topic bars use the book's unit colors (bookUnit). */
 document.addEventListener("DOMContentLoaded", function(){
   "use strict";
   var KINDS = ["Self-Check", "Reading", "Lab", "Video Check", "Review Game", "Escape Room"];
@@ -395,6 +492,8 @@ document.addEventListener("DOMContentLoaded", function(){
   function locked(){
     items = []; base = 0; loaded = false;
     clearMetrics();   // completion numbers live only in memory, and only for the teacher
+    if(typeof closePanel === "function" && panelFor) closePanel();
+    ctl = {};
     if(typeof closeMenu === "function") closeMenu(false);
     stopArranging();
     $("lpMain").hidden = true;
@@ -598,7 +697,7 @@ document.addEventListener("DOMContentLoaded", function(){
       helper = d || {};
       drawHelper();
       drawSoon();
-      if(helperReady()) hello();
+      if(helperReady()){ hello(); loadSavedMetrics(); }
     }, function(err){
       helper = {error: err.message};
       drawHelper();
@@ -863,13 +962,33 @@ document.addEventListener("DOMContentLoaded", function(){
     return s;
   }
   /* ---------- the table (Launchpad redesign: Donny's draft 2026-12-06, finished 2026-12-08) ----------
-     One row per card, grouped under its topic's colored bar; the chevron (or Details in the row's More actions menu) opens the
+     One row per card, grouped under its topic's colored bar (2026-12-11: a row opens the side panel, below, instead of the
+     Details row this used to open under it; the words that follow are from then). The chevron opened the
      card's settings, code and Update now underneath. Open, Copy link and Results stay on the row. Which rows and topics are open
      is kept (lpExpanded, lpCollapsed) through every redraw: typing in search, the type chips, code check answers, updates.
      Code status ("Up to date / Update needed") is only about the sheet's code. Completion is a separate thing (below). */
   var lpExpanded = new Set(), lpCollapsed = new Set();
   var lpUnitColors = ["blue","purple","green","gold","teal","rose"];
+  // Donny, 2026-12-11: "I would like the chapter colors to match the unit colors from the book". A topic's name says which
+  // book unit it is from: "Unit 3" or "U3" outright, else its chapter's words (the more specific ones first: "Energy Transfer via
+  // Friction" is Unit 1, "Energy Transfer and Temperature" Unit 5; "Gravity and Force" is Unit 2). No match: the old colors.
+  var BOOK_WORDS = [
+    ["u5", /molecular level|phase change|thermal|heat|temperature|conduct|convect|insulat|melt|boil|freez|evaporat|condens/],
+    ["u2", /gravit|potential energy|\bgpe\b|kinetic/],
+    ["u3", /magnet|electr|circuit|charge/],
+    ["u4", /wave|light|sound|information tech|signal|frequen|spectrum|reflect|refract|digital|analog/],
+    ["u6", /chemical|reaction|molecul|atom|element|compound|propert|conservation of matter|matter|synthetic|natural|periodic|bond|\bmoles?\b/],
+    ["u1", /friction|frame|reference|speed|distance|velocity|motion|inertia|force|mass|accelerat|collision|newton|momentum|graph/]
+  ];
+  function bookUnit(u){
+    var s = String(u || "").toLowerCase(), m = /\b(?:unit|u)\s*([1-6])\b/.exec(s);
+    if(m) return "u" + m[1];
+    for(var i = 0; i < BOOK_WORDS.length; i++) if(BOOK_WORDS[i][1].test(s)) return BOOK_WORDS[i][0];
+    return "";
+  }
   function lpUnitColor(u){
+    var book = bookUnit(u);
+    if(book) return "lp-book lp-book-" + book;
     var n = 0;
     for(var i = 0; i < u.length; i++) n = (Math.imul(n, 31) + u.charCodeAt(i)) | 0;
     return "lp-unit-" + lpUnitColors[(n >>> 0) % lpUnitColors.length];
@@ -891,7 +1010,7 @@ document.addEventListener("DOMContentLoaded", function(){
      totals add the sums, never average the averages. No grade yet = a dash, never 0%. */
   var metrics = {}, metQueue = [], metRunning = 0, metRun = 0, metAt = 0, metTotal = 0;
   var metView = "done", metKeep = {}, metSaved = {n: 0, at: 0}, metQuarters = [], metQuartersWhy = "", metGettingSaved = false;
-  function clearMetrics(){ metrics = {}; metQueue = []; metRun++; metAt = 0; metTotal = 0; metKeep = {}; metSaved = {n: 0, at: 0}; metQuarters = []; metQuartersWhy = ""; metGettingSaved = false; }
+  function clearMetrics(){ metrics = {}; metQueue = []; metRun++; metAt = 0; metTotal = 0; metKeep = {}; metSaved = {n: 0, at: 0}; metQuarters = []; metQuartersWhy = ""; metGettingSaved = false; metHourlyAt = 0; metSavedTried = false; }
   function isCount(n){ return typeof n === "number" && isFinite(n) && Math.floor(n) === n && n >= 0; }
   function cleanText(s, max){ return String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").slice(0, max || 200); }
   function sortPeriod(a, b){ return ((Number(a) || 999) - (Number(b) || 999)) || String(a).localeCompare(String(b)); }
@@ -944,6 +1063,46 @@ document.addEventListener("DOMContentLoaded", function(){
     var d = new Date(t), now = new Date();
     return d.toDateString() === now.toDateString() ? time(t) : MONTHS[d.getMonth()] + " " + d.getDate() + ", " + time(t);
   }
+  function readQuarters(r){
+    metQuarters = (r && Array.isArray(r.quarters) ? r.quarters : []).filter(function(q){ return q && /^\d{4}-\d{2}-\d{2}$/.test(q.end); })
+      .map(function(q){ return {end: q.end, name: cleanText(q.name, 40) || "Quarter"}; }).sort(function(a, b){ return a.end < b.end ? -1 : a.end > b.end ? 1 : 0; });
+  }
+  /* Saved numbers when the page opens (2026-12-11, Donny: "just have the metrics up when I open the page"): the Class List sheet counts
+     every card each hour and saves it (2026.12.11; before that only past quarters were saved). They show at once, each with the time it
+     was counted, and are read again every 15 minutes while the page is open. A card counted here more recently keeps its own numbers. */
+  var metHourlyAt = 0, metSavedTried = false;
+  function loadSavedMetrics(){
+    if(!helperReady() || !loaded || metGettingSaved || metLoading()) return;
+    var run = metRun;
+    metGettingSaved = true; metSavedTried = true;
+    drawMetricsBar();
+    askHelper("launchpadSaved", {}, 60000).then(function(r){ return r || {}; }, function(err){ return {failed: err}; }).then(function(r){
+      if(run !== metRun) return;
+      metGettingSaved = false;
+      if(r.failed){
+        metQuartersWhy = r.failed.code === "BAD" && /Unknown request/i.test(r.failed.message) ? "Your Class List sheet needs its 2026.12.11 update to keep the numbers between visits (see its box above)." :
+          "Couldn't get the saved numbers (" + r.failed.message + "). Refresh metrics counts them now.";
+        draw();
+        return;
+      }
+      readQuarters(r);
+      metQuartersWhy = "";
+      var saved = r.saved && typeof r.saved === "object" ? r.saved : {};
+      items.forEach(function(a){
+        var s = a.sheet && saved[a.sheet];
+        if(!s) return;
+        var m = readMetrics(s.result), cur = metrics[a.id];
+        if(m.state !== "done") return;
+        m.at = Number(s.at) || 0;
+        if(pastQuarter(a.date)) m.saved = quarterOf(a.date) || "a past quarter";
+        if(cur && (cur.state === "loading" || (cur.state === "done" && cur.at >= m.at))) return;
+        metrics[a.id] = m;
+        metHourlyAt = Math.max(metHourlyAt, m.at);
+      });
+      draw();
+    });
+  }
+  setInterval(function(){ if(document.visibilityState === "visible") loadSavedMetrics(); }, 15 * 60000);
   // all = also count the cards from quarters that have ended (Recount past quarters)
   function refreshMetrics(all){
     if(!helperReady() || !loaded) return;
@@ -961,8 +1120,7 @@ document.addEventListener("DOMContentLoaded", function(){
     askHelper("launchpadSaved", {}, 60000).then(function(r){ return r || {}; }, function(err){ return {failed: err}; }).then(function(r){
       if(run !== metRun) return;   // signed out, or a newer refresh started
       metGettingSaved = false;
-      metQuarters = (r && Array.isArray(r.quarters) ? r.quarters : []).filter(function(q){ return q && /^\d{4}-\d{2}-\d{2}$/.test(q.end); })
-        .map(function(q){ return {end: q.end, name: cleanText(q.name, 40) || "Quarter"}; }).sort(function(a, b){ return a.end < b.end ? -1 : a.end > b.end ? 1 : 0; });
+      readQuarters(r);
       metQuartersWhy = r.failed ? (r.failed.code === "BAD" && /Unknown request/i.test(r.failed.message) ?
           "Your Class List sheet needs its update to 2026.12.08c to keep past quarters' numbers and to send averages (Update now in its box)." : "Couldn't get the saved numbers (" + r.failed.message + "), so every assignment was counted.") :
         (!metQuarters.length ? "No quarter dates, so every assignment is counted each time. " + (r.quartersError ? cleanText(r.quartersError) : "Google Classroom didn't send its grading periods.") : "");
@@ -990,7 +1148,7 @@ document.addEventListener("DOMContentLoaded", function(){
     while(run === metRun && metRunning < 3 && metQueue.length){
       metRunning++;
       (function(a){
-        askHelper("launchpadMetrics", metKeep[a.id] ? {sheet: a.sheet, keep: true} : {sheet: a.sheet}, 120000).then(function(r){
+        askHelper("launchpadMetrics", {sheet: a.sheet, keep: true}, 120000).then(function(r){
           var m = readMetrics(r);
           if(m.state === "done" && metKeep[a.id]) m.saved = quarterOf(a.date) || "a past quarter";
           return m;
@@ -1052,7 +1210,7 @@ document.addEventListener("DOMContentLoaded", function(){
     if(!p) return dash("unk", "", "No number for " + who + " from this sheet.");
     if(p.na) return dash("na", "", "Not assigned to " + who + ".");
     if(p.unknown) return dash("unk", "", p.reason);
-    var tail = (d.estimate ? " Current-roster estimate." : "") + savedNote(d) + (d !== m ? " From " + dayTime(d.at) + "; the last refresh failed." : "");
+    var tail = (d.estimate ? " Current-roster estimate." : "") + (d.saved ? savedNote(d) : " Counted " + dayTime(d.at) + ".") + (d !== m ? " From " + dayTime(d.at) + "; the last refresh failed." : "");
     if(metView === "avg"){
       if(!d.scores) return dash("unk", "", noScoreWhy(d));
       if(!p.graded) return dash("unk", "", "No grades yet in " + who + " (" + p.assigned + " given it)." + tail);
@@ -1140,8 +1298,9 @@ document.addEventListener("DOMContentLoaded", function(){
     if(!helperReady()) say.textContent = "Completion numbers come from your Class List sheet (see its box above).";
     else if(metGettingSaved) say.textContent = "Getting the saved numbers for past quarters...";
     else if(busy) say.textContent = "Counting: " + (metTotal - busy) + " of " + metTotal + " assignments" + (metSaved.n ? " (" + metSaved.n + " from past quarters use saved numbers)" : "") + "...";
+    else if(!metAt && metHourlyAt) say.textContent = "Numbers counted by your Class List sheet, newest " + dayTime(metHourlyAt) + " (it counts again every hour; hover a number for its time).";
     else if(metAt) say.textContent = "Last refreshed " + time(metAt) + "." + (metSaved.n ? " " + metSaved.n + " assignment" + (metSaved.n === 1 ? " from a past quarter shows" : "s from past quarters show") + " saved numbers (counted " + dayTime(metSaved.at) + ")." : "");
-    else say.textContent = "Numbers load only when you click Refresh metrics.";
+    else say.textContent = metSavedTried ? "No saved numbers yet: your Class List sheet counts them every hour (from its 2026.12.11 update), or click Refresh metrics." : "Getting the saved numbers...";
     box.appendChild(say);
     if(helperReady() && !busy && !metGettingSaved && metSaved.n){
       var again = el("button", "lp-linkbtn", "Recount past quarters"); again.type = "button"; again.dataset.focus = "recount";
@@ -1151,7 +1310,7 @@ document.addEventListener("DOMContentLoaded", function(){
     if(metQuartersWhy && !busy && !metGettingSaved) box.appendChild(el("span", "lp-note-small", metQuartersWhy));
   }
 
-  /* ---------- the row's More actions menu (Edit, Details): Escape, a click outside, scrolling or a redraw elsewhere closes it ---------- */
+  /* ---------- the row's More actions menu (the panel's parts, Edit card): Escape, a click outside, scrolling or a redraw elsewhere closes it ---------- */
   var menuFor = "", menuBox = null;
   function closeMenu(refocus){
     if(menuBox){ menuBox.remove(); menuBox = null; }
@@ -1160,16 +1319,27 @@ document.addEventListener("DOMContentLoaded", function(){
     menuFor = "";
     if(refocus && b) b.focus();
   }
-  function openMenu(a, btn, onDetails){
+  // 2026-12-11 (Donny: "the 3 dots only has two options and one of them does the same thing as the drop down"): each item opens
+  // the side panel at its part; Edit card is the card's own window. No Details (the row itself opens the panel).
+  var MENU_ITEMS = [["Post to Classroom", "classroom"], ["Due dates and topic", "classroom"], ["Points and late penalty", "points"],
+    ["Checklist settings", "settings"], ["Upload grades", "grades"], ["Completion by period", "completion"], ["Code and updates", "code"]];
+  function openMenu(a, btn){
     closeMenu(false);
     menuFor = a.id;
     btn.setAttribute("aria-expanded", "true");
     var m = el("div", "lp-popmenu"); m.setAttribute("role", "menu"); m.setAttribute("aria-label", "More actions for " + a.title);
-    var ed = el("button", null, "Edit"); ed.type = "button"; ed.setAttribute("role", "menuitem");
+    var first = null;
+    MENU_ITEMS.forEach(function(it){
+      var b = el("button", null, it[0]); b.type = "button"; b.setAttribute("role", "menuitem");
+      b.addEventListener("click", function(){ closeMenu(false); openPanel(a, it[1]); });
+      m.appendChild(b);
+      if(!first) first = b;
+    });
+    var ed = el("button", null, "Edit card"); ed.type = "button"; ed.setAttribute("role", "menuitem");
     ed.addEventListener("click", function(){ closeMenu(false); form(a); });
-    var de = el("button", null, "Details"); de.type = "button"; de.setAttribute("role", "menuitem");
-    de.addEventListener("click", function(){ closeMenu(false); onDetails(); });
-    m.appendChild(ed); m.appendChild(de);
+    ed.style.borderTop = "1px solid var(--line)";
+    m.appendChild(ed);
+    ed = first;
     m.addEventListener("keydown", function(e){
       var list = Array.prototype.slice.call(m.querySelectorAll("button")), i = list.indexOf(document.activeElement);
       if(e.key === "ArrowDown" || e.key === "ArrowUp"){ e.preventDefault(); list[(i + (e.key === "ArrowDown" ? 1 : list.length - 1)) % list.length].focus(); }
@@ -1217,65 +1387,476 @@ document.addEventListener("DOMContentLoaded", function(){
   });
   document.addEventListener("scroll", hideTip, true);
 
-  function lpTableAssignment(a, body, periods, cols, groupHidden){
-    var row = el("tr", "lp-table-row"), detail = el("tr", "lp-detail-row");
+  /* ---------- one row (2026-12-11: compact, A with B's Panel) ----------
+     Type badge and title, date, the periods, overall, a code dot, then Open, Copy link, Results and ⋯ as small icons. Clicking the row
+     (or its title) opens the side panel; the dot opens it at the code. */
+  var KIND_ICON = {"Self-Check": "SC", "Reading": "RD", "Lab": "LB", "Video Check": "VC", "Review Game": "RG", "Escape Room": "ER"};
+  function kindBadge(kind, tip){
+    var k = String(kind || ""), ab = KIND_ICON[k] || ((k.match(/\b\w/g) || ["?"]).join("").slice(0, 2).toUpperCase());
+    var b = el("span", "lp-kind lp-kind-" + (KIND_ICON[k] ? ab.toLowerCase() : "other"), ab);
+    if(tip) withTip(b, k || "No type"); else { b.title = k || "No type"; b.setAttribute("aria-label", k || "No type"); }
+    return b;
+  }
+  var SVG = {
+    open: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 4H4v12h12v-4.5M11.5 3H17v5.5M17 3l-7.5 7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    copy: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 4H5a1 1 0 0 0-1 1v8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    done: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    sheet: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 8.5h14M3 13h14M8 3v14" stroke="currentColor" stroke-width="1.6"/></svg>'
+  };
+  function iconBtn(tag, svg, label){ var b = el(tag, "lp-ico"); b.innerHTML = svg; b.setAttribute("aria-label", label); b.dataset.tip = label; return b; }
+  function copyIcon(link, b){
+    function done(){ b.innerHTML = SVG.done; b.classList.add("done"); b.dataset.tip = "Copied"; showTip(b); setTimeout(function(){ b.innerHTML = SVG.copy; b.classList.remove("done"); b.dataset.tip = b.getAttribute("aria-label"); }, 1800); }
+    if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, function(){ window.prompt("Copy the student link:", link); });
+    else window.prompt("Copy the student link:", link);
+  }
+  // the code dot: its color and words (the whole note is in its tip and in the panel)
+  function codeDot(a){
+    var note = codeNote(a), id = appId(a.link), code = id && codes[id];
+    if(!id) return {cls: "none", word: "No student link"};
+    if(!note) return {cls: "none", word: "Not checked yet (Check for updates)"};
+    if(code && code.state === "checking") return {cls: "checking", word: "Checking its code"};
+    if(code && code.state === "fail") return {cls: "none", word: "Couldn't check its code", note: note};
+    return {cls: note.need ? "need" : note.opt ? "opt" : note.cls === "ok" ? "ok" : note.cls === "info" ? "info" : "none",
+      word: note.need ? "Code update needed" : note.opt ? "Optional code update" : note.cls === "ok" ? "Code up to date" : note.cls === "info" ? "Unreleased code" : "Code", note: note};
+  }
+  function lpTableAssignment(a, body, periods, groupHidden){
+    var row = el("tr", "lp-table-row" + (panelFor === a.id ? " lp-sel" : ""));
     row.hidden = groupHidden;
-    var title = el("th", "lp-name-col"), titleWrap = el("div", "lp-table-title"), toggle = el("button", "lp-toggle");
+    var title = el("th", "lp-name-col"), wrap = el("div", "lp-table-title");
     title.scope = "row";
     row.appendChild(title);
-    toggle.type = "button"; toggle.setAttribute("aria-label", "Details for " + a.title); toggle.dataset.focus = "row:" + a.id;
-    titleWrap.appendChild(toggle); titleWrap.appendChild(el("span", null, a.title)); title.appendChild(titleWrap);
-    // the card's warnings, in words, on the row itself (the whole text is in Details)
+    wrap.appendChild(kindBadge(a.kind, true));
+    var name = el("button", "lp-title-btn", a.title); name.type = "button"; name.dataset.focus = "row:" + a.id;
+    name.setAttribute("aria-expanded", String(panelFor === a.id)); name.setAttribute("aria-controls", "lpPanel");
+    name.setAttribute("aria-label", a.title + ": open its controls");
+    wrap.appendChild(name); title.appendChild(wrap);
     var flags = el("div", "lp-row-flags"), dup = twins(a, items);
     if(dup.length) flags.appendChild(el("span", "lp-flag", "Duplicate entry"));
     if(!okLink(a.link)) flags.appendChild(el("span", "lp-flag", "No student link"));
     if(flags.childNodes.length) title.appendChild(flags);
-    var type = lpCell(row, null); if(a.kind) type.appendChild(el("span", "lp-tag", a.kind));
     lpCell(row, "lp-date-col", showDate(a.date));
     periods.forEach(function(p){ lpCell(row, "lp-period").appendChild(periodCell(a, p)); });
     overallCell(lpCell(row, "lp-overall"), a);
-    var statusCell = lpCell(row, null), note = codeNote(a), id = appId(a.link), code = id && codes[id];
-    var statusText = !id ? "No student link" : !note ? "Not checked" : code && code.state === "checking" ? "Checking..." : code && code.state === "fail" ? "Check failed" :
-      note.need ? "Update needed" : note.opt ? "Optional update" : note.cls === "ok" ? "✓ Up to date" : note.cls === "info" ? "Unreleased code" : "Code details";
-    var statusBtn = el("button", "lp-status-link " + (note && note.cls || ""), statusText);
-    statusBtn.type = "button"; statusBtn.dataset.focus = "status:" + a.id;
-    statusBtn.setAttribute("aria-label", "Code status: " + statusText + ". Show details for " + a.title);
-    if(note) statusBtn.title = note.text;
-    statusCell.appendChild(statusBtn);
-    var actions = el("div", "lp-table-actions"), actionCell = lpCell(row, "lp-action-col");
-    actionCell.appendChild(actions);
-    // Open, Copy link and Results are the card's own buttons (same checks: a link only when it is a real https link)
-    var original = card(a), buttons = original.querySelector(".lp-btns");
-    if(buttons) Array.from(buttons.children).forEach(function(b){
-      if(b.textContent === "Edit") return;   // Edit is in the More actions menu
-      if(b.textContent === "Open assignment"){ b.textContent = "Open"; b.setAttribute("aria-label", "Open assignment " + a.title); b.dataset.focus = "open:" + a.id; }
-      else if(b.textContent === "Results sheet"){ b.textContent = "Results"; b.setAttribute("aria-label", "Open results sheet for " + a.title); b.dataset.focus = "results:" + a.id; }
-      else if(b.textContent === "Copy link"){ b.setAttribute("aria-label", "Copy the student link for " + a.title); b.dataset.focus = "copy:" + a.id; }
-      actions.appendChild(b);
-    });
+    var dot = codeDot(a), db = el("button", "lp-dot " + dot.cls); db.type = "button"; db.dataset.focus = "code:" + a.id;
+    withTip(db, dot.word + (dot.note ? ". " + dot.note.text : "") + " (click for code and updates)");
+    db.addEventListener("click", function(){ openPanel(a, "code"); });
+    lpCell(row, "lp-code-col").appendChild(db);
+    var actions = el("div", "lp-table-actions");
+    lpCell(row, "lp-action-col").appendChild(actions);
+    var link = okLink(a.link);
+    if(link){
+      var o = iconBtn("a", SVG.open, "Open assignment " + a.title); o.href = link; o.target = "_blank"; o.rel = "noopener"; o.dataset.focus = "open:" + a.id;
+      var cp = iconBtn("button", SVG.copy, "Copy the student link for " + a.title); cp.type = "button"; cp.dataset.focus = "copy:" + a.id;
+      cp.addEventListener("click", function(){ copyIcon(link, cp); });
+      actions.appendChild(o); actions.appendChild(cp);
+    } else { actions.appendChild(el("span", "lp-ico lp-ico-off")); actions.appendChild(el("span", "lp-ico lp-ico-off")); }
+    if(a.sheet){
+      var s = iconBtn("a", SVG.sheet, "Open the results sheet for " + a.title); s.href = "https://docs.google.com/spreadsheets/d/" + encodeURIComponent(a.sheet) + "/edit";
+      s.target = "_blank"; s.rel = "noopener"; s.dataset.focus = "results:" + a.id; actions.appendChild(s);
+    } else actions.appendChild(el("span", "lp-ico lp-ico-off"));
     var more = el("button", "lp-btn alt lp-more", "⋯"); more.type = "button";
     more.setAttribute("aria-label", "More actions for " + a.title); more.setAttribute("aria-haspopup", "menu");
     more.setAttribute("aria-expanded", String(menuFor === a.id)); more.dataset.focus = "menu:" + a.id;
     actions.appendChild(more);
-    // Details: the card's settings, warnings, code note and Update now / Undo, then completion by period
-    var cell = lpCell(detail, null); cell.colSpan = cols;
-    var grid = el("div", "lp-detail-grid"), info = el("section", "lp-detail-panel"), comp = el("section", "lp-detail-panel");
-    info.appendChild(el("h3", null, "Settings, code and updates"));
-    Array.from(original.children).forEach(function(n){
-      if(n.tagName !== "H2" && !n.classList.contains("lp-meta") && !n.classList.contains("lp-btns")) info.appendChild(n);
+    name.addEventListener("click", function(){ if(panelFor === a.id) closePanel(); else openPanel(a); });
+    more.addEventListener("click", function(){ if(menuFor === a.id) closeMenu(true); else openMenu(a, more); });
+    row.addEventListener("click", function(e){ if(e.target.closest("a, button, input, select")) return; if(panelFor !== a.id) openPanel(a); });
+    body.appendChild(row);
+    return function(hidden){ row.hidden = hidden; };
+  }
+  /* ---------- the side panel (2026-12-11, Donny: "I would love to be able to control the assignment from here instead of opening
+     the doc ... share to classroom, send grades, due date, amount of points, etc", "Add the ability to add the topic as well when
+     posting to classroom", "add small wins to the checklist to turn on/off") ----------
+     Every change goes through the Class List sheet (sheetAction): it hands the request to the assignment sheet, which does it and
+     answers with its new state (info). ctl[card id] = {state: loading | done | error, info, error, busy, msg, sel: {courseId: true}, sure}.
+     Posting now, scheduling and returning grades (students see those) ask once more on the page, never a pop-up. */
+  var panelFor = "", panelAt = "", ctl = {};
+  function cardById(id){ for(var i = 0; i < items.length; i++) if(items[i].id === id) return items[i]; return null; }
+  function openPanel(a, at){
+    closeMenu(false);
+    var again = panelFor === a.id;
+    panelFor = a.id; panelAt = at || "";
+    document.body.classList.add("lp-panel-open");
+    var c = ctl[a.id];
+    if(!c || c.state === "error" || c.state === "nohelper" || (!again && !c.busy)) loadCtl(a);
+    drawPanel(!again || !at);
+    draw();
+  }
+  function closePanel(){
+    var id = panelFor;
+    panelFor = ""; panelAt = "";
+    $("lpPanel").hidden = true; $("lpPanel").textContent = "";
+    document.body.classList.remove("lp-panel-open");
+    if(loaded && !work) draw();
+    var b = id && $("lpList").querySelector('[data-focus="row:' + CSS.escape(id) + '"]');
+    if(b) b.focus({preventScroll: true});
+  }
+  document.addEventListener("keydown", function(e){
+    if(e.key !== "Escape" || !panelFor || menuBox || document.querySelector(".cp-dlg-back")) return;
+    e.preventDefault(); closePanel();
+  });
+  function loadCtl(a){
+    var old = ctl[a.id] || {};
+    if(!helperReady()){ ctl[a.id] = {state: "nohelper", sel: old.sel}; return; }
+    if(!appId(a.link) || !a.sheet){ ctl[a.id] = {state: "nolink", sel: old.sel}; return; }
+    ctl[a.id] = {state: "loading", info: old.info, sel: old.sel};
+    runAction(a, "info", {}, "Asking the sheet how it is set up...");
+  }
+  function ctlError(err){
+    if(err.code === "BAD" && /Unknown request/i.test(err.message)) return "Your Class List sheet needs its 2026.12.11 update for these controls. It asks for one new permission (to see and add Classroom topics), " +
+      "so Update now can't install it: open the Class List sheet, click Class List > Update this sheet's code, approve, then reload this page.";
+    if(err.code === "NOT_LISTED") return "The Class List sheet didn't find this card on your saved list yet. Try again in two minutes.";
+    return err.message;
+  }
+  var ACTION_SEC = {post: "classroom", publish: "classroom", due: "classroom", topic: "classroom", points: "points", late: "points", setting: "settings", grades: "grades"};
+  function runAction(a, action, args, word){
+    var c = ctl[a.id] || (ctl[a.id] = {state: "loading"});
+    c.busy = word || "Working..."; c.msgAt = ACTION_SEC[action] || "";
+    if(action !== "info") c.msg = null;
+    if(panelFor === a.id) drawPanel();
+    return askHelper("sheetAction", {sheet: a.sheet, action: action, args: args || {}}, 150000).then(function(r){
+      return r && r.pending ? waitFor(a, r.id, r.topicNotes, 0) : r;
+    }).then(function(r){
+      r = r || {};
+      var info = action === "info" ? r : r.info;
+      if(info && Array.isArray(info.classes)){ c.info = info; c.state = "done"; pickDefaults(c); }
+      if(action !== "info") c.msg = {lines: Array.isArray(r.lines) ? r.lines : [], errors: Array.isArray(r.errors) ? r.errors : []};
+      if(action === "setting" || action === "points" || action === "late"){ var id = appId(a.link); if(id && codes[id] && checked){ codes[id] = {state: "checking"}; queue.push(id); pump(); } }
+    }, function(err){
+      var text = ctlError(err);
+      if(action === "info" && !c.info){ c.state = "error"; c.error = text; }
+      else c.msg = {lines: [], errors: [text]};
+    }).then(function(){
+      c.busy = "";
+      if(panelFor === a.id) drawPanel(false);
     });
-    if(info.children.length === 1) info.appendChild(el("div", "lp-unavailable", "Click Check for updates to see its code version and grading settings."));
-    comp.appendChild(el("h3", null, "Completion and average score by period"));
-    detailCompletion(comp, a, periods);
-    grid.appendChild(info); grid.appendChild(comp); cell.appendChild(grid);
-    var expanded = lpExpanded.has(a.id);
-    function sync(){ toggle.textContent = expanded ? "▾" : "▸"; toggle.setAttribute("aria-expanded", String(expanded)); detail.hidden = row.hidden || !expanded; }
-    function setOpen(v){ expanded = v; if(v) lpExpanded.add(a.id); else lpExpanded.delete(a.id); sync(); }
-    toggle.addEventListener("click", function(){ setOpen(!expanded); });
-    statusBtn.addEventListener("click", function(){ setOpen(!expanded); });
-    more.addEventListener("click", function(){ if(menuFor === a.id) closeMenu(true); else openMenu(a, more, function(){ setOpen(true); toggle.focus(); }); });
-    body.appendChild(row); body.appendChild(detail); sync();
-    return function(hidden){ row.hidden = hidden; sync(); };
+  }
+  // Google gave up waiting on the sheet: ask the Class List sheet for its answer every 6 seconds, for up to 2 minutes
+  function waitFor(a, id, notes, n){
+    var c = ctl[a.id];
+    if(c){ c.busy = "Google is still working on it..."; if(panelFor === a.id) drawPanel(); }
+    return new Promise(function(ok){ setTimeout(ok, 6000); }).then(function(){
+      return askHelper("sheetActionResult", {sheet: a.sheet, id: id, topicNotes: notes || []}, 60000);
+    }).then(function(r){
+      if(r && r.pending){
+        if(n >= 20) throw new Error("The sheet hasn't answered in two minutes. It may still finish: close this panel and open it again in a minute to see.");
+        return waitFor(a, id, notes, n + 1);
+      }
+      return r;
+    });
+  }
+  // which classes start ticked: the linked ones, else every class with a period number that isn't a test class
+  function pickDefaults(c){
+    var list = c.info.classes, sel = c.sel || {}, known = {};
+    Object.keys(sel).forEach(function(k){ known[k] = true; });
+    var anyLinked = list.some(function(k){ return k.linked; }), fresh = !c.sel;
+    list.forEach(function(k){
+      if(known[k.id] && !fresh) return;
+      sel[k.id] = anyLinked ? Boolean(k.linked) : /^\d{1,2}$/.test(String(k.period)) && !/\btest\b/i.test(k.name);
+    });
+    c.sel = sel;
+  }
+  function pName(k){ return /^\d{1,2}$/.test(String(k.period)) ? "P" + k.period : (k.name || "Class"); }
+  var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  function localWords(l){   // {date: "2026-12-18", time: "15:00"} -> "Fri, Dec 18, 3:00 PM"
+    if(!l || !/^\d{4}-\d{2}-\d{2}$/.test(l.date)) return "";
+    var p = l.date.split("-").map(Number), d = new Date(p[0], p[1] - 1, p[2]), t = /^(\d{1,2}):(\d{2})$/.exec(l.time || ""), h = t ? +t[1] : 0;
+    return DAYS[d.getDay()] + ", " + MONTHS[p[1] - 1] + " " + p[2] + (p[0] !== new Date().getFullYear() ? " " + p[0] : "") +
+      (t ? ", " + (h % 12 || 12) + ":" + t[2] + (h < 12 ? " AM" : " PM") : "");
+  }
+  function topicName(info, k){
+    if(!k.topicId) return "";
+    var list = info.topics && info.topics[k.id] || [];
+    for(var i = 0; i < list.length; i++) if(list[i].id === k.topicId) return list[i].name;
+    return "A topic";
+  }
+  // the topic picker: every topic in these classes (first seen first), No topic, New topic...; preset = a name to pick when it is there
+  function topicPicker(info, classes, preset, idBase){
+    var names = [], keys = {};
+    classes.forEach(function(k){ (info.topics && info.topics[k.id] || []).forEach(function(t){ var key = t.name.toLowerCase(); if(!keys[key]){ keys[key] = 1; names.push(t.name); } }); });
+    var wrap = el("span", "lp-row2"), lab = el("label", null, "Classroom topic"), sel = el("select"), other = el("input");
+    sel.id = idBase + "Topic";
+    var none = el("option", null, "No topic"); none.value = ""; sel.appendChild(none);
+    names.forEach(function(n){ var o = el("option", null, n); o.value = "t:" + n; sel.appendChild(o); });
+    var nw = el("option", null, "New topic..."); nw.value = "new"; sel.appendChild(nw);
+    var want = String(preset || "").replace(/[^\w\s:&'-]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+    names.forEach(function(n){ if(want && n.toLowerCase() === want) sel.value = "t:" + n; });
+    lab.appendChild(sel);
+    other.type = "text"; other.maxLength = 100; other.placeholder = "New topic name"; other.hidden = true; other.setAttribute("aria-label", "New topic name");
+    other.value = String(preset || "").replace(/[^\w\s:&'.,-]/g, "").replace(/\s+/g, " ").trim();
+    sel.addEventListener("change", function(){ other.hidden = sel.value !== "new"; if(!other.hidden) other.focus(); });
+    wrap.appendChild(lab); wrap.appendChild(other);
+    if(info.topicsError) wrap.appendChild(el("span", "lp-note-small", info.topicsError));
+    return {node: wrap, value: function(){ return sel.value === "new" ? other.value.trim() : sel.value.indexOf("t:") === 0 ? sel.value.slice(2) : ""; },
+      isNew: function(){ return sel.value === "new"; }};
+  }
+  function dateTime(label, idBase, date, time){
+    var wrap = el("span", "lp-row2"), l1 = el("label", null, label), d = el("input"), l2 = el("label", null, "Time"), t = el("input");
+    d.type = "date"; d.id = idBase + "Date"; d.value = date || ""; d.min = today();
+    t.type = "time"; t.id = idBase + "Time"; t.value = time || "23:59";
+    l1.appendChild(d); l2.appendChild(t); wrap.appendChild(l1); wrap.appendChild(l2);
+    return {node: wrap, date: function(){ return d.value; }, time: function(){ return t.value || "23:59"; }};
+  }
+  function btn(text, cls, go){ var b = el("button", "lp-btn" + (cls ? " " + cls : ""), text); b.type = "button"; b.addEventListener("click", go); return b; }
+  // a button that asks once more on the page before it does something students will see
+  // (in place, so what is typed in the panel stays). before(): false = stop (a check failed, or it needed no asking).
+  function sureBtn(text, ask, go, before){
+    var wrap = el("span", "lp-sure");
+    function first(){ wrap.textContent = ""; wrap.appendChild(btn(text, "", function(){ if(before && before() === false) return; second(); })); }
+    function second(){
+      wrap.textContent = "";
+      wrap.appendChild(el("span", null, typeof ask === "function" ? ask() : ask));
+      var y = btn("Yes", "", go); wrap.appendChild(y);
+      wrap.appendChild(btn("Cancel", "alt", first));
+      y.focus();
+    }
+    first();
+    return wrap;
+  }
+  // a problem with what was typed: said inside that box, nothing redrawn
+  function say(box, text){
+    var old = box.querySelector(".lp-fs-err");
+    if(old) old.remove();
+    var p = el("p", "lp-up-msg bad lp-fs-err", text); p.setAttribute("role", "alert");
+    box.appendChild(p);
+    return false;
+  }
+  function namesOf(list){ return list.map(pName).join(", "); }
+
+  function drawPanel(focus){
+    var box = $("lpPanel"), a = cardById(panelFor);
+    if(!a || !loaded || work){ if(panelFor) closePanel(); return; }
+    var keepTop = box.scrollTop, c = ctl[a.id] || {}, info = c.state === "done" ? c.info : null;
+    box.hidden = false; box.textContent = "";
+    // the top: title, type, date, group, and the card's own buttons
+    var head = el("div", "lp-p-head"), x = el("button", "lp-p-x", "×");
+    x.type = "button"; x.setAttribute("aria-label", "Close the panel"); x.addEventListener("click", closePanel);
+    head.appendChild(x);
+    var h = el("h2", null, a.title); h.id = "lpPanelTitle"; h.tabIndex = -1; head.appendChild(h);
+    var meta = el("div", "lp-p-meta");
+    meta.appendChild(kindBadge(a.kind, false));
+    if(a.kind) meta.appendChild(el("span", null, a.kind));
+    if(a.date) meta.appendChild(el("span", null, showDate(a.date)));
+    if(a.unit) meta.appendChild(el("span", null, a.unit));
+    if(info && info.version) meta.appendChild(el("span", null, "Code " + info.version));
+    head.appendChild(meta);
+    var bt = el("div", "lp-btns"), link = okLink(a.link);
+    if(link){
+      var o = el("a", "lp-btn", "Open assignment"); o.href = link; o.target = "_blank"; o.rel = "noopener"; bt.appendChild(o);
+      var cp = el("button", "lp-btn alt", "Copy link"); cp.type = "button"; cp.addEventListener("click", function(){ copyLink(link, cp); }); bt.appendChild(cp);
+    }
+    if(a.sheet){ var s = el("a", "lp-btn alt", "Results sheet"); s.href = "https://docs.google.com/spreadsheets/d/" + encodeURIComponent(a.sheet) + "/edit"; s.target = "_blank"; s.rel = "noopener"; bt.appendChild(s); }
+    bt.appendChild(btn("Edit card", "quiet", function(){ form(a); }));
+    head.appendChild(bt);
+    box.appendChild(head);
+    // what the last change said
+    var msg = el("div", "lp-p-msg"); msg.setAttribute("role", "status"); msg.id = "lpPanelMsg";
+    if(c.busy) msg.appendChild(el("div", "lp-up-msg wait", c.busy));
+    if(c.msg){
+      c.msg.lines.forEach(function(t){ msg.appendChild(el("div", "lp-up-msg good", "✓ " + t)); });
+      c.msg.errors.forEach(function(t){ msg.appendChild(el("div", "lp-up-msg bad", t)); });
+      if(!c.msg.lines.length && !c.msg.errors.length && !c.busy) msg.appendChild(el("div", "lp-up-msg good", "✓ Done."));
+    }
+    box.appendChild(msg);   // moved into the part the change was made in, once that part is drawn (below)
+    var secs = {};
+    function sec(key, title){ var s = el("section", "lp-p-sec"); s.dataset.sec = key; s.appendChild(el("h3", null, title)); box.appendChild(s); secs[key] = s; return s; }
+    if(!info){
+      var why = sec("classroom", "Controls");
+      why.appendChild(el("p", c.state === "error" ? "lp-up-msg bad" : "lp-unavailable",
+        c.state === "nohelper" ? "These controls need your Class List sheet (see its box above the table)." :
+        c.state === "nolink" ? "This card needs its student link and its results sheet (Edit card) before the Launchpad can reach its sheet." :
+        c.state === "error" ? c.error : "Asking the sheet how it is set up..."));
+      if(c.state === "error") why.appendChild(btn("Try again", "alt", function(){ loadCtl(a); drawPanel(); }));
+    } else {
+      classroomSec(sec("classroom", "Google Classroom"), a, c, info);
+      pointsSec(sec("points", "Points" + (info.late == null ? "" : " and late penalty")), a, c, info);
+      settingsSec(sec("settings", "Checklist"), a, c, info);
+      gradesSec(sec("grades", "Grades"), a, c, info);
+    }
+    var comp = sec("completion", "Completion by period"); comp.id = "lpPanelComp";
+    var code = sec("code", "Code and updates"); code.id = "lpPanelCode";
+    if(c.msgAt && secs[c.msgAt]) secs[c.msgAt].insertBefore(msg, secs[c.msgAt].children[1] || null);
+    panelLive();
+    var busy = Boolean(c.busy);
+    Array.prototype.forEach.call(box.querySelectorAll(".lp-p-sec button, .lp-p-sec input, .lp-p-sec select"), function(n){
+      if(busy && !n.closest("#lpPanelCode")) n.disabled = true;
+    });
+    if(panelAt && secs[panelAt]){
+      var target = secs[panelAt]; panelAt = "";
+      box.scrollTop = 0;
+      box.scrollTop = Math.max(0, target.offsetTop - head.offsetHeight - 8);
+      target.classList.add("lp-flash");
+      if(focus) h.focus({preventScroll: true});
+    } else box.scrollTop = focus ? 0 : keepTop;
+    if(focus && !panelAt) h.focus({preventScroll: true});
+  }
+  // the parts of the panel that change with the table (completion numbers, code check): redrawn with it, the forms are not
+  function panelLive(){
+    var a = panelFor && cardById(panelFor), comp = $("lpPanelComp"), code = $("lpPanelCode");
+    if(!a || !comp || !code) return;
+    while(comp.childNodes.length > 1) comp.removeChild(comp.lastChild);
+    detailCompletion(comp, a, periodCols());
+    while(code.childNodes.length > 1) code.removeChild(code.lastChild);
+    var original = card(a);
+    Array.from(original.children).forEach(function(n){
+      if(n.tagName !== "H2" && !n.classList.contains("lp-meta") && !n.classList.contains("lp-btns")) code.appendChild(n);
+    });
+    if(code.children.length === 1){
+      code.appendChild(el("p", "lp-unavailable", "Click Check for updates (above the table) to see its code version."));
+      if(!checked) code.appendChild(btn("Check for updates", "alt", function(){ checkCodes(true); }));
+    }
+  }
+
+  function classroomSec(s, a, c, info){
+    if(!info.classroom){ s.appendChild(el("p", "lp-unavailable", "Google Classroom isn't turned on in this sheet's code (Services: Google Classroom API).")); return; }
+    if(info.classesError) s.appendChild(el("p", "lp-up-msg bad", info.classesError));
+    var list = info.classes || [];
+    if(!list.length){ s.appendChild(el("p", "lp-unavailable", "No active Google Classroom classes were found.")); return; }
+    var t = el("table", "lp-cls"), hr = el("tr");
+    ["", "Class", "In Classroom", "Due", "Topic"].forEach(function(w){ hr.appendChild(el("th", null, w)); });
+    var thead = el("thead"); thead.appendChild(hr); t.appendChild(thead);
+    var tb = el("tbody");
+    list.forEach(function(k){
+      var r = el("tr"), cb = el("input"), c1 = el("td");
+      cb.type = "checkbox"; cb.checked = Boolean(c.sel && c.sel[k.id]); cb.setAttribute("aria-label", "Use " + (k.name || pName(k)));
+      cb.addEventListener("change", function(){ c.sel[k.id] = cb.checked; drawPanel(); });
+      c1.appendChild(cb); r.appendChild(c1);
+      var nm = el("td"); nm.appendChild(el("b", null, pName(k))); nm.title = k.name; r.appendChild(nm);
+      var st = el("td");
+      if(k.error) st.appendChild(el("span", "lp-st-err", k.error));
+      else if(!k.cwId) st.appendChild(el("span", "lp-st-none", "Not posted"));
+      else {
+        var word = k.state === "PUBLISHED" ? "Posted" : k.state === "DRAFT" ? (k.scheduled ? "Scheduled " + localWords(k.scheduledLocal) : "Draft") : (k.state || "Posted");
+        st.appendChild(el("span", k.state === "PUBLISHED" ? "lp-st-pub" : "lp-st-draft", word));
+        var url = /^https:\/\/classroom\.google\.com\//.test(String(k.url || "")) ? k.url : "";
+        if(url){ st.appendChild(document.createTextNode(" ")); var l = el("a", null, "open"); l.href = url; l.target = "_blank"; l.rel = "noopener"; l.setAttribute("aria-label", "Open in Classroom, " + pName(k)); st.appendChild(l); }
+      }
+      r.appendChild(st);
+      r.appendChild(el("td", null, k.cwId && !k.error ? (k.dueLocal ? localWords(k.dueLocal) : "None") : ""));
+      r.appendChild(el("td", null, k.cwId && !k.error ? (topicName(info, k) || "None") : ""));
+      tb.appendChild(r);
+    });
+    t.appendChild(tb); s.appendChild(t);
+    var pick = el("div", "lp-pick");
+    pick.appendChild(el("span", null, "Ticked classes get the changes below."));
+    pick.appendChild(btn("All", "quiet", function(){ list.forEach(function(k){ c.sel[k.id] = true; }); drawPanel(); }));
+    pick.appendChild(btn("None", "quiet", function(){ list.forEach(function(k){ c.sel[k.id] = false; }); drawPanel(); }));
+    s.appendChild(pick);
+    var chosen = list.filter(function(k){ return c.sel[k.id]; }), notPosted = chosen.filter(function(k){ return !k.cwId; }),
+      posted = chosen.filter(function(k){ return k.cwId && !k.error; }), drafts = posted.filter(function(k){ return k.state === "DRAFT"; });
+    if(!chosen.length){ s.appendChild(el("p", "lp-unavailable", "Tick a class to post it or change it.")); return; }
+    // post
+    if(notPosted.length){
+      var fs = el("fieldset", "lp-fs"); fs.appendChild(el("legend", null, "Post to Classroom: " + namesOf(notPosted)));
+      var tp = topicPicker(info, notPosted, a.unit, "lpPost"); fs.appendChild(tp.node);
+      var due = dateTime("Due date (blank = none)", "lpPostDue", "", "23:59"); fs.appendChild(due.node);
+      var row = el("span", "lp-row2"), pl = el("label", null, "Points"), pts = el("input"), wl = el("label", null, "When"), when = el("select");
+      pts.type = "number"; pts.min = "1"; pts.max = "1000"; pts.step = "any"; pts.value = info.points || 10; pl.appendChild(pts);
+      [["now", "Post now"], ["draft", "Save as a draft"], ["schedule", "Schedule"]].forEach(function(w){ var o = el("option", null, w[1]); o.value = w[0]; when.appendChild(o); });
+      wl.appendChild(when); row.appendChild(pl); row.appendChild(wl); fs.appendChild(row);
+      var at = dateTime("Post on", "lpPostAt", today(), "07:00"); at.node.hidden = true; fs.appendChild(at.node);
+      var args = null, n = notPosted.length + " class" + (notPosted.length === 1 ? "" : "es");
+      function check(){
+        var p = Number(pts.value);
+        args = {courses: notPosted.map(function(k){ return k.id; }), mode: when.value, points: p};
+        if(!(p > 0 && p <= 1000)) return say(fs, "Points must be from 1 to 1000.");
+        if(due.date()) args.due = {date: due.date(), time: due.time()};
+        if(when.value === "schedule"){ if(!at.date()) return say(fs, "Pick the day to post it."); args.scheduleAt = {date: at.date(), time: at.time()}; }
+        var topic = tp.value();
+        if(tp.isNew() && !topic) return say(fs, "Type the new topic's name, or pick No topic.");
+        if(topic) args.topicName = topic;
+        var old = fs.querySelector(".lp-fs-err"); if(old) old.remove();
+        if(when.value === "draft"){ post(); return false; }   // a draft: students don't see it, nothing to ask
+        return true;
+      }
+      function post(){ runAction(a, "post", args, "Posting to " + namesOf(notPosted) + "..."); }
+      var sure = sureBtn("Post to " + n, function(){ return "Students in " + namesOf(notPosted) + " will see it " + (when.value === "schedule" ? "on " + localWords({date: at.date(), time: at.time()}) : "now") + ". Post it?"; }, post, check);
+      when.addEventListener("change", function(){ at.node.hidden = when.value !== "schedule"; var b = sure.querySelector("button"); if(b && b.textContent === "Yes") sure.querySelector(".alt").click(); });
+      fs.appendChild(sure);
+      s.appendChild(fs);
+    }
+    if(drafts.length){
+      var fd = el("fieldset", "lp-fs"); fd.appendChild(el("legend", null, "Drafts: " + namesOf(drafts)));
+      var sat = dateTime("Post on", "lpPubAt", today(), "07:00"); fd.appendChild(sat.node);
+      var ids = drafts.map(function(k){ return k.id; }), pr = el("div", "lp-btns");
+      pr.appendChild(sureBtn("Schedule", function(){ return "Students in " + namesOf(drafts) + " will see it on " + localWords({date: sat.date(), time: sat.time()}) + ". Schedule it?"; },
+        function(){ runAction(a, "publish", {courses: ids, mode: "schedule", scheduleAt: {date: sat.date(), time: sat.time()}}, "Scheduling..."); },
+        function(){ return sat.date() ? true : say(fd, "Pick the day to post it."); }));
+      pr.appendChild(sureBtn("Post now", "Students in " + namesOf(drafts) + " will see it now. Post it?", function(){ runAction(a, "publish", {courses: ids, mode: "now"}, "Posting..."); }));
+      fd.appendChild(pr); s.appendChild(fd);
+    }
+    if(posted.length){
+      var fu = el("fieldset", "lp-fs"); fu.appendChild(el("legend", null, "Due date: " + namesOf(posted)));
+      var first = posted[0].dueLocal || {}, dd = dateTime("Due", "lpDue", first.date || "", first.time || "23:59"); fu.appendChild(dd.node);
+      var dr = el("div", "lp-btns");
+      dr.appendChild(btn("Set due date", "", function(){
+        if(!dd.date()) return say(fu, "Pick a due date (or click No due date).");
+        var m = {}; posted.forEach(function(k){ m[k.id] = {date: dd.date(), time: dd.time()}; });
+        runAction(a, "due", {due: m}, "Changing the due date...");
+      }));
+      dr.appendChild(btn("No due date", "alt", function(){ var m = {}; posted.forEach(function(k){ m[k.id] = null; }); runAction(a, "due", {due: m}, "Taking the due date off..."); }));
+      fu.appendChild(dr); s.appendChild(fu);
+      var ft = el("fieldset", "lp-fs"); ft.appendChild(el("legend", null, "Topic: " + namesOf(posted)));
+      var now = topicName(info, posted[0]), tt = topicPicker(info, posted, now && now !== "A topic" ? now : a.unit, "lpTopic"); ft.appendChild(tt.node);
+      ft.appendChild(btn("Set topic", "", function(){
+        if(tt.isNew() && !tt.value()) return say(ft, "Type the new topic's name, or pick No topic.");
+        runAction(a, "topic", {courses: posted.map(function(k){ return k.id; }), topicName: tt.value()}, "Changing the topic...");
+      }));
+      s.appendChild(ft);
+    }
+  }
+
+  function pointsSec(s, a, c, info){
+    var r = el("span", "lp-row2"), pl = el("label", null, "Points possible"), pts = el("input");
+    pts.type = "number"; pts.min = "1"; pts.max = "1000"; pts.step = "any"; pts.value = info.points || "";
+    pl.appendChild(pts); r.appendChild(pl);
+    r.appendChild(btn("Save points", "", function(){
+      var p = Number(pts.value);
+      if(!(p > 0 && p <= 1000)) return say(s, "Points must be from 1 to 1000.");
+      runAction(a, "points", {points: p}, "Changing the points...");
+    }));
+    s.appendChild(r);
+    s.appendChild(el("p", "lp-note-small", "Changes the sheet's Points possible and every Classroom assignment it posted; grades are worked out again."));
+    if(info.late != null){
+      var r2 = el("span", "lp-row2"), ll = el("label", null, "Late penalty (%)"), late = el("input");
+      late.type = "number"; late.min = "0"; late.max = "100"; late.step = "1"; late.value = Math.round(Number(info.late) * 1000) / 10;
+      ll.appendChild(late); r2.appendChild(ll);
+      r2.appendChild(btn("Save penalty", "alt", function(){
+        var p = Number(late.value);
+        if(!(p >= 0 && p <= 100)) return say(s, "The late penalty must be from 0 to 100 percent.");
+        runAction(a, "late", {percent: p}, "Changing the late penalty...");
+      }));
+      s.appendChild(r2);
+    }
+    if(info.fullCreditAt > 0) s.appendChild(el("p", "lp-note-small", "Full credit at " + Math.round(info.fullCreditAt * 1000) / 10 + "% (change it in the sheet's Settings tab)."));
+  }
+
+  function settingsSec(s, a, c, info){
+    var list = info.toggles || [];
+    if(!list.length){ s.appendChild(el("p", "lp-unavailable", "This sheet sends no settings to change here.")); return; }
+    var box = el("div", "lp-toggles");
+    list.forEach(function(t, i){
+      var l = el("label", "lp-tg" + (t.key === "SMALL_WINS" ? " lp-first" : "")), cb = el("input");
+      cb.type = "checkbox"; cb.checked = Boolean(t.on);
+      cb.addEventListener("change", function(){ runAction(a, "setting", {key: t.key, on: cb.checked}, (cb.checked ? "Turning on " : "Turning off ") + t.label + "..."); });
+      l.appendChild(cb); l.appendChild(el("b", null, t.label));
+      if(t.help) l.appendChild(el("small", null, t.help));
+      box.appendChild(l);
+    });
+    s.appendChild(box);
+    var auto = list.filter(function(t){ return t.key === "AUTO_GRADES"; })[0];
+    if(auto && auto.on && info.hourly === false) s.appendChild(el("p", "lp-up-msg bad", "Automatic grades is on, but its hourly check isn't running, so nothing uploads. Turn it off and on again."));
+  }
+
+  function gradesSec(s, a, c, info){
+    var posted = (info.classes || []).filter(function(k){ return c.sel && c.sel[k.id] && k.cwId && !k.error; });
+    if(!posted.length){ s.appendChild(el("p", "lp-unavailable", "Tick a class that has the assignment in Classroom to upload its grades.")); return; }
+    s.appendChild(el("p", null, "Upload the grades in Live Results to Classroom for " + namesOf(posted) + "."));
+    var ids = posted.map(function(k){ return k.id; }), r = el("div", "lp-btns");
+    r.appendChild(btn("Upload as drafts", "alt", function(){ runAction(a, "grades", {courses: ids, andReturn: false}, "Uploading grades..."); }));
+    r.appendChild(sureBtn("Upload and return", "Students in " + namesOf(posted) + " will see their grades. Upload and return?", function(){ runAction(a, "grades", {courses: ids, andReturn: true}, "Uploading and returning grades..."); }));
+    s.appendChild(r);
+    s.appendChild(el("p", "lp-note-small", "Drafts: you return them in Classroom. Every upload is listed in the sheet's Grade Uploads tab."));
   }
   function detailCompletion(box, a, periods){
     var m = metrics[a.id], d = shown(a);
@@ -1322,9 +1903,9 @@ document.addEventListener("DOMContentLoaded", function(){
     var t = topics(rows), top = topics(items).order, periods = periodCols(), scroll = el("div", "lp-table-scroll"), table = el("table", "lp-table");
     var cap = el("caption", null, "Assignments by unit"); cap.className = "sr-only"; cap.style.cssText = "position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);";
     table.appendChild(cap);
-    var head = el("thead"), hr = el("tr"), headers = [["Assignment", "lp-name-col"], ["Type", null], ["Date", null]];
+    var head = el("thead"), hr = el("tr"), headers = [["Assignment", "lp-name-col"], ["Date", "lp-date-col"]];
     periods.forEach(function(p){ headers.push([periodName(p), "lp-period"]); });
-    headers.push(["Overall", "lp-overall"], ["Code status", null], ["Actions", "lp-action-col"]);
+    headers.push(["Overall", "lp-overall"], ["Code", "lp-code-col"], ["", "lp-action-col"]);
     headers.forEach(function(h){
       var th = el("th", h[1], h[0]); th.scope = "col";
       hr.appendChild(th);
@@ -1345,7 +1926,7 @@ document.addEventListener("DOMContentLoaded", function(){
       function syncGroup(){ fold.textContent = hidden ? "▸" : "▾"; fold.setAttribute("aria-expanded", String(!hidden)); rowToggles.forEach(function(fn){ fn(hidden); }); }
       fold.addEventListener("click", function(){ hidden = !hidden; if(hidden) lpCollapsed.add(u); else lpCollapsed.delete(u); syncGroup(); });
       unitCell.appendChild(s); body.appendChild(unitRow);
-      t.by[u].forEach(function(a){ rowToggles.push(lpTableAssignment(a, body, periods, headers.length, hidden)); });
+      t.by[u].forEach(function(a){ rowToggles.push(lpTableAssignment(a, body, periods, hidden)); });
       table.appendChild(body); syncGroup();
     });
     scroll.appendChild(table); list.appendChild(scroll);
@@ -1353,8 +1934,9 @@ document.addEventListener("DOMContentLoaded", function(){
       "Average score = the average Grade (from Live Results, as a percent of Points possible) of the students in that period who have a grade; students with no grade yet are left out (hover a number for how many). " :
       "Completion = students who clicked I'm finished (a review game: played one whole try), out of the students the assignment was given to (hover a number for the count). ") +
       "Green 90-100%, yellow 75-89%, orange 50-74%, red under 50%. Gray dash = not assigned to that period. Dashed box = no number (hover for why), never a zero. " +
-      "Code status only says whether the sheet's code is up to date."));
+      "The Code dot only says whether the sheet's code is up to date (green up to date, red update needed, yellow optional update)."));
     if(keep){ var back = list.querySelector('[data-focus="' + CSS.escape(keep) + '"]'); if(back && !back.closest("[hidden]")) back.focus({preventScroll: true}); }
+    panelLive();
     if(menuFor){ var mb = list.querySelector('[data-focus="menu:' + CSS.escape(menuFor) + '"]'); if(mb && !mb.closest("[hidden]")) placeMenu(mb); else closeMenu(false); }
   }
 
@@ -1451,6 +2033,7 @@ document.addEventListener("DOMContentLoaded", function(){
     if(!loaded || items.length < 2) return;
     var old = document.querySelector(".cp-dlg-back");
     if(old) old.remove();
+    if(panelFor) closePanel();
     work = items.slice(); moved = false;
     document.body.classList.add("lp-arranging");
     ["lpQ", "lpAdd", "lpOrder", "lpImport", "lpChips", "lpCodeSum", "lpHelper", "lpMetrics", "lpFoot"].forEach(function(id){ $(id).style.display = "none"; });

@@ -1888,7 +1888,7 @@ async function classListLaunchpad(request, env) {
   const saved = await env.FLASHCARDS.get('launchpad', 'json');
   const items = ((saved && saved.items) || []).filter((it) => it && LP_SHEET.test(String(it.sheet || ''))).map((it) => {
     const m = /[?&]app=(AKfycb[\w-]{20,200})/.exec(String(it.link || ''));
-    return { sheet: String(it.sheet), app: m ? m[1] : '' };
+    return { sheet: String(it.sheet), app: m ? m[1] : '', date: LP_DATE.test(String(it.date || '')) ? String(it.date) : '' };   // date: the Class List sheet's hourly count skips past quarters
   });
   return json({ items });
 }
