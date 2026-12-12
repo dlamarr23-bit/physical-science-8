@@ -44,7 +44,7 @@
  */
 
 var CL_NAME = "class-list";
-var CL_VERSION = "2026.12.11b";
+var CL_VERSION = "2026.12.11c";
 var SITE_URL = "https://vocabulary-room901.pages.dev";                       // the Class Pass and Leaderboard site
 var RELEASES_URL = "https://physical-science-8.pages.dev/pass/releases/";    // released code for every kind, and for this sheet
 var SCRIPT_API = "https://script.googleapis.com/v1/";
@@ -1214,13 +1214,23 @@ function lpClassName_(cid) {
   var p = showsAs_(c.showsAs, c.name);
   return /^\d+$/.test(p) ? "Period " + p : (p || c.name);
 }
-function lpListTopics_(courseId) {
+/** A class's topics, kept 15 minutes (2026.12.11c, Donny: "very slow loading time" for the Launchpad's panel: every panel asked
+    Classroom for the topics of each class, one class after another). fresh: ask Classroom now (before adding a topic). */
+var LP_TOPICS_SECS = 900;
+function lpListTopics_(courseId, fresh) {
+  var key = "LPT:" + courseId, cache = null;
+  try { cache = CacheService.getScriptCache(); } catch (e) { cache = null; }
+  if (!fresh && cache) {
+    try { var hit = cache.get(key); if (hit) return JSON.parse(hit); } catch (e) { /* ask Classroom */ }
+  }
   var all = [], tok;
   do {
     var resp = Classroom.Courses.Topics.list(courseId, { pageSize: 100, pageToken: tok });
     all = all.concat(resp.topic || []);
     tok = resp.nextPageToken;
   } while (tok);
+  all = all.map(function (t) { return { topicId: String(t.topicId), name: String(t.name || "") }; });
+  if (cache) { try { cache.put(key, JSON.stringify(all), LP_TOPICS_SECS); } catch (e) { /* too big: not kept */ } }
   return all;
 }
 /** Classroom's own rule for topic names: no spaces at the ends, and a run of spaces counts as one. */
@@ -1237,11 +1247,17 @@ function lpTopicIds_(name, courses) {
     if (!name) { ids[cid] = ""; return; }
     try {
       var hit = null;
-      lpListTopics_(cid).forEach(function (t) {
+      var list = lpListTopics_(cid, true);
+      list.forEach(function (t) {
         if (lpClean_(t.name).toLowerCase() !== name.toLowerCase()) return;
         if (!hit || lpClean_(t.name) === name) hit = t;
       });
-      ids[cid] = hit ? hit.topicId : Classroom.Courses.Topics.create({ name: name }, cid).topicId;
+      if (!hit) {
+        var made = Classroom.Courses.Topics.create({ name: name }, cid);
+        hit = { topicId: String(made.topicId), name: String(made.name || name) };
+        try { CacheService.getScriptCache().put("LPT:" + cid, JSON.stringify(list.concat([hit])), LP_TOPICS_SECS); } catch (e) {}
+      }
+      ids[cid] = hit.topicId;
     } catch (e) { errors.push(lpClassName_(cid) + ": " + lpTopicError_(e)); }
   });
   return { ids: ids, errors: errors };

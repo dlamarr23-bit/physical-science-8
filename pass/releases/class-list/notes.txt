@@ -1,5 +1,10 @@
-class-list v2026.12.11b
+class-list v2026.12.11c
 
+- Faster Launchpad panel: this sheet now keeps each class's Google Classroom topics for 15 minutes instead of asking Classroom for
+  every class each time a panel opens. Before it adds a topic it still asks Classroom, so it never makes the same topic twice.
+- No new permission: the Launchpad's Update now in its Class List box can install this one.
+
+Also from 2026.12.11b, if this sheet skipped it:
 - Every Class List menu item now checks that Google gave this sheet ALL of its permissions first. Google's permission screen lets you
   check some permissions and leave others unchecked, and after that Google never asks again by itself: the sheet just stops with
   "You do not have permission to call classroom.courses.list". Now the menu item shows Google's permission screen again instead.
