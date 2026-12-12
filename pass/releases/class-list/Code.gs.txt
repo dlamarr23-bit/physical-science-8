@@ -1241,7 +1241,9 @@ function updateMyCode() {
   try {
     var r = updateSelf_(false);
     if (r.already) say_("Up to date", "This sheet has the newest Class List code (" + CL_VERSION + ").");
-    else say_("Updated", "Class List is now " + r.to + ".\n\nReload this sheet (the new menu comes then). If Google asks you to approve, say yes." + (r.notes ? "\n\nWhat changed:\n" + r.notes : ""));
+    else say_("Updated", "Class List is now " + r.to + ".\n\n" + (r.newScopes ?
+      "ONE MORE STEP: this update needs your OK for a new permission, and Google stops everything this sheet does (the hourly sync, the Launchpad) until you give it. Reload this sheet, choose Class List > Sync now, and click Allow when Google asks." :
+      "Reload this sheet (the new menu comes then). If Google asks you to approve, say yes.") + (r.notes ? "\n\nWhat changed:\n" + r.notes : ""));
   } catch (e) {
     say_("Not updated", e.message);
   }
@@ -1255,7 +1257,7 @@ function updateSelf_(fromWeb) {
   try {
     var rel = release_(CL_NAME);
     if (rel.version <= CL_VERSION) return { already: true, version: CL_VERSION };
-    var code = rel.files["Code.gs"], man = rel.files["appsscript.json"];
+    var code = rel.files["Code.gs"], man = rel.files["appsscript.json"], added = [];
     if (!code || code.indexOf('var CL_NAME = "' + CL_NAME + '";') === -1 || code.indexOf('var CL_VERSION = "' + rel.version + '";') === -1) throw coded_("NO_RELEASE", "The release on the class website looks wrong. Nothing was changed.");
     var sid = ScriptApp.getScriptId(), content = api_("get", "projects/" + sid + "/content"), files = content.files || [];
     var cf = projectFile_(files, "Code.gs"), mf = projectFile_(files, "appsscript.json");
@@ -1263,7 +1265,7 @@ function updateSelf_(fromWeb) {
     if (man) {
       var want = [], have = [];
       try { want = JSON.parse(man).oauthScopes || []; have = JSON.parse(mf.source).oauthScopes || []; } catch (e) { throw coded_("NO_RELEASE", "The release's appsscript.json looks wrong. Nothing was changed."); }
-      var added = want.filter(function (s) { return have.indexOf(s) === -1; });
+      added = want.filter(function (s) { return have.indexOf(s) === -1; });
       if (added.length && fromWeb) throw coded_("NEEDS_OK", "This update asks for a new permission, which only you can approve: open the Class List sheet and choose Class List > Update this sheet's code.");
     }
     var dep = webApp_().id, d = null;
@@ -1278,7 +1280,7 @@ function updateSelf_(fromWeb) {
         description: "Class List " + rel.version } });
     }
     log_("This sheet's code", "Updated Class List from " + CL_VERSION + " to " + rel.version + ".");
-    return { from: CL_VERSION, to: rel.version, notes: rel.notes };
+    return { from: CL_VERSION, to: rel.version, notes: rel.notes, newScopes: added.length > 0 };
   } finally {
     lock.releaseLock();
   }
