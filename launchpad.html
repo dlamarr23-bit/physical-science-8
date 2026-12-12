@@ -204,6 +204,22 @@
   .lp-table .lp-period{ width:84px; white-space:nowrap; border-left:1px solid color-mix(in srgb, var(--ink) 22%, transparent); }
   .lp-table .lp-overall{ border-left:1px solid color-mix(in srgb, var(--ink) 22%, transparent); }
   .lp-tg.lp-saving b{ opacity:.75; }
+  .lp-qfold{ flex:none; width:20px; height:20px; padding:0; border:0; background:transparent; color:var(--ink-soft); font-size:12px; cursor:pointer; border-radius:4px; }
+  .lp-qfold:hover, .lp-qfold[aria-expanded="true"]{ color:var(--ink); background:var(--lp-strip); }
+  .lp-dispute{ display:inline-flex; align-items:center; gap:3px; padding:1px 7px; border-radius:999px; background:#fce8e6; color:#9b2924; border:1px solid #e59b94; font-size:11.5px; font-weight:800; white-space:nowrap; text-decoration:none; }
+  .lp-dispute:hover{ text-decoration:underline; }
+  .lp-dispute.long{ display:flex; width:fit-content; margin:8px 0 4px; font-size:12.5px; }
+  html[data-theme="dark"] .lp-dispute{ background:#5c1f1f; color:#ffb2ab; border-color:#8a3e38; }
+  .lp-q-head > td{ background:var(--lp-strip); padding:4px 10px 4px 40px; font-size:12px; color:var(--ink-soft); }
+  .lp-q-headline{ display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  .lp-q-row > *{ background:color-mix(in srgb, var(--lp-strip) 45%, transparent); }
+  .lp-q-row > th{ padding-left:40px; font-weight:400; }
+  .lp-q-label{ display:flex; gap:8px; align-items:baseline; min-width:0; max-width:420px; }
+  .lp-q-num{ font-weight:800; font-size:12px; flex:none; }
+  .lp-q-text{ font-size:12px; color:var(--ink-soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .lp-qcell{ display:inline-flex; flex-direction:column; align-items:center; gap:2px; }
+  .lp-qbar{ display:flex; width:38px; height:4px; border-radius:2px; overflow:hidden; background:var(--lp-opt); }
+  .lp-qbar-g{ background:#34a853; } .lp-qbar-y{ background:#e2b100; } .lp-qbar-r{ background:#d93025; }
   .lp-p-fresh{ font-size:12px; color:var(--ink-soft); font-style:italic; margin:2px 0 6px; }
   .lp-tg-saving{ font-size:12px; font-weight:700; color:var(--lp-btn); margin-left:6px; }
   .lp-table .lp-overall{ width:170px; }
@@ -1114,9 +1130,27 @@ document.addEventListener("DOMContentLoaded", function(){
     }
     var scores = c.scores === "live_results_grade";
     if(scores && periods.some(function(x){ return x.assigned && x.graded == null; })) return bad;
-    return {state: "done", periods: periods, estimate: c.roster === "current_roster_estimate", game: c.basis === "game_finished",
+    return {state: "done", periods: periods, questions: readQuestions(r.assignment.questions), disputes: readDisputes(r.assignment.disputes), estimate: c.roster === "current_roster_estimate", game: c.basis === "game_finished",
       partial: c.status === "partial" || periods.some(function(x){ return x.unknown; }), at: Date.now(),
       scores: scores, scoresWhy: scores ? "" : String(c.scores || "")};
+  }
+  /* Question by question and disputes (2026-12-12, Donny: "I also want some alert if there are unresolved disputes on an assignment.
+     It would be nice if each assignment could expand and I could see question by question metrics for each questions by class"):
+     the Class List sheet (2026.12.12) sends, per period, each question's [green, yellow, red] counts (students who started; blanks not
+     counted), the question text, and the Disputed Answers tab's open (New) and total rows. Anything that doesn't add up is left out. */
+  function readQuestions(q){
+    if(!q || typeof q !== "object" || !isCount(q.count) || q.count < 1 || q.count > 150 || !q.periods || typeof q.periods !== "object") return null;
+    var out = {count: q.count, labels: [], by: {}};
+    for(var i = 0; i < q.count; i++) out.labels.push(Array.isArray(q.labels) ? cleanText(q.labels[i], 80).trim() : "");
+    Object.keys(q.periods).slice(0, 40).forEach(function(p){
+      var list = q.periods[p], name = cleanText(p, 20).trim();
+      if(!name || !Array.isArray(list) || list.length !== q.count) return;
+      if(list.every(function(x){ return Array.isArray(x) && x.length === 3 && x.every(isCount); })) out.by[name] = list;
+    });
+    return out;
+  }
+  function readDisputes(d){
+    return d && typeof d === "object" && isCount(d.open) && isCount(d.total) && d.open <= d.total ? {open: d.open, total: d.total} : null;
   }
   // why a card has no averages
   function noScoreWhy(d){
@@ -1222,27 +1256,41 @@ document.addEventListener("DOMContentLoaded", function(){
   function pumpMetrics(run){
     while(run === metRun && metRunning < 3 && metQueue.length){
       metRunning++;
-      (function(a){
-        askHelper("launchpadMetrics", {sheet: a.sheet, keep: true}, 120000).then(function(r){
-          var m = readMetrics(r);
-          if(m.state === "done" && metKeep[a.id]) m.saved = quarterOf(a.date) || "a past quarter";
-          return m;
-        }, function(err){
-          if(err.code === "BAD" && /Unknown request/i.test(err.message)) return {state: "unsupported", reason: "Your Class List sheet needs its update to 2026.12.08 for completion numbers (Update now in the Class List box)."};
-          if(err.code === "NOT_LISTED") return {state: "error", reason: "The Class List sheet didn't find this sheet on your saved list yet. Try Refresh metrics again in two minutes."};
-          return {state: "error", reason: err.message};
-        }).then(function(m){
-          metRunning--;
-          if(run !== metRun) return;   // signed out, or a newer refresh started
-          var was = metrics[a.id];
-          if(m.state !== "done" && was && was.last) m.last = was.last;   // keep the last numbers that worked, labeled with their time
-          metrics[a.id] = m;
-          if(!metQueue.length && !metRunning) metAt = Date.now();
-          pumpMetrics(run);
-          drawSoon();
-        });
-      })(metQueue.shift());
+      countOne(metQueue.shift(), run, false, function(){
+        metRunning--;
+        if(!metQueue.length && !metRunning) metAt = Date.now();
+        pumpMetrics(run);
+      });
     }
+  }
+  // one card's numbers from the Class List sheet (saved there too, so the next visit shows them)
+  function countOne(a, run, past, after){
+    askHelper("launchpadMetrics", {sheet: a.sheet, keep: true}, 120000).then(function(r){
+      var m = readMetrics(r);
+      if(m.state === "done" && (metKeep[a.id] || past)) m.saved = quarterOf(a.date) || "a past quarter";
+      return m;
+    }, function(err){
+      if(err.code === "BAD" && /Unknown request/i.test(err.message)) return {state: "unsupported", reason: "Your Class List sheet needs its update to 2026.12.08 for completion numbers (Update now in the Class List box)."};
+      if(err.code === "NOT_LISTED") return {state: "error", reason: "The Class List sheet didn't find this sheet on your saved list yet. Try again in two minutes."};
+      return {state: "error", reason: err.message};
+    }).then(function(m){
+      if(run !== metRun){ after(); return; }   // signed out, or a newer refresh started
+      var was = metrics[a.id];
+      if(m.state !== "done" && was && was.last) m.last = was.last;   // keep the last numbers that worked, labeled with their time
+      metrics[a.id] = m;
+      after();
+      drawSoon();
+    });
+  }
+  /* Refresh one assignment (2026-12-12, Donny: "i want the option to just refresh one assignment at a time"): the ⋯ menu's Refresh
+     numbers, the panel's Completion part and the question table each have it. Only that card is counted again. */
+  function refreshOne(a){
+    if(!helperReady() || !loaded || !a.sheet) return;
+    var was = metrics[a.id];
+    if(was && was.state === "loading") return;
+    metrics[a.id] = {state: "loading", last: was && (was.state === "done" ? was : was.last) || null};
+    draw();
+    countOne(a, metRun, pastQuarter(a.date), function(){});
   }
   function metLoading(){ return Object.keys(metrics).filter(function(id){ return metrics[id].state === "loading"; }).length; }
   // the columns: the periods the Class List sheet shows (its Classes tab, from the bridge), plus any a sheet answered with
@@ -1399,6 +1447,13 @@ document.addEventListener("DOMContentLoaded", function(){
       again.addEventListener("click", function(){ refreshMetrics(true); });
       box.appendChild(again);
     }
+    var dspCards = items.filter(function(a){ var d = shown(a); return d && d.disputes && d.disputes.open; });
+    if(dspCards.length){
+      var openN = dspCards.reduce(function(n, a){ return n + shown(a).disputes.open; }, 0);
+      var al = el("span", "lp-dispute", "⚑ " + openN + " disputed answer" + (openN === 1 ? "" : "s") + " waiting in " + dspCards.length + " assignment" + (dspCards.length === 1 ? "" : "s"));
+      withTip(al, dspCards.map(function(a){ return a.title + ": " + shown(a).disputes.open; }).join("; "));
+      box.appendChild(al);
+    }
     if(metQuartersWhy && !busy && !metGettingSaved && !helper.needsOk) box.appendChild(el("span", "lp-note-small", metQuartersWhy));
   }
 
@@ -1413,7 +1468,7 @@ document.addEventListener("DOMContentLoaded", function(){
   }
   // 2026-12-11 (Donny: "the 3 dots only has two options and one of them does the same thing as the drop down"): each item opens
   // the side panel at its part; Edit card is the card's own window. No Details (the row itself opens the panel).
-  var MENU_ITEMS = [["Post to Classroom", "classroom"], ["Due dates and topic", "classroom"], ["Points and late penalty", "points"],
+  var MENU_ITEMS = [["Refresh numbers", "refresh"], ["Question by question", "questions"], ["Post to Classroom", "classroom"], ["Due dates and topic", "classroom"], ["Points and late penalty", "points"],
     ["Upload grades", "grades"], ["Checklist settings", "settings"], ["Completion by period", "completion"], ["Code and updates", "code"]];
   function openMenu(a, btn){
     closeMenu(false);
@@ -1423,7 +1478,12 @@ document.addEventListener("DOMContentLoaded", function(){
     var first = null;
     MENU_ITEMS.forEach(function(it){
       var b = el("button", null, it[0]); b.type = "button"; b.setAttribute("role", "menuitem");
-      b.addEventListener("click", function(){ closeMenu(false); openPanel(a, it[1]); });
+      b.addEventListener("click", function(){
+        closeMenu(false);
+        if(it[1] === "refresh") refreshOne(a);
+        else if(it[1] === "questions"){ qOpen[a.id] = true; draw(); var t = $("lpList").querySelector('[data-focus="q:' + CSS.escape(a.id) + '"]'); if(t) t.focus(); }
+        else openPanel(a, it[1]);
+      });
       m.appendChild(b);
       if(!first) first = b;
     });
@@ -1606,11 +1666,18 @@ document.addEventListener("DOMContentLoaded", function(){
     var title = el("th", "lp-name-col"), wrap = el("div", "lp-table-title");
     title.scope = "row";
     row.appendChild(title);
+    var d0 = shown(a), fold = el("button", "lp-qfold", qOpen[a.id] ? "▾" : "▸");
+    fold.type = "button"; fold.dataset.focus = "q:" + a.id; fold.setAttribute("aria-expanded", String(Boolean(qOpen[a.id])));
+    withTip(fold, (qOpen[a.id] ? "Hide" : "Show") + " question by question for " + a.title);
+    fold.addEventListener("click", function(){ if(qOpen[a.id]) delete qOpen[a.id]; else qOpen[a.id] = true; draw(); });
+    wrap.appendChild(fold);
     wrap.appendChild(kindBadge(a.kind, true, a));
     var name = el("button", "lp-title-btn", a.title); name.type = "button"; name.dataset.focus = "row:" + a.id;
     name.setAttribute("aria-expanded", String(panelFor === a.id)); name.setAttribute("aria-controls", "lpPanel");
     name.setAttribute("aria-label", a.title + ": open its controls");
-    wrap.appendChild(name); title.appendChild(wrap);
+    wrap.appendChild(name);
+    if(d0 && d0.disputes && d0.disputes.open) wrap.appendChild(disputeLink(a, d0.disputes, false));
+    title.appendChild(wrap);
     var flags = el("div", "lp-row-flags"), dup = twins(a, items);
     if(dup.length) flags.appendChild(el("span", "lp-flag", "Duplicate entry"));
     if(!okLink(a.link)) flags.appendChild(el("span", "lp-flag", "No student link"));
@@ -1643,7 +1710,68 @@ document.addEventListener("DOMContentLoaded", function(){
     more.addEventListener("click", function(){ if(menuFor === a.id) closeMenu(true); else openMenu(a, more); });
     row.addEventListener("click", function(e){ if(e.target.closest("a, button, input, select")) return; if(panelFor !== a.id) openPanel(a); });
     body.appendChild(row);
-    return function(hidden){ row.hidden = hidden; };
+    var qrows = qOpen[a.id] ? questionRows(a, body, periods, groupHidden) : [];
+    return function(hidden){ row.hidden = hidden; qrows.forEach(function(r){ r.hidden = hidden; }); };
+  }
+  var qOpen = {};   // cards whose question rows are open (this visit only)
+  // the alert for disputed answers still waiting (Status New in the sheet's Disputed Answers tab): opens the results sheet
+  function disputeLink(a, dsp, long){
+    var words = dsp.open + " dispute" + (dsp.open === 1 ? "" : "s");
+    var x = el(a.sheet ? "a" : "span", "lp-dispute" + (long ? " long" : ""), long ? "⚑ " + words + " waiting in the Disputed Answers tab" : "⚑ " + words);
+    if(a.sheet){ x.href = "https://docs.google.com/spreadsheets/d/" + encodeURIComponent(a.sheet) + "/edit"; x.target = "_blank"; x.rel = "noopener"; }
+    withTip(x, dsp.open + " disputed answer" + (dsp.open === 1 ? " still says" : "s still say") + " New in this sheet's Disputed Answers tab (" + dsp.total + " in all). Click to open the results sheet.");
+    return x;
+  }
+  // the question rows under a card: one per question, a cell per period (% green of the students there who answered it), all periods at the end
+  function questionRows(a, body, periods, hidden){
+    var rows = [], d = shown(a), q = d && d.questions, m = metrics[a.id], cols = 2 + periods.length + 3;
+    function add(tr){ tr.hidden = hidden; body.appendChild(tr); rows.push(tr); return tr; }
+    var head = add(el("tr", "lp-q-head")), hc = lpCell(head, null);
+    hc.colSpan = cols;
+    var line = el("div", "lp-q-headline");
+    line.appendChild(el("span", null, q ? "Question by question: the percent green of the students in each class who answered it (hover for green, yellow and red)." :
+      m && m.state === "loading" ? "Counting..." : d ? "No question numbers yet: your Class List sheet sends them from its 2026.12.12 update. Refresh this assignment after that." :
+      "No numbers yet for this assignment."));
+    if(a.sheet && helperReady()){
+      var go = el("button", "lp-linkbtn", m && m.state === "loading" ? "Counting..." : "Refresh this assignment"); go.type = "button";
+      go.disabled = Boolean(m && m.state === "loading");
+      go.addEventListener("click", function(){ refreshOne(a); });
+      line.appendChild(go);
+    }
+    hc.appendChild(line);
+    if(!q) return rows;
+    for(var i = 0; i < q.count; i++){
+      var tr = add(el("tr", "lp-q-row")), th = el("th", "lp-name-col");
+      th.scope = "row";
+      var lab = el("div", "lp-q-label");
+      lab.appendChild(el("span", "lp-q-num", "Q" + (i + 1)));
+      if(q.labels[i]){ var tx = el("span", "lp-q-text", q.labels[i]); tx.title = q.labels[i]; lab.appendChild(tx); }
+      th.appendChild(lab); tr.appendChild(th);
+      lpCell(tr, "lp-date-col");
+      var all = [0, 0, 0];
+      periods.forEach(function(p){
+        var cell = lpCell(tr, "lp-period"), list = q.by[p], who = periodWords(p);
+        if(!list){ cell.appendChild(dash("na", "", "No one in " + who + " started it.")); return; }
+        var k = list[i], n = k[0] + k[1] + k[2];
+        all[0] += k[0]; all[1] += k[1]; all[2] += k[2];
+        if(!n){ cell.appendChild(dash("unk", "", "No one in " + who + " has answered Q" + (i + 1) + " yet.")); return; }
+        cell.appendChild(qChip(k, "Q" + (i + 1) + " in " + who));
+      });
+      var ov = lpCell(tr, "lp-overall"), tot = all[0] + all[1] + all[2];
+      if(tot){ ov.appendChild(qChip(all, "Q" + (i + 1) + ", all periods")); ov.appendChild(el("span", "lp-ov-count", " of " + tot)); }
+      else ov.appendChild(dash("unk", "", "No one has answered Q" + (i + 1) + " yet."));
+      lpCell(tr, "lp-code-col"); lpCell(tr, "lp-action-col");
+    }
+    return rows;
+  }
+  function qChip(k, where){
+    var n = k[0] + k[1] + k[2], pct = Math.round(k[0] / n * 100), x = el("span", "lp-pct " + band(pct), pct + "%");
+    withTip(x, where + ": " + k[0] + " green, " + k[1] + " yellow, " + k[2] + " red (" + n + " answered).");
+    x.tabIndex = 0;
+    var bar = el("span", "lp-qbar"); bar.setAttribute("aria-hidden", "true");
+    [["g", k[0]], ["y", k[1]], ["r", k[2]]].forEach(function(b){ if(b[1]){ var sp = el("span", "lp-qbar-" + b[0]); sp.style.flexGrow = String(b[1]); bar.appendChild(sp); } });
+    var box = el("span", "lp-qcell"); box.appendChild(x); box.appendChild(bar);
+    return box;
   }
   /* ---------- the side panel (2026-12-11, Donny: "I would love to be able to control the assignment from here instead of opening
      the doc ... share to classroom, send grades, due date, amount of points, etc", "Add the ability to add the topic as well when
@@ -2106,7 +2234,13 @@ document.addEventListener("DOMContentLoaded", function(){
   }
   function detailCompletion(box, a, periods){
     var m = metrics[a.id], d = shown(a);
-    if(!m){ box.appendChild(el("p", "lp-unavailable", "Not loaded yet. Click Refresh metrics (above the table) to count who finished.")); return; }
+    if(a.sheet && helperReady()){
+      var one = btn(m && m.state === "loading" ? "Counting..." : "Refresh this assignment", "alt", function(){ refreshOne(a); });
+      one.disabled = Boolean(m && m.state === "loading");
+      box.appendChild(one);
+    }
+    if(d && d.disputes && d.disputes.open) box.appendChild(disputeLink(a, d.disputes, true));
+    if(!m){ box.appendChild(el("p", "lp-unavailable", "Not loaded yet. Click Refresh this assignment, or Refresh metrics above the table.")); return; }
     if(m.state === "loading" && !d){ box.appendChild(el("p", "lp-unavailable", "Counting...")); return; }
     if(!d){ box.appendChild(el("p", "lp-unavailable", (m.state === "unsupported" ? "Completion not supported: " : "Couldn't load: ") + m.reason)); return; }
     var dl = el("dl", "lp-per-list"), list = periods.slice();
