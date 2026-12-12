@@ -44,7 +44,7 @@
  */
 
 var CL_NAME = "class-list";
-var CL_VERSION = "2026.12.11c";
+var CL_VERSION = "2026.12.12";
 var SITE_URL = "https://vocabulary-room901.pages.dev";                       // the Class Pass and Leaderboard site
 var RELEASES_URL = "https://physical-science-8.pages.dev/pass/releases/";    // released code for every kind, and for this sheet
 var SCRIPT_API = "https://script.googleapis.com/v1/";
@@ -851,6 +851,48 @@ function metKind_(sheet, app) {
   return { ok: true, kind: kind };
 }
 
+/* QUESTIONS AND DISPUTES (2026.12.12, Donny: "I also want some alert if there are unresolved disputes on an assignment. It would be nice
+   if each assignment could expand and I could see question by question metrics for each questions by class"):
+     questions: for each period, each question's [green, yellow, red] counts (correct, partial, incorrect in the student's _data record;
+     a blank or a question not in a review game's try isn't counted), only students on the roster who started. Labels come from the
+     results sheet's Question Summary tab (the sheet writes it; its question text, cut to 70 characters; never the answer key).
+     disputes: the Disputed Answers tab's rows (the older name Contested Answers too) and how many still say New (or nothing) in Status.
+   Counts only, like the rest. A saved answer (keep) has a 9 KB limit: without the labels when too big, then without the questions. */
+var MET_SUMMARY_TAB = "Question Summary", MET_DISPUTE_TABS = ["Disputed Answers", "Contested Answers"], MET_MAX_Q = 150, MET_LABEL_LEN = 70, MET_KEEP_MAX = 8800;
+
+/** The Question Summary tab's question text, in question order: ["How fast ...", ...] (empty strings when there is no tab). */
+function metQuestionLabels_(ss, n) {
+  var out = [], sh = ss.getSheetByName(MET_SUMMARY_TAB);
+  for (var i = 0; i < n; i++) out.push("");
+  if (!sh || sh.getLastRow() < 2 || sh.getLastColumn() < 2) return out;
+  sh.getRange(2, 1, Math.min(sh.getLastRow() - 1, n), 2).getValues().forEach(function (r) {
+    var m = /^Q(\d+)$/.exec(String(r[0]).trim()), i = m ? Number(m[1]) - 1 : -1;
+    if (i < 0 || i >= n) return;
+    var t = String(r[1] == null ? "" : r[1]).replace(/\u2026\s*$/, "").replace(/\s+/g, " ").trim();
+    out[i] = t.length > MET_LABEL_LEN ? t.slice(0, MET_LABEL_LEN - 1).trim() + "\u2026" : t;
+  });
+  return out;
+}
+
+/** The Disputed Answers tab: { total, open } (open = Status New or blank), or null when the sheet has no such tab. */
+function metDisputes_(ss) {
+  var sh = null;
+  MET_DISPUTE_TABS.some(function (n) { sh = ss.getSheetByName(n); return !!sh; });
+  if (!sh) return null;
+  var out = { total: 0, open: 0 };
+  if (sh.getLastRow() < 2) return out;
+  var vals = sh.getRange(1, 1, sh.getLastRow(), sh.getLastColumn()).getValues(), heads = vals[0].map(function (h) { return String(h).trim().toLowerCase(); });
+  var st = heads.indexOf("status"), em = heads.indexOf("email");
+  for (var r = 1; r < vals.length; r++) {
+    var row = vals[r];
+    if (em !== -1 ? String(row[em]).trim() === "" : row.every(function (v) { return String(v).trim() === ""; })) continue;
+    out.total++;
+    var status = st === -1 ? "" : String(row[st]).trim();
+    if (!status || /^new$/i.test(status)) out.open++;
+  }
+  return out;
+}
+
 /** The results sheet's Points possible (Settings tab), 10 when blank or not a number above 0. */
 function metPoints_(ss) {
   var sh = ss.getSheetByName(MET_SETTINGS_TAB), pts = 10;
@@ -1012,7 +1054,7 @@ function launchpadMetrics_(req, key) {
   try { teacher = String(Session.getEffectiveUser().getEmail() || "").toLowerCase(); } catch (e) { teacher = ""; }
   if (teacher) delete roster[teacher];
   // who finished and who started, each student once (a student's work is one row; a stray second row counts once)
-  var fin = {}, act = {};
+  var fin = {}, act = {}, marks = {}, qn = 0;
   if (data.getLastRow() > 1) data.getRange(2, 1, data.getLastRow() - 1, 2).getValues().forEach(function (r) {
     var email = String(r[0]).trim().toLowerCase();
     if (!roster[email]) return;
@@ -1022,6 +1064,7 @@ function launchpadMetrics_(req, key) {
     var drafts = Array.isArray(rec.drafts) && rec.drafts.some(function (d) { return d != null && d !== ""; });
     if (rec.turnedIn) fin[email] = true;
     if (rec.turnedIn || Number(rec.checks) > 0 || drafts || Number(rec.watched) > 0) act[email] = true;
+    if (Array.isArray(rec.statuses) && !(email in marks)) { marks[email] = rec.statuses.slice(0, MET_MAX_Q); qn = Math.max(qn, marks[email].length); }
   });
   // average score: each roster student's grade in Live Results, as a percent of Points possible
   var grades = metGrades_(ss), points = metPoints_(ss), scores = grades !== null;
@@ -1045,7 +1088,29 @@ function launchpadMetrics_(req, key) {
     return row;
   }) });
   out.assignment.completion.scores = scores ? "live_results_grade" : (grades === null ? "no_live_results" : "points_mismatch");
-  if (req.keep === true) { try { props_().setProperty("LPM:" + sheet, JSON.stringify({ at: Date.now(), result: out })); } catch (e) { out.notSaved = true; } }
+  // question by question, per period: [green, yellow, red], students who started only
+  if (qn) {
+    var qp = {}, IDX = { correct: 0, partial: 1, incorrect: 2 };
+    Object.keys(roster).forEach(function (email) {
+      if (!act[email] || !marks[email]) return;
+      var p = roster[email], list = qp[p] || (qp[p] = []);
+      for (var i = 0; i < qn; i++) {
+        var k = IDX[marks[email][i]];
+        list[i] = list[i] || [0, 0, 0];
+        if (k !== undefined) list[i][k]++;
+      }
+    });
+    Object.keys(qp).forEach(function (p) { for (var i = 0; i < qn; i++) qp[p][i] = qp[p][i] || [0, 0, 0]; });
+    out.assignment.questions = { count: qn, labels: metQuestionLabels_(ss, qn), periods: qp };
+  }
+  var disputes = metDisputes_(ss);
+  if (disputes) out.assignment.disputes = disputes;
+  if (req.keep === true) {
+    var keep = { at: Date.now(), result: out }, text = JSON.stringify(keep);
+    if (text.length > MET_KEEP_MAX && out.assignment.questions) { keep = JSON.parse(text); keep.result.assignment.questions.labels = []; text = JSON.stringify(keep); }
+    if (text.length > MET_KEEP_MAX) { delete keep.result.assignment.questions; text = JSON.stringify(keep); }
+    try { props_().setProperty("LPM:" + sheet, text); } catch (e) { out.notSaved = true; }
+  }
   return out;
 }
 

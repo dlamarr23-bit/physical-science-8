@@ -1,5 +1,15 @@
-class-list v2026.12.11c
+class-list v2026.12.12
 
+- Question by question on the Launchpad: when this sheet counts an assignment (every hour, Refresh metrics, or the new Refresh numbers
+  for one assignment), it also counts, for each class, how many students got each question green, yellow or red (only students who
+  started; a question left blank isn't counted). The Launchpad shows it under the assignment's row when you click its arrow. The
+  question text comes from the results sheet's Question Summary tab. Counts only: no names, answers or answer key.
+- Disputed answers: it also counts the Disputed Answers tab's rows whose Status still says New (or nothing), and the Launchpad shows a
+  red flag on that assignment ("2 disputes") and how many are waiting in all.
+- No new permission: the Launchpad's Update now in its Class List box can install this one. Refresh metrics (or wait for the next
+  hourly count) after updating to see the new numbers.
+
+Also from 2026.12.11c, if this sheet skipped it:
 - Faster Launchpad panel: this sheet now keeps each class's Google Classroom topics for 15 minutes instead of asking Classroom for
   every class each time a panel opens. Before it adds a topic it still asks Classroom, so it never makes the same topic twice.
 - No new permission: the Launchpad's Update now in its Class List box can install this one.
