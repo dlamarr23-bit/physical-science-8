@@ -1,7 +1,7 @@
 {
   "kind": "video-check",
-  "version": "2026.12.10b",
-  "optional": "",
+  "version": "2026.12.11",
+  "optional": "the Assignment Launchpad can post this assignment to Classroom, change its due date, topic, points and checklist, and upload grades.",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

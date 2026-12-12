@@ -275,7 +275,7 @@ var ITEMS = [];   // website releases carry no starter questions or answer keys:
 // Used by Self-Check > Check for skill updates. Claude bumps SKILL_VERSION (YYYY.MM.DD)
 // every time the auto-grading-activity skill's template changes.
 var SKILL_NAME = "auto-grading-activity";
-var SKILL_VERSION = "2026.12.10b";
+var SKILL_VERSION = "2026.12.11";
 var SKILL_UPDATES_FOLDER = "Claude Skill Updates";
 var SKILL_UPDATES_URL = "https://physical-science-8.pages.dev/pass/releases/";   // releases on the class website (<kind>/latest.json); "" = only the Drive folder
 
@@ -3131,6 +3131,7 @@ function classPass(ask) {
     var hourly = false;
     try { hourly = autoTriggers_().length > 0; } catch (e) {}
     out.settings = { autoGrades: !!AUTO_GRADES, hourly: hourly, fullCreditAt: Number(FULL_CREDIT_AT) };
+    out.controls = 1;   // LAUNCHPAD CONTROLS (2026.12.11): the side panel can run this sheet (launchpadAction)
     launchpadExtras_(out);
   }
   return out;
@@ -3423,8 +3424,8 @@ var API_ = { getStudentState: getStudentState, gradeAnswer: gradeAnswer, checkAn
              uploadPicture: uploadPicture, getMyUpload: getMyUpload, getArticle: getArticle, getArticlePicture: getArticlePicture,
              sendSignInCode: sendSignInCode, verifySignInCode: verifySignInCode, signInWithGoogle: signInWithGoogle,
              answerChoice: answerChoice, startOver: startOver, getLeaderboard: getLeaderboard, tryAnswer: tryAnswer, openHint: openHint, quickTry: quickTry, resetMyAnswers: resetMyAnswers, getPictures: getPictures,
-             contestAnswer: contestAnswer };
-var API_NO_TOKEN_ = { classPass: true, sendSignInCode: true, verifySignInCode: true, signInWithGoogle: true };
+             contestAnswer: contestAnswer, launchpadAction: launchpadAction };
+var API_NO_TOKEN_ = { classPass: true, sendSignInCode: true, verifySignInCode: true, signInWithGoogle: true, launchpadAction: true };   // launchpadAction: see LAUNCHPAD CONTROLS
 
 /**
  * The class website's requests: {fn, args, token} as text. The token goes in as the function's LAST argument
@@ -6079,14 +6080,27 @@ function linkClassroom() {
   menuOnly_();
   requireClassroom_();
   var ui = SpreadsheetApp.getUi();
+  var ss = ss_();
+  applyClassesTab_(ss);   // ticks already in the tab count, even if onEdit couldn't save them
+  var rows = classesRows_();
+  if (!rows.length) { ui.alert("No active Classroom classes found where you're a teacher."); return; }
+  var sh = classesSheet_(ss, rows.length);
+  sh.getRange(CLASS_HEAD_ROW + 1, 1, rows.length, CLASS_HEADS.length).setValues(rows);
+  writeClassStatus_(ss);
+  try { ss.setActiveSheet(sh); } catch (e) {}
+  refreshMenu_();
+  ss.toast("Tick every class getting this assignment (each tick is saved right away), then choose step 2.", "Step 1: Classes tab", 20);
+}
+
+/** Step 1's rows for the Classes tab: every active Classroom class you teach (the linked ones ticked), plus linked classes that are no
+    longer active (so they can be unticked), sorted by period. [[Link, Period, Class, Status, Classroom ID], ...]. Asks Classroom. */
+function classesRows_() {
   var all = [], tok;
   do {
     var resp = Classroom.Courses.list({ teacherId: "me", courseStates: ["ACTIVE"], pageToken: tok });
     all = all.concat(resp.courses || []);
     tok = resp.nextPageToken;
   } while (tok);
-  var ss = ss_();
-  applyClassesTab_(ss);   // ticks already in the tab count, even if onEdit couldn't save them
   var linked = courses_(), on = {}, active = {}, rows = [];
   linked.forEach(function (c) { on[String(c.id)] = c; });
   all.forEach(function (c) {
@@ -6097,14 +6111,8 @@ function linkClassroom() {
   linked.forEach(function (c) {   // linked, but no longer an active class (archived): listed too, so it can be unticked
     if (!active[String(c.id)]) rows.push([true, c.period, c.name, "", String(c.id)]);
   });
-  if (!rows.length) { ui.alert("No active Classroom classes found where you're a teacher."); return; }
   rows.sort(function (a, b) { return (periodNum_(cleanPeriod_(a[1])) - periodNum_(cleanPeriod_(b[1]))) || String(a[2]).localeCompare(String(b[2])); });
-  var sh = classesSheet_(ss, rows.length);
-  sh.getRange(CLASS_HEAD_ROW + 1, 1, rows.length, CLASS_HEADS.length).setValues(rows);
-  writeClassStatus_(ss);
-  try { ss.setActiveSheet(sh); } catch (e) {}
-  refreshMenu_();
-  ss.toast("Tick every class getting this assignment (each tick is saved right away), then choose step 2.", "Step 1: Classes tab", 20);
+  return rows;
 }
 
 /** The Classes tab, emptied below the headings and ready for n classes (checkboxes in Link, plain text in Classroom ID). */
@@ -6703,6 +6711,350 @@ function hubRequests_() {
     else result = "Didn't understand the request \"" + req + "\".";
   } catch (e) { result = "Problem: " + e.message; }
   sh.getRange(HUB_RESULT_ROW, 2).setValue(Utilities.formatDate(new Date(), tz_(), "M/d h:mm a") + ": " + result);
+}
+
+// ============================== LAUNCHPAD CONTROLS (2026.12.11) ==============================
+// Donny, 2026-12-11: "I would love to be able to control the assignment from here instead of opening the doc ... share to classroom,
+// send grades, due date, amount of points, etc", "add the ability to add the topic as well when posting to classroom", and "add small
+// wins to the checklist to turn on/off" (he uses sentence starters, not word banks, so the word bank row isn't on the checklist).
+// The Launchpad's side panel asks his Class List sheet (its web app needs his Site key), and the Class List sheet asks this sheet.
+// Google Classroom only lets the script that made an assignment change it or send its grades, so this sheet's own code does that work.
+// How this sheet knows a request is his: the Class List sheet (running as him, this spreadsheet's owner) adds { id, at, action, args }
+// to the hidden _hub tab's Launchpad requests cell (a JSON object by id), then posts launchpadAction(id) to this sheet's web app.
+// Only someone who can edit this spreadsheet can write that cell; an id is 32+ random letters, good once (LP_USED) and for LP_REQ_SECS.
+// The answer also goes in the Launchpad answers cell, where the Class List sheet finds it when the post itself took too long.
+// Topics: the Class List sheet lists and makes them (it has the classroom.topics permission); this code only puts a topicId on its own
+// assignments, so it needs no new permission. Nothing here shows a pop-up.
+var HUB_LP_REQ_ROW = 12, HUB_LP_RESULT_ROW = 13, LP_REQ_SECS = 300, LP_KEEP_SECS = 1800;
+// the checklist's order (any other checkbox row comes after these); the word bank row is left out
+var LP_TOGGLES = ["SMALL_WINS", "SAY_IT", "HELPERS_AFTER_WRONG", "LEVELS", "LEVELS_LOCK", "CONTEST_ON", "SHOW_GRADE_TO_STUDENTS", "SHOW_POINTS",
+  "LOCK_AFTER_TURN_IN", "START_OVER", "AUTO_GRADES", "AUTO_RETURN_GRADES", "AUTO_UNTIL_QUARTER", "CLOSE_AT_QUARTER_END", "LATE_EMAIL", "UPLOAD_ZERO_FOR_MISSING"];
+var LP_HIDDEN = { WORD_BANK: true };
+
+/** The web app's door for the Launchpad (through the Class List sheet). See the note above. */
+function launchpadAction(id) {
+  id = String(id == null ? "" : id);
+  if (!/^[A-Za-z0-9]{32,64}$/.test(id)) throw new Error("LAUNCHPAD: That isn't a Launchpad request.");
+  if (wrongKind_()) throw new Error("LAUNCHPAD: This sheet has code for another kind of assignment pasted into it. Open it to fix that first.");
+  var sh = openSS_().getSheetByName(SH_HUB), req = null;
+  if (sh) { try { req = (JSON.parse(String(sh.getRange(HUB_LP_REQ_ROW, 2).getValue() || "{}")) || {})[id] || null; } catch (e) { req = null; } }
+  if (!req || typeof req !== "object" || typeof req.action !== "string") throw new Error("LAUNCHPAD: The Class List sheet's request wasn't found in this sheet.");
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("LAUNCHPAD: This sheet is busy. Try again in a minute.");
+  try {   // each request is good once, and only for LP_REQ_SECS
+    var used = {}, now = Date.now();
+    try { used = JSON.parse(props_().getProperty("LP_USED") || "{}") || {}; } catch (e) { used = {}; }
+    Object.keys(used).forEach(function (k) { if (now - used[k] > LP_REQ_SECS * 2000) delete used[k]; });
+    if (used[id] || !(Number(req.at) > now - LP_REQ_SECS * 1000 && Number(req.at) < now + 60000)) throw new Error("LAUNCHPAD: That request is too old. Try again.");
+    used[id] = now;
+    props_().setProperty("LP_USED", JSON.stringify(used));
+  } finally {
+    unlock_(lock);
+  }
+  var out;
+  try {
+    loadConfig_();
+    out = { ok: true, result: lpDo_(String(req.action), req.args && typeof req.args === "object" ? req.args : {}) };
+  } catch (e) {
+    out = { ok: false, error: String((e && e.message) || e).replace(/^LAUNCHPAD: /, "") };
+  }
+  lpAnswer_(id, out);
+  if (!out.ok) throw new Error("LAUNCHPAD: " + out.error);
+  return out.result;
+}
+
+function lpDo_(action, args) {
+  if (action === "info") return lpInfo_();
+  var res;
+  if (action === "post") res = lpPost_(args);
+  else if (action === "publish") res = lpPublish_(args);
+  else if (action === "due") res = lpDue_(args);
+  else if (action === "topic") res = lpTopic_(args);
+  else if (action === "points") res = lpPoints_(args);
+  else if (action === "late") res = lpLate_(args);
+  else if (action === "setting") res = lpSetting_(args);
+  else if (action === "grades") res = lpGrades_(args);
+  else throw new Error("The Launchpad asked for something this sheet's code doesn't know (" + action + "). Update this sheet's code.");
+  try { writeHubStatus_(); } catch (e) {}
+  res.info = lpInfo_();
+  return res;
+}
+
+/** Keeps the answer in the _hub tab (the last few, by id) for the Class List sheet to read. Never fails the caller. */
+function lpAnswer_(id, out) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return;
+  try {
+    var sh = lpHubTab_(), all = {}, now = Date.now();
+    try { all = JSON.parse(String(sh.getRange(HUB_LP_RESULT_ROW, 2).getValue() || "{}")) || {}; } catch (e) { all = {}; }
+    Object.keys(all).forEach(function (k) { if (!all[k] || now - Number(all[k].at) > LP_KEEP_SECS * 1000) delete all[k]; });
+    var text = JSON.stringify(out);
+    all[id] = text.length > 30000 ? { at: now, ok: out.ok, error: out.ok ? "" : out.error, big: true } : { at: now, ok: out.ok, result: out.result, error: out.error };
+    while (JSON.stringify(all).length > 45000 && Object.keys(all).length > 1) delete all[Object.keys(all).filter(function (k) { return k !== id; })[0]];
+    sh.getRange(HUB_LP_RESULT_ROW, 1, 1, 2).setValues([["Launchpad answers", JSON.stringify(all)]]);
+  } catch (e) { /* the post's own answer still goes back */ }
+  finally { unlock_(lock); }
+}
+function lpHubTab_() {
+  var ss = openSS_(), sh = ss.getSheetByName(SH_HUB);
+  if (!sh) { writeHubStatus_(); sh = ss.getSheetByName(SH_HUB); }
+  return sh;
+}
+
+/** "2026-12-12" + "15:00" in this sheet's time zone -> a Date (throws on anything else). */
+function lpWhen_(date, time) {
+  date = String(date || ""); time = String(time || "23:59");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{1,2}:\d{2}$/.test(time)) throw new Error("That date or time isn't right.");
+  var d = Utilities.parseDate(date + " " + time, tz_(), "yyyy-MM-dd HH:mm");
+  if (!d || isNaN(d.getTime())) throw new Error("That date or time isn't right.");
+  return d;
+}
+/** Classroom's due date and time (UTC) for a Date. */
+function lpDueBody_(d) {
+  return { dueDate: { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() }, dueTime: { hours: d.getUTCHours(), minutes: d.getUTCMinutes() } };
+}
+function lpLocal_(ms) {
+  return ms ? { date: Utilities.formatDate(new Date(ms), tz_(), "yyyy-MM-dd"), time: Utilities.formatDate(new Date(ms), tz_(), "HH:mm") } : null;
+}
+function lpIds_(v) {
+  return (Array.isArray(v) ? v : []).map(function (x) { return String(x == null ? "" : x).trim(); }).filter(function (x) { return /^[\w-]{1,40}$/.test(x); });
+}
+function lpLabel_(c) { return "Period " + (c.period === "" ? "?" : c.period) + (c.name ? " (" + c.name + ")" : ""); }
+
+/** Everything the side panel shows: the classes (linked or not, and what Classroom says about each posted one), the settings, the checklist. */
+function lpInfo_() {
+  var ss = openSS_(), out = { kind: SKILL_NAME, version: SKILL_VERSION, title: ASSIGNMENT_TITLE, tz: tz_(), points: Number(MAX_POINTS),
+    late: latePct_(), fullCreditAt: Number(FULL_CREDIT_AT), classroom: typeof Classroom !== "undefined", classes: [], toggles: [], link: "" };
+  try { var u = studentUrl_(false); out.link = u ? classPassLink_(u) : ""; } catch (e) {}
+  try { applyClassesTab_(ss); } catch (e) {}
+  var linked = courses_(), byId = {}, seen = {}, st = autoState_();
+  linked.forEach(function (c) { byId[String(c.id)] = c; });
+  var rows = [], tab = ss.getSheetByName(SH_CLASSES);
+  if (tab && tab.getLastRow() > CLASS_HEAD_ROW) rows = tab.getRange(CLASS_HEAD_ROW + 1, 1, tab.getLastRow() - CLASS_HEAD_ROW, CLASS_HEADS.length).getValues();
+  else if (out.classroom) { try { rows = classesRows_(); } catch (e) { out.classesError = "Couldn't list your Classroom classes (" + e.message + ")."; } }
+  rows.forEach(function (r) {
+    var id = String(r[4] == null ? "" : r[4]).trim();
+    if (!id || seen[id]) return;
+    seen[id] = true;
+    var c = byId[id];
+    out.classes.push({ id: id, name: c ? c.name : String(r[2] || "").trim(), period: String(c ? c.period : cleanPeriod_(r[1])), linked: !!c, cwId: c ? c.cwId || "" : "" });
+  });
+  linked.forEach(function (c) { if (!seen[String(c.id)]) out.classes.push({ id: String(c.id), name: c.name, period: String(c.period), linked: true, cwId: c.cwId || "" }); });
+  out.classes.forEach(function (k) {
+    if (!k.cwId) return;
+    var s = st[k.cwId];
+    if (s) k.auto = { first: s.first, last: s.last };
+    if (!out.classroom) return;
+    try {
+      var cw = Classroom.Courses.CourseWork.get(k.id, k.cwId), due = 0;
+      if (cw.dueDate) {
+        var t = cw.dueTime || { hours: 23, minutes: 59 };
+        due = Date.UTC(cw.dueDate.year, cw.dueDate.month - 1, cw.dueDate.day, t.hours || 0, t.minutes || 0);
+      }
+      rememberDue_(k.cwId, due, Date.parse(cw.creationTime || "") || 0);
+      k.state = String(cw.state || "");
+      k.due = due; k.dueLocal = lpLocal_(due);
+      k.scheduled = Date.parse(cw.scheduledTime || "") || 0; k.scheduledLocal = lpLocal_(k.scheduled);
+      k.topicId = String(cw.topicId || "");
+      k.maxPoints = cw.maxPoints == null ? null : Number(cw.maxPoints);
+      k.url = /^https:\/\/classroom\.google\.com\//.test(String(cw.alternateLink || "")) ? String(cw.alternateLink) : "";
+    } catch (e) {
+      k.error = /not found/i.test(e.message) ? "Classroom can't find this assignment anymore (was it deleted there?)." : "Classroom didn't answer: " + e.message;
+    }
+  });
+  out.classes.sort(function (a, b) { return (periodNum_(cleanPeriod_(a.period)) - periodNum_(cleanPeriod_(b.period))) || String(a.name).localeCompare(String(b.name)); });
+  var timer = false;
+  try { timer = autoTriggers_().length > 0; } catch (e) {}
+  out.hourly = timer;
+  var defs = SETTING_DEFS.filter(function (d) { return d[2] === "bool" && !LP_HIDDEN[d[1]]; });
+  defs.sort(function (a, b) {
+    var x = LP_TOGGLES.indexOf(a[1]), y = LP_TOGGLES.indexOf(b[1]);
+    return (x === -1 ? 999 : x) - (y === -1 ? 999 : y);
+  });
+  out.toggles = defs.map(function (d) { return { key: d[1], label: d[0], on: getGlobal_(d[1]) === true, help: String(d[3] || "") }; });
+  return out;
+}
+
+/** Ticks these classes in the Classes tab (making it first when needed), so they are linked the same way step 1 links them. */
+function lpLink_(ids) {
+  var ss = openSS_(), want = {}, have = {};
+  ids.forEach(function (id) { want[id] = true; });
+  courses_().forEach(function (c) { have[String(c.id)] = true; });
+  if (ids.every(function (id) { return have[id]; })) return;
+  var tab = ss.getSheetByName(SH_CLASSES), rows = tab && tab.getLastRow() > CLASS_HEAD_ROW ?
+    tab.getRange(CLASS_HEAD_ROW + 1, 1, tab.getLastRow() - CLASS_HEAD_ROW, CLASS_HEADS.length).getValues() : [];
+  var missing = ids.filter(function (id) { return !rows.some(function (r) { return String(r[4]).trim() === id; }); });
+  if (!rows.length || missing.length) {   // step 1's list, fresh from Classroom, with what was ticked kept
+    var ticked = {};
+    rows.forEach(function (r) { if (r[0] === true) ticked[String(r[4]).trim()] = r[1]; });
+    rows = classesRows_();
+    rows.forEach(function (r) { var id = String(r[4]); if (id in ticked) { r[0] = true; if (ticked[id] !== "" && ticked[id] != null) r[1] = ticked[id]; } });
+    tab = classesSheet_(ss, rows.length);
+  }
+  var found = {};
+  rows.forEach(function (r) { var id = String(r[4]).trim(); if (want[id]) { r[0] = true; found[id] = true; } });
+  var gone = ids.filter(function (id) { return !found[id]; });
+  if (gone.length) throw new Error("Classroom didn't list " + (gone.length === 1 ? "one of those classes" : gone.length + " of those classes") + " as yours. Is it archived?");
+  tab.getRange(CLASS_HEAD_ROW + 1, 1, rows.length, CLASS_HEADS.length).setValues(rows);
+  applyClassesTab_(ss);
+}
+
+/** Post (step 2) to these classes: as a draft, right away, or scheduled; with a due date, topic (per class) and points. */
+function lpPost_(a) {
+  requireClassroom_();
+  var ids = lpIds_(a.courses);
+  if (!ids.length) throw new Error("Pick at least one class.");
+  var mode = a.mode === "now" || a.mode === "schedule" ? a.mode : "draft", sched = null, due = null, topics = a.topics && typeof a.topics === "object" ? a.topics : {};
+  if (mode === "schedule") {
+    sched = lpWhen_(a.scheduleAt && a.scheduleAt.date, a.scheduleAt && a.scheduleAt.time);
+    if (sched.getTime() < Date.now() + 60000) throw new Error("Pick a time to post that is still to come.");
+  }
+  if (a.due) {
+    due = lpWhen_(a.due.date, a.due.time);
+    if (due.getTime() < Date.now()) throw new Error("That due date has already passed. Pick one that is still to come.");
+  }
+  if (a.points != null && Number(a.points) !== Number(MAX_POINTS)) lpSetPoints_(a.points, false);
+  var url = studentUrl_(false);
+  if (!url) throw new Error("This sheet doesn't know its student link yet. Open it once and choose Self-Check > Show student link.");
+  lpLink_(ids);
+  var ss = openSS_(), count = 0;
+  try { count = refreshRoster_(); } catch (e) {}   // every linked class's students, as step 2 does
+  try { if (!parseQuarterDates_(QUARTER_END_DATES).list.length) fetchQuarters_(); } catch (e) {}
+  var list = courses_(), lines = [], errors = [];
+  list.forEach(function (c) {
+    if (ids.indexOf(String(c.id)) === -1) return;
+    if (c.cwId) { lines.push(lpLabel_(c) + ": already has it."); return; }
+    var body = { title: ASSIGNMENT_TITLE, description: CLASSROOM_TEXT, materials: [{ link: { url: classPassLink_(url), title: ASSIGNMENT_TITLE } }],
+                 workType: "ASSIGNMENT", state: mode === "now" ? "PUBLISHED" : "DRAFT", maxPoints: MAX_POINTS };
+    var tp = String(topics[String(c.id)] || "").trim();
+    if (tp) { if (!/^[\w-]{1,60}$/.test(tp)) { errors.push(lpLabel_(c) + ": that topic isn't right."); return; } body.topicId = tp; }
+    if (due) { var db = lpDueBody_(due); body.dueDate = db.dueDate; body.dueTime = db.dueTime; }
+    if (sched) body.scheduledTime = sched.toISOString().replace(/\.\d{3}Z$/, "Z");
+    try {
+      var cw = Classroom.Courses.CourseWork.create(body, c.id);
+      c.cwId = cw.id;
+      rememberDue_(cw.id, due ? due.getTime() : 0, Date.parse(cw.creationTime || "") || Date.now());
+      lines.push(lpLabel_(c) + ": " + (mode === "now" ? "posted" : mode === "schedule" ? "scheduled" : "draft made") + ".");
+    } catch (e) { errors.push(lpLabel_(c) + ": " + e.message); }
+  });
+  saveCourses_(list);
+  writeClassStatus_(ss);
+  refreshMenu_();
+  if (AUTO_GRADES) { try { ensureTimer_(); } catch (e) {} }
+  return { lines: lines, errors: errors, students: count };
+}
+
+/** The posted assignment of each of these linked classes (throws when none has one). */
+function lpPosted_(ids) {
+  var list = courses_().filter(function (c) { return c.cwId && (!ids || ids.indexOf(String(c.id)) !== -1); });
+  if (!list.length) throw new Error("None of those classes has this assignment in Classroom yet. Post it first.");
+  return list;
+}
+
+/** A draft goes out now, or at a time to come. */
+function lpPublish_(a) {
+  requireClassroom_();
+  var list = lpPosted_(lpIds_(a.courses)), sched = a.mode === "schedule" ? lpWhen_(a.scheduleAt && a.scheduleAt.date, a.scheduleAt && a.scheduleAt.time) : null;
+  if (sched && sched.getTime() < Date.now() + 60000) throw new Error("Pick a time to post that is still to come.");
+  var lines = [], errors = [];
+  list.forEach(function (c) {
+    try {
+      if (sched) Classroom.Courses.CourseWork.patch({ scheduledTime: sched.toISOString().replace(/\.\d{3}Z$/, "Z") }, c.id, c.cwId, { updateMask: "scheduledTime" });
+      else Classroom.Courses.CourseWork.patch({ state: "PUBLISHED" }, c.id, c.cwId, { updateMask: "state" });
+      lines.push(lpLabel_(c) + ": " + (sched ? "scheduled." : "posted."));
+    } catch (e) { errors.push(lpLabel_(c) + ": " + e.message); }
+  });
+  return { lines: lines, errors: errors };
+}
+
+/** Due dates by class: { due: { courseId: { date, time } or null (no due date) } }. */
+function lpDue_(a) {
+  requireClassroom_();
+  var want = a.due && typeof a.due === "object" ? a.due : {}, ids = Object.keys(want).filter(function (k) { return /^[\w-]{1,40}$/.test(k); });
+  if (!ids.length) throw new Error("Pick at least one class.");
+  var list = lpPosted_(ids), lines = [], errors = [];
+  list.forEach(function (c) {
+    var v = want[String(c.id)];
+    try {
+      if (v) {
+        var d = lpWhen_(v.date, v.time);
+        Classroom.Courses.CourseWork.patch(lpDueBody_(d), c.id, c.cwId, { updateMask: "dueDate,dueTime" });
+        rememberDue_(c.cwId, d.getTime());
+        lines.push(lpLabel_(c) + ": due " + Utilities.formatDate(d, tz_(), "EEE M/d h:mm a") + ".");
+      } else {
+        Classroom.Courses.CourseWork.patch({}, c.id, c.cwId, { updateMask: "dueDate,dueTime" });
+        rememberDue_(c.cwId, 0);
+        lines.push(lpLabel_(c) + ": no due date.");
+      }
+    } catch (e) { errors.push(lpLabel_(c) + ": " + e.message); }
+  });
+  return { lines: lines, errors: errors };
+}
+
+/** Topics by class: { topics: { courseId: topicId or "" (none) } } (the Class List sheet found or made the topics). */
+function lpTopic_(a) {
+  requireClassroom_();
+  var want = a.topics && typeof a.topics === "object" ? a.topics : {}, ids = Object.keys(want).filter(function (k) { return /^[\w-]{1,40}$/.test(k); });
+  if (!ids.length) throw new Error("Pick at least one class.");
+  var list = lpPosted_(ids), lines = [], errors = [];
+  list.forEach(function (c) {
+    var t = String(want[String(c.id)] || "").trim();
+    try {
+      if (t && !/^[\w-]{1,60}$/.test(t)) throw new Error("that topic isn't right.");
+      Classroom.Courses.CourseWork.patch(t ? { topicId: t } : {}, c.id, c.cwId, { updateMask: "topicId" });
+      lines.push(lpLabel_(c) + ": " + (t ? "topic set." : "no topic."));
+    } catch (e) { errors.push(lpLabel_(c) + ": " + e.message); }
+  });
+  return { lines: lines, errors: errors };
+}
+
+/** Points possible: the Settings row, every posted assignment in Classroom, then every grade again. */
+function lpSetPoints_(v, recalc) {
+  var n = Number(v);
+  if (!isFinite(n) || n <= 0 || n > 1000) throw new Error("Points must be a number from 1 to 1000.");
+  n = Math.round(n * 100) / 100;
+  addMissingSettings_(openSS_().getSheetByName(SH_SETTINGS));
+  if (!setSetting_("Points possible", n)) throw new Error("Couldn't find the Points possible row in the Settings tab.");
+  MAX_POINTS = n;
+  var lines = ["Points possible: " + n + "."], errors = [];
+  if (typeof Classroom !== "undefined") courses_().filter(function (c) { return c.cwId; }).forEach(function (c) {
+    try { Classroom.Courses.CourseWork.patch({ maxPoints: n }, c.id, c.cwId, { updateMask: "maxPoints" }); lines.push(lpLabel_(c) + ": out of " + n + " in Classroom."); }
+    catch (e) { errors.push(lpLabel_(c) + ": " + e.message); }
+  });
+  if (recalc) { try { lines.push("Recalculated " + recalcCore_() + " students' grades."); } catch (e) { errors.push("Grades not recalculated: " + e.message); } }
+  return { lines: lines, errors: errors };
+}
+function lpPoints_(a) { return lpSetPoints_(a.points, true); }
+
+/** Late penalty, 0 to 100 (percent). */
+function lpLate_(a) {
+  var n = Number(a.percent);
+  if (!isFinite(n) || n < 0 || n > 100) throw new Error("The late penalty must be from 0% to 100%.");
+  addMissingSettings_(openSS_().getSheetByName(SH_SETTINGS));
+  if (!setSetting_("Late penalty", n / 100)) throw new Error("Couldn't find the Late penalty row in the Settings tab.");
+  LATE_PENALTY = n / 100;
+  return { lines: ["Late penalty: " + n + "%."], errors: [] };
+}
+
+/** One checkbox row of the Settings tab: { key, on }. Automatic grades also starts the hourly check. */
+function lpSetting_(a) {
+  var key = String(a.key || ""), on = a.on === true, def = SETTING_DEFS.filter(function (d) { return d[1] === key && d[2] === "bool"; })[0];
+  if (!def || LP_HIDDEN[key]) throw new Error("This sheet has no setting like that.");
+  if (key === "AUTO_GRADES" && on && !courses_().some(function (c) { return c.cwId; })) throw new Error("Post it to Classroom first: grades only go to assignments this sheet made.");
+  addMissingSettings_(openSS_().getSheetByName(SH_SETTINGS));
+  if (!setSetting_(def[0], on)) throw new Error("Couldn't find the " + def[0] + " row in the Settings tab.");
+  setGlobal_(key, on);
+  if (key === "AUTO_GRADES") { try { ensureTimer_(); } catch (e) {} }
+  return { lines: [def[0] + ": " + (on ? "on" : "off") + "."], errors: [] };
+}
+
+/** Grades to Classroom (step 3 / 3b), every posted class or some of them. */
+function lpGrades_(a) {
+  requireClassroom_();
+  var ids = lpIds_(a.courses), list = lpPosted_(ids.length ? ids : null), back = a.andReturn === true;
+  var res = uploadGradesCore_(list, back);
+  logUpload_("Launchpad", res, back);
+  return { lines: res.lines.map(function (s) { return s.replace(/^\s+/, ""); }), errors: res.errors.slice(0, 20) };
 }
 
 // ============================== CHECK FOR SKILL UPDATES ==============================

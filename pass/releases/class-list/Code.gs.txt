@@ -28,6 +28,12 @@
  * Update now (the Launchpad's Class List box) or Class List > Update this sheet's code installs a newer
  * release of THIS code the same way.
  *
+ * LAUNCHPAD CONTROLS (2026.12.11): the Launchpad's side panel posts an assignment to Classroom (with a topic), changes due
+ * dates, topics, points and checklist settings, and uploads grades. This sheet passes each request to the assignment sheet,
+ * which does the work itself (Classroom only lets the sheet that made an assignment change it). It also finds or adds the
+ * Classroom topic, so it asks once for permission to see and add topics. Every hour it counts the Launchpad's numbers and
+ * saves them, so the Launchpad shows them as soon as it opens.
+ *
  * BROKEN VIDEOS AND LINKS (2026.11.11): the website checks its videos and web links every night. About once a week,
  * when something new stopped working, this sheet emails you the list (once a day it asks the site; MailApp sends it
  * from your own account, to you). Settings tab: "Email me when videos or links stop working". The replacements to
@@ -38,7 +44,7 @@
  */
 
 var CL_NAME = "class-list";
-var CL_VERSION = "2026.12.08c";
+var CL_VERSION = "2026.12.11";
 var SITE_URL = "https://vocabulary-room901.pages.dev";                       // the Class Pass and Leaderboard site
 var RELEASES_URL = "https://physical-science-8.pages.dev/pass/releases/";    // released code for every kind, and for this sheet
 var SCRIPT_API = "https://script.googleapis.com/v1/";
@@ -56,6 +62,7 @@ var SETTING_DEFS = [
   ["Tick new classes by themselves when the name includes", "AUTO_TICK", "", "Optional, like LaMarr. A new Classroom class whose name has these letters is ticked for you (still marked New, so you see it). Blank = new classes start unticked."],
   ["Sync every hour", "HOURLY", true, "Checked = every hour the sheet looks at Google Classroom and sends the class list to the site when it changed."],
   ["Email me when videos or links stop working", "LINK_MAIL", true, "Checked = about once a week, when the website's nightly check finds videos or web links that stopped working, this sheet emails you the list. Pick replacements on the website's Site check page (Class Pass menu)."],
+  ["Count Launchpad numbers every hour", "LP_HOURLY", true, "Checked = every hour this sheet counts who finished each assignment on the Launchpad and saves the numbers, so the Launchpad shows them as soon as it opens."],
   ["Last sync", "LAST_SYNC", "", "Filled in by the sheet."],
   ["Web app (for the Launchpad)", "WEBAPP_SHOWN", "", "Filled in by Class List > Set up. The Launchpad finds it by itself."]
 ];
@@ -407,6 +414,7 @@ function hourly() {
     if (classroomOk) sync_({ quiet: true });
   }
   try { linkNews_(false); } catch (e) { log_("Link check email", "Not sent: " + e.message); }
+  if (yes_(settings_().LP_HOURLY)) { try { metricsTick_(siteKey_()); } catch (e) { /* the Launchpad still has the last numbers; the next hour tries again */ } }
 }
 
 /** Sends the class list. o.force: send even when it takes many students off; o.quiet: only when it changed (or a day went by).
@@ -549,6 +557,8 @@ function doPost(e) {
     else if (req.fn === "sync") { result = sync_({ force: false }); if (!result.ok) throw coded_(result.tooMany ? "TOO_MANY" : "SYNC", result.error); }
     else if (req.fn === "launchpadMetrics") result = launchpadMetrics_(req, key);
     else if (req.fn === "launchpadSaved") result = launchpadSaved_(key);
+    else if (req.fn === "sheetAction") result = sheetAction_(req, key);
+    else if (req.fn === "sheetActionResult") result = sheetActionResult_(req, key);
     else throw coded_("BAD", "Unknown request.");
     out = { ok: true, result: result };
   } catch (err) {
@@ -915,7 +925,7 @@ function launchpadList_(key, fresh) {
   try { j = JSON.parse(res.getContentText()); } catch (e) { j = null; }
   if (res.getResponseCode() !== 200 || !j || !Array.isArray(j.items)) throw coded_("NO_LIST", "The website did not send your Launchpad list (it answered " + res.getResponseCode() + "). Is the website up to date?");
   var list = j.items.filter(function (it) { return it && SHEET_ID.test(String(it.sheet || "")); })
-    .map(function (it) { return { sheet: String(it.sheet), app: DEP_ID.test(String(it.app || "")) ? String(it.app) : "" }; });
+    .map(function (it) { return { sheet: String(it.sheet), app: DEP_ID.test(String(it.app || "")) ? String(it.app) : "", date: /^\d{4}-\d{2}-\d{2}$/.test(String(it.date || "")) ? String(it.date) : "" }; });
   if (c) { try { c.put("LP_LIST", JSON.stringify(list), LP_LIST_SECS); } catch (e) { /* only a shortcut */ } }
   return list;
 }
@@ -1024,6 +1034,204 @@ function launchpadMetrics_(req, key) {
   out.assignment.completion.scores = scores ? "live_results_grade" : (grades === null ? "no_live_results" : "points_mismatch");
   if (req.keep === true) { try { props_().setProperty("LPM:" + sheet, JSON.stringify({ at: Date.now(), result: out })); } catch (e) { out.notSaved = true; } }
   return out;
+}
+
+/* ============================== Launchpad numbers every hour (2026.12.11) ==============================
+   Donny: "I want the metrics to stay on from visit to visit ... just have the metrics up when I open the page."
+   Every hour (hourly) this sheet counts the cards on the saved Launchpad list and saves each answer (LPM:<sheet>, the same as
+   Refresh metrics with keep). The Launchpad shows the saved numbers as soon as it opens (launchpadSaved), with the time they
+   were counted. The oldest count goes first, a card counted in the last 50 minutes waits, a card from a quarter that ended
+   before its last count is never counted again, and the run stops after 4 minutes (the rest wait for the next hour). */
+var LP_TICK_MS = 240000, LP_FRESH_MS = 50 * 60000;
+
+function metricsTick_(key) {
+  var start = Date.now(), list = launchpadList_(key, true), all = props_().getProperties(), quarters = [], counted = 0, skipped = 0;
+  try { quarters = launchpadQuarters_().list || []; } catch (e) { quarters = []; }
+  var today = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || "America/Los_Angeles", "yyyy-MM-dd");
+  var todo = list.filter(function (it) { return it.app; }).map(function (it) {
+    var at = 0;
+    try { at = Number(JSON.parse(all["LPM:" + it.sheet] || "null").at) || 0; } catch (e) { at = 0; }
+    return { sheet: it.sheet, date: it.date || "", at: at };
+  }).filter(function (it) {
+    if (it.at && Date.now() - it.at < LP_FRESH_MS) return false;
+    if (it.at && it.date) {   // the quarter this card belongs to ended, and the count was made after that day
+      var q = quarters.filter(function (x) { return x.end >= it.date; })[0];
+      if (q && q.end < today && it.at > Date.parse(q.end + "T23:59:59Z") + 86400000) { skipped++; return false; }
+    }
+    return true;
+  }).sort(function (a, b) { return a.at - b.at; });
+  for (var i = 0; i < todo.length; i++) {
+    if (Date.now() - start > LP_TICK_MS) break;
+    try { launchpadMetrics_({ sheet: todo[i].sheet, keep: true }, key); counted++; } catch (e) { /* the next hour tries again */ }
+  }
+  return { counted: counted, waiting: todo.length - counted, pastQuarter: skipped };
+}
+
+/* ============================== Launchpad controls (2026.12.11) ==============================
+   Donny: "I would love to be able to control the assignment from here instead of opening the doc ... share to classroom,
+   send grades, due date, amount of points, etc", "Add the ability to add the topic as well when posting to classroom."
+   Google Classroom only lets the script that made an assignment change it or give it grades, so the assignment sheet does the
+   work itself. This sheet (yours, and it holds the Site key) is only the messenger:
+     1. It writes the request, with a new random id, in the assignment sheet's hidden "_hub (do not edit)" tab (row 12). Only you
+        (and so this sheet) can edit that sheet, so a request there is from you.
+     2. It asks the sheet's student link to run launchpadAction(id). The sheet does it only when the id is in its own tab, new,
+        and less than 5 minutes old, then writes its answer in row 13 too.
+     3. When Google's answer is slow, the Launchpad asks again later (sheetActionResult), and this sheet reads row 13.
+   Topics: listing and adding Classroom topics needs a permission the assignment sheets don't have (adding it would make every
+   sheet ask for it again), so this sheet finds or adds the topic in each class and sends the assignment sheet its id. */
+var LP_HUB_TAB = "_hub (do not edit)", LP_REQ_ROW = 12, LP_RESULT_ROW = 13, LP_REQ_KEEP_MS = 600000;
+var LP_ACTIONS = { info: 1, post: 1, publish: 1, due: 1, topic: 1, points: 1, late: 1, setting: 1, grades: 1 };
+var COURSE_ID = /^[\w-]{1,40}$/;
+
+/** The listed card for a sheet ID (asks the website again when it isn't in the 2-minute copy). */
+function lpListed_(key, sheet) {
+  if (!SHEET_ID.test(String(sheet || ""))) throw coded_("BAD", "That card has no results sheet.");
+  function find(list) { return list.filter(function (it) { return it.sheet === sheet; })[0] || null; }
+  var item = find(launchpadList_(key, false)) || find(launchpadList_(key, true));
+  if (!item) throw coded_("NOT_LISTED", "That sheet is not on your saved Launchpad list, so the Class List sheet will not touch it.");
+  if (!item.app) throw coded_("NO_APP", "This card has no student link, so the Class List sheet can't reach its sheet.");
+  return item;
+}
+
+/** The assignment sheet's hidden _hub tab (made, hidden, when an old sheet has none yet). */
+function lpHub_(ss) {
+  var sh = ss.getSheetByName(LP_HUB_TAB);
+  if (!sh) { sh = ss.insertSheet(LP_HUB_TAB); try { sh.hideSheet(); } catch (e) { /* only tidier */ } }
+  return sh;
+}
+function lpMap_(sh, row) {
+  var v = null;
+  try { v = JSON.parse(String(sh.getRange(row, 2).getValue() || "{}")); } catch (e) { v = null; }
+  return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+}
+
+/** { sheet, action, args } -> the assignment sheet's answer, or { pending: true, id } when Google was too slow to say. */
+function sheetAction_(req, key) {
+  var item = lpListed_(key, String(req.sheet || "")), action = String(req.action || "");
+  if (!LP_ACTIONS[action]) throw coded_("BAD", "Unknown Launchpad action.");
+  var args = req.args && typeof req.args === "object" && !Array.isArray(req.args) ? JSON.parse(JSON.stringify(req.args)) : {};
+  if (JSON.stringify(args).length > 20000) throw coded_("BAD", "That request is too big.");
+  var notes = [];
+  if (typeof args.topicName === "string" && (action === "post" || action === "topic")) {   // a topic by name: find or add it in each class
+    var got = lpTopicIds_(args.topicName, Array.isArray(args.courses) ? args.courses : []);
+    args.topics = got.ids;
+    notes = got.errors;
+    delete args.topicName;
+  }
+  var ss;
+  try { ss = SpreadsheetApp.openById(item.sheet); } catch (e) { throw coded_("NO_OPEN", "The Class List sheet could not open this assignment sheet. Is it yours?"); }
+  var id = Utilities.getUuid().replace(/-/g, ""), now = Date.now(), sh = lpHub_(ss), lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw coded_("BUSY", "The Class List sheet is busy. Try again in a moment.");
+  try {
+    var all = lpMap_(sh, LP_REQ_ROW);
+    Object.keys(all).forEach(function (k) { if (!all[k] || now - Number(all[k].at) > LP_REQ_KEEP_MS) delete all[k]; });
+    all[id] = { id: id, at: now, action: action, args: args };
+    sh.getRange(LP_REQ_ROW, 1, 1, 2).setValues([["Launchpad requests", JSON.stringify(all)]]);
+    SpreadsheetApp.flush();
+  } finally { lock.releaseLock(); }
+  var res, text = "", j = null;
+  try {
+    res = UrlFetchApp.fetch("https://script.google.com/macros/s/" + item.app + "/exec", { method: "post", contentType: "text/plain;charset=utf-8", muteHttpExceptions: true,
+      followRedirects: true, payload: JSON.stringify({ fn: "launchpadAction", args: [id], token: "" }) });
+    text = res.getContentText();
+  } catch (e) { text = ""; }
+  try { j = JSON.parse(text); } catch (e) { j = null; }
+  if (!j) {
+    if (/authoriz/i.test(text)) throw coded_("AUTH", "The sheet is waiting for your OK. Open it and run Set up / repair sheets, then try again.");
+    var later = lpAnswerOf_(ss, id);   // Google cut the answer off: the sheet may have finished anyway
+    if (later) return lpDone_(later, notes);
+    return { pending: true, id: id, topicNotes: notes };
+  }
+  if (!j.ok) {
+    if (/^Unknown request\.?$/.test(String(j.error))) throw coded_("OLD", "This sheet's code is older than the Launchpad controls. Click Update now on its card first.");
+    throw coded_("SHEET", String(j.error || "The sheet said no.").replace(/^LAUNCHPAD:\s*/, ""));
+  }
+  return lpDone_({ ok: true, result: j.result }, notes);
+}
+
+/** { sheet, id } -> the sheet's answer when it has one, else { pending: true }. */
+function sheetActionResult_(req, key) {
+  var item = lpListed_(key, String(req.sheet || "")), id = String(req.id || "");
+  if (!/^[A-Za-z0-9]{32,64}$/.test(id)) throw coded_("BAD", "That isn't a Launchpad request.");
+  var ss;
+  try { ss = SpreadsheetApp.openById(item.sheet); } catch (e) { throw coded_("NO_OPEN", "The Class List sheet could not open this assignment sheet."); }
+  var a = lpAnswerOf_(ss, id);
+  return a ? lpDone_(a, req.topicNotes || []) : { pending: true, id: id };
+}
+
+function lpAnswerOf_(ss, id) {
+  var sh = ss.getSheetByName(LP_HUB_TAB);
+  if (!sh) return null;
+  var a = lpMap_(sh, LP_RESULT_ROW)[id];
+  return a && typeof a === "object" ? a : null;
+}
+
+/** The sheet's { ok, result | error } as this request's result (a "no" becomes an error), with the topics of every class added. */
+function lpDone_(a, notes) {
+  if (!a.ok) throw coded_("SHEET", String(a.error || "The sheet said no."));
+  var r = a.result || {}, info = r.classes ? r : r.info;
+  if (Array.isArray(notes) && notes.length) r.errors = (r.errors || []).concat(notes);
+  if (info && Array.isArray(info.classes)) {
+    var t = lpTopicsFor_(info.classes.map(function (c) { return c.id; }));
+    info.topics = t.topics;
+    if (t.error) info.topicsError = t.error;
+  }
+  return r;
+}
+
+/** Every class's topics: { topics: { courseId: [{ id, name }] }, error }. */
+function lpTopicsFor_(ids) {
+  var out = {}, error = "";
+  ids.forEach(function (cid) {
+    if (!COURSE_ID.test(String(cid))) return;
+    try { out[cid] = lpListTopics_(cid).map(function (t) { return { id: t.topicId, name: lpClean_(t.name) }; }); }
+    catch (e) { error = lpTopicError_(e); }
+  });
+  return { topics: out, error: error };
+}
+function lpTopicError_(e) {
+  var m = String((e && e.message) || e);
+  return /insufficient|scope|permission/i.test(m) ? "The Class List sheet needs your OK to see Classroom topics: open it and click Class List > Update this sheet's code (or reload it and approve)."
+                                                  : "Classroom didn't send the topics (" + m + ").";
+}
+/** "Period 4" (or the class name) for a course ID in the Classes tab. */
+function lpClassName_(cid) {
+  var c = readClasses_().filter(function (x) { return x.id === cid; })[0];
+  if (!c) return "A class";
+  var p = showsAs_(c.showsAs, c.name);
+  return /^\d+$/.test(p) ? "Period " + p : (p || c.name);
+}
+function lpListTopics_(courseId) {
+  var all = [], tok;
+  do {
+    var resp = Classroom.Courses.Topics.list(courseId, { pageSize: 100, pageToken: tok });
+    all = all.concat(resp.topic || []);
+    tok = resp.nextPageToken;
+  } while (tok);
+  return all;
+}
+/** Classroom's own rule for topic names: no spaces at the ends, and a run of spaces counts as one. */
+function lpClean_(s) { return String(s == null ? "" : s).replace(/\s+/g, " ").trim(); }
+
+/** A topic name for some classes -> { ids: { courseId: topicId ("" = no topic) }, errors: [] }. A class without it gets it. */
+function lpTopicIds_(name, courses) {
+  name = lpClean_(name);
+  if (name.length > 100) throw coded_("BAD", "A topic name can be at most 100 characters.");
+  var ids = {}, errors = [];
+  courses.forEach(function (cid) {
+    cid = String(cid);
+    if (!COURSE_ID.test(cid)) return;
+    if (!name) { ids[cid] = ""; return; }
+    try {
+      var hit = null;
+      lpListTopics_(cid).forEach(function (t) {
+        if (lpClean_(t.name).toLowerCase() !== name.toLowerCase()) return;
+        if (!hit || lpClean_(t.name) === name) hit = t;
+      });
+      ids[cid] = hit ? hit.topicId : Classroom.Courses.Topics.create({ name: name }, cid).topicId;
+    } catch (e) { errors.push(lpClassName_(cid) + ": " + lpTopicError_(e)); }
+  });
+  return { ids: ids, errors: errors };
 }
 
 /* ============================== updating this sheet itself ============================== */

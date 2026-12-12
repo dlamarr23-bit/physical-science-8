@@ -1,5 +1,16 @@
-class-list v2026.12.08c
+class-list v2026.12.11
 
+- Launchpad controls: the Launchpad's new side panel can post an assignment to Google Classroom (now, as a draft, or scheduled), with a
+  topic (one your classes already have, or a new one), and change due dates, topics, points, the late penalty and the checklist settings
+  (Small wins, Say it, and more), and upload grades. This sheet passes each request to the assignment sheet, which does the work itself,
+  because Google Classroom only lets the sheet that made an assignment change it. The assignment sheets need their 2026.12.11 code too.
+- Classroom topics: this sheet lists your classes' topics for the side panel and adds a new topic to every class that needs it.
+- Launchpad numbers every hour: this sheet counts who finished each assignment every hour and saves the numbers, so the Launchpad shows
+  them as soon as it opens (with the time they were counted). Settings tab: "Count Launchpad numbers every hour" (checked).
+- ONE NEW PERMISSION (to see and add Classroom topics), so the Launchpad's Update now can't install this one. Open the Class List sheet,
+  click Class List > Update this sheet's code, reload the sheet, and approve when Google asks.
+
+Also from 2026.12.08c, if this sheet skipped it:
 - Average score for each class on each assignment: Refresh metrics on the Launchpad now also sends, for each period, how many students
   have a grade and their grades added up (from each results sheet's Live Results Grade column, as a percent of its Points possible).
   The Launchpad's new Completion / Average score switch shows it. Still no names, emails or single students' grades.

@@ -1,11 +1,21 @@
 {
-  "auto-grading-activity": "2026.12.10b",
-  "class-list": "2026.12.08c",
-  "friction-article": "2026.12.10b",
-  "friction-sim-lab": "2026.12.10b",
-  "friction-speed-lab": "2026.12.10b",
-  "net-force-escape-room": "2026.12.10b",
-  "reading-activity": "2026.12.10b",
-  "review-game": "2026.12.10b",
-  "video-check": "2026.12.10b"
+  "auto-grading-activity": "2026.12.11",
+  "class-list": "2026.12.11",
+  "friction-article": "2026.12.11",
+  "friction-sim-lab": "2026.12.11",
+  "friction-speed-lab": "2026.12.11",
+  "net-force-escape-room": "2026.12.11",
+  "reading-activity": "2026.12.11",
+  "review-game": "2026.12.11",
+  "video-check": "2026.12.11",
+  "_optional": {
+    "auto-grading-activity": {"needed":"2026.12.10b","notes":[["2026.12.11","the Assignment Launchpad can post this assignment to Classroom, change its due date, topic, points and checklist, and upload grades."]]},
+    "friction-article": {"needed":"2026.12.10b","notes":[["2026.12.11","the Assignment Launchpad can post this assignment to Classroom, change its due date, topic, points and checklist, and upload grades."]]},
+    "friction-sim-lab": {"needed":"2026.12.10b","notes":[["2026.12.11","the Assignment Launchpad can post this assignment to Classroom, change its due date, topic, points and checklist, and upload grades."]]},
+    "friction-speed-lab": {"needed":"2026.12.10b","notes":[["2026.12.11","the Assignment Launchpad can post this assignment to Classroom, change its due date, topic, points and checklist, and upload grades."]]},
+    "net-force-escape-room": {"needed":"2026.12.10b","notes":[["2026.12.11","the Assignment Launchpad can post this assignment to Classroom, change its due date, topic, points and checklist, and upload grades."]]},
+    "reading-activity": {"needed":"2026.12.10b","notes":[["2026.12.11","the Assignment Launchpad can post this assignment to Classroom, change its due date, topic, points and checklist, and upload grades."]]},
+    "review-game": {"needed":"2026.12.10b","notes":[["2026.12.11","the Assignment Launchpad can post this assignment to Classroom, change its due date, topic, points and checklist, and upload grades."]]},
+    "video-check": {"needed":"2026.12.10b","notes":[["2026.12.11","the Assignment Launchpad can post this assignment to Classroom, change its due date, topic, points and checklist, and upload grades."]]}
+  }
 }

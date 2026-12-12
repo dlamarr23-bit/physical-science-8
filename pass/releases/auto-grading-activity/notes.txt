@@ -1,5 +1,19 @@
-auto-grading-activity v2026.12.10b
+auto-grading-activity v2026.12.11
+Optional update: the Assignment Launchpad can post this assignment to Classroom, change its due date, topic, points and checklist, and upload grades.
 
+- NEW: control this assignment from the Assignment Launchpad. Click its row on the Launchpad and a panel opens on the right:
+  - Google Classroom, for each class: post the assignment (now, as a draft, or scheduled for a day and time), with a due date, points
+    and a Classroom topic (one your classes already have, or a new one). Then change the due date or the topic, post a draft, and see
+    which classes have it.
+  - Points possible and the late penalty (Classroom gets the new points too, and grades are worked out again).
+  - The checklist: the Settings tab's checkboxes, Small wins first. The word bank row is left off the checklist.
+  - Upload grades for the classes you tick, as drafts or returned.
+- The Launchpad asks your Class List sheet, and the Class List sheet asks this sheet. Google Classroom only lets the sheet that made an
+  assignment change it, so this sheet does the work itself, and only for a request your Class List sheet wrote in this sheet's hidden
+  _hub tab in the last 5 minutes (each request works once). Students can't send one.
+- Your Class List sheet needs its 2026.12.11 update too (it asks once for permission to see and add Classroom topics).
+- Nothing changes for students, and nothing changes in the sheet until you use the panel. No new Settings rows and no new permissions.
+- Also in this release, for a sheet that doesn't have 2026.12.10b yet (everything below):
 - Every assignment now opens on the class website, on school Chromebooks too. Students no longer go to the sheet's own Google
   page (the one with Google's gray "This application was created by another user" bar at the top). The class website's page
   has no Google bar and shows the class website's icon in the tab.
