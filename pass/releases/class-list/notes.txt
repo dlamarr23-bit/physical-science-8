@@ -1,5 +1,15 @@
-class-list v2026.12.11
+class-list v2026.12.11b
 
+- Every Class List menu item now checks that Google gave this sheet ALL of its permissions first. Google's permission screen lets you
+  check some permissions and leave others unchecked, and after that Google never asks again by itself: the sheet just stops with
+  "You do not have permission to call classroom.courses.list". Now the menu item shows Google's permission screen again instead.
+  Check Select all (every box, the Google Classroom ones too) and click Continue, then choose the menu item once more.
+- "Update this sheet's code" now says so when an update adds a permission: until you approve it, Google stops everything this sheet
+  does (the hourly sync and the Launchpad).
+- No new permission: the Launchpad's Update now in its Class List box can install this one, and so can Class List > Update this
+  sheet's code.
+
+Also from 2026.12.11, if this sheet skipped it:
 - Launchpad controls: the Launchpad's new side panel can post an assignment to Google Classroom (now, as a draft, or scheduled), with a
   topic (one your classes already have, or a new one), and change due dates, topics, points, the late penalty and the checklist settings
   (Small wins, Say it, and more), and upload grades. This sheet passes each request to the assignment sheet, which does the work itself,

@@ -44,7 +44,7 @@
  */
 
 var CL_NAME = "class-list";
-var CL_VERSION = "2026.12.11";
+var CL_VERSION = "2026.12.11b";
 var SITE_URL = "https://vocabulary-room901.pages.dev";                       // the Class Pass and Leaderboard site
 var RELEASES_URL = "https://physical-science-8.pages.dev/pass/releases/";    // released code for every kind, and for this sheet
 var SCRIPT_API = "https://script.googleapis.com/v1/";
@@ -81,10 +81,19 @@ function onOpen() {
     .addToUi();
 }
 
+/** Every menu item first: Google lets a teacher approve some permissions and leave others unchecked, and after that it never asks
+    again by itself; the sheet just fails (2026-12-11: "You do not have permission to call classroom.courses.list" from Sync now, and
+    the Apps Script editor's Run didn't ask either). requireAllScopes stops this run and shows Google's permission screen when any
+    permission in appsscript.json is missing; with all of them it does nothing. Not in triggers or the web app (no one to ask there). */
+function askAllOk_() {
+  if (typeof ScriptApp.requireAllScopes === "function") ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
+}
+
 /** A box in the sheet (never on the web app). */
 function say_(title, text) { SpreadsheetApp.getUi().alert(title, text, SpreadsheetApp.getUi().ButtonSet.OK); }
 
 function about() {
+  askAllOk_();
   say_("Class List " + CL_VERSION,
     "This sheet is the class list for your class website's Class Pass and Leaderboard.\n\n" +
     "1. Classes tab: tick Show for each class whose students should sign in. Shows as = the period number (4) or a name (Test).\n" +
@@ -144,6 +153,7 @@ function log_(what, result) {
 /* ============================== set up ============================== */
 
 function setup() {
+  askAllOk_();
   var ss = ss_();
   tab_(ss, TAB_CLASSES, CLASS_HEADS, [60, 380, 110, 90, 150, 140]);
   tab_(ss, TAB_STUDENTS, STUDENT_HEADS, [90, 140, 140, 160, 260, 320]);
@@ -213,6 +223,7 @@ function settingsTab_(ss) {
 /* ============================== Google Classroom ============================== */
 
 function refreshClassesMenu() {
+  askAllOk_();
   var n = refreshClasses_();
   say_("Google Classroom", "Found " + n + " active class" + (n === 1 ? "" : "es") + ". New ones say New in the Classes tab: tick Show for the ones on the site.");
 }
@@ -385,6 +396,7 @@ function keepNicknames_(nick, list) {
 /* ============================== sending it to the site ============================== */
 
 function syncNow() {
+  askAllOk_();
   var ui = SpreadsheetApp.getUi();
   if (!siteKey_()) { say_("Paste the Site key first", "Settings tab, Site key: paste the Class list key from the website (Leaderboard page, signed in as the teacher > Class list)."); return; }
   try { refreshClasses_(); } catch (e) { say_("Google Classroom", e.message); return; }
@@ -461,6 +473,7 @@ var LINK_PAGE = "https://physical-science-8.pages.dev/site-check.html";
 
 /** Menu: Class List > Email me about broken videos and links now. */
 function linkNewsNow() {
+  askAllOk_();
   if (!siteKey_()) { say_("Paste the Site key first", "Settings tab, Site key: paste the Class list key from the website (Leaderboard page, signed in as the teacher > Class list)."); return; }
   var r;
   try { r = linkNews_(true); } catch (e) { say_("Not sent", e.message); return; }
@@ -1238,6 +1251,7 @@ function lpTopicIds_(name, courses) {
 
 /** Menu: Class List > Update this sheet's code. */
 function updateMyCode() {
+  askAllOk_();
   try {
     var r = updateSelf_(false);
     if (r.already) say_("Up to date", "This sheet has the newest Class List code (" + CL_VERSION + ").");
