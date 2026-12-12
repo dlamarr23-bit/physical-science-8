@@ -919,10 +919,28 @@ const LP_SHEET = /^[A-Za-z0-9_-]{20,100}$/;
 const LP_DATE = /^\d{4}-\d{2}-\d{2}$/;
 // A card may keep its sheet's Script ID (2026-11-10), for Update now on a sheet whose code is too old to say it.
 const LP_SCRIPT = /^[\w-]{20,100}$/;
+// Each type's badge on the Launchpad (2026-12-11, Donny: "I would like to be able to edit the buttons with the colors and
+// abbreviations"): kinds = {type name: {abbr: 1 to 3 letters or digits, color: one of LP_COLORS}}. Left out: the saved ones stay.
+const LP_COLORS = ['blue', 'purple', 'green', 'orange', 'gold', 'pink', 'teal', 'red', 'gray'];
+const LP_ABBR = /^[A-Za-z0-9]{1,3}$/;
+function launchpadKinds(given) {
+  if (!given || typeof given !== 'object' || Array.isArray(given)) return null;
+  const out = {};
+  const names = Object.keys(given);
+  if (names.length > 60) return null;
+  for (const name of names) {
+    const k = name.trim().slice(0, 40), v = given[name];
+    if (!k || !v || typeof v !== 'object') return null;
+    const abbr = typeof v.abbr === 'string' ? v.abbr.trim() : '', color = typeof v.color === 'string' ? v.color : '';
+    if ((abbr && !LP_ABBR.test(abbr)) || (color && !LP_COLORS.includes(color))) return null;
+    if (abbr || color) out[k] = { abbr: abbr.toUpperCase(), color };
+  }
+  return out;
+}
 
 async function getLaunchpad(env) {
   const saved = await env.FLASHCARDS.get('launchpad', 'json');
-  return json({ items: (saved && saved.items) || [], saved: (saved && saved.saved) || 0 });
+  return json({ items: (saved && saved.items) || [], saved: (saved && saved.saved) || 0, kinds: (saved && saved.kinds) || {} });
 }
 
 async function putLaunchpad(request, env) {
@@ -948,8 +966,13 @@ async function putLaunchpad(request, env) {
     ids.add(it.id);
     items.push(it);
   }
+  let kinds = (now && now.kinds) || {};
+  if (body.kinds !== undefined) {
+    kinds = launchpadKinds(body.kinds);
+    if (!kinds) return json({ error: 'The type badges could not be saved.' }, 400);
+  }
   const saved = Date.now();
-  await env.FLASHCARDS.put('launchpad', JSON.stringify({ items, saved }));
+  await env.FLASHCARDS.put('launchpad', JSON.stringify({ items, saved, kinds }));
   return json({ ok: true, count: items.length, saved });
 }
 

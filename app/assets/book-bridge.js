@@ -182,7 +182,7 @@
         break;
       // the teacher's Assignment Launchpad (/launchpad on that site): the list, and saving it
       case 'launchpad': reply(call('GET', 'launchpad').catch(signedOut)); break;
-      case 'saveLaunchpad': reply(call('PUT', 'launchpad', { items: m.items || [], base: m.base || 0 }).catch(signedOut)); break;
+      case 'saveLaunchpad': reply(call('PUT', 'launchpad', { items: m.items || [], base: m.base || 0, kinds: m.kinds }).catch(signedOut)); break;
       // the teacher's Lesson Plans (/lesson-plans on that site): the plan, saving it, and the copy from before today
       case 'lessonPlans': reply(call('GET', 'lesson-plans').catch(signedOut)); break;
       case 'lessonPlansEarlier': reply(call('GET', 'lesson-plans/earlier').catch(signedOut)); break;

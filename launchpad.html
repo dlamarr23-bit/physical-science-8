@@ -201,7 +201,18 @@
   .lp-table th, .lp-table td{ padding:5px 6px; }
   .lp-table .lp-name-col{ width:auto; min-width:240px; }
   .lp-table .lp-date-col{ width:1%; color:var(--ink-soft); font-size:12.5px; }
-  .lp-table .lp-period{ width:50px; }
+  .lp-table .lp-period{ width:84px; white-space:nowrap; }
+  .lp-table .lp-overall{ width:170px; }
+  .lp-sub{ display:block; font-size:9.5px; font-weight:600; text-transform:none; letter-spacing:0; }
+  .lp-pair{ display:inline-flex; gap:3px; }
+  .lp-pair .lp-pct{ min-width:36px; padding:3px 3px; font-size:12.5px; }
+  .lp-pair .lp-pct + .lp-pct{ font-weight:600; box-shadow:inset 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent); }
+  .lp-ov{ gap:2px; }
+  .lp-ov-line{ display:flex; gap:6px; align-items:center; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .lp-ov-line strong{ font-size:12.5px; min-width:32px; }
+  .lp-ov-line .lp-bar{ width:56px; flex:none; }
+  .lp-ov-word{ font-size:10.5px; font-weight:700; text-transform:uppercase; color:var(--ink-soft); width:30px; }
+  .lp-unit-sum .lp-bar{ display:inline-block; }
   .lp-table .lp-code-col{ width:1%; text-align:center; }
   .lp-table-row{ cursor:pointer; }
   .lp-table-row:hover > *{ background:color-mix(in srgb, var(--lp-strip) 35%, transparent); }
@@ -210,11 +221,26 @@
   .lp-title-btn{ border:0; background:transparent; color:var(--ink); font:inherit; font-weight:700; font-size:13.5px; text-align:left; padding:2px 0; cursor:pointer; line-height:1.3; }
   .lp-title-btn:hover{ text-decoration:underline; }
   .lp-row-flags{ margin-left:36px; }
-  .lp-kind{ flex:none; display:inline-flex; align-items:center; justify-content:center; width:28px; height:20px; border-radius:4px; font-size:10.5px; font-weight:800; letter-spacing:.02em; background:var(--lp-opt); color:var(--ink); border:1px solid var(--line); }
-  .lp-kind-sc{background:#dbe7fb;border-color:#9db8e8}.lp-kind-rd{background:#e6ddfa;border-color:#b9a6ea}.lp-kind-lb{background:#d5efdf;border-color:#92cfa8}
-  .lp-kind-vc{background:#fde2c8;border-color:#efb27a}.lp-kind-rg{background:#f8e8bd;border-color:#dcc06a}.lp-kind-er{background:#f4dce6;border-color:#dca3ba}
-  html[data-theme="dark"] .lp-kind-sc{background:#243d66;border-color:#3b5d94}html[data-theme="dark"] .lp-kind-rd{background:#45365f;border-color:#67548c}html[data-theme="dark"] .lp-kind-lb{background:#244937;border-color:#3d7358}
-  html[data-theme="dark"] .lp-kind-vc{background:#5a3a1a;border-color:#8a5a2a}html[data-theme="dark"] .lp-kind-rg{background:#514225;border-color:#7d6738}html[data-theme="dark"] .lp-kind-er{background:#513746;border-color:#7d5568}
+  .lp-kind{ flex:none; display:inline-flex; align-items:center; justify-content:center; min-width:28px; padding:0 3px; box-sizing:border-box; height:20px; border-radius:4px; font-size:10.5px; font-weight:800; letter-spacing:.02em; background:var(--lp-opt); color:var(--ink); border:1px solid var(--line); }
+  .lp-kc-blue{background:#dbe7fb;border-color:#9db8e8}.lp-kc-purple{background:#e6ddfa;border-color:#b9a6ea}.lp-kc-green{background:#d5efdf;border-color:#92cfa8}
+  .lp-kc-orange{background:#fde2c8;border-color:#efb27a}.lp-kc-gold{background:#f8e8bd;border-color:#dcc06a}.lp-kc-pink{background:#f4dce6;border-color:#dca3ba}
+  .lp-kc-teal{background:#d3eeee;border-color:#86c6c6}.lp-kc-red{background:#fbd9d6;border-color:#e59b94}.lp-kc-gray{background:var(--lp-opt);border-color:var(--line)}
+  html[data-theme="dark"] .lp-kc-blue{background:#243d66;border-color:#3b5d94}html[data-theme="dark"] .lp-kc-purple{background:#45365f;border-color:#67548c}html[data-theme="dark"] .lp-kc-green{background:#244937;border-color:#3d7358}
+  html[data-theme="dark"] .lp-kc-orange{background:#5a3a1a;border-color:#8a5a2a}html[data-theme="dark"] .lp-kc-gold{background:#514225;border-color:#7d6738}html[data-theme="dark"] .lp-kc-pink{background:#513746;border-color:#7d5568}
+  html[data-theme="dark"] .lp-kc-teal{background:#1f4747;border-color:#3a7070}html[data-theme="dark"] .lp-kc-red{background:#5c2421;border-color:#8a3e38}
+  .lp-kind-btn{ font-family:inherit; cursor:pointer; padding:0; }
+  .lp-kind-btn:hover{ box-shadow:0 0 0 2px var(--lp-btn); }
+  .lp-kindpop{ position:fixed; z-index:40; min-width:230px; padding:12px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink); box-shadow:0 6px 22px rgba(0,0,0,.18); display:flex; flex-direction:column; gap:8px; }
+  .lp-kindpop-top{ display:flex; align-items:center; gap:8px; font-size:14px; }
+  .lp-kindpop-lab{ display:flex; flex-direction:column; gap:3px; font-size:12.5px; font-weight:700; }
+  .lp-kindpop-lab input{ width:80px; font:inherit; font-size:15px; font-weight:800; letter-spacing:.04em; padding:5px 8px; border:1.5px solid var(--line); border-radius:6px; background:var(--card); color:var(--ink); text-transform:uppercase; }
+  .lp-swatches{ display:flex; flex-wrap:wrap; gap:6px; }
+  .lp-swatch{ width:26px; height:26px; padding:0; border-radius:50%; border:2px solid; cursor:pointer; }
+  .lp-swatch[aria-pressed="true"]{ box-shadow:0 0 0 2px var(--card), 0 0 0 4px var(--ink); }
+  .lp-kindpop-note{ margin:0; font-size:12px; color:var(--ink-soft); }
+  .lp-kindpop-err{ margin:0; font-size:12.5px; color:#c5221f; font-weight:700; }
+  .lp-kindpop-btns{ display:flex; gap:6px; }
+  .lp-kindpop-btns .lp-btn{ padding:6px 12px; font-size:13px; text-align:center; }
   .lp-dot{ width:22px; height:22px; border-radius:50%; border:0; background:transparent; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; padding:0; }
   .lp-dot::before{ content:""; width:11px; height:11px; border-radius:50%; background:var(--lp-optline); }
   .lp-dot.ok::before{ background:var(--lp-ok); } .lp-dot.need::before{ background:var(--lp-needline); } .lp-dot.opt::before{ background:var(--lp-warnline); }
@@ -514,6 +540,7 @@ document.addEventListener("DOMContentLoaded", function(){
     window.PS8Pass.ask({type: "launchpad"}).then(function(d){
       var got = Array.isArray(d.items) ? d.items : [];
       base = d.saved || 0;
+      kindLook = d.kinds && typeof d.kinds === "object" && !Array.isArray(d.kinds) ? d.kinds : {};
       items = flat(topics(base < ORDER_SINCE ? newestFirst(got) : got));
       loaded = true;
       status("");
@@ -535,9 +562,12 @@ document.addEventListener("DOMContentLoaded", function(){
   look(window.PS8Pass.view());
 
   /* ---------- saving: the whole list goes each time ---------- */
-  function save(next){
-    return window.PS8Pass.ask({type: "saveLaunchpad", items: next, base: base}).then(function(d){
+  function save(next, kinds){
+    var msg = {type: "saveLaunchpad", items: next, base: base};
+    if(kinds) msg.kinds = kinds;   // left out: the saved badges stay as they are
+    return window.PS8Pass.ask(msg).then(function(d){
       items = next;
+      if(kinds) kindLook = kinds;
       base = d.saved || base;
       draw();
       checkCodes(false);
@@ -712,9 +742,13 @@ document.addEventListener("DOMContentLoaded", function(){
       if(helper.updatedTo && v && v < helper.updatedTo){
         if(tries < 6){ setTimeout(function(){ hello(tries + 1); }, 5000); return; }
       } else helper.live = v;
-      helper.helloError = ""; drawHelper();
-    }, function(err){ helper.helloError = err.message; drawHelper(); });
+      helper.helloError = ""; helper.needsOk = false; drawHelper();
+    }, function(err){ helper.helloError = err.message; helper.needsOk = err.code === "NEEDS_OK"; drawHelper(); });
   }
+  // Google's answer when the sheet's code asks for a permission Donny hasn't approved yet (after Update this sheet's code added one,
+  // 2026-12-11: every call failed with "You do not have permission to call SpreadsheetApp.getActiveSpreadsheet. Required permissions: ...")
+  var NEEDS_OK_RE = /do not have permission to call|Required permissions|Authorization is required|insufficient authentication scopes/i;
+  var NEEDS_OK_TEXT = "Your Class List sheet is waiting for your OK on its new permission, so Google stops everything it does until you give it. Open the Class List sheet, choose Class List > Sync now, and click Allow when Google asks (choose your school account). Then reload this page.";
   // one request to the Class List sheet's web app; it checks the key
   function askHelper(fn, extra, ms){
     var body = {fn: fn, key: helper.key};
@@ -728,7 +762,11 @@ document.addEventListener("DOMContentLoaded", function(){
         var out = null;
         try { out = JSON.parse(text); } catch(e){ /* not an answer from the code */ }
         if(!out) throw new Error(/authoriz/i.test(text) ? "The Class List sheet is waiting for your OK: open it and choose Class List > Set up." : "The Class List sheet did not answer. Open it and choose Class List > Set up once.");
-        if(!out.ok){ var err = new Error(out.error || "The Class List sheet said no."); err.code = out.code || ""; throw err; }
+        if(!out.ok){
+          var err = new Error(out.error || "The Class List sheet said no."); err.code = out.code || "";
+          if(NEEDS_OK_RE.test(err.message)){ err.code = "NEEDS_OK"; err.message = NEEDS_OK_TEXT; }
+          throw err;
+        }
         return out.result || {};
       }, function(err){ clearTimeout(timer); throw err; });
   }
@@ -855,6 +893,7 @@ document.addEventListener("DOMContentLoaded", function(){
     }
     if(!helper.url){ p("Your Class List sheet sends the class list, but it hasn't told the site its web app yet, so Update now can't use it. In the Class List sheet, choose Class List > Sync now, then reload this page. (If its Settings tab has no Web app address, choose Class List > Set up first: it says what's missing, like turning on the Google Apps Script API.)"); return; }
     var have = helper.live || helper.version || "", web = newest && typeof newest["class-list"] === "string" ? newest["class-list"] : "";
+    if(helper.needsOk){ p(NEEDS_OK_TEXT, "lp-ready"); return; }   // its version and update news are out of date until then
     if(helper.helloError) p("The Class List sheet didn't answer: " + helper.helloError, "lp-ready");
     if(selfUp && selfUp.state === "running"){ p("Updating the Class List sheet. This takes about half a minute..."); return; }
     if(selfUp && selfUp.text) p(selfUp.text, selfUp.bad ? "lp-ready" : null);
@@ -1009,7 +1048,7 @@ document.addEventListener("DOMContentLoaded", function(){
      Average score switch shows, per period, scoreSum / graded (each graded student's Grade in Live Results as a percent of Points possible);
      totals add the sums, never average the averages. No grade yet = a dash, never 0%. */
   var metrics = {}, metQueue = [], metRunning = 0, metRun = 0, metAt = 0, metTotal = 0;
-  var metView = "done", metKeep = {}, metSaved = {n: 0, at: 0}, metQuarters = [], metQuartersWhy = "", metGettingSaved = false;
+  var metKeep = {}, metSaved = {n: 0, at: 0}, metQuarters = [], metQuartersWhy = "", metGettingSaved = false;
   function clearMetrics(){ metrics = {}; metQueue = []; metRun++; metAt = 0; metTotal = 0; metKeep = {}; metSaved = {n: 0, at: 0}; metQuarters = []; metQuartersWhy = ""; metGettingSaved = false; metHourlyAt = 0; metSavedTried = false; }
   function isCount(n){ return typeof n === "number" && isFinite(n) && Math.floor(n) === n && n >= 0; }
   function cleanText(s, max){ return String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").slice(0, max || 200); }
@@ -1080,7 +1119,7 @@ document.addEventListener("DOMContentLoaded", function(){
       if(run !== metRun) return;
       metGettingSaved = false;
       if(r.failed){
-        metQuartersWhy = r.failed.code === "BAD" && /Unknown request/i.test(r.failed.message) ? "Your Class List sheet needs its 2026.12.11 update to keep the numbers between visits (see its box above)." :
+        metQuartersWhy = r.failed.code === "NEEDS_OK" ? "No numbers until your Class List sheet gets your OK (see its box above)." : r.failed.code === "BAD" && /Unknown request/i.test(r.failed.message) ? "Your Class List sheet needs its 2026.12.11 update to keep the numbers between visits (see its box above)." :
           "Couldn't get the saved numbers (" + r.failed.message + "). Refresh metrics counts them now.";
         draw();
         return;
@@ -1121,7 +1160,7 @@ document.addEventListener("DOMContentLoaded", function(){
       if(run !== metRun) return;   // signed out, or a newer refresh started
       metGettingSaved = false;
       readQuarters(r);
-      metQuartersWhy = r.failed ? (r.failed.code === "BAD" && /Unknown request/i.test(r.failed.message) ?
+      metQuartersWhy = r.failed ? (r.failed.code === "NEEDS_OK" ? "No numbers until your Class List sheet gets your OK (see its box above)." : r.failed.code === "BAD" && /Unknown request/i.test(r.failed.message) ?
           "Your Class List sheet needs its update to 2026.12.08c to keep past quarters' numbers and to send averages (Update now in its box)." : "Couldn't get the saved numbers (" + r.failed.message + "), so every assignment was counted.") :
         (!metQuarters.length ? "No quarter dates, so every assignment is counted each time. " + (r.quartersError ? cleanText(r.quartersError) : "Google Classroom didn't send its grading periods.") : "");
       var saved = r && r.saved && typeof r.saved === "object" ? r.saved : {};
@@ -1200,8 +1239,17 @@ document.addEventListener("DOMContentLoaded", function(){
   function savedNote(d){ return d.saved ? " " + d.saved + " has ended: numbers saved " + dayTime(d.at) + " (Recount past quarters to count again)." : ""; }
   function withTip(node, text){ node.dataset.tip = text; node.setAttribute("aria-label", text); return node; }
   function dash(cls, text, tip){ var x = el("span", "lp-pct " + cls, "–"); withTip(x, tip || text); x.tabIndex = 0; return x; }
-  // one period cell
+  // one period cell: completion, then average score, side by side (Donny, 2026-12-11: "there is more than enough room to have
+  // completion and average score both in the same row"; the Completion / Average score switch is gone)
   function periodCell(a, period){
+    var m = metrics[a.id], d = shown(a);
+    if(!m || !d) return periodChip(a, period, "done");   // not loaded, loading or failed: one mark for the cell
+    var pair = el("span", "lp-pair");
+    pair.appendChild(periodChip(a, period, "done"));
+    pair.appendChild(periodChip(a, period, "avg"));
+    return pair;
+  }
+  function periodChip(a, period, view){
     var m = metrics[a.id], d = shown(a);
     if(!m) return dash("unk", "", "Not loaded yet: click Refresh metrics.");
     if(m.state === "loading" && !d){ var sk = el("span", "lp-skel"); sk.setAttribute("role", "img"); sk.setAttribute("aria-label", "Loading"); return sk; }
@@ -1211,7 +1259,8 @@ document.addEventListener("DOMContentLoaded", function(){
     if(p.na) return dash("na", "", "Not assigned to " + who + ".");
     if(p.unknown) return dash("unk", "", p.reason);
     var tail = (d.estimate ? " Current-roster estimate." : "") + (d.saved ? savedNote(d) : " Counted " + dayTime(d.at) + ".") + (d !== m ? " From " + dayTime(d.at) + "; the last refresh failed." : "");
-    if(metView === "avg"){
+    if(view === "avg"){
+      if(p.na) return dash("na", "", "Not assigned to " + who + ".");
       if(!d.scores) return dash("unk", "", noScoreWhy(d));
       if(!p.graded) return dash("unk", "", "No grades yet in " + who + " (" + p.assigned + " given it)." + tail);
       var avg = Math.round(p.scoreSum / p.graded), y = el("span", "lp-pct " + band(avg) + (d !== m ? " old" : ""), avg + "%");
@@ -1235,24 +1284,31 @@ document.addEventListener("DOMContentLoaded", function(){
     }
     var s = sumOf([d]);
     if(!s.assigned){ cell.appendChild(dash("na", "", "Not assigned to any period on the roster.")); return; }
-    var avgView = metView === "avg";
-    if(avgView && !d.scores){ cell.appendChild(dash("unk", "", noScoreWhy(d))); return; }
-    if(avgView && !s.graded){ cell.appendChild(dash("unk", "", "No grades yet (" + s.assigned + " students given it)." + savedNote(d))); return; }
-    var pct = avgView ? avgOf(s) : pctOf(s.completed, s.assigned), box = el("div", "lp-ov"), top = el("div", "lp-ov-top");
-    var big = el("strong", null, pct + "%");
-    top.appendChild(big);
-    top.appendChild(el("span", "lp-ov-count", avgView ? "avg of " + s.graded : s.completed + "/" + s.assigned));
-    box.appendChild(top);
-    var bar = el("span", "lp-bar " + band(pct)), fill = el("span"); fill.style.width = pct + "%"; bar.appendChild(fill); bar.setAttribute("aria-hidden", "true");
-    box.appendChild(bar);
+    var box = el("div", "lp-ov"), tips = [];
+    ["done", "avg"].forEach(function(view){
+      var avgView = view === "avg", line = el("div", "lp-ov-line");
+      line.appendChild(el("span", "lp-ov-word", avgView ? "Avg" : "Done"));
+      if(avgView && (!d.scores || !s.graded)){
+        line.appendChild(el("span", "lp-ov-count", "–"));
+        tips.push(!d.scores ? noScoreWhy(d) : "No grades yet (" + s.assigned + " students given it).");
+        box.appendChild(line); return;
+      }
+      var pct = avgView ? avgOf(s) : pctOf(s.completed, s.assigned);
+      line.appendChild(el("strong", null, pct + "%"));
+      var bar = el("span", "lp-bar " + band(pct)), fill = el("span"); fill.style.width = pct + "%"; bar.appendChild(fill); bar.setAttribute("aria-hidden", "true");
+      line.appendChild(bar);
+      line.appendChild(el("span", "lp-ov-count", avgView ? "of " + s.graded : s.completed + "/" + s.assigned));
+      tips.push(avgView ? "Average score " + pct + "%: " + s.graded + " of " + s.assigned + " students have a grade." :
+        s.completed + " of " + s.assigned + " completed" + (s.startedKnown ? ", " + s.started + " started" : "") + ".");
+      box.appendChild(line);
+    });
     var labels = el("div", "lp-ov-top");
     if(d.partial) labels.appendChild(el("span", "lp-label", "partial"));
     if(d.estimate) labels.appendChild(el("span", "lp-label", "estimate"));
     if(d.saved) labels.appendChild(el("span", "lp-label", "saved"));
     if(d !== m) labels.appendChild(el("span", "lp-label bad", "refresh failed"));
     if(labels.childNodes.length) box.appendChild(labels);
-    withTip(box, (avgView ? "Average score " + pct + "%: " + s.graded + " of " + s.assigned + " students have a grade (all periods it was given to)." :
-      s.completed + " of " + s.assigned + " completed" + (s.startedKnown ? ", " + s.started + " started" : "") + " (all periods it was given to).") +
+    withTip(box, "All periods it was given to: " + tips.join(" ") +
       (d.estimate ? " Current-roster estimate: this sheet has no roster of its own, so it is counted against today's class list." : "") +
       (d.partial ? " Partial: some periods have no number." : "") + savedNote(d) + (d !== m ? " Numbers from " + dayTime(d.at) + "; the last refresh failed: " + m.reason : ""));
     box.tabIndex = 0;
@@ -1260,15 +1316,22 @@ document.addEventListener("DOMContentLoaded", function(){
   }
   // under a topic's bar: its completion, summed over the cards that report, and how many report
   function unitSummary(list){
-    var avgView = metView === "avg", word = avgView ? "Unit average score" : "Unit completion";
-    var box = el("span", "lp-unit-sum"), rep = list.filter(function(a){ var d = shown(a), t = d && sumOf([d]); return t && t.assigned > 0 && (!avgView || (d.scores && t.graded > 0)); });
+    var word = "Unit completion";
+    var box = el("span", "lp-unit-sum"), rep = list.filter(function(a){ var d = shown(a), t = d && sumOf([d]); return t && t.assigned > 0; });
     if(!Object.keys(metrics).length){ box.appendChild(el("span", "lp-unavailable", word + ": –")); return box; }
     if(list.some(function(a){ return metrics[a.id] && metrics[a.id].state === "loading" && !shown(a); }) && !rep.length){ box.appendChild(el("span", "lp-skel wide")); return box; }
     if(!rep.length){ box.appendChild(el("span", "lp-unavailable", word + ": – (no assignments reporting)")); return box; }
-    var s = sumOf(rep.map(shown)), pct = avgView ? avgOf(s) : pctOf(s.completed, s.assigned);
-    box.appendChild(el("span", null, word + ": " + pct + "% (" + (avgView ? s.graded + " grades" : s.completed + " of " + s.assigned) + ")"));
+    var s = sumOf(rep.map(shown)), pct = pctOf(s.completed, s.assigned);
+    box.appendChild(el("span", null, word + ": " + pct + "% (" + s.completed + " of " + s.assigned + ")"));
     var bar = el("span", "lp-bar " + band(pct)), fill = el("span"); fill.style.width = pct + "%"; bar.appendChild(fill); bar.style.width = "90px"; bar.setAttribute("aria-hidden", "true");
     box.appendChild(bar);
+    var g = sumOf(rep.map(shown).filter(function(d){ return d.scores; }));
+    if(g.graded){
+      var avg = avgOf(g);
+      box.appendChild(el("span", null, "Average score: " + avg + "%"));
+      var bar2 = el("span", "lp-bar " + band(avg)), fill2 = el("span"); fill2.style.width = avg + "%"; bar2.appendChild(fill2); bar2.style.width = "90px"; bar2.setAttribute("aria-hidden", "true");
+      box.appendChild(bar2);
+    }
     box.appendChild(el("span", "lp-note-small", rep.length + " of " + list.length + " assignment" + (list.length === 1 ? "" : "s") + " reporting"));
     if(rep.length < list.length || rep.some(function(a){ return shown(a).partial; })) box.appendChild(el("span", "lp-label", "partial"));
     return box;
@@ -1285,17 +1348,10 @@ document.addEventListener("DOMContentLoaded", function(){
     go.disabled = !helperReady() || busy > 0;
     go.addEventListener("click", function(){ refreshMetrics(false); });
     box.appendChild(go);
-    // Completion / Average score: what the period cells, Overall and the unit bars show
-    var view = el("div", "lp-view"); view.setAttribute("role", "group"); view.setAttribute("aria-label", "Show in the table");
-    [["done", "Completion"], ["avg", "Average score"]].forEach(function(v){
-      var b = el("button", null, v[1]); b.type = "button"; b.setAttribute("aria-pressed", String(metView === v[0])); b.dataset.focus = "view:" + v[0];
-      b.addEventListener("click", function(){ if(metView !== v[0]){ metView = v[0]; draw(); } });
-      view.appendChild(b);
-    });
-    box.appendChild(view);
     var say = el("span", null);
     say.setAttribute("role", "status");
     if(!helperReady()) say.textContent = "Completion numbers come from your Class List sheet (see its box above).";
+    else if(helper.needsOk) say.textContent = "No numbers until your Class List sheet gets your OK (see its box above).";
     else if(metGettingSaved) say.textContent = "Getting the saved numbers for past quarters...";
     else if(busy) say.textContent = "Counting: " + (metTotal - busy) + " of " + metTotal + " assignments" + (metSaved.n ? " (" + metSaved.n + " from past quarters use saved numbers)" : "") + "...";
     else if(!metAt && metHourlyAt) say.textContent = "Numbers counted by your Class List sheet, newest " + dayTime(metHourlyAt) + " (it counts again every hour; hover a number for its time).";
@@ -1307,7 +1363,7 @@ document.addEventListener("DOMContentLoaded", function(){
       again.addEventListener("click", function(){ refreshMetrics(true); });
       box.appendChild(again);
     }
-    if(metQuartersWhy && !busy && !metGettingSaved) box.appendChild(el("span", "lp-note-small", metQuartersWhy));
+    if(metQuartersWhy && !busy && !metGettingSaved && !helper.needsOk) box.appendChild(el("span", "lp-note-small", metQuartersWhy));
   }
 
   /* ---------- the row's More actions menu (the panel's parts, Edit card): Escape, a click outside, scrolling or a redraw elsewhere closes it ---------- */
@@ -1391,12 +1447,101 @@ document.addEventListener("DOMContentLoaded", function(){
      Type badge and title, date, the periods, overall, a code dot, then Open, Copy link, Results and ⋯ as small icons. Clicking the row
      (or its title) opens the side panel; the dot opens it at the code. */
   var KIND_ICON = {"Self-Check": "SC", "Reading": "RD", "Lab": "LB", "Video Check": "VC", "Review Game": "RG", "Escape Room": "ER"};
-  function kindBadge(kind, tip){
+  /* Each type's badge (2026-12-11, Donny: "I would like to be able to edit the buttons with the colors and abbreviations all the
+     way to the left"): click one in the table to change that type's letters and color, for every card of that type. Saved with
+     the list (kinds in KV launchpad, through the bridge), so every computer shows the same. */
+  var KIND_COLORS = [["blue", "Blue"], ["purple", "Purple"], ["green", "Green"], ["orange", "Orange"], ["gold", "Gold"], ["pink", "Pink"], ["teal", "Teal"], ["red", "Red"], ["gray", "Gray"]];
+  var KIND_DEFAULT_COLOR = {SC: "blue", RD: "purple", LB: "green", VC: "orange", RG: "gold", ER: "pink"};
+  var kindLook = {};
+  function kindDefault(kind){
     var k = String(kind || ""), ab = KIND_ICON[k] || ((k.match(/\b\w/g) || ["?"]).join("").slice(0, 2).toUpperCase());
-    var b = el("span", "lp-kind lp-kind-" + (KIND_ICON[k] ? ab.toLowerCase() : "other"), ab);
-    if(tip) withTip(b, k || "No type"); else { b.title = k || "No type"; b.setAttribute("aria-label", k || "No type"); }
+    return {abbr: ab, color: (KIND_ICON[k] && KIND_DEFAULT_COLOR[ab]) || "gray"};
+  }
+  function kindLookOf(kind){
+    var d = kindDefault(kind), mine = kind && kindLook[String(kind)] || {};
+    var okColor = KIND_COLORS.some(function(c){ return c[0] === mine.color; });
+    return {abbr: /^[A-Za-z0-9]{1,3}$/.test(mine.abbr || "") ? mine.abbr : d.abbr, color: okColor ? mine.color : d.color};
+  }
+  function kindBadge(kind, tip, editFor){
+    var k = String(kind || ""), look = kindLookOf(k);
+    var b = el(editFor ? "button" : "span", "lp-kind lp-kc-" + look.color + (editFor ? " lp-kind-btn" : ""), look.abbr);
+    if(editFor){
+      b.type = "button"; b.dataset.focus = "kind:" + editFor.id;
+      withTip(b, (k || "No type") + (k ? ": click to change its letters and color" : " (give the card a type to change its badge)"));
+      b.setAttribute("aria-haspopup", "dialog");
+      b.addEventListener("click", function(e){ e.stopPropagation(); if(kindFor === k && kindBox) closeKindEditor(true); else if(k) openKindEditor(k, b); });
+    } else if(tip) withTip(b, k || "No type"); else { b.title = k || "No type"; b.setAttribute("aria-label", k || "No type"); }
     return b;
   }
+  var kindFor = "", kindBox = null, kindBtn = null;
+  function closeKindEditor(refocus){
+    if(kindBox){ kindBox.remove(); kindBox = null; }
+    if(refocus && kindBtn && document.contains(kindBtn)) kindBtn.focus();
+    kindFor = ""; kindBtn = null;
+  }
+  function openKindEditor(kind, btn){
+    closeKindEditor(false);
+    if(typeof closeMenu === "function") closeMenu(false);
+    kindFor = kind; kindBtn = btn;
+    var look = kindLookOf(kind), def = kindDefault(kind), abbr = look.abbr, color = look.color;
+    var box = el("div", "lp-kindpop"); box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Badge for " + kind);
+    var top = el("div", "lp-kindpop-top"), prev = el("span", "lp-kind");
+    top.appendChild(prev);
+    top.appendChild(el("strong", null, kind + " badge"));
+    box.appendChild(top);
+    var lab = el("label", "lp-kindpop-lab", "Letters (1 to 3)"), inp = el("input");
+    inp.type = "text"; inp.maxLength = 3; inp.value = abbr; inp.autocomplete = "off"; inp.spellcheck = false;
+    lab.appendChild(inp); box.appendChild(lab);
+    var sw = el("div", "lp-swatches"); sw.setAttribute("role", "group"); sw.setAttribute("aria-label", "Color");
+    var swBtns = KIND_COLORS.map(function(c){
+      var b = el("button", "lp-swatch lp-kc-" + c[0]); b.type = "button"; b.setAttribute("aria-label", c[1]); b.title = c[1];
+      b.addEventListener("click", function(){ color = c[0]; show(); });
+      sw.appendChild(b);
+      return b;
+    });
+    box.appendChild(sw);
+    var n = items.filter(function(a){ return a.kind === kind; }).length;
+    box.appendChild(el("p", "lp-kindpop-note", "Changes the badge on all " + n + " " + kind + " card" + (n === 1 ? "" : "s") + "."));
+    var err = el("p", "lp-kindpop-err"); err.setAttribute("role", "alert"); err.hidden = true; box.appendChild(err);
+    var row = el("div", "lp-kindpop-btns");
+    var ok = el("button", "lp-btn", "Save"), back = el("button", "lp-btn alt", "Default"), no = el("button", "lp-btn alt", "Cancel");
+    [ok, back, no].forEach(function(b){ b.type = "button"; row.appendChild(b); });
+    box.appendChild(row);
+    function show(){
+      prev.textContent = abbr || "?";
+      prev.className = "lp-kind lp-kc-" + color;
+      swBtns.forEach(function(b, i){ b.setAttribute("aria-pressed", String(KIND_COLORS[i][0] === color)); });
+      ok.disabled = !abbr;
+    }
+    inp.addEventListener("input", function(){
+      var v = inp.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 3);
+      if(v !== inp.value) inp.value = v;
+      abbr = v; show();
+    });
+    back.addEventListener("click", function(){ abbr = def.abbr; color = def.color; inp.value = abbr; show(); });
+    no.addEventListener("click", function(){ closeKindEditor(true); });
+    ok.addEventListener("click", function(){
+      var next = {};
+      Object.keys(kindLook).forEach(function(k){ next[k] = kindLook[k]; });
+      if(abbr === def.abbr && color === def.color) delete next[kind]; else next[kind] = {abbr: abbr, color: color};
+      ok.disabled = back.disabled = no.disabled = true; ok.textContent = "Saving...";
+      err.hidden = true;
+      save(items, next).then(function(){ closeKindEditor(false); }, function(e){
+        ok.disabled = back.disabled = no.disabled = false; ok.textContent = "Save";
+        err.textContent = "Not saved: " + e.message; err.hidden = false;
+      });
+    });
+    box.addEventListener("keydown", function(e){ if(e.key === "Escape"){ e.preventDefault(); e.stopPropagation(); closeKindEditor(true); } });
+    show();
+    document.body.appendChild(box);
+    kindBox = box;
+    var r = btn.getBoundingClientRect(), h = box.offsetHeight;
+    box.style.top = (r.bottom + 6 + h > window.innerHeight ? Math.max(4, r.top - 6 - h) : r.bottom + 6) + "px";
+    box.style.left = Math.max(4, Math.min(window.innerWidth - box.offsetWidth - 4, r.left)) + "px";
+    inp.focus(); inp.select();
+  }
+  document.addEventListener("mousedown", function(e){ if(kindBox && !kindBox.contains(e.target) && e.target !== kindBtn) closeKindEditor(false); });
+  window.addEventListener("resize", function(){ closeKindEditor(false); });
   var SVG = {
     open: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 4H4v12h12v-4.5M11.5 3H17v5.5M17 3l-7.5 7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     copy: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 4H5a1 1 0 0 0-1 1v8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
@@ -1425,7 +1570,7 @@ document.addEventListener("DOMContentLoaded", function(){
     var title = el("th", "lp-name-col"), wrap = el("div", "lp-table-title");
     title.scope = "row";
     row.appendChild(title);
-    wrap.appendChild(kindBadge(a.kind, true));
+    wrap.appendChild(kindBadge(a.kind, true, a));
     var name = el("button", "lp-title-btn", a.title); name.type = "button"; name.dataset.focus = "row:" + a.id;
     name.setAttribute("aria-expanded", String(panelFor === a.id)); name.setAttribute("aria-controls", "lpPanel");
     name.setAttribute("aria-label", a.title + ": open its controls");
@@ -1908,6 +2053,7 @@ document.addEventListener("DOMContentLoaded", function(){
     headers.push(["Overall", "lp-overall"], ["Code", "lp-code-col"], ["", "lp-action-col"]);
     headers.forEach(function(h){
       var th = el("th", h[1], h[0]); th.scope = "col";
+      if(h[1] === "lp-period"){ th.appendChild(el("span", "lp-sub", "done · avg")); }
       hr.appendChild(th);
     });
     head.appendChild(hr); table.appendChild(head);
@@ -1930,8 +2076,8 @@ document.addEventListener("DOMContentLoaded", function(){
       table.appendChild(body); syncGroup();
     });
     scroll.appendChild(table); list.appendChild(scroll);
-    list.appendChild(el("p", "lp-unavailable lp-legend", (metView === "avg" ?
-      "Average score = the average Grade (from Live Results, as a percent of Points possible) of the students in that period who have a grade; students with no grade yet are left out (hover a number for how many). " :
+    list.appendChild(el("p", "lp-unavailable lp-legend", ("Each period shows two numbers: completion, then average score. " +
+      "Average score = the average Grade (from Live Results, as a percent of Points possible) of the students in that period who have a grade; students with no grade yet are left out (hover a number for how many). " +
       "Completion = students who clicked I'm finished (a review game: played one whole try), out of the students the assignment was given to (hover a number for the count). ") +
       "Green 90-100%, yellow 75-89%, orange 50-74%, red under 50%. Gray dash = not assigned to that period. Dashed box = no number (hover for why), never a zero. " +
       "The Code dot only says whether the sheet's code is up to date (green up to date, red update needed, yellow optional update)."));
