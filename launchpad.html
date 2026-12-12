@@ -201,7 +201,10 @@
   .lp-table th, .lp-table td{ padding:5px 6px; }
   .lp-table .lp-name-col{ width:auto; min-width:240px; }
   .lp-table .lp-date-col{ width:1%; color:var(--ink-soft); font-size:12.5px; }
-  .lp-table .lp-period{ width:84px; white-space:nowrap; }
+  .lp-table .lp-period{ width:84px; white-space:nowrap; border-left:1px solid color-mix(in srgb, var(--ink) 22%, transparent); }
+  .lp-table .lp-overall{ border-left:1px solid color-mix(in srgb, var(--ink) 22%, transparent); }
+  .lp-tg.lp-saving b{ opacity:.75; }
+  .lp-tg-saving{ font-size:12px; font-weight:700; color:var(--lp-btn); margin-left:6px; }
   .lp-table .lp-overall{ width:170px; }
   .lp-sub{ display:block; font-size:9.5px; font-weight:600; text-transform:none; letter-spacing:0; }
   .lp-pair{ display:inline-flex; gap:3px; }
@@ -623,16 +626,36 @@ document.addEventListener("DOMContentLoaded", function(){
       }, function(){ return {state: "fail", slow: slow}; })
       .then(function(r){ clearTimeout(timer); return r; });
   }
-  // asks the sheets not asked yet (again: every sheet), six at a time. Nothing until Check for updates (again)
-  // has been clicked once: then a card added or edited later is asked by itself.
-  var checked = false;
+  /* The code lights are on when the page opens (2026-12-11, Donny: "Instead of having to check for code updates each time, have the
+     lights on. green is good, yellow optional and red out of date"): what each sheet said last time (kept in this browser: version
+     numbers only) shows at once, and every sheet is asked again in the background, six at a time; a light changes only when its
+     sheet answers. Check for updates asks them all again. */
+  var CODES_KEY = "ps8-launchpad-codes";
+  var checked = true;
+  (function(){
+    try {
+      var kept = JSON.parse(localStorage.getItem(CODES_KEY) || "{}") || {};
+      Object.keys(kept).forEach(function(id){
+        var r = kept[id];
+        if(r && r.state === "done" && typeof r.version === "string") codes[id] = {state: "done", kind: String(r.kind || ""), version: r.version, sets: r.sets && typeof r.sets === "object" ? r.sets : null, sheetKind: String(r.sheetKind || ""), refreshing: true};
+      });
+    } catch(e){ /* nothing kept */ }
+  })();
+  function keepCodes(){
+    try {
+      var out = {};
+      Object.keys(codes).forEach(function(id){ var r = codes[id]; if(r && r.state === "done") out[id] = {state: "done", kind: r.kind, version: r.version, sets: r.sets, sheetKind: r.sheetKind}; });
+      localStorage.setItem(CODES_KEY, JSON.stringify(out));
+    } catch(e){ /* private mode: the lights wait for the sheets */ }
+  }
+  var codesAsked = false, asking = {};   // asking: sheets with a question out right now
   function checkCodes(again){
-    if(again){ checked = true; loadNewest(); }
-    if(!checked) return drawSoon();
+    if(again || !codesAsked){ codesAsked = true; again = true; loadNewest(); }
     items.forEach(function(a){
-      var id = appId(a.link);
-      if(!id || (codes[id] && (!again || codes[id].state === "checking"))) return;
-      codes[id] = {state: "checking"};
+      var id = appId(a.link), c = id && codes[id];
+      if(!id || asking[id] || queue.indexOf(id) !== -1 || (c && (c.state === "checking" || (!again && !c.refreshing)))) return;
+      if(c && c.state === "done") c.refreshing = true;   // keeps its light until the sheet answers
+      else codes[id] = {state: "checking"};
       queue.push(id);
     });
     pump();
@@ -642,7 +665,16 @@ document.addEventListener("DOMContentLoaded", function(){
     while(running < 6 && queue.length){
       running++;
       (function(id){
-        askSheet(id).then(function(r){ codes[id] = r; running--; if(newerThanKnown(r)) loadNewest(); pump(); drawSoon(); });
+        asking[id] = true;
+        askSheet(id).then(function(r){
+          delete asking[id];
+          var old = codes[id];
+          codes[id] = r.state === "fail" && old && old.state === "done" ? Object.assign({}, old, {refreshing: false, stale: true}) : r;
+          running--;
+          keepCodes();
+          if(newerThanKnown(r)) loadNewest();
+          pump(); drawSoon();
+        });
       })(queue.shift());
     }
   }
@@ -686,7 +718,9 @@ document.addEventListener("DOMContentLoaded", function(){
       if(!note) return;
       seen[id] = 1;
       var c = codes[id];
-      if(c.state === "checking") n.checking++; else if(c.state === "fail") n.fail++; else if(note.need) n.need++;
+      if(c.state === "checking" || c.refreshing) n.checking++;
+      if(c.state === "checking") return;
+      if(c.state === "fail" || c.stale) n.fail++; else if(note.need) n.need++;
       else if(note.opt) n.opt++; else if(note.cls === "info") n.unrel++; else if(note.cls) n.ok++; else n.other++;
     });
     if(!checked){
@@ -697,6 +731,7 @@ document.addEventListener("DOMContentLoaded", function(){
       return n;
     }
     if(!n.checking && !n.need && !n.opt && !n.ok && !n.unrel && !n.fail && !n.other) return n;
+    // a light kept from last time counts in its color and in "to go" until its sheet answers
     var parts = [];
     if(n.need) parts.push(n.need + " need" + (n.need === 1 ? "s" : "") + " a code update");
     if(n.opt) parts.push(n.opt + " with an optional update");
@@ -1378,7 +1413,7 @@ document.addEventListener("DOMContentLoaded", function(){
   // 2026-12-11 (Donny: "the 3 dots only has two options and one of them does the same thing as the drop down"): each item opens
   // the side panel at its part; Edit card is the card's own window. No Details (the row itself opens the panel).
   var MENU_ITEMS = [["Post to Classroom", "classroom"], ["Due dates and topic", "classroom"], ["Points and late penalty", "points"],
-    ["Checklist settings", "settings"], ["Upload grades", "grades"], ["Completion by period", "completion"], ["Code and updates", "code"]];
+    ["Upload grades", "grades"], ["Checklist settings", "settings"], ["Completion by period", "completion"], ["Code and updates", "code"]];
   function openMenu(a, btn){
     closeMenu(false);
     menuFor = a.id;
@@ -1666,7 +1701,7 @@ document.addEventListener("DOMContentLoaded", function(){
       var info = action === "info" ? r : r.info;
       if(info && Array.isArray(info.classes)){ c.info = info; c.state = "done"; pickDefaults(c); }
       if(action !== "info") c.msg = {lines: Array.isArray(r.lines) ? r.lines : [], errors: Array.isArray(r.errors) ? r.errors : []};
-      if(action === "setting" || action === "points" || action === "late"){ var id = appId(a.link); if(id && codes[id] && checked){ codes[id] = {state: "checking"}; queue.push(id); pump(); } }
+      if(action === "setting" || action === "points" || action === "late"){ var id = appId(a.link); if(id && codes[id] && codes[id].state === "done" && queue.indexOf(id) === -1){ codes[id].refreshing = true; queue.push(id); pump(); } }
     }, function(err){
       var text = ctlError(err);
       if(action === "info" && !c.info){ c.state = "error"; c.error = text; }
@@ -1676,16 +1711,50 @@ document.addEventListener("DOMContentLoaded", function(){
       if(panelFor === a.id) drawPanel(false);
     });
   }
-  // Google gave up waiting on the sheet: ask the Class List sheet for its answer every 6 seconds, for up to 2 minutes
-  function waitFor(a, id, notes, n){
+  /* A checklist box (2026-12-11, Donny: "when I click a checkbox everything goes gray and I can't click"): it shows its new state at
+     once with "Saving..." next to it, and only that box waits; the rest of the panel stays usable. Boxes clicked one after another
+     are sent one at a time, in order. If the sheet says no, the box goes back and the Checklist part says why. */
+  function setToggle(a, t, on){
     var c = ctl[a.id];
-    if(c){ c.busy = "Google is still working on it..."; if(panelFor === a.id) drawPanel(); }
+    if(!c) return;
+    c.saving = c.saving || {};
+    c.saving[t.key] = on;
+    c.setQueue = (c.setQueue || []).concat([{key: t.key, on: on, label: t.label}]);
+    if(panelFor === a.id) drawPanel(false);
+    if(!c.setRunning) nextToggle(a, c);
+  }
+  function nextToggle(a, c){
+    var job = c.setQueue.shift();
+    if(!job){ c.setRunning = false; return; }
+    c.setRunning = true;
+    askHelper("sheetAction", {sheet: a.sheet, action: "setting", args: {key: job.key, on: job.on}}, 150000).then(function(r){
+      return r && r.pending ? waitFor(a, r.id, r.topicNotes, 0, true) : r;
+    }).then(function(r){
+      r = r || {};
+      var errs = Array.isArray(r.errors) ? r.errors : [];
+      if(!c.setQueue.length && r.info && Array.isArray(r.info.classes)){ c.info = r.info; pickDefaults(c); }
+      else (c.info && c.info.toggles || []).forEach(function(x){ if(x.key === job.key && !errs.length) x.on = job.on; });
+      if(errs.length){ c.msg = {lines: [], errors: errs}; c.msgAt = "settings"; }
+    }, function(err){
+      c.msg = {lines: [], errors: [job.label + " wasn't changed: " + ctlError(err)]}; c.msgAt = "settings";
+    }).then(function(){
+      if(!c.setQueue.some(function(x){ return x.key === job.key; })) delete c.saving[job.key];
+      var id = appId(a.link);
+      if(id && codes[id] && codes[id].state === "done" && !c.setQueue.length){ codes[id].refreshing = true; queue.push(id); pump(); }
+      if(panelFor === a.id) drawPanel(false);
+      nextToggle(a, c);
+    });
+  }
+  // Google gave up waiting on the sheet: ask the Class List sheet for its answer every 6 seconds, for up to 2 minutes
+  function waitFor(a, id, notes, n, quiet){
+    var c = ctl[a.id];
+    if(c && !quiet){ c.busy = "Google is still working on it..."; if(panelFor === a.id) drawPanel(); }
     return new Promise(function(ok){ setTimeout(ok, 6000); }).then(function(){
       return askHelper("sheetActionResult", {sheet: a.sheet, id: id, topicNotes: notes || []}, 60000);
     }).then(function(r){
       if(r && r.pending){
         if(n >= 20) throw new Error("The sheet hasn't answered in two minutes. It may still finish: close this panel and open it again in a minute to see.");
-        return waitFor(a, id, notes, n + 1);
+        return waitFor(a, id, notes, n + 1, quiet);
       }
       return r;
     });
@@ -1815,8 +1884,8 @@ document.addEventListener("DOMContentLoaded", function(){
     } else {
       classroomSec(sec("classroom", "Google Classroom"), a, c, info);
       pointsSec(sec("points", "Points" + (info.late == null ? "" : " and late penalty")), a, c, info);
+      gradesSec(sec("grades", "Grades"), a, c, info);   // above the checklist (Donny, 2026-12-11)
       settingsSec(sec("settings", "Checklist"), a, c, info);
-      gradesSec(sec("grades", "Grades"), a, c, info);
     }
     var comp = sec("completion", "Completion by period"); comp.id = "lpPanelComp";
     var code = sec("code", "Code and updates"); code.id = "lpPanelCode";
@@ -1824,7 +1893,7 @@ document.addEventListener("DOMContentLoaded", function(){
     panelLive();
     var busy = Boolean(c.busy);
     Array.prototype.forEach.call(box.querySelectorAll(".lp-p-sec button, .lp-p-sec input, .lp-p-sec select"), function(n){
-      if(busy && !n.closest("#lpPanelCode")) n.disabled = true;
+      if(busy && !n.closest("#lpPanelCode") && !n.dataset.quick) n.disabled = true;
     });
     if(panelAt && secs[panelAt]){
       var target = secs[panelAt]; panelAt = "";
@@ -1981,10 +2050,13 @@ document.addEventListener("DOMContentLoaded", function(){
     if(!list.length){ s.appendChild(el("p", "lp-unavailable", "This sheet sends no settings to change here.")); return; }
     var box = el("div", "lp-toggles");
     list.forEach(function(t, i){
-      var l = el("label", "lp-tg" + (t.key === "SMALL_WINS" ? " lp-first" : "")), cb = el("input");
-      cb.type = "checkbox"; cb.checked = Boolean(t.on);
-      cb.addEventListener("change", function(){ runAction(a, "setting", {key: t.key, on: cb.checked}, (cb.checked ? "Turning on " : "Turning off ") + t.label + "..."); });
+      var saving = c.saving && t.key in c.saving;
+      var l = el("label", "lp-tg" + (t.key === "SMALL_WINS" ? " lp-first" : "") + (saving ? " lp-saving" : "")), cb = el("input");
+      cb.type = "checkbox"; cb.checked = saving ? c.saving[t.key] : Boolean(t.on);
+      cb.dataset.quick = "1"; cb.disabled = saving;
+      cb.addEventListener("change", function(){ setToggle(a, t, cb.checked); });
       l.appendChild(cb); l.appendChild(el("b", null, t.label));
+      if(saving) l.appendChild(el("span", "lp-tg-saving", "Saving..."));
       if(t.help) l.appendChild(el("small", null, t.help));
       box.appendChild(l);
     });
