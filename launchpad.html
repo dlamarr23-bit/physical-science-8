@@ -204,6 +204,7 @@
   .lp-table .lp-period{ width:84px; white-space:nowrap; border-left:1px solid color-mix(in srgb, var(--ink) 22%, transparent); }
   .lp-table .lp-overall{ border-left:1px solid color-mix(in srgb, var(--ink) 22%, transparent); }
   .lp-tg.lp-saving b{ opacity:.75; }
+  .lp-p-fresh{ font-size:12px; color:var(--ink-soft); font-style:italic; margin:2px 0 6px; }
   .lp-tg-saving{ font-size:12px; font-weight:700; color:var(--lp-btn); margin-left:6px; }
   .lp-table .lp-overall{ width:170px; }
   .lp-sub{ display:block; font-size:9.5px; font-weight:600; text-transform:none; letter-spacing:0; }
@@ -1675,11 +1676,33 @@ document.addEventListener("DOMContentLoaded", function(){
     if(e.key !== "Escape" || !panelFor || menuBox || document.querySelector(".cp-dlg-back")) return;
     e.preventDefault(); closePanel();
   });
+  /* The panel opens at once (2026-12-11, Donny: "very slow loading time"): what the sheet said last time (its classes, due dates,
+     topics, points and checklist, kept in this browser, no student data) shows right away and works, and the sheet is asked again in
+     the background; its answer replaces it. A sheet asked in the last 2 minutes isn't asked again when its panel opens. */
+  var CTL_KEY = "ps8-launchpad-panel", CTL_FRESH_MS = 120000;
+  function keptInfo(id){
+    try { var all = JSON.parse(localStorage.getItem(CTL_KEY) || "{}") || {}, k = all[id]; return k && k.info && Array.isArray(k.info.classes) ? k : null; } catch(e){ return null; }
+  }
+  function keepInfo(id, info){
+    try {
+      var all = JSON.parse(localStorage.getItem(CTL_KEY) || "{}") || {};
+      all[id] = {at: Date.now(), info: info};
+      var ids = Object.keys(all).sort(function(x, y){ return all[y].at - all[x].at; });
+      ids.slice(80).forEach(function(x){ delete all[x]; });   // the 80 opened most recently
+      localStorage.setItem(CTL_KEY, JSON.stringify(all));
+    } catch(e){ /* full or private mode: the panel just waits for the sheet */ }
+  }
   function loadCtl(a){
     var old = ctl[a.id] || {};
     if(!helperReady()){ ctl[a.id] = {state: "nohelper", sel: old.sel}; return; }
     if(!appId(a.link) || !a.sheet){ ctl[a.id] = {state: "nolink", sel: old.sel}; return; }
-    ctl[a.id] = {state: "loading", info: old.info, sel: old.sel};
+    var kept = !old.info && keptInfo(a.id);
+    if(kept){ ctl[a.id] = {state: "done", info: kept.info, sel: old.sel, infoAt: kept.at}; pickDefaults(ctl[a.id]); }
+    else if(old.info){   // the same object: a save or a refresh still running keeps its place
+      if(old.refreshing || old.busy || old.setRunning || (old.infoAt && Date.now() - old.infoAt < CTL_FRESH_MS)) return;
+      old.state = "done";
+    }
+    else ctl[a.id] = {state: "loading", sel: old.sel};
     runAction(a, "info", {}, "Asking the sheet how it is set up...");
   }
   function ctlError(err){
@@ -1691,22 +1714,26 @@ document.addEventListener("DOMContentLoaded", function(){
   var ACTION_SEC = {post: "classroom", publish: "classroom", due: "classroom", topic: "classroom", points: "points", late: "points", setting: "settings", grades: "grades"};
   function runAction(a, action, args, word){
     var c = ctl[a.id] || (ctl[a.id] = {state: "loading"});
-    c.busy = word || "Working..."; c.msgAt = ACTION_SEC[action] || "";
+    var quiet = action === "info" && Boolean(c.info);
+    if(quiet) c.refreshing = true;
+    else { c.busy = word || "Working..."; c.msgAt = ACTION_SEC[action] || ""; }
     if(action !== "info") c.msg = null;
     if(panelFor === a.id) drawPanel();
     return askHelper("sheetAction", {sheet: a.sheet, action: action, args: args || {}}, 150000).then(function(r){
-      return r && r.pending ? waitFor(a, r.id, r.topicNotes, 0) : r;
+      return r && r.pending ? waitFor(a, r.id, r.topicNotes, 0, quiet) : r;
     }).then(function(r){
       r = r || {};
       var info = action === "info" ? r : r.info;
-      if(info && Array.isArray(info.classes)){ c.info = info; c.state = "done"; pickDefaults(c); }
+      if(info && Array.isArray(info.classes)){ c.info = info; c.state = "done"; c.infoAt = Date.now(); c.refreshError = ""; pickDefaults(c); keepInfo(a.id, info); }
       if(action !== "info") c.msg = {lines: Array.isArray(r.lines) ? r.lines : [], errors: Array.isArray(r.errors) ? r.errors : []};
       if(action === "setting" || action === "points" || action === "late"){ var id = appId(a.link); if(id && codes[id] && codes[id].state === "done" && queue.indexOf(id) === -1){ codes[id].refreshing = true; queue.push(id); pump(); } }
     }, function(err){
       var text = ctlError(err);
       if(action === "info" && !c.info){ c.state = "error"; c.error = text; }
+      else if(quiet) c.refreshError = text;
       else c.msg = {lines: [], errors: [text]};
     }).then(function(){
+      if(quiet){ c.refreshing = false; if(panelFor === a.id) drawPanel(false); return; }
       c.busy = "";
       if(panelFor === a.id) drawPanel(false);
     });
@@ -1732,7 +1759,7 @@ document.addEventListener("DOMContentLoaded", function(){
     }).then(function(r){
       r = r || {};
       var errs = Array.isArray(r.errors) ? r.errors : [];
-      if(!c.setQueue.length && r.info && Array.isArray(r.info.classes)){ c.info = r.info; pickDefaults(c); }
+      if(!c.setQueue.length && r.info && Array.isArray(r.info.classes)){ c.info = r.info; c.infoAt = Date.now(); pickDefaults(c); keepInfo(a.id, r.info); }
       else (c.info && c.info.toggles || []).forEach(function(x){ if(x.key === job.key && !errs.length) x.on = job.on; });
       if(errs.length){ c.msg = {lines: [], errors: errs}; c.msgAt = "settings"; }
     }, function(err){
@@ -1866,6 +1893,8 @@ document.addEventListener("DOMContentLoaded", function(){
     // what the last change said
     var msg = el("div", "lp-p-msg"); msg.setAttribute("role", "status"); msg.id = "lpPanelMsg";
     if(c.busy) msg.appendChild(el("div", "lp-up-msg wait", c.busy));
+    else if(c.refreshing && c.infoAt) msg.appendChild(el("div", "lp-p-fresh", "Showing what the sheet said " + dayTime(c.infoAt) + ". Checking it for changes..."));
+    else if(c.refreshError) msg.appendChild(el("div", "lp-p-fresh", "Showing what the sheet said " + dayTime(c.infoAt) + " (it didn't answer just now: " + c.refreshError + ")"));
     if(c.msg){
       c.msg.lines.forEach(function(t){ msg.appendChild(el("div", "lp-up-msg good", "✓ " + t)); });
       c.msg.errors.forEach(function(t){ msg.appendChild(el("div", "lp-up-msg bad", t)); });
