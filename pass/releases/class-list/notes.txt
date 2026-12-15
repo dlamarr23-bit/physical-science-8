@@ -1,4 +1,16 @@
-class-list v2026.12.12
+class-list v2026.12.14
+
+- Grades to send: when this sheet counts a Self-Check assignment (every hour, Refresh metrics, or Refresh numbers for one assignment), it
+  also compares each student's grade in Live Results with the grade that assignment sheet last sent to Classroom, and counts, per period,
+  the grades that changed and the students with a grade who were never sent one after the due date. The Launchpad shows a blue "to send"
+  chip on the row, a total with Send all above the list, and a Send button in the panel; Send asks the assignment sheet to upload only
+  those grades. Counts only: no names or grades leave the sheet.
+- The assignment sheets need their 2026.12.14 update to remember what they sent. An older one shows "Update this sheet's code" in its
+  panel instead of a count. A 2026.12.14 sheet that uploaded before its update is asked once to read what Classroom has now.
+- Video Check assignments aren't counted for it yet.
+- No new permission: the Launchpad's Update now in its Class List box can install this one.
+
+Also from 2026.12.12, if this sheet skipped it:
 
 - Question by question on the Launchpad: when this sheet counts an assignment (every hour, Refresh metrics, or the new Refresh numbers
   for one assignment), it also counts, for each class, how many students got each question green, yellow or red (only students who

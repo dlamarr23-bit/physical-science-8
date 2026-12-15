@@ -44,7 +44,7 @@
  */
 
 var CL_NAME = "class-list";
-var CL_VERSION = "2026.12.12";
+var CL_VERSION = "2026.12.14";
 var SITE_URL = "https://vocabulary-room901.pages.dev";                       // the Class Pass and Leaderboard site
 var RELEASES_URL = "https://physical-science-8.pages.dev/pass/releases/";    // released code for every kind, and for this sheet
 var SCRIPT_API = "https://script.googleapis.com/v1/";
@@ -893,6 +893,76 @@ function metDisputes_(ss) {
   return out;
 }
 
+/* GRADES TO SEND (2026.12.14, Donny: the daily re-send had quietly stopped on many sheets; he chose "an alert that there are grades
+   that have changed since the last upload" and to "click from the launchpad to send the grades to classroom"):
+     A Self-Check sheet on 2026.12.14 or newer keeps the grade it last sent each student in its hidden _hub tab, row 14
+     ({ v, at, g: { email: grade } }). Per period (the sheet's posted classes, _hub row 7), a roster student with a grade in Live Results
+     counts as changed when it differs from the one sent, and as never sent when nothing was sent and that class's due date has passed.
+     A sheet that uploaded before 2026.12.14 has no list: this sheet asks it once (sheetAction "sent") to read what Classroom has now.
+     returns = the sheet's "Automatic upload returns grades" box, so the Launchpad's Send does what the automatic upload would.
+   Counts only, like the rest. Not for Video Check (its own code has no list yet). */
+var MET_HUB_TAB = "_hub (do not edit)", MET_HUB_CLASSES_ROW = 7, MET_SENT_ROW = 14, MET_UPLOADS_TAB = "Grade Uploads", MET_RETURNS_LABEL = "automatic upload returns grades", MET_SEED_SECS = 21600;
+
+function metHubCell_(ss, row) {
+  var sh = ss.getSheetByName(MET_HUB_TAB);
+  if (!sh || sh.getLastRow() < row) return null;
+  try { return JSON.parse(String(sh.getRange(row, 2).getValue() || "null")); } catch (e) { return null; }
+}
+function metSentList_(ss) { var v = metHubCell_(ss, MET_SENT_ROW); return v && typeof v === "object" && v.g && typeof v.g === "object" && !Array.isArray(v.g) ? v : null; }
+
+/** A checkbox row of the results sheet's Settings tab (label in lower case): true / false, or dflt when the row is missing. */
+function metSettingOn_(ss, label, dflt) {
+  var sh = ss.getSheetByName(MET_SETTINGS_TAB), out = dflt;
+  if (!sh || sh.getLastRow() < 2) return out;
+  sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().some(function (r) {
+    if (String(r[0]).trim().toLowerCase() !== label) return false;
+    out = r[1] === true || /^(true|yes|1)$/i.test(String(r[1]).trim());
+    return true;
+  });
+  return out;
+}
+
+/** { status: ok, changed, unsent, returns, sentAt, periods: { p: { changed, unsent } } }, or { status: old | unknown, reason }. */
+function metToSend_(ss, roster, grades, sheet, key) {
+  var sent = metSentList_(ss), up = ss.getSheetByName(MET_UPLOADS_TAB), uploaded = !!up && up.getLastRow() > 1;
+  if (!sent && uploaded) {
+    var c = null, ck = "lpseed:" + sheet, why = "";
+    try { c = CacheService.getScriptCache(); } catch (e) { c = null; }
+    var tried = null;
+    if (c) { try { tried = c.get(ck); } catch (e) { tried = null; } }
+    if (!tried) {
+      try {
+        var r = sheetAction_({ sheet: sheet, action: "sent", args: {} }, key);
+        if (r && r.pending) why = "The sheet is still reading its grades from Classroom. Check again in a few minutes.";
+      } catch (e) {
+        why = e.code === "OLD" || /doesn't know/i.test(e.message) ? "old" : e.message;
+      }
+      if (c) { try { c.put(ck, why || "asked", why === "old" || !why ? MET_SEED_SECS : 900); } catch (e) { /* only a shortcut */ } }
+      sent = metSentList_(ss);
+    } else why = tried === "asked" ? "" : tried;
+    if (!sent) return why === "old" ? { status: "old", reason: "Update this sheet's code (2026.12.14 or newer) to see grades that changed since the last upload." } :
+      { status: "unknown", reason: why || "This sheet hasn't listed the grades it sent yet. Check again in an hour." };
+  }
+  var classes = metHubCell_(ss, MET_HUB_CLASSES_ROW), posted = {}, now = Date.now();
+  (Array.isArray(classes) ? classes : []).forEach(function (k) {
+    var p = k && k.cwId ? metPeriod_(k.period) : "";
+    if (!p) return;
+    var due = Number(k.due) || 0, x = posted[p] || (posted[p] = { duePassed: false });
+    if (due && due <= now) x.duePassed = true;
+  });
+  var g = sent ? sent.g : {}, by = {}, out = { status: "ok", changed: 0, unsent: 0, returns: metSettingOn_(ss, MET_RETURNS_LABEL, true), sentAt: sent ? Number(sent.at) || 0 : 0, periods: {} };
+  Object.keys(roster).forEach(function (email) {
+    var p = roster[email], k = posted[p];
+    if (!k || !(email in grades)) return;
+    var nowG = Math.round(grades[email] * 100) / 100, was = Object.prototype.hasOwnProperty.call(g, email) ? Number(g[email]) : NaN;
+    var b = by[p] || (by[p] = { changed: 0, unsent: 0 });
+    if (isFinite(was)) { if (Math.abs(nowG - was) >= 0.005) { b.changed++; out.changed++; } }
+    else if (k.duePassed) { b.unsent++; out.unsent++; }
+  });
+  Object.keys(by).forEach(function (p) { if (by[p].changed || by[p].unsent) out.periods[p] = by[p]; });
+  return out;
+}
+
 /** The results sheet's Points possible (Settings tab), 10 when blank or not a number above 0. */
 function metPoints_(ss) {
   var sh = ss.getSheetByName(MET_SETTINGS_TAB), pts = 10;
@@ -1105,6 +1175,10 @@ function launchpadMetrics_(req, key) {
   }
   var disputes = metDisputes_(ss);
   if (disputes) out.assignment.disputes = disputes;
+  if (kind !== "video-check" && grades !== null) {   // GRADES TO SEND (2026.12.14): grades that changed since the last upload, or were never sent
+    try { out.assignment.grades = metToSend_(ss, roster, grades, sheet, key); }
+    catch (e) { out.assignment.grades = { status: "unknown", reason: "Couldn't compare the grades with what was sent (" + e.message + ")." }; }
+  }
   if (req.keep === true) {
     var keep = { at: Date.now(), result: out }, text = JSON.stringify(keep);
     if (text.length > MET_KEEP_MAX && out.assignment.questions) { keep = JSON.parse(text); keep.result.assignment.questions.labels = []; text = JSON.stringify(keep); }
@@ -1158,7 +1232,7 @@ function metricsTick_(key) {
    Topics: listing and adding Classroom topics needs a permission the assignment sheets don't have (adding it would make every
    sheet ask for it again), so this sheet finds or adds the topic in each class and sends the assignment sheet its id. */
 var LP_HUB_TAB = "_hub (do not edit)", LP_REQ_ROW = 12, LP_RESULT_ROW = 13, LP_REQ_KEEP_MS = 600000;
-var LP_ACTIONS = { info: 1, post: 1, publish: 1, due: 1, topic: 1, points: 1, late: 1, setting: 1, grades: 1 };
+var LP_ACTIONS = { info: 1, post: 1, publish: 1, due: 1, topic: 1, points: 1, late: 1, setting: 1, grades: 1, sent: 1 };   // sent: GRADES TO SEND (2026.12.14)
 var COURSE_ID = /^[\w-]{1,40}$/;
 
 /** The listed card for a sheet ID (asks the website again when it isn't in the 2-minute copy). */

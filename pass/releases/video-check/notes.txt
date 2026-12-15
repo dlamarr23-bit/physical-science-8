@@ -1,6 +1,10 @@
-video-check v2026.12.11
-Optional update: the Assignment Launchpad can post this assignment to Classroom, change its due date, topic, points and checklist, and upload grades.
+video-check v2026.12.14
+Optional update: nothing changes in Video Check; it only keeps the version number in step with the Self-Checks.
 
+- Nothing new in Video Check. 2026.12.14 adds "grades to send" to the Self-Check assignments (the Launchpad shows grades that changed
+  since the last upload and sends just those); Video Check assignments aren't counted for it yet.
+- A Video Check sheet that already has 2026.12.11 can skip this one.
+- Also in this release, for a sheet that doesn't have 2026.12.11 yet (everything below):
 - NEW: control this assignment from the Assignment Launchpad. Click its row on the Launchpad and a panel opens on the right:
   - Google Classroom, for each class: post the assignment (now, as a draft, or scheduled for a day and time), with a due date, points
     and a Classroom topic (one your classes already have, or a new one). Then change the due date or the topic, post a draft, and see

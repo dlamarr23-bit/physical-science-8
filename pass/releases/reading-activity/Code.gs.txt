@@ -275,7 +275,7 @@ var ITEMS = [];   // website releases carry no starter questions or answer keys:
 // Used by Self-Check > Check for skill updates. Claude bumps SKILL_VERSION (YYYY.MM.DD)
 // every time the auto-grading-activity skill's template changes.
 var SKILL_NAME = "reading-activity";   // a one-off Self-Check with its own page (self-check\custom\reading-activity\)
-var SKILL_VERSION = "2026.12.11";
+var SKILL_VERSION = "2026.12.14";
 var SKILL_UPDATES_FOLDER = "Claude Skill Updates";
 var SKILL_UPDATES_URL = "https://physical-science-8.pages.dev/pass/releases/";   // releases on the class website (<kind>/latest.json); "" = only the Drive folder
 
@@ -6378,19 +6378,20 @@ function uploadGrades_(andReturn, period) {
            res.lines.join("\n") + (res.errors.length ? "\n\nProblems:\n" + res.errors.slice(0, 10).join("\n") : ""));
 }
 
-/** Posts grades for the given linked classes. No pop-ups, so it also runs from the automatic timer. */
-function uploadGradesCore_(list, andReturn) {
+/** Posts grades for the given linked classes. No pop-ups, so it also runs from the automatic timer.
+    onlyChanged (the Launchpad's Send, 2026.12.14): a student whose grade is the one last sent (GRADES SENT TO CLASSROOM) is left alone. */
+function uploadGradesCore_(list, andReturn, onlyChanged) {
   refreshRoster_();
   var byId = {};
   var roster = readRoster_();
   Object.keys(roster).forEach(function (email) { byId[roster[email].userId] = email; });
   var recs = allRecords_();
   var S = Classroom.Courses.CourseWork.StudentSubmissions;
-  var lines = [], errors = [], ok = {};
+  var lines = [], errors = [], ok = {}, sentNow = {}, before = onlyChanged ? (sentGrades_() || { g: {} }).g : {};
   var mailed = JSON.parse(props_().getProperty("LATE_MAILED") || "{}"), mailedChanged = false;
 
   list.forEach(function (course) {
-    var subs = [], tok, done = 0, skipped = 0, lateN = 0, due = 0;
+    var subs = [], tok, done = 0, skipped = 0, lateN = 0, due = 0, same = 0;
     if (latePct_()) { try { var dd = classroomDue_(course); due = dd ? dd.getTime() : 0; } catch (e) { due = dueOfCourse_(course, true); } }
     try {
       do {
@@ -6410,6 +6411,7 @@ function uploadGradesCore_(list, andReturn) {
         rec = newRecord_();
       }
       var info = lateGrade_(rec, due), g = info.grade;
+      if (onlyChanged && email && before.hasOwnProperty(email) && before[email] === sentRound_(g)) { same++; return; }
       if (info.late) lateN++;
       try {
         var body = { draftGrade: g }, mask = "draftGrade";
@@ -6428,16 +6430,85 @@ function uploadGradesCore_(list, andReturn) {
           }
         }
         done++;
+        if (email) sentNow[email] = sentRound_(g);
       } catch (e) {
         errors.push("Period " + course.period + " " + (email || sub.userId) + ": " + e.message);
       }
     });
     ok[course.cwId] = true;
-    lines.push("  Period " + course.period + ": " + done + " uploaded" + (skipped ? ", " + skipped + " not started (left blank)" : "") +
+    lines.push("  Period " + course.period + ": " + done + " uploaded" + (same ? ", " + same + " unchanged (not sent again)" : "") + (skipped ? ", " + skipped + " not started (left blank)" : "") +
                (lateN ? ", " + lateN + " with the " + pctText_() + " late penalty" : ""));
   });
   if (mailedChanged) props_().setProperty("LATE_MAILED", JSON.stringify(mailed));
+  saveSentGrades_(sentNow, false);
   return { lines: lines, errors: errors, ok: ok };
+}
+
+// ============================== GRADES SENT TO CLASSROOM (2026.12.14) ==============================
+// Donny, 2026-12-14: the daily re-send had silently stopped on many sheets ("It does not seem like that has been working"), and he
+// chose "an alert that there are grades that have changed since the last upload" and to "click from the launchpad to send the grades
+// to classroom". Every upload (step 3 / 3b, automatic, the Launchpad) remembers the grade it sent each student in the hidden _hub tab,
+// row HUB_SENT_ROW: { v: 1, at, g: { email: grade } } (only the newest per student). The Class List sheet reads it beside Live Results
+// every hour and counts, per period, grades that differ from what was sent and grades never sent after the due date; the Launchpad
+// shows the count and Sends only those (uploadGradesCore_'s onlyChanged). A sheet that uploaded before this release has no list yet:
+// seedSentGrades_ reads what Classroom has now (its draft grade, else its returned grade), once, from the hourly check or the Launchpad.
+var HUB_SENT_ROW = 14, HUB_SENT_LABEL = "Grades sent to Classroom";
+
+function sentRound_(g) { var n = Number(g); return isFinite(n) ? Math.round(n * 100) / 100 : null; }
+
+/** The grades last sent, { v, at, g: { email: grade }, seeded }, or null when this sheet has no list yet. */
+function sentGrades_() {
+  try {
+    var sh = openSS_().getSheetByName(SH_HUB);
+    if (!sh || sh.getLastRow() < HUB_SENT_ROW) return null;
+    var v = JSON.parse(String(sh.getRange(HUB_SENT_ROW, 2).getValue() || "null"));
+    return v && typeof v === "object" && v.g && typeof v.g === "object" ? v : null;
+  } catch (e) { return null; }
+}
+
+/** Adds { email: grade } to the list (a list is made even when nothing was sent, so the Launchpad knows this sheet keeps one). Never fails the caller. */
+function saveSentGrades_(upd, seeded) {
+  var lock = LockService.getScriptLock();
+  var got = false;
+  try { got = lock.tryLock(15000); } catch (e) { got = false; }
+  try {
+    var cur = sentGrades_() || { v: 1, at: 0, g: {} };
+    Object.keys(upd || {}).forEach(function (email) { if (upd[email] !== null) cur.g[String(email).toLowerCase()] = upd[email]; });
+    cur.v = 1; cur.at = Date.now();
+    if (seeded) cur.seeded = Date.now();
+    lpHubTab_().getRange(HUB_SENT_ROW, 1, 1, 2).setValues([[HUB_SENT_LABEL, JSON.stringify(cur)]]);
+  } catch (e) { /* the upload itself already worked */ }
+  finally { if (got) unlock_(lock); }
+}
+
+/** Has this sheet ever sent grades (a row in the Grade Uploads tab)? */
+function uploadedBefore_() {
+  try { var sh = openSS_().getSheetByName(SH_UPLOADS); return !!sh && sh.getLastRow() > 1; } catch (e) { return false; }
+}
+
+/** The list for a sheet that uploaded before 2026.12.14: what Classroom has now for each student (draft grade, else returned grade). */
+function seedSentGrades_() {
+  if (sentGrades_()) return { lines: ["This sheet already keeps its sent grades."], errors: [] };
+  requireClassroom_();
+  var roster = readRoster_(), byId = {}, upd = {}, n = 0, errors = [];
+  Object.keys(roster).forEach(function (email) { byId[roster[email].userId] = email; });
+  var S = Classroom.Courses.CourseWork.StudentSubmissions;
+  courses_().filter(function (c) { return c.cwId; }).forEach(function (course) {
+    var tok;
+    try {
+      do {
+        var resp = S.list(course.id, course.cwId, { pageToken: tok });
+        (resp.studentSubmissions || []).forEach(function (sub) {
+          var email = byId[sub.userId], g = sub.draftGrade != null ? sub.draftGrade : sub.assignedGrade;
+          if (!email || g == null || sentRound_(g) === null) return;
+          upd[email] = sentRound_(g); n++;
+        });
+        tok = resp.nextPageToken;
+      } while (tok);
+    } catch (e) { errors.push(lpLabel_(course) + ": couldn't read its grades in Classroom (" + e.message + ")"); }
+  });
+  saveSentGrades_(upd, true);
+  return { lines: ["Read " + n + " grade" + (n === 1 ? "" : "s") + " from Classroom."], errors: errors };
 }
 
 /** One row per upload in the "Grade Uploads" tab, so you can see what the timer did. */
@@ -6594,6 +6665,7 @@ function autoUploadGrades(e) {
   try { warmPictures_(false); } catch (err) {}    // FAST PICTURES: every picture stays in the short-term cache
   warmLayoutPage_(false);                          // LAYOUT SWITCH: the other layout's page too
   try { syncWebsiteBoard_(); } catch (err) {}     // a review game's points in progress go to the website leaderboard
+  try { if (!sentGrades_() && uploadedBefore_() && courses_().some(function (c) { return c.cwId; })) seedSentGrades_(); } catch (err) {}   // GRADES SENT TO CLASSROOM: once, for a sheet that uploaded before 2026.12.14
   if (AUTO_GRADES) {
     requireClassroom_();
     var lock = docLock_();   // SHORT SAVE LINE: the document lock, so students' saves never wait for a whole Classroom upload
@@ -6765,6 +6837,7 @@ function launchpadAction(id) {
 
 function lpDo_(action, args) {
   if (action === "info") return lpInfo_();
+  if (action === "sent") return seedSentGrades_();   // GRADES SENT TO CLASSROOM: the Class List sheet asks once for a sheet with no list yet
   var res;
   if (action === "post") res = lpPost_(args);
   else if (action === "publish") res = lpPublish_(args);
@@ -7051,9 +7124,9 @@ function lpSetting_(a) {
 /** Grades to Classroom (step 3 / 3b), every posted class or some of them. */
 function lpGrades_(a) {
   requireClassroom_();
-  var ids = lpIds_(a.courses), list = lpPosted_(ids.length ? ids : null), back = a.andReturn === true;
-  var res = uploadGradesCore_(list, back);
-  logUpload_("Launchpad", res, back);
+  var ids = lpIds_(a.courses), list = lpPosted_(ids.length ? ids : null), back = a.andReturn === true, only = a.onlyChanged === true;
+  var res = uploadGradesCore_(list, back, only);
+  logUpload_(only ? "Launchpad, changed grades only" : "Launchpad", res, back);
   return { lines: res.lines.map(function (s) { return s.replace(/^\s+/, ""); }), errors: res.errors.slice(0, 20) };
 }
 
@@ -7261,6 +7334,8 @@ function resetForNewYear() {
   });
   var ct = ss.getSheetByName(SH_CLASSES);   // last year's ticks (step 1 lists this year's classes again)
   if (ct) { try { ss.deleteSheet(ct); } catch (e) {} }
+  var hub = ss.getSheetByName(SH_HUB);   // last year's grades sent to Classroom (GRADES SENT TO CLASSROOM)
+  if (hub && hub.getLastRow() >= HUB_SENT_ROW) { try { hub.getRange(HUB_SENT_ROW, 1, 1, 2).clearContent(); } catch (e) {} }
   ["COURSES", "COURSE_ID", "COURSE_NAME", "COURSEWORK_ID", "AUTO_STATE", "DUE_DATES", "LATE_MAILED", "QUARTERS", "UPLOAD_FOLDER", "COURSES_OFF", "ROSTER_STALE"].forEach(function (k) { props_().deleteProperty(k); });
   var all = props_().getProperties(), gone = [];   // last year's Class Pass sign-ins (and their short-term copies)
   Object.keys(all).forEach(function (k) { if (k.indexOf("SIGNIN_") === 0) { props_().deleteProperty(k); gone.push(k); } });

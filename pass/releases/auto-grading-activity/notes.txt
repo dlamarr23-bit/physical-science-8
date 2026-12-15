@@ -1,6 +1,22 @@
-auto-grading-activity v2026.12.11
-Optional update: the Assignment Launchpad can post this assignment to Classroom, change its due date, topic, points and checklist, and upload grades.
+auto-grading-activity v2026.12.14
+Optional update: the Assignment Launchpad shows grades that changed since the last upload, and sends just those to Classroom with one click.
 
+- NEW: grades to send, on the Assignment Launchpad. This sheet now remembers the grade it sent each student every time grades go to
+  Classroom (the automatic upload, the menu's upload, or the Launchpad). Your Class List sheet compares that with Live Results every
+  hour, and the Launchpad shows:
+  - a blue chip on the assignment's row, "5 to send": grades that changed since the last upload (late work, a redo, full credit you
+    gave) plus students with a grade who were never sent one after the due date. Hover it to see how many in each period.
+  - a line above the list, "6 grades to send in 2 assignments", with a Send all button (it asks once on the page, no pop-up).
+  - in the assignment's panel (click the chip), Grades part: how many changed and never sent, and a Send button.
+- Send uploads ONLY those grades. Every other grade in Classroom stays as it is, so a grade you changed by hand in Classroom is left
+  alone. Grades are returned (students see them) when this sheet's "Automatic upload returns grades" box is checked, else sent as drafts.
+  The Grade Uploads tab lists it as "Launchpad, changed grades only", with how many were sent and how many were unchanged.
+- This works whether or not the hourly automatic upload is running, so it is also the safety net when that check has stopped.
+- A sheet that uploaded grades before this update doesn't know what it sent yet: the first time it is counted, it reads the grades
+  Classroom has now (once). The Upload grades buttons in the panel still send every grade, as before.
+- Start a new school year forgets the list. Nothing changes for students. No new Settings rows and no new permissions.
+- Your Class List sheet needs its 2026.12.14 update too (Update now in its box on the Launchpad).
+- Also in this release, for a sheet that doesn't have 2026.12.11 yet (everything below):
 - NEW: control this assignment from the Assignment Launchpad. Click its row on the Launchpad and a panel opens on the right:
   - Google Classroom, for each class: post the assignment (now, as a draft, or scheduled for a day and time), with a due date, points
     and a Classroom topic (one your classes already have, or a new one). Then change the due date or the topic, post a draft, and see
