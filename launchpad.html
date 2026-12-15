@@ -210,6 +210,14 @@
   .lp-dispute:hover{ text-decoration:underline; }
   .lp-dispute.long{ display:flex; width:fit-content; margin:8px 0 4px; font-size:12.5px; }
   html[data-theme="dark"] .lp-dispute{ background:#5c1f1f; color:#ffb2ab; border-color:#8a3e38; }
+  /* grades to send (2026-12-14) */
+  .lp-tosend{ display:inline-flex; align-items:center; gap:3px; padding:1px 7px; border-radius:999px; background:#e8f0fe; color:#174ea6; border:1px solid #9db8ef; font:inherit; font-size:11.5px; font-weight:800; white-space:nowrap; cursor:pointer; }
+  span.lp-tosend{ cursor:default; }
+  button.lp-tosend:hover{ text-decoration:underline; }
+  html[data-theme="dark"] .lp-tosend{ background:#1d3557; color:#b9d1ff; border-color:#3e5f94; }
+  .lp-tosend-box{ padding:8px 10px; margin:0 0 10px; border-radius:8px; background:color-mix(in srgb, #e8f0fe 70%, transparent); border:1px solid #9db8ef; }
+  html[data-theme="dark"] .lp-tosend-box{ background:color-mix(in srgb, #1d3557 70%, transparent); border-color:#3e5f94; }
+  .lp-tosend-box p{ margin:0 0 6px; }
   .lp-q-head > td{ background:var(--lp-strip); padding:4px 10px 4px 40px; font-size:12px; color:var(--ink-soft); }
   .lp-q-headline{ display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
   .lp-q-row > *{ background:color-mix(in srgb, var(--lp-strip) 45%, transparent); }
@@ -1130,7 +1138,7 @@ document.addEventListener("DOMContentLoaded", function(){
     }
     var scores = c.scores === "live_results_grade";
     if(scores && periods.some(function(x){ return x.assigned && x.graded == null; })) return bad;
-    return {state: "done", periods: periods, questions: readQuestions(r.assignment.questions), disputes: readDisputes(r.assignment.disputes), estimate: c.roster === "current_roster_estimate", game: c.basis === "game_finished",
+    return {state: "done", periods: periods, questions: readQuestions(r.assignment.questions), disputes: readDisputes(r.assignment.disputes), toSend: readToSend(r.assignment.grades), estimate: c.roster === "current_roster_estimate", game: c.basis === "game_finished",
       partial: c.status === "partial" || periods.some(function(x){ return x.unknown; }), at: Date.now(),
       scores: scores, scoresWhy: scores ? "" : String(c.scores || "")};
   }
@@ -1152,6 +1160,71 @@ document.addEventListener("DOMContentLoaded", function(){
   function readDisputes(d){
     return d && typeof d === "object" && isCount(d.open) && isCount(d.total) && d.open <= d.total ? {open: d.open, total: d.total} : null;
   }
+  /* Grades to send (2026-12-14, Donny: the daily re-send had quietly stopped; he chose "an alert that there are grades that have changed
+     since the last upload" and to "click from the launchpad to send the grades to classroom"): the Class List sheet (2026.12.14) compares
+     each student's grade in Live Results with the grade the sheet last sent (sheets on 2026.12.14 keep that list) and sends, per period,
+     how many changed and how many were never sent after the due date, and whether the sheet returns grades when it uploads. */
+  function readToSend(g){
+    if(!g || typeof g !== "object") return null;
+    if(g.status === "old" || g.status === "unknown") return {state: g.status, n: 0, reason: cleanText(g.reason, 300)};
+    if(g.status !== "ok" || !isCount(g.changed) || !isCount(g.unsent) || g.changed + g.unsent > 5000) return null;
+    var by = {};
+    if(g.periods && typeof g.periods === "object") Object.keys(g.periods).slice(0, 40).forEach(function(p){
+      var x = g.periods[p], name = cleanText(p, 20).trim();
+      if(name && x && isCount(x.changed) && isCount(x.unsent)) by[name] = {changed: x.changed, unsent: x.unsent};
+    });
+    return {state: "ok", changed: g.changed, unsent: g.unsent, n: g.changed + g.unsent, returns: g.returns !== false, sentAt: Number(g.sentAt) || 0, by: by};
+  }
+  // a past quarter's saved numbers never ask to send (its grades are closed)
+  function toSendOf(d){ return d && !d.saved && d.toSend || null; }
+  function plural(n, word){ return n + " " + word + (n === 1 ? "" : "s"); }
+  // "3 changed since the last upload, 2 never sent (P1: 4, P3: 1)"
+  function toSendWords(t){
+    var parts = [];
+    if(t.changed) parts.push(t.changed + " changed since the last upload");
+    if(t.unsent) parts.push(t.unsent + " never sent");
+    var per = Object.keys(t.by).sort(sortPeriod).map(function(p){ return periodName(p) + ": " + (t.by[p].changed + t.by[p].unsent); });
+    return parts.join(", ") + (per.length > 1 ? " (" + per.join(", ") + ")" : per.length ? " (" + per[0] + ")" : "");
+  }
+  // the row's chip: opens the panel at its Grades part
+  function toSendChip(a, t){
+    var x = el("button", "lp-tosend", "↻ " + t.n + " to send"); x.type = "button"; x.dataset.focus = "send:" + a.id;
+    withTip(x, plural(t.n, "grade") + " in Live Results " + (t.n === 1 ? "isn't" : "aren't") + " in Classroom yet: " + toSendWords(t) + ". Click to send " + (t.n === 1 ? "it" : "them") + ".");
+    x.addEventListener("click", function(){ openPanel(a, "grades"); });
+    return x;
+  }
+  // Send: only the changed and never-sent grades (the sheet leaves the rest alone), returned when the sheet's Automatic upload returns grades box is checked
+  function sendChanged(a, t){
+    return runAction(a, "grades", {andReturn: t.returns, onlyChanged: true}, "Sending " + plural(t.n, "grade") + " to Classroom...").then(function(){
+      var c = ctl[a.id], d = shown(a);
+      if(c && c.msg && !c.msg.errors.length && d && d.toSend === t){ t.n = 0; t.changed = 0; t.unsent = 0; t.by = {}; }   // sent: the chip goes until the recount says otherwise
+      if(panelFor === a.id) drawPanel(false);
+      refreshOne(a);
+    });
+  }
+  var sending = null;   // Send all: {done, total, errors: [title, ...]}
+  function sendAll(cards){
+    if(sending) return;
+    sending = {done: 0, total: cards.length, errors: []};
+    drawMetricsBar();
+    cards.reduce(function(p, a){
+      return p.then(function(){
+        var t = toSendOf(shown(a));
+        if(!t || !t.n){ sending.done++; return null; }
+        return sendChanged(a, t).then(function(){
+          var c = ctl[a.id];
+          if(c && c.msg && c.msg.errors.length) sending.errors.push(a.title);
+          sending.done++; drawMetricsBar();
+        });
+      });
+    }, Promise.resolve()).then(function(){
+      var errs = sending.errors;
+      sending = null;
+      sendAllSaid = errs.length ? "Sent, but " + errs.length + " had a problem: " + errs.join("; ") + ". Open each one's panel to see why." : "Sent. The counts update as each assignment is counted again.";
+      drawMetricsBar();
+    });
+  }
+  var sendAllSaid = "";
   // why a card has no averages
   function noScoreWhy(d){
     return d.scoresWhy === "points_mismatch" ? "No average: a grade in this sheet's Live Results is above its Points possible (Settings tab), so the points can't be trusted." :
@@ -1441,6 +1514,7 @@ document.addEventListener("DOMContentLoaded", function(){
     if(!helperReady()) say.textContent = "Completion numbers come from your Class List sheet (see its box above).";
     else if(helper.needsOk) say.textContent = "No numbers until your Class List sheet gets your OK (see its box above).";
     else if(metGettingSaved) say.textContent = "Getting the saved numbers for past quarters...";
+    else if(busy && metTotal < busy) say.textContent = "Counting " + plural(busy, "assignment") + " again...";   // one card at a time (its own Refresh, or after Send): no "-1 of 0"
     else if(busy) say.textContent = "Counting: " + (metTotal - busy) + " of " + metTotal + " assignments" + (metSaved.n ? " (" + metSaved.n + " from past quarters use saved numbers)" : "") + "...";
     else if(!metAt && metHourlyAt) say.textContent = "Numbers counted by your Class List sheet, newest " + dayTime(metHourlyAt) + " (it counts again every hour; hover a number for its time).";
     else if(metAt) say.textContent = "Last refreshed " + time(metAt) + "." + (metSaved.n ? " " + metSaved.n + " assignment" + (metSaved.n === 1 ? " from a past quarter shows" : "s from past quarters show") + " saved numbers (counted " + dayTime(metSaved.at) + ")." : "");
@@ -1458,6 +1532,17 @@ document.addEventListener("DOMContentLoaded", function(){
       withTip(al, dspCards.map(function(a){ return a.title + ": " + shown(a).disputes.open; }).join("; "));
       box.appendChild(al);
     }
+    var sendCards = items.filter(function(a){ var t = toSendOf(shown(a)); return a.sheet && t && t.n; });
+    if(sending) box.appendChild(el("span", "lp-tosend", "↻ Sending grades: " + sending.done + " of " + sending.total + " assignments..."));
+    else if(sendCards.length){
+      var sendN = sendCards.reduce(function(n, a){ return n + shown(a).toSend.n; }, 0), anyBack = sendCards.some(function(a){ return shown(a).toSend.returns; });
+      var sl = el("span", "lp-tosend", "↻ " + plural(sendN, "grade") + " to send in " + plural(sendCards.length, "assignment"));
+      withTip(sl, sendCards.map(function(a){ return a.title + ": " + shown(a).toSend.n; }).join("; "));
+      box.appendChild(sl);
+      if(helperReady() && !helper.needsOk) box.appendChild(sureBtn("Send all", anyBack ? "Students will see their new grades in Classroom. Send all " + sendN + "?" : "Send all " + sendN + " as draft grades?",
+        function(){ sendAllSaid = ""; sendAll(sendCards); }));
+    }
+    if(!sending && sendAllSaid) box.appendChild(el("span", "lp-note-small", sendAllSaid));
     if(metQuartersWhy && !busy && !metGettingSaved && !helper.needsOk) box.appendChild(el("span", "lp-note-small", metQuartersWhy));
   }
 
@@ -1681,6 +1766,7 @@ document.addEventListener("DOMContentLoaded", function(){
     name.setAttribute("aria-label", a.title + ": open its controls");
     wrap.appendChild(name);
     if(d0 && d0.disputes && d0.disputes.open) wrap.appendChild(disputeLink(a, d0.disputes, false));
+    if(toSendOf(d0) && d0.toSend.n) wrap.appendChild(toSendChip(a, d0.toSend));
     title.appendChild(wrap);
     var flags = el("div", "lp-row-flags"), dup = twins(a, items);
     if(dup.length) flags.appendChild(el("span", "lp-flag", "Duplicate entry"));
@@ -2227,6 +2313,18 @@ document.addEventListener("DOMContentLoaded", function(){
   }
 
   function gradesSec(s, a, c, info){
+    var d = shown(a), t = toSendOf(d);
+    if(t && t.state === "ok"){
+      var tb = el("div", "lp-tosend-box");
+      if(t.n){
+        tb.appendChild(el("p", null, plural(t.n, "grade") + " to send: " + toSendWords(t) + "."));
+        var go = function(){ sendChanged(a, t); };
+        tb.appendChild(t.returns ? sureBtn("Send " + (t.n === 1 ? "it" : "these " + t.n), "Students will see their new grades in Classroom. Send " + (t.n === 1 ? "it" : "them") + "?", go) :
+          btn("Send " + (t.n === 1 ? "it" : "these " + t.n) + " as drafts", "", go));
+        tb.appendChild(el("p", "lp-note-small", "Only these grades go to Classroom; every other grade there stays as it is. " + (t.returns ? "They are returned, like the automatic upload (the sheet's Automatic upload returns grades box)." : "As drafts: you return them in Classroom.")));
+      } else tb.appendChild(el("p", "lp-note-small", "✓ Every grade in Live Results is in Classroom (counted " + dayTime(d.at) + ")."));
+      s.appendChild(tb);
+    } else if(t && t.reason) s.appendChild(el("p", "lp-note-small", t.reason));
     var posted = (info.classes || []).filter(function(k){ return c.sel && c.sel[k.id] && k.cwId && !k.error; });
     if(!posted.length){ s.appendChild(el("p", "lp-unavailable", "Tick a class that has the assignment in Classroom to upload its grades.")); return; }
     s.appendChild(el("p", null, "Upload the grades in Live Results to Classroom for " + namesOf(posted) + "."));
