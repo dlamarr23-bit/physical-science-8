@@ -1322,6 +1322,10 @@ document.addEventListener("DOMContentLoaded", function(){
   function avgOf(s){ return Math.round(s.scoreSum / s.graded); }
   function savedNote(d){ return d.saved ? " " + d.saved + " has ended: numbers saved " + dayTime(d.at) + " (Recount past quarters to count again)." : ""; }
   function withTip(node, text){ node.dataset.tip = text; node.setAttribute("aria-label", text); return node; }
+  /* old numbers on screen: still being counted again, or the last count failed (2026-12-14, Donny: "every time I try to refresh numbers
+     I get refresh failed": a card waiting its turn in Refresh metrics was labeled "refresh failed" until its count came back) */
+  function counting(m){ return m.state === "loading"; }
+  function oldWhy(d, m){ return counting(m) ? "these are from " + dayTime(d.at) + ", counting again now" : "the last refresh failed: " + m.reason; }
   function dash(cls, text, tip){ var x = el("span", "lp-pct " + cls, "–"); withTip(x, tip || text); x.tabIndex = 0; return x; }
   // one period cell: completion, then average score, side by side (Donny, 2026-12-11: "there is more than enough room to have
   // completion and average score both in the same row"; the Completion / Average score switch is gone)
@@ -1342,7 +1346,7 @@ document.addEventListener("DOMContentLoaded", function(){
     if(!p) return dash("unk", "", "No number for " + who + " from this sheet.");
     if(p.na) return dash("na", "", "Not assigned to " + who + ".");
     if(p.unknown) return dash("unk", "", p.reason);
-    var tail = (d.estimate ? " Current-roster estimate." : "") + (d.saved ? savedNote(d) : " Counted " + dayTime(d.at) + ".") + (d !== m ? " From " + dayTime(d.at) + "; the last refresh failed." : "");
+    var tail = (d.estimate ? " Current-roster estimate." : "") + (d.saved ? savedNote(d) : " Counted " + dayTime(d.at) + ".") + (d !== m ? " " + (counting(m) ? "Counting again now." : "From " + dayTime(d.at) + "; the last refresh failed.") : "");
     if(view === "avg"){
       if(p.na) return dash("na", "", "Not assigned to " + who + ".");
       if(!d.scores) return dash("unk", "", noScoreWhy(d));
@@ -1390,11 +1394,11 @@ document.addEventListener("DOMContentLoaded", function(){
     if(d.partial) labels.appendChild(el("span", "lp-label", "partial"));
     if(d.estimate) labels.appendChild(el("span", "lp-label", "estimate"));
     if(d.saved) labels.appendChild(el("span", "lp-label", "saved"));
-    if(d !== m) labels.appendChild(el("span", "lp-label bad", "refresh failed"));
+    if(d !== m) labels.appendChild(counting(m) ? el("span", "lp-label", "counting...") : el("span", "lp-label bad", "refresh failed"));
     if(labels.childNodes.length) box.appendChild(labels);
     withTip(box, "All periods it was given to: " + tips.join(" ") +
       (d.estimate ? " Current-roster estimate: this sheet has no roster of its own, so it is counted against today's class list." : "") +
-      (d.partial ? " Partial: some periods have no number." : "") + savedNote(d) + (d !== m ? " Numbers from " + dayTime(d.at) + "; the last refresh failed: " + m.reason : ""));
+      (d.partial ? " Partial: some periods have no number." : "") + savedNote(d) + (d !== m ? " Numbers: " + oldWhy(d, m) + "." : ""));
     box.tabIndex = 0;
     cell.appendChild(box);
   }
@@ -2257,7 +2261,7 @@ document.addEventListener("DOMContentLoaded", function(){
       "Completed = clicked I'm finished. Started = checked an answer, saved a draft or (Video Check) watched part of the video, not the same as completed. ") +
       (d.scores ? "Average score = the Grade in Live Results of each student who has one, as a percent of Points possible, averaged (late penalties included; a review game's best try). " : noScoreWhy(d) + " ") +
       (d.estimate ? "Current-roster estimate: this sheet has no roster of its own (no Classroom classes linked), so it is counted against today's class list." :
-        "Assigned = the students in this sheet's Roster tab (its linked Classroom classes).") + " Counted " + dayTime(d.at) + (d !== m ? "; the last refresh failed: " + m.reason : "") + "." + savedNote(d)));
+        "Assigned = the students in this sheet's Roster tab (its linked Classroom classes).") + " Counted " + dayTime(d.at) + (d !== m ? "; " + oldWhy(d, m) : "") + "." + savedNote(d)));
   }
   function draw(){
     if(work) return drawArranging();
