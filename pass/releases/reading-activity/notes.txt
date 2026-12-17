@@ -1,6 +1,22 @@
-reading-activity v2026.12.14
-Optional update: the Assignment Launchpad shows grades that changed since the last upload, and sends just those to Classroom with one click.
+reading-activity v2026.12.16
 
+- Pictures in the Questions tab now load as fast as article pictures: question pictures, section pictures, picture choices and the
+  mystery picture. The sheet makes each Google Drive picture smaller once and keeps it in a new hidden tab, _pictures (do not edit), so a
+  class opening the page gets every picture in one trip, instead of the sheet reading each one from Drive.
+- Why: the Heat Flow Self-Check has 81 picture choices. When a picture wasn't in the sheet's short-term memory, it was read from Drive
+  (0.5 to 1 second each), so the page had to ask several times and then picture by picture.
+- How it works: a picture choice is stored up to 600 pixels wide and any other picture up to 1000 pixels wide, as a small WebP or JPEG
+  copy. A picture of 100 KB or less and a GIF (it may move) stay exactly as they are, and a picture is only swapped when the copy really
+  is smaller. Your files in Drive are not changed. The limits are the article's: 1 MB a picture and 4 MB in all. A picture past them is
+  left out of the tab (students still see it, read from Drive, as before), and the menu names it.
+- NEW menu item: Self-Check > Update the question pictures. It stores every picture again and says what it stored, like "Pictures were
+  made smaller for students: 3.2 MB became 410 KB." Set up / repair sheets and Check the Questions tab for problems do the same, and the
+  hourly check stores a picture whose link or Drive file changed.
+- After you update a sheet: run Self-Check > Update the question pictures once (or Set up / repair sheets), so the pictures it already
+  has are stored. A copy of the sheet (File > Make a copy) keeps the tab, so a copy is fast at once.
+- Students see the same pictures; nothing else changes for them. Picture choices still never say which one is right. No new Settings
+  rows and no new permissions. This is all in Code.gs, so a sheet gets it only once that sheet is updated.
+- Also in this release, for a sheet that doesn't have 2026.12.14 yet (everything below):
 - NEW: grades to send, on the Assignment Launchpad. This sheet now remembers the grade it sent each student every time grades go to
   Classroom (the automatic upload, the menu's upload, or the Launchpad). Your Class List sheet compares that with Live Results every
   hour, and the Launchpad shows:

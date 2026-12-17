@@ -269,7 +269,7 @@ var ITEMS = [];   // website releases carry no starter questions or answer keys:
 // Used by Self-Check > Check for skill updates. Claude bumps SKILL_VERSION (YYYY.MM.DD)
 // every time the auto-grading-activity skill's template changes.
 var SKILL_NAME = "friction-article";   // a one-off Self-Check with its own page (self-check\custom\friction-article\)
-var SKILL_VERSION = "2026.12.14";
+var SKILL_VERSION = "2026.12.16";
 var SKILL_UPDATES_FOLDER = "Claude Skill Updates";
 var SKILL_UPDATES_URL = "https://physical-science-8.pages.dev/pass/releases/";   // releases on the class website (<kind>/latest.json); "" = only the Drive folder
 
@@ -1826,7 +1826,11 @@ function checkQuestionsTab() {
   clearConfigCache_();
   CONFIG_LOADED_ = false; CONFIG_WARNINGS_ = [];
   loadConfig_();
-  try { warmPictures_(true); } catch (e) {}   // FAST PICTURES: a picture changed in Drive shows up now, not in up to 6 hours
+  try {   // SMALLER QUESTION PICTURES: every Drive picture made smaller and stored again, so a picture changed in Drive shows up now
+    var qp = storeQuestionPictures_(true);
+    qp.notes.forEach(function (n) { CONFIG_WARNINGS_.push("Pictures: " + n); });
+  } catch (e) { CONFIG_WARNINGS_.push("Pictures: they couldn't be stored in the sheet this time (" + e.message + "). Students still see them, read from Drive."); }
+  try { warmPictures_(true); } catch (e) {}   // FAST PICTURES: any picture that isn't stored, read from Drive now
   var crit = ITEMS.reduce(function (a, it) { return a + it.criteria.length; }, 0), mis = ITEMS.reduce(function (a, it) { return a + (it.mis || []).length; }, 0);
   var qd = parseQuarterDates_(QUARTER_END_DATES), pt = parsePeriodTimes_(CLASS_START_TIMES);
   if (qd.bad.length) CONFIG_WARNINGS_.push("Settings: couldn't read these quarter end dates: " + qd.bad.join(", ") + " (use month/day/year, like 10/16/2026).");
@@ -3566,9 +3570,12 @@ function smallerPicture_(id) {
     return { mime: mime, data: Utilities.base64Encode(bytes) };
   } catch (e) { return null; }
 }
-/** One Drive picture as { mime, data (base64) }: from the short-term cache, else from Drive (and into the cache).
- *  fresh = read it from Drive again even when a copy is kept. Throws "Unknown picture." for a file that isn't a picture. */
-function pictureData_(id, fresh) {
+/** One Drive picture as { mime, data (base64) }: the smaller copy stored in _pictures (SMALLER QUESTION PICTURES: from the short-term
+ *  cache, else the tab), else the short-term cache's copy of the Drive file, else from Drive (and into the cache).
+ *  fresh = read it from Drive again even when a copy is kept. noTab = the caller already looked in _pictures.
+ *  Throws "Unknown picture." for a file that isn't a picture. */
+function pictureData_(id, fresh, noTab) {
+  if (!fresh && !noTab) { var kept = null; try { kept = storedPictures_([id])[id]; } catch (e) {} if (kept) return kept; }
   var hit = fresh ? null : bigCacheGet_("pic:" + id), cut = hit ? hit.indexOf("|") : -1;
   if (cut > 0) return { mime: hit.slice(0, cut), data: hit.slice(cut + 1) };
   var file, mime, size = 0, out = null;
@@ -3607,29 +3614,283 @@ function getPicture(idx, token) {
 }
 /** Every Drive picture on the page in one trip (the class website's page asks once, then again from "next" while there are more):
  *  { pics: { "<key>": { mime, data } }, next: where to carry on (0 = that was all), n: how many there are }. A picture that can't
- *  be read is left out; the page then asks for it by itself (getPicture), which says why. */
+ *  be read is left out; the page then asks for it by itself (getPicture), which says why. Pictures stored in _pictures (SMALLER
+ *  QUESTION PICTURES) come from the short-term cache or the tab in one read, so only a picture that isn't stored waits on Drive. */
 function getPictures(from, token) {
   loadConfig_();
   var email = currentStudent_(token);
   perHour_("pics", email, 200);
-  var keys = pictureKeys_(), pics = {}, sum = 0, next = 0, t0 = Date.now();
+  var keys = pictureKeys_(), pics = {}, sum = 0, next = 0, kept = {};
   from = Math.max(0, Math.floor(Number(from)) || 0);
+  try { kept = storedPictures_(keys.slice(from).map(function (p) { return p.id; })); } catch (e) { kept = {}; }
+  var t0 = Date.now();
   for (var k = from; k < keys.length; k++) {
     if (k > from && (sum >= PICTURES_MAX_CHARS || Date.now() - t0 > PICTURES_MAX_MS)) { next = k; break; }
-    try { var p = pictureData_(keys[k].id); pics[keys[k].key] = p; sum += p.data.length; } catch (e) { /* the page asks for this one by itself */ }
+    try { var p = kept[keys[k].id] || pictureData_(keys[k].id, false, true); pics[keys[k].key] = p; sum += p.data.length; } catch (e) { /* the page asks for this one by itself */ }
   }
   return { pics: pics, next: next, n: keys.length };
 }
 /** Puts every picture that isn't in the short-term cache back in it (the hourly check), or reads them all from Drive again
- *  (fresh: Set up / repair sheets and Check the Questions tab, so a picture changed in Drive shows up). Returns how many it read. */
+ *  (fresh: Set up / repair sheets and Check the Questions tab, so a picture changed in Drive shows up). Returns how many it read.
+ *  A picture stored in _pictures (SMALLER QUESTION PICTURES) is skipped: students get it from there. */
 function warmPictures_(fresh) {
-  var seen = {}, read = 0, t0 = Date.now();
+  var seen = {}, read = 0, t0 = Date.now(), stored = {};
+  try { stored = qpicIndex_().byId; } catch (e) { stored = {}; }
   pictureKeys_().forEach(function (p) {
     if (seen[p.id] || Date.now() - t0 > 120000) return;
     seen[p.id] = true;
+    if (stored[p.id] && stored[p.id].mime) return;
     try { if (fresh || bigCacheGet_("pic:" + p.id) == null) { pictureData_(p.id, true); read++; } } catch (e) {}
   });
   return read;
+}
+
+// ============================== SMALLER QUESTION PICTURES (2026.12.16) ==============================
+// Donny: pictures in the Questions tab should load as fast as article pictures. On the Heat Flow Self-Check (81 picture choices of about
+// 6 KB each) a cold page load meant one Drive read per picture: 81 reads of 0.5 to 1 s ran past PICTURES_MAX_MS, so the page made several
+// getPictures trips and then asked for the rest one at a time. The cost was the number of Drive reads, not the bytes. So now every Drive
+// picture in the Questions tab (question and section pictures, picture choices, the mystery picture) is made smaller ONCE, the way
+// SMALLER ARTICLE PICTURES does it, and stored in the hidden tab _pictures (do not edit), one row per picture:
+//   A Drive file ID, B Drive's last-modified time (ms), C type ("" = left out, read from Drive each time), D the width asked for,
+//   E characters (base64), F pieces, G the file's bytes in Drive, then the base64 in ARTICLE_CHUNK-character pieces from column H.
+// Widths: a picture choice (two to a row, about 260 px tall) QPIC_CHOICE_PX 600, any other picture QPIC_PX 1000, as WebP quality 70,
+// else JPEG. A picture of ARTICLE_SHRINK_MIN_BYTES or less, a GIF, or one the smaller copy isn't smaller than stays as it is.
+// Limits as the article's: ARTICLE_MAX_PIC_BYTES a picture, ARTICLE_MAX_TOTAL_BYTES in all; what doesn't fit is left out (still shown,
+// read from Drive as before) and named. Filled by Set up / repair sheets, Check the Questions tab and Self-Check > Update the question
+// pictures (every picture again), and the hourly check (only a picture whose link or Drive date changed, one getLastUpdated each).
+// pictureData_ / getPictures read the short-term cache, then this tab, then Drive. File > Make a copy carries the tab, so a copy is fast at once.
+// Picture choices are still sent only by key ("c4.2"): nothing here says which choice is right.
+var SH_PICTURES = "_pictures (do not edit)";
+var QPIC_CHOICE_PX = 600;          // a picture choice is stored at most this many pixels wide
+var QPIC_PX = 1000;                // a question, section or mystery picture
+var QPIC_FIXED = 7;                // columns before the pieces
+var QPIC_HEAD = ["Drive file", "Modified", "Type", "Width", "Characters", "Pieces", "Bytes in Drive", "Picture (pieces, do not edit)"];
+var QPIC_TIME_MS = 150000;         // one run stops reading Drive after this long (the rest keep what is stored; the hourly check carries on)
+
+/** The Drive pictures to store, in page order, each file once: [{ id, w (the widest it is shown), keys: [page keys] }]. */
+function qpicWanted_() {
+  var out = [], at = {};
+  pictureKeys_().forEach(function (p) {
+    var w = /^c/.test(p.key) ? QPIC_CHOICE_PX : QPIC_PX;
+    if (at[p.id] != null) { var o = out[at[p.id]]; o.w = Math.max(o.w, w); o.keys.push(p.key); return; }
+    at[p.id] = out.length; out.push({ id: p.id, w: w, keys: [p.key] });
+  });
+  return out;
+}
+/** What _pictures holds: { byId: { "<id>": { row, mod, mime, w, len, count, size } } } (no pictures), kept a while in the short-term cache. */
+function qpicIndex_() {
+  var hit = cacheGet_("qpics:index");
+  if (hit && hit.byId) return hit;
+  var out = { byId: {} }, sh = openSS_().getSheetByName(SH_PICTURES), last = sh ? sh.getLastRow() : 0;
+  if (last >= 2) sh.getRange(2, 1, last - 1, QPIC_FIXED).getValues().forEach(function (r, i) {
+    var id = String(r[0] || "");
+    if (id && !out.byId[id]) out.byId[id] = { row: i + 2, mod: Number(r[1]) || 0, mime: String(r[2] || ""), w: Number(r[3]) || 0, len: Number(r[4]) || 0, count: Number(r[5]) || 0, size: Number(r[6]) || 0 };
+  });
+  cachePut_("qpics:index", out, 21600);
+  return out;
+}
+function qpicCacheKey_(id, s) { return "qpic:" + id + ":" + s.mod + ":" + s.len; }
+/** Several bigCacheGet_ at once (two cache reads in all): { key: text } for those whole in the cache. */
+function bigCacheGetMany_(keys) {
+  var c = cache_(), out = {};
+  if (!c || !keys.length) return out;
+  try {
+    var heads = c.getAll(keys.map(function (k) { return k + "#n"; })), parts = [], size = {};
+    keys.forEach(function (k) {
+      var h = /^(\d+):(\d+)$/.exec(heads[k + "#n"] || ""), n = h ? Number(h[1]) : 0;
+      if (!(n >= 1 && n <= BIG_MAX_PARTS)) return;
+      size[k] = { n: n, len: Number(h[2]) };
+      for (var i = 0; i < n; i++) parts.push(k + "#" + i);
+    });
+    var got = parts.length ? c.getAll(parts) : {};
+    Object.keys(size).forEach(function (k) {
+      var s = "";
+      for (var i = 0; i < size[k].n; i++) { var piece = got[k + "#" + i]; if (piece == null) return; s += piece; }
+      if (s.length === size[k].len) out[k] = s;
+    });
+  } catch (e) {}
+  return out;
+}
+/** The stored smaller copies of these Drive files: { "<id>": { mime, data } } (a file not stored, or left out, isn't in it).
+ *  From the short-term cache, else the tab in ONE read (and into the cache for 6 hours). */
+function storedPictures_(ids) {
+  var by = qpicIndex_().byId, out = {}, want = [], seen = {};
+  ids.forEach(function (id) { var s = by[id]; if (s && s.mime && s.len && !seen[id]) { seen[id] = true; want.push(id); } });
+  if (!want.length) return out;
+  var hits = bigCacheGetMany_(want.map(function (id) { return qpicCacheKey_(id, by[id]); })), miss = [];
+  want.forEach(function (id) { var d = hits[qpicCacheKey_(id, by[id])]; if (d != null) out[id] = { mime: by[id].mime, data: d }; else miss.push(id); });
+  if (!miss.length) return out;
+  var sh = openSS_().getSheetByName(SH_PICTURES);
+  if (!sh) return out;
+  var r1 = Infinity, r2 = 0, cols = 1;
+  miss.forEach(function (id) { var s = by[id]; r1 = Math.min(r1, s.row); r2 = Math.max(r2, s.row); cols = Math.max(cols, s.count); });
+  var vals = sh.getRange(r1, 1, r2 - r1 + 1, QPIC_FIXED + cols).getValues();
+  miss.forEach(function (id) {
+    var s = by[id], r = vals[s.row - r1], d = "";
+    if (!r || String(r[0]) !== id || Number(r[1]) !== s.mod || Number(r[4]) !== s.len) return;   // the tab changed since the index was read: Drive this time
+    for (var i = 0; i < s.count; i++) d += String(r[QPIC_FIXED + i]);
+    if (d.length !== s.len) return;
+    out[id] = { mime: s.mime, data: d };
+    bigCachePut_(qpicCacheKey_(id, s), d, PICTURE_CACHE_SECS);
+  });
+  return out;
+}
+
+/** A page key as the teacher knows it: "Question 5's picture", "Question 5, picture choice 3", "The picture under \"Forces\"", "The mystery picture". */
+function qpicName_(key) {
+  var cm = /^c(\d+)\.(\d+)$/.exec(key), sm = /^s(\d+)$/.exec(key);
+  if (key === "m") return "The mystery picture";
+  if (cm) return "Question " + (Number(cm[1]) + 1) + ", picture choice " + (Number(cm[2]) + 1);
+  if (sm) { var sec = SECTIONS[Number(sm[1])]; return sec && sec.title ? "The picture under \"" + sec.title + "\"" : "Section picture " + (Number(sm[1]) + 1); }
+  return "Question " + (Number(key) + 1) + "'s picture";
+}
+function qpicMB_(bytes) { return (Math.round(bytes / 104857.6) / 10) + " MB"; }
+
+/** Smaller copies of Drive pictures, asked for together: list = [{ id, w (target width), size (bytes in Drive) }] ->
+ *  { "<id>": { mime, bytes } } for those whose smaller copy came back smaller. Never throws.
+ *  1. Drive's own picture server: the file's thumbnailLink (Drive API, the script's own token: no new permission) ends "=s220";
+ *     "=w<width>-rw-l70" asks for a WebP that wide, "-rj-l70" a JPEG (as SMALLER ARTICLE PICTURES does with a Doc's pictures).
+ *  2. What step 1 couldn't do: Drive's thumbnail address (drive.google.com/thumbnail?id=..&sz=w<width>), as FAST PICTURES used. */
+function qpicShrink_(list) {
+  var auth = { Authorization: "Bearer " + ScriptApp.getOAuthToken() }, got = {}, tried = {};
+  function fetchAll(reqs) { if (!reqs.length) return []; try { return UrlFetchApp.fetchAll(reqs); } catch (e) { return reqs.map(function () { return null; }); } }
+  function keep(p, small) { if (!small) return; tried[p.id] = true; if (small.bytes.length < p.size) got[p.id] = small; }
+  if (!list.length) return got;
+  // 1. the Drive API's thumbnailLink and the file's real width (so a small picture is never made bigger)
+  var meta = fetchAll(list.map(function (p) {
+    return { url: "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(p.id) + "?fields=thumbnailLink,imageMediaMetadata(width)&supportsAllDrives=true",
+             headers: auth, muteHttpExceptions: true };
+  }));
+  var asks = [];
+  list.forEach(function (p, i) {
+    try {
+      var r = meta[i];
+      if (!r || r.getResponseCode() !== 200) return;
+      var m = JSON.parse(r.getContentText() || "{}"), link = String(m.thumbnailLink || ""), real = Number(m.imageMediaMetadata && m.imageMediaMetadata.width) || 0;
+      if (real) p.w = Math.max(1, Math.min(p.w, real));
+      if (/^https:\/\/[\w.-]+\.googleusercontent\.com\//.test(link) && /=s\d+(\?|$)/.test(link)) asks.push({ p: p, uri: link });
+    } catch (e) {}
+  });
+  var sized = function (uri, p, kind) { return uri.replace(/=s\d+(\?|$)/, "=w" + p.w + "-r" + kind + "-l" + ARTICLE_PIC_QUALITY + "$1"); };
+  var webp = fetchAll(asks.map(function (a) { return { url: sized(a.uri, a.p, "w"), headers: auth, muteHttpExceptions: true }; })), again = [];
+  asks.forEach(function (a, i) { var s = articleFetched_(webp[i], /^image\/webp$/); if (s) keep(a.p, s); else again.push(a); });
+  var jpeg = fetchAll(again.map(function (a) { return { url: sized(a.uri, a.p, "j"), headers: auth, muteHttpExceptions: true }; }));
+  again.forEach(function (a, i) { keep(a.p, articleFetched_(jpeg[i], /^image\/(jpeg|webp)$/)); });
+  // 2. Drive's thumbnail address
+  var left = list.filter(function (p) { return !tried[p.id]; });
+  var th = fetchAll(left.map(function (p) {
+    return { url: "https://drive.google.com/thumbnail?id=" + encodeURIComponent(p.id) + "&sz=w" + p.w, headers: auth, muteHttpExceptions: true };
+  }));
+  left.forEach(function (p, i) { keep(p, articleFetched_(th[i], /^image\/(png|jpeg|webp)$/)); });
+  return got;
+}
+
+/** Stores the Questions tab's Drive pictures in _pictures. all = every picture again (Set up / repair sheets, Check the Questions tab,
+ *  the menu); otherwise only a picture whose link or Drive date changed (the hourly check). Never shows pop-ups.
+ *  Returns { n (stored), bytes, shrunk: { n, from, to }, notes: [for the teacher], changed, none (no Drive pictures) }. */
+function storeQuestionPictures_(all) {
+  var wanted = qpicWanted_(), t0 = Date.now(), notes = [], shrunk = { n: 0, from: 0, to: 0 }, ranOut = false;
+  var sh = openSS_().getSheetByName(SH_PICTURES);
+  if (!wanted.length && !sh) return { n: 0, bytes: 0, shrunk: shrunk, notes: notes, changed: false, none: true };
+  var idx = sh ? qpicIndex_().byId : {}, redo = [], keepIds = {};
+  wanted.forEach(function (p) {
+    var s = idx[p.id];
+    if (!all && s && s.w === p.w) {
+      if (Date.now() - t0 > QPIC_TIME_MS) { keepIds[p.id] = true; ranOut = true; return; }   // not reached this hour: kept as it is
+      var mod = -1;
+      try { mod = DriveApp.getFileById(p.id).getLastUpdated().getTime(); } catch (e) { keepIds[p.id] = true; return; }   // Drive busy: try again next hour
+      if (mod <= s.mod) { keepIds[p.id] = true; return; }
+    }
+    redo.push(p);
+  });
+  var dropped = Object.keys(idx).some(function (id) { return !wanted.some(function (p) { return p.id === id; }); });
+  if (!redo.length && !dropped) return { n: wanted.filter(function (p) { return idx[p.id] && idx[p.id].mime; }).length, bytes: 0, shrunk: shrunk, notes: notes, changed: false };
+
+  // read each file's details from Drive, then ask for every smaller copy together
+  var fresh = {}, shrinkList = [];
+  redo.forEach(function (p) {
+    if (Date.now() - t0 > QPIC_TIME_MS) { if (idx[p.id]) keepIds[p.id] = true; ranOut = true; return; }
+    try {
+      var f = DriveApp.getFileById(p.id), mime = String(f.getMimeType() || "").toLowerCase(), size = Number(f.getSize()) || 0;
+      if (!/^image\//.test(mime)) { notes.push(qpicName_(p.keys[0]) + " is not a picture file in Drive, so students can't see it. Check its link in the Questions tab."); return; }
+      fresh[p.id] = { p: p, f: f, mime: mime, size: size, mod: f.getLastUpdated().getTime() };
+      if (mime !== "image/gif" && (size > ARTICLE_SHRINK_MIN_BYTES || !PICTURE_TYPES.test(mime))) shrinkList.push({ id: p.id, w: p.w, size: size });
+    } catch (e) {
+      if (idx[p.id]) keepIds[p.id] = true;
+      notes.push(qpicName_(p.keys[0]) + " couldn't be read from Drive (" + e.message + "). Check that you can open it.");
+    }
+  });
+  var small = qpicShrink_(shrinkList);
+
+  // the rows, in page order: unchanged ones as they are, new ones from Drive; the limits as the article's
+  var old = {};
+  if (sh && sh.getLastRow() >= 2) {
+    var cols = QPIC_FIXED + Object.keys(idx).reduce(function (m, id) { return Math.max(m, idx[id].count); }, 1);
+    sh.getRange(2, 1, sh.getLastRow() - 1, cols).getValues().forEach(function (r) { var id = String(r[0] || ""); if (keepIds[id] && !old[id]) old[id] = r; });
+  }
+  var rows = [], total = 0, tooMuch = [], stored = 0, width = QPIC_FIXED + 1;
+  wanted.forEach(function (p) {
+    var row = null, raw = 0;
+    if (old[p.id]) { row = old[p.id].slice(0, QPIC_FIXED + (Number(old[p.id][5]) || 0)); raw = String(row[2]) ? Math.floor(Number(row[4]) * 3 / 4) : 0; }
+    else if (fresh[p.id]) {
+      var d = fresh[p.id], sm = small[p.id], mime = d.mime, bytes = null;
+      if (sm) { mime = sm.mime; bytes = sm.bytes; shrunk.n++; shrunk.from += d.size; shrunk.to += sm.bytes.length; }
+      else if (PICTURE_TYPES.test(mime) && d.size <= ARTICLE_MAX_PIC_BYTES) { try { bytes = d.f.getBlob().getBytes(); } catch (e) { notes.push(qpicName_(p.keys[0]) + " couldn't be read from Drive (" + e.message + ")."); return; } }
+      if (!bytes || bytes.length > ARTICLE_MAX_PIC_BYTES) {
+        notes.push(qpicName_(p.keys[0]) + " is " + qpicMB_(bytes ? bytes.length : d.size) + ", which is too big, so it was left out (students still see it, more slowly, read from Drive). Use a smaller picture, or a screenshot of it, instead.");
+        row = [p.id, d.mod, "", p.w, 0, 0, d.size];
+      } else {
+        var b64 = Utilities.base64Encode(bytes), pieces = [];
+        for (var i = 0; i < b64.length; i += ARTICLE_CHUNK) pieces.push(b64.substr(i, ARTICLE_CHUNK));
+        row = [p.id, d.mod, mime, p.w, b64.length, pieces.length, d.size].concat(pieces);
+        raw = bytes.length;
+      }
+    }
+    if (!row) return;
+    if (raw && total + raw > ARTICLE_MAX_TOTAL_BYTES) { tooMuch.push(qpicName_(p.keys[0])); row = row.slice(0, QPIC_FIXED); row[2] = ""; row[4] = 0; row[5] = 0; raw = 0; }
+    total += raw;
+    if (raw) stored++;
+    width = Math.max(width, row.length);
+    rows.push(row);
+  });
+  if (tooMuch.length) notes.push("The pictures add up to more than " + Math.round(ARTICLE_MAX_TOTAL_BYTES / 1048576) + " MB, so these were left out (students still see them, more slowly, read from Drive): " + tooMuch.join(", ") + ".");
+  if (ranOut) notes.push("Not every picture could be read this time; the hourly check stores the rest.");
+
+  // write the tab (the readers check every row's length, so a student reading mid-write just gets Drive's copy that once)
+  var lock = lockOrBusy_(30000);
+  try {
+    var ss = openSS_();
+    sh = ss.getSheetByName(SH_PICTURES);
+    if (!sh) { sh = ss.insertSheet(SH_PICTURES); try { sh.hideSheet(); } catch (e) {} }
+    if (sh.getMaxColumns() < width && sh.insertColumnsAfter) sh.insertColumnsAfter(sh.getMaxColumns(), width - sh.getMaxColumns());
+    sh.clearContents();
+    var grid = [QPIC_HEAD.concat([])].concat(rows).map(function (r) { var o = r.slice(); while (o.length < width) o.push(""); return o.slice(0, width); });
+    sh.getRange(1, 1, grid.length, width).setValues(grid);
+    cacheDel_(["qpics:index"]);
+  } finally {
+    unlock_(lock);
+  }
+  return { n: stored, bytes: total, shrunk: shrunk, notes: notes.slice(0, 12), changed: true, none: !wanted.length };
+}
+
+/** What a run of storeQuestionPictures_ did, in the article menu's words. */
+function qpicSummary_(r) {
+  if (r.none) return "This sheet has no Google Drive pictures in the Questions tab, so there was nothing to store. (Pictures from other websites load straight from those websites.)";
+  return r.n + " picture(s) (" + Math.round(r.bytes / 1024) + " KB)." +
+    (r.shrunk && r.shrunk.n ? "\nPictures were made smaller for students: " + qpicMB_(r.shrunk.from) + " became " + Math.max(1, Math.round(r.shrunk.to / 1024)) + " KB." : "");
+}
+
+/** Menu: Self-Check > Update the question pictures. */
+function updateQuestionPictures() {
+  menuOnly_();
+  clearConfigCache_();
+  CONFIG_LOADED_ = false;
+  loadConfig_();
+  var ui = SpreadsheetApp.getUi(), r;
+  try { r = storeQuestionPictures_(true); }
+  catch (e) { ui.alert("The question pictures were not updated.\n\n" + e.message); return; }
+  ui.alert((r.none ? "" : "Question pictures updated.\n\n") + qpicSummary_(r) + (r.notes.length ? "\n\nThings to know:\n- " + r.notes.join("\n- ") : "") +
+           (r.none ? "" : "\n\nStudents see the new pictures the next time they load the page."));
 }
 
 // ============================== ARTICLE FROM A GOOGLE DOC (side-by-side reading pages) ==============================
@@ -5817,6 +6078,7 @@ function buildMenu_() {
     .addItem("Show student link", "showStudentLink")
     .addItem("Test an answer against the key", "testAnswer")
     .addItem("Check the Questions tab for problems", "checkQuestionsTab")
+    .addItem("Update the question pictures", "updateQuestionPictures")
     .addItem("Update the article from the Google Doc", "updateArticleFromDoc")
     .addSeparator()
     .addItem("Check for skill updates", "checkForSkillUpdates")
@@ -5844,6 +6106,7 @@ function gameMenu_() {
     .addItem("Recalculate all grades (after changing a Right choice)", "recalculateAll")
     .addItem("Show student link", "showStudentLink")
     .addItem("Check the Questions tab for problems", "checkQuestionsTab")
+    .addItem("Update the question pictures", "updateQuestionPictures")
     .addItem("Send game points to the website leaderboard now", "sendPointsToWebsite")
     .addSeparator()
     .addItem("Check for skill updates", "checkForSkillUpdates")
@@ -5957,7 +6220,8 @@ function setupSheets() {
   rebuildLive_();
   renderSummary_();
   if (courses_().length && !parseQuarterDates_(QUARTER_END_DATES).list.length) { try { fetchQuarters_(); } catch (e) {} }   // quarter end dates from Classroom
-  try { warmPictures_(true); } catch (e) {}   // FAST PICTURES: read every picture from Drive now, so the first student doesn't wait for it
+  try { storeQuestionPictures_(true); } catch (e) {}   // SMALLER QUESTION PICTURES: every Drive picture made smaller and stored in _pictures
+  try { warmPictures_(true); } catch (e) {}   // FAST PICTURES: any picture that isn't stored, read from Drive now, so the first student doesn't wait for it
   warmLayoutPage_(true);   // LAYOUT SWITCH: the other layout's page, if the Settings row asks for it
   try { ensureTimer_(); } catch (e) {}   // the quiet hourly check (automatic grades + Self-Check Hub status)
   writeHubStatus_();
@@ -6656,7 +6920,8 @@ function autoUploadGrades(e) {
     if (props_().getProperty("ROSTER_STALE") && courses_().length) { requireClassroom_(); refreshRoster_(); writeClassStatus_(openSS_()); }
   } catch (err) {}
   try { articleAutoRefresh_(); } catch (err) {}   // a reading page's article follows its Google Doc
-  try { warmPictures_(false); } catch (err) {}    // FAST PICTURES: every picture stays in the short-term cache
+  try { storeQuestionPictures_(false); } catch (err) {}   // SMALLER QUESTION PICTURES: a picture whose link or Drive date changed is stored again
+  try { warmPictures_(false); } catch (err) {}    // FAST PICTURES: every picture that isn't stored stays in the short-term cache
   warmLayoutPage_(false);                          // LAYOUT SWITCH: the other layout's page too
   try { syncWebsiteBoard_(); } catch (err) {}     // a review game's points in progress go to the website leaderboard
   try { if (!sentGrades_() && uploadedBefore_() && courses_().some(function (c) { return c.cwId; })) seedSentGrades_(); } catch (err) {}   // GRADES SENT TO CLASSROOM: once, for a sheet that uploaded before 2026.12.14

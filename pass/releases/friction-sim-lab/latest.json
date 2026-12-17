@@ -1,7 +1,7 @@
 {
   "kind": "friction-sim-lab",
-  "version": "2026.12.14",
-  "optional": "the Assignment Launchpad shows grades that changed since the last upload, and sends just those to Classroom with one click.",
+  "version": "2026.12.16",
+  "optional": "",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",
