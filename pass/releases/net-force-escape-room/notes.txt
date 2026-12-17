@@ -1,5 +1,12 @@
-net-force-escape-room v2026.12.16
+net-force-escape-room v2026.12.16b
 
+- FIX: see-through pictures no longer show a black background. A see-through PNG in the Questions tab (question pictures, section
+  pictures, picture choices, the mystery picture) could be made smaller as a JPEG, which can't be see-through, so its see-through parts
+  showed black. Now a see-through picture is only made smaller as a WebP or PNG that keeps them, else it is stored as it is.
+  (Article pictures got the same fix; this kind has no article.)
+- After you update a sheet with see-through Drive pictures: run Self-Check > Update the question pictures once.
+- No new Settings rows and no new permissions.
+- Also in this release, for a sheet that doesn't have 2026.12.16 yet (everything below):
 - Pictures in the Questions tab now load as fast as article pictures: question pictures, section pictures, picture choices and the
   mystery picture. The sheet makes each Google Drive picture smaller once and keeps it in a new hidden tab, _pictures (do not edit), so a
   class opening the page gets every picture in one trip, instead of the sheet reading each one from Drive.

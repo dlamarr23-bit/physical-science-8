@@ -1,5 +1,19 @@
-reading-activity v2026.12.16
+reading-activity v2026.12.16b
 
+- FIX: see-through pictures no longer show a black background. A PNG with see-through parts (a transparent background) in the
+  article's Google Doc showed a black box behind it on the students' page after Self-Check > Update the article from the Google Doc.
+- Why: the see-through parts of a PNG are usually stored as black, and the smaller copy made for students (since 2026.12.03e) could
+  come back as a JPEG, which can't be see-through, so the black showed.
+- Now a picture with see-through parts is only made smaller as a WebP or PNG that keeps them. If Google can't make one, the picture is
+  stored exactly as it is in the Doc. Pictures without see-through parts are made smaller as before. Your Doc is not changed.
+- The page now shows article pictures with nothing behind them (it used to put a white box behind every picture), so the student's
+  Style and dark mode show through the see-through parts. This part is on the class website, so every sheet has it already.
+- The same rule for pictures in the Questions tab (question pictures, section pictures, picture choices, the mystery picture): a
+  see-through one is never turned into a JPEG either.
+- After you update a sheet: run Self-Check > Update the article from the Google Doc once (and Self-Check > Update the question
+  pictures, if its Questions tab has see-through Drive pictures), so the pictures it already has are stored again.
+- No new Settings rows and no new permissions.
+- Also in this release, for a sheet that doesn't have 2026.12.16 yet (everything below):
 - Pictures in the Questions tab now load as fast as article pictures: question pictures, section pictures, picture choices and the
   mystery picture. The sheet makes each Google Drive picture smaller once and keeps it in a new hidden tab, _pictures (do not edit), so a
   class opening the page gets every picture in one trip, instead of the sheet reading each one from Drive.

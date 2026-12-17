@@ -266,7 +266,7 @@ var ITEMS = [];   // website releases carry no starter questions or answer keys:
 // Used by Self-Check > Check for skill updates. Claude bumps SKILL_VERSION (YYYY.MM.DD)
 // every time the auto-grading-activity skill's template changes.
 var SKILL_NAME = "review-game";   // a one-off Self-Check with its own page (self-check\custom\review-game\)
-var SKILL_VERSION = "2026.12.16";
+var SKILL_VERSION = "2026.12.16b";
 var SKILL_UPDATES_FOLDER = "Claude Skill Updates";
 var SKILL_UPDATES_URL = "https://physical-science-8.pages.dev/pass/releases/";   // releases on the class website (<kind>/latest.json); "" = only the Drive folder
 
@@ -3581,10 +3581,14 @@ function pictureData_(id, fresh, noTab) {
   if (!/^image\//.test(mime)) throw new Error("Unknown picture.");   // never a page, a PDF or a script
   var asIs = PICTURE_TYPES.test(mime) && size <= PICTURE_MAX_BYTES;
   if (!(asIs && (size <= PICTURE_SMALL_BYTES || mime === "image/gif"))) out = smallerPicture_(id);
+  var bytes = null;
+  if (out && asIs && /^image\/(png|webp)$/i.test(mime) && !pictureSeeThrough_(Utilities.base64Decode(out.data))) {   // SEE-THROUGH PICTURES
+    try { bytes = file.getBlob().getBytes(); } catch (e) { bytes = null; }
+    if (bytes && pictureSeeThrough_(bytes)) out = null; else bytes = null;   // the copy lost the see-through parts: the original instead
+  }
   if (!out) {
     if (!asIs) throw new Error("Unknown picture.");
-    var bytes;
-    try { bytes = file.getBlob().getBytes(); } catch (e) { throw new Error("BUSY: Couldn't read the picture from Drive right now (" + e.message + ")."); }
+    if (!bytes) try { bytes = file.getBlob().getBytes(); } catch (e) { throw new Error("BUSY: Couldn't read the picture from Drive right now (" + e.message + ")."); }
     if (bytes.length > PICTURE_MAX_BYTES) throw new Error("Unknown picture.");
     out = { mime: mime, data: Utilities.base64Encode(bytes) };
   }
@@ -3751,7 +3755,7 @@ function qpicMB_(bytes) { return (Math.round(bytes / 104857.6) / 10) + " MB"; }
 function qpicShrink_(list) {
   var auth = { Authorization: "Bearer " + ScriptApp.getOAuthToken() }, got = {}, tried = {};
   function fetchAll(reqs) { if (!reqs.length) return []; try { return UrlFetchApp.fetchAll(reqs); } catch (e) { return reqs.map(function () { return null; }); } }
-  function keep(p, small) { if (!small) return; tried[p.id] = true; if (small.bytes.length < p.size) got[p.id] = small; }
+  function keep(p, small) { if (!small) return; tried[p.id] = true; if (small.bytes.length < p.size && seeKept_(p, small)) got[p.id] = small; }
   if (!list.length) return got;
   // 1. the Drive API's thumbnailLink and the file's real width (so a small picture is never made bigger)
   var meta = fetchAll(list.map(function (p) {
@@ -3770,9 +3774,9 @@ function qpicShrink_(list) {
   });
   var sized = function (uri, p, kind) { return uri.replace(/=s\d+(\?|$)/, "=w" + p.w + "-r" + kind + "-l" + ARTICLE_PIC_QUALITY + "$1"); };
   var webp = fetchAll(asks.map(function (a) { return { url: sized(a.uri, a.p, "w"), headers: auth, muteHttpExceptions: true }; })), again = [];
-  asks.forEach(function (a, i) { var s = articleFetched_(webp[i], /^image\/webp$/); if (s) keep(a.p, s); else again.push(a); });
-  var jpeg = fetchAll(again.map(function (a) { return { url: sized(a.uri, a.p, "j"), headers: auth, muteHttpExceptions: true }; }));
-  again.forEach(function (a, i) { keep(a.p, articleFetched_(jpeg[i], /^image\/(jpeg|webp)$/)); });
+  asks.forEach(function (a, i) { var s = articleFetched_(webp[i], /^image\/webp$/); if (s && seeKept_(a.p, s)) keep(a.p, s); else again.push(a); });
+  var jpeg = fetchAll(again.map(function (a) { return { url: sized(a.uri, a.p, a.p.see ? "p" : "j"), headers: auth, muteHttpExceptions: true }; }));   // see-through: a PNG, never a JPEG
+  again.forEach(function (a, i) { keep(a.p, articleFetched_(jpeg[i], a.p.see ? /^image\/(png|webp)$/ : /^image\/(jpeg|webp)$/)); });
   // 2. Drive's thumbnail address
   var left = list.filter(function (p) { return !tried[p.id]; });
   var th = fetchAll(left.map(function (p) {
@@ -3811,7 +3815,11 @@ function storeQuestionPictures_(all) {
       var f = DriveApp.getFileById(p.id), mime = String(f.getMimeType() || "").toLowerCase(), size = Number(f.getSize()) || 0;
       if (!/^image\//.test(mime)) { notes.push(qpicName_(p.keys[0]) + " is not a picture file in Drive, so students can't see it. Check its link in the Questions tab."); return; }
       fresh[p.id] = { p: p, f: f, mime: mime, size: size, mod: f.getLastUpdated().getTime() };
-      if (mime !== "image/gif" && (size > ARTICLE_SHRINK_MIN_BYTES || !PICTURE_TYPES.test(mime))) shrinkList.push({ id: p.id, w: p.w, size: size });
+      if (mime !== "image/gif" && (size > ARTICLE_SHRINK_MIN_BYTES || !PICTURE_TYPES.test(mime))) {
+        var see = false;   // SEE-THROUGH PICTURES: a PNG or WebP is read once to see whether it has see-through parts
+        if (/^image\/(png|webp)$/.test(mime) && size <= 8 * 1024 * 1024) { try { fresh[p.id].bytes = f.getBlob().getBytes(); see = pictureSeeThrough_(fresh[p.id].bytes); } catch (e) {} }
+        shrinkList.push({ id: p.id, w: p.w, size: size, see: see });
+      }
     } catch (e) {
       if (idx[p.id]) keepIds[p.id] = true;
       notes.push(qpicName_(p.keys[0]) + " couldn't be read from Drive (" + e.message + "). Check that you can open it.");
@@ -3832,6 +3840,7 @@ function storeQuestionPictures_(all) {
     else if (fresh[p.id]) {
       var d = fresh[p.id], sm = small[p.id], mime = d.mime, bytes = null;
       if (sm) { mime = sm.mime; bytes = sm.bytes; shrunk.n++; shrunk.from += d.size; shrunk.to += sm.bytes.length; }
+      else if (d.bytes && PICTURE_TYPES.test(mime) && d.size <= ARTICLE_MAX_PIC_BYTES) bytes = d.bytes;
       else if (PICTURE_TYPES.test(mime) && d.size <= ARTICLE_MAX_PIC_BYTES) { try { bytes = d.f.getBlob().getBytes(); } catch (e) { notes.push(qpicName_(p.keys[0]) + " couldn't be read from Drive (" + e.message + ")."); return; } }
       if (!bytes || bytes.length > ARTICLE_MAX_PIC_BYTES) {
         notes.push(qpicName_(p.keys[0]) + " is " + qpicMB_(bytes ? bytes.length : d.size) + ", which is too big, so it was left out (students still see it, more slowly, read from Drive). Use a smaller picture, or a screenshot of it, instead.");
@@ -3905,7 +3914,7 @@ var ARTICLE_CHUNK = 40000;                    // characters per cell (a cell hol
 var ARTICLE_MAX_PIC_BYTES = 1 * 1024 * 1024;  // a bigger picture (after SMALLER ARTICLE PICTURES) is left out, and the teacher is told (3 MB until 2026.12.03e)
 var ARTICLE_MAX_TOTAL_BYTES = 4 * 1024 * 1024; // 12 MB until 2026.12.03e: a 12 MB article tied up the web app for a whole class
 var ARTICLE_PIC_MAX_PX = 800;                  // SMALLER ARTICLE PICTURES: a picture is stored at most this many pixels wide (the article column is never wider on a Chromebook)
-var ARTICLE_PIC_QUALITY = 70;                  // the smaller copy's quality (WebP, else JPEG)
+var ARTICLE_PIC_QUALITY = 70;                  // the smaller copy's quality (WebP, else JPEG; a see-through picture WebP, else PNG: SEE-THROUGH PICTURES)
 var ARTICLE_SHRINK_MIN_BYTES = 100 * 1024;     // a picture this small or smaller (an icon) stays exactly as it is
 var ARTICLE_MAX_PICS = 60;
 var ARTICLE_IMG_TYPES = /^image\/(png|jpeg|gif|webp|bmp)$/;
@@ -4079,6 +4088,155 @@ function articleFetched_(resp, want) {
   } catch (e) { return null; }
 }
 
+// ============================== SEE-THROUGH PICTURES (2026.12.16b) ==============================
+// Donny: transparent PNGs in an article Doc showed a black background on the page after Update the article. The hidden pixels of a
+// see-through PNG are usually stored as black, and the smaller copy could come back as a JPEG (the -rj ask, or a Drive thumbnail),
+// which has no see-through parts, so the black showed. Now a picture that has see-through parts only ever gets a smaller copy that
+// keeps them (a WebP or PNG whose header says so; the image server's "-rp" asks for a PNG), never a JPEG; with none it stays as it is.
+// The same rule for question pictures (SMALLER QUESTION PICTURES and FAST PICTURES). The page shows them with nothing behind them, so the
+// student's Style and dark mode show through.
+
+/** True when a PNG or WebP picture really has see-through parts. A PNG is read: an alpha channel (color type 4 or 6) counts only when some
+ *  pixel is not fully solid (many screenshots and exported pictures carry an alpha channel that is solid everywhere, and those may still
+ *  become a JPEG), a palette counts when its tRNS entry has a value under 255, a tRNS color key always counts. A WebP counts when its
+ *  header says alpha (VP8X flag, or VP8L's alpha bit; Google's WebP encoder leaves the flag off for a solid picture). A JPEG never does; a
+ *  GIF or BMP counts as not (they are never made smaller as WebP / PNG here anyway). When a PNG can't be read to the end (damaged,
+ *  interlaced, or over PNG_SCAN_MAX_BYTES once unpacked), it counts as see-through, so it is never turned into a JPEG by mistake.
+ *  bytes = Apps Script's signed bytes or plain numbers. Never throws. */
+var PNG_SCAN_MAX_BYTES = 64 * 1024 * 1024;   // about 4000 x 4000 pixels with an alpha channel
+function pictureSeeThrough_(bytes) {
+  try {
+    if (!bytes || bytes.length < 26) return false;
+    var b = function (i) { return bytes[i] & 255; };
+    var tag = function (i) { return String.fromCharCode(b(i), b(i + 1), b(i + 2), b(i + 3)); };
+    if (b(0) === 0x89 && tag(1).slice(0, 3) === "PNG") return pngSeeThrough_(bytes);
+    if (tag(0) === "RIFF" && tag(8) === "WEBP") {
+      var kind = tag(12);
+      if (kind === "VP8X") return (b(20) & 0x10) !== 0;
+      if (kind === "VP8L") return ((b(24) >> 4) & 1) === 1;
+      return false;
+    }
+    return false;
+  } catch (e) { return false; }
+}
+/** pictureSeeThrough_ for a PNG (the signature already checked). */
+function pngSeeThrough_(bytes) {
+  var b = function (i) { return bytes[i] & 255; };
+  var u32 = function (i) { return ((b(i) << 24) >>> 0) + (b(i + 1) << 16) + (b(i + 2) << 8) + b(i + 3); };
+  var w = 0, h = 0, depth = 0, type = -1, lace = 0, trns = null, idat = [], idatLen = 0, at = 8, n = 0;
+  while (at + 8 <= bytes.length && n++ < 100000) {
+    var len = u32(at), name = String.fromCharCode(b(at + 4), b(at + 5), b(at + 6), b(at + 7)), d = at + 8;
+    if (d + len > bytes.length) return true;   // cut short
+    if (name === "IHDR") { w = u32(d); h = u32(d + 4); depth = b(d + 8); type = b(d + 9); lace = b(d + 12); }
+    else if (name === "tRNS") { trns = []; for (var t = 0; t < len; t++) trns.push(b(d + t)); }
+    else if (name === "IDAT") { idat.push([d, len]); idatLen += len; }
+    else if (name === "IEND") break;
+    at = d + len + 4;
+  }
+  if (type === 3) return !!trns && trns.some(function (x) { return x < 255; });
+  if (type === 0 || type === 2) return !!trns;
+  if (type !== 4 && type !== 6) return false;
+  if (lace || !(depth === 8 || depth === 16) || !w || !h || !idatLen || typeof Uint8Array === "undefined") return true;
+  var bpp = (type === 6 ? 4 : 2) * depth / 8, rowBytes = w * bpp, total = h * (rowBytes + 1);
+  if (total > PNG_SCAN_MAX_BYTES) return true;
+  var src = new Uint8Array(idatLen), k = 0;
+  idat.forEach(function (c) { for (var i = 0; i < c[1]; i++) src[k++] = bytes[c[0] + i] & 255; });
+  var out = new Uint8Array(total);
+  try { if (inflateRaw_(src, 2, out) < total) return true; } catch (e) { return true; }   // 2: the zlib header
+  // A PNG row filter works on each byte from the same byte one pixel back (bpp) and above, so the alpha bytes (the last one, or two for
+  // 16 bits, of each pixel) are undone on their own: the color bytes are never needed.
+  var offs = depth === 16 ? [bpp - 2, bpp - 1] : [bpp - 1];
+  for (var r = 0, p = 0; r < h; r++, p += rowBytes + 1) {
+    var f = out[p], s = p + 1, q = s - rowBytes - 1, x, a, c, v;
+    if (f > 4) return true;   // damaged
+    for (var o = 0; o < offs.length; o++) {
+      var x0 = offs[o];
+      if (f === 1) for (x = x0 + bpp; x < rowBytes; x += bpp) out[s + x] = (out[s + x] + out[s + x - bpp]) & 255;
+      else if (f === 2) { if (r) for (x = x0; x < rowBytes; x += bpp) out[s + x] = (out[s + x] + out[q + x]) & 255; }
+      else if (f === 3) for (x = x0; x < rowBytes; x += bpp) { a = x >= bpp ? out[s + x - bpp] : 0; out[s + x] = (out[s + x] + ((a + (r ? out[q + x] : 0)) >> 1)) & 255; }
+      else if (f === 4) for (x = x0; x < rowBytes; x += bpp) {
+        a = x >= bpp ? out[s + x - bpp] : 0; v = r ? out[q + x] : 0; c = r && x >= bpp ? out[q + x - bpp] : 0;
+        var pp = a + v - c, pa = Math.abs(pp - a), pb = Math.abs(pp - v), pc = Math.abs(pp - c);
+        out[s + x] = (out[s + x] + (pa <= pb && pa <= pc ? a : pb <= pc ? v : c)) & 255;
+      }
+    }
+    for (x = offs[0]; x < rowBytes; x += bpp) if (out[s + x] !== 255 || (depth === 16 && out[s + x + 1] !== 255)) return true;
+  }
+  return false;
+}
+/** Unpacks raw deflate data (src from start) into out until out is full or the data ends; returns how many bytes it wrote. Throws on bad data. */
+var INFLATE_LEN_ = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
+var INFLATE_LEN_X_ = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+var INFLATE_DIST_ = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
+var INFLATE_DIST_X_ = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
+var INFLATE_ORDER_ = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+function inflateTable_(lens, off, num) {   // { max, t }: t[next max bits] = symbol * 16 + code length (0 = no such code)
+  var count = [], next = [], max = 0, i;
+  for (i = 0; i < 16; i++) { count[i] = 0; next[i] = 0; }
+  for (i = 0; i < num; i++) { count[lens[off + i]]++; if (lens[off + i] > max) max = lens[off + i]; }
+  count[0] = 0;
+  for (var code = 0, i = 1; i < 16; i++) { code = (code + count[i - 1]) << 1; next[i] = code; }
+  var t = new Int32Array(1 << Math.max(max, 1));
+  for (i = 0; i < num; i++) {
+    var len = lens[off + i]; if (!len) continue;
+    var cd = next[len]++, rv = 0;
+    for (var k = 0; k < len; k++) { rv = (rv << 1) | (cd & 1); cd >>= 1; }
+    for (var j = rv; j < t.length; j += 1 << len) t[j] = i * 16 + len;
+  }
+  return { max: Math.max(max, 1), t: t };
+}
+function inflateRaw_(src, start, out) {
+  var ip = start, n = src.length, op = 0, cap = out.length, bb = 0, bc = 0, fixL = null, fixD = null;
+  function fill(need) { while (bc < need) { if (ip > n + 4) throw new Error("the data ends too soon"); bb |= (ip < n ? src[ip] : 0) << bc; ip++; bc += 8; } }
+  function bits(need) { if (!need) return 0; fill(need); var v = bb & ((1 << need) - 1); bb >>>= need; bc -= need; return v; }
+  function sym(h) { fill(h.max); var e = h.t[bb & ((1 << h.max) - 1)], l = e & 15; if (!l) throw new Error("bad code"); bb >>>= l; bc -= l; return e >> 4; }
+  for (var last = 0; !last;) {
+    last = bits(1);
+    var type = bits(2), lit, dist;
+    if (type === 0) {
+      bb >>>= bc & 7; bc -= bc & 7; ip -= bc >> 3; bb = 0; bc = 0;   // to the next whole byte
+      if (ip + 4 > n) throw new Error("the data ends too soon");
+      var len = src[ip] | (src[ip + 1] << 8); ip += 4;
+      if (ip + len > n) throw new Error("the data ends too soon");
+      for (var i = 0; i < len; i++) { if (op >= cap) return op; out[op++] = src[ip++]; }
+      continue;
+    }
+    if (type === 1) {
+      if (!fixL) { var fl = []; for (i = 0; i < 288; i++) fl.push(i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8); fixL = inflateTable_(fl, 0, 288); var fd = []; for (i = 0; i < 30; i++) fd.push(5); fixD = inflateTable_(fd, 0, 30); }
+      lit = fixL; dist = fixD;
+    } else if (type === 2) {
+      var hlit = bits(5) + 257, hdist = bits(5) + 1, hclen = bits(4) + 4, cl = [];
+      for (i = 0; i < 19; i++) cl.push(0);
+      for (i = 0; i < hclen; i++) cl[INFLATE_ORDER_[i]] = bits(3);
+      var clt = inflateTable_(cl, 0, 19), lens = [];
+      while (lens.length < hlit + hdist) {
+        var c = sym(clt);
+        if (c < 16) { lens.push(c); continue; }
+        var prev = 0, rep = 0;
+        if (c === 16) { if (!lens.length) throw new Error("bad lengths"); prev = lens[lens.length - 1]; rep = 3 + bits(2); }
+        else if (c === 17) rep = 3 + bits(3); else rep = 11 + bits(7);
+        if (lens.length + rep > hlit + hdist) throw new Error("bad lengths");
+        while (rep--) lens.push(prev);
+      }
+      lit = inflateTable_(lens, 0, hlit); dist = inflateTable_(lens, hlit, hdist);
+    } else throw new Error("bad block");
+    for (;;) {
+      var s = sym(lit);
+      if (s < 256) { if (op >= cap) return op; out[op++] = s; continue; }
+      if (s === 256) break;
+      s -= 257; if (s >= 29) throw new Error("bad length");
+      var ln = INFLATE_LEN_[s] + bits(INFLATE_LEN_X_[s]), ds = sym(dist);
+      if (ds >= 30) throw new Error("bad distance");
+      var dd = INFLATE_DIST_[ds] + bits(INFLATE_DIST_X_[ds]);
+      if (dd > op) throw new Error("bad distance");
+      while (ln--) { if (op >= cap) return op; out[op] = out[op - dd]; op++; }
+    }
+  }
+  return op;
+}
+/** A smaller copy { mime, bytes } may stand in for picture p ({ see }) only when it keeps the see-through parts p has. */
+function seeKept_(p, small) { return !p.see || (!!small && /^image\/(png|webp)$/.test(small.mime) && pictureSeeThrough_(small.bytes)); }
+
 /** Smaller copies of the Doc's pictures, worked out before the Doc is walked:
  *  { byPath: { "<path>": { mime, bytes, from (original bytes) } }, from, to, n }. Never throws: a picture it can't shrink stays as it is. */
 function articleSmallerPictures_(body, docId) {
@@ -4090,12 +4248,13 @@ function articleSmallerPictures_(body, docId) {
       var blob = img.getBlob(), mime = String(blob.getContentType() || "").toLowerCase(), len = blob.getBytes().length;
       var w = Number(img.getWidth()) || 0, h = Number(img.getHeight()) || 0, path = articleElPath_(img);
       if (!path || !w || mime === "image/gif" || !ARTICLE_IMG_TYPES.test(mime) || len <= ARTICLE_SHRINK_MIN_BYTES) return;
-      want.push({ k: k, path: path, target: Math.max(1, Math.min(Math.round(w), ARTICLE_PIC_MAX_PX)), len: len, w: w, h: h });
+      want.push({ k: k, path: path, target: Math.max(1, Math.min(Math.round(w), ARTICLE_PIC_MAX_PX)), len: len, w: w, h: h,
+                  see: /^image\/(png|webp)$/.test(mime) && pictureSeeThrough_(blob.getBytes()) });   // SEE-THROUGH PICTURES
     } catch (e) {}
   });
   if (!want.length) return out;
   var auth = { Authorization: "Bearer " + ScriptApp.getOAuthToken() }, got = {}, tried = {};   // tried: a smaller copy came back (kept only when it is smaller)
-  function keep(p, small) { if (!small) return; tried[p.k] = true; if (small.bytes.length < p.len) got[p.k] = small; }
+  function keep(p, small) { if (!small) return; tried[p.k] = true; if (small.bytes.length < p.len && seeKept_(p, small)) got[p.k] = small; }
   function fetchAll(reqs) { try { return UrlFetchApp.fetchAll(reqs); } catch (e) { return reqs.map(function () { return null; }); } }
 
   // 1. Google's image server, through the Docs REST API
@@ -4114,10 +4273,10 @@ function articleSmallerPictures_(body, docId) {
     if (asks.length) {
       var webp = fetchAll(asks.map(function (a) { return { url: sized(a.uri, a.p, "w"), headers: auth, muteHttpExceptions: true }; }));
       var again = [];
-      asks.forEach(function (a, i) { var s = articleFetched_(webp[i], /^image\/webp$/); if (s) keep(a.p, s); else again.push(a); });
-      if (again.length) {
-        var jpeg = fetchAll(again.map(function (a) { return { url: sized(a.uri, a.p, "j"), headers: auth, muteHttpExceptions: true }; }));
-        again.forEach(function (a, i) { keep(a.p, articleFetched_(jpeg[i], /^image\/(jpeg|webp)$/)); });
+      asks.forEach(function (a, i) { var s = articleFetched_(webp[i], /^image\/webp$/); if (s && seeKept_(a.p, s)) keep(a.p, s); else again.push(a); });
+      if (again.length) {   // a see-through picture asks for a PNG ("-rp"), never a JPEG (SEE-THROUGH PICTURES)
+        var jpeg = fetchAll(again.map(function (a) { return { url: sized(a.uri, a.p, a.p.see ? "p" : "j"), headers: auth, muteHttpExceptions: true }; }));
+        again.forEach(function (a, i) { keep(a.p, articleFetched_(jpeg[i], a.p.see ? /^image\/(png|webp)$/ : /^image\/(jpeg|webp)$/)); });
       }
     }
   }

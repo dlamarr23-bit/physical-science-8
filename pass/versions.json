@@ -1,14 +1,14 @@
 {
-  "auto-grading-activity": "2026.12.16",
+  "auto-grading-activity": "2026.12.16b",
   "class-list": "2026.12.14",
-  "friction-article": "2026.12.16",
-  "friction-sim-lab": "2026.12.16",
-  "friction-speed-lab": "2026.12.16",
-  "net-force-escape-room": "2026.12.16",
-  "reading-activity": "2026.12.16",
-  "review-game": "2026.12.16",
-  "video-check": "2026.12.16",
+  "friction-article": "2026.12.16b",
+  "friction-sim-lab": "2026.12.16b",
+  "friction-speed-lab": "2026.12.16b",
+  "net-force-escape-room": "2026.12.16b",
+  "reading-activity": "2026.12.16b",
+  "review-game": "2026.12.16b",
+  "video-check": "2026.12.16b",
   "_optional": {
-    "video-check": {"needed":"2026.12.10b","notes":[["2026.12.11","the Assignment Launchpad can post this assignment to Classroom, change its due date, topic, points and checklist, and upload grades."],["2026.12.14","nothing changes in Video Check; it only keeps the version number in step with the Self-Checks."],["2026.12.16","nothing changes in Video Check; it only keeps the version number in step with the Self-Checks."]]}
+    "video-check": {"needed":"2026.12.10b","notes":[["2026.12.11","the Assignment Launchpad can post this assignment to Classroom, change its due date, topic, points and checklist, and upload grades."],["2026.12.14","nothing changes in Video Check; it only keeps the version number in step with the Self-Checks."],["2026.12.16","nothing changes in Video Check; it only keeps the version number in step with the Self-Checks."],["2026.12.16b","nothing changes in Video Check; it only keeps the version number in step with the Self-Checks."]]}
   }
 }
