@@ -1,7 +1,7 @@
 {
   "kind": "auto-grading-activity",
-  "version": "2026.12.16c",
-  "optional": "nothing changes in this assignment; the sheet only learns the name of the new Live Lesson kind.",
+  "version": "2026.12.16d",
+  "optional": "nothing changes in this assignment; it only keeps the version number in step with a Live Lesson fix.",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

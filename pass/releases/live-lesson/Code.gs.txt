@@ -56,7 +56,7 @@ var AUTO_UPDATE_DAYS = 7;        // not used (grades keep updating until the qua
 
 // ============================== VERSION ==============================
 var SKILL_NAME = "live-lesson";
-var SKILL_VERSION = "2026.12.16c";
+var SKILL_VERSION = "2026.12.16d";
 var SKILL_UPDATES_FOLDER = "Claude Skill Updates";
 var SKILL_UPDATES_URL = "https://physical-science-8.pages.dev/pass/releases/";
 
@@ -546,7 +546,47 @@ function readDeckNow_() {
   return { id: id, title: pres.getName(), slides: out };
 }
 
-/** One request to the Slides API with the script's own token (Slides service on in appsscript.json). */
+/** Google's two "API is off" answers (2026.12.16d). The hidden Google Cloud project behind a sheet's script has an API off (Google's words name the
+ *  project and a console link; the district doesn't let Donny turn APIs on there), or (Apps Script API only) his own switch on
+ *  script.google.com/home/usersettings is off. */
+function cloudApiOff_(code, text) { return code === 403 && /has not been used in project|it is disabled|SERVICE_DISABLED|accessNotConfigured/i.test(String(text || "")); }
+function userScriptApiOff_(code, text) { return code === 403 && /User has not enabled the Apps Script API|usersettings/i.test(String(text || "")); }
+
+/** Addresses of these slides' pictures (Google's thumbnails, good for about half an hour), "" where none came back. size = LARGE or SMALL.
+ *  The Slides API through UrlFetch first (one trip for all); when the sheet's hidden Cloud project has it off (SLIDES_REST "off", kept),
+ *  the Slides advanced service (appsscript.json), which Google turns on by itself for that project, one slide at a time. */
+function slideThumbUrls_(deckId, ids, size, errors) {
+  var urls = ids.map(function () { return ""; }), q = { "thumbnailProperties.thumbnailSize": size, "thumbnailProperties.mimeType": "PNG" };
+  if (props_().getProperty("SLIDES_REST") !== "off") {
+    var auth = { Authorization: "Bearer " + ScriptApp.getOAuthToken() }, got = null, off = false;
+    try {
+      got = UrlFetchApp.fetchAll(ids.map(function (id) {
+        return { url: "https://slides.googleapis.com/v1/presentations/" + deckId + "/pages/" + encodeURIComponent(id) +
+                      "/thumbnail?thumbnailProperties.thumbnailSize=" + size + "&thumbnailProperties.mimeType=PNG", headers: auth, muteHttpExceptions: true };
+      }));
+    } catch (e) { got = null; }
+    (got || []).forEach(function (r, i) {
+      var code = r.getResponseCode(), text = r.getContentText();
+      if (code === 200) { try { urls[i] = JSON.parse(text).contentUrl || ""; } catch (e) {} return; }
+      if (cloudApiOff_(code, text)) off = true;
+      else if (errors) errors.push("Slide picture refused (" + code + "): " + text.slice(0, 160));
+    });
+    if (off) props_().setProperty("SLIDES_REST", "off");
+    if (got && !off) return urls;
+  }
+  if (typeof Slides === "undefined" || !Slides.Presentations) {
+    if (errors) errors.push("Slide pictures need the Slides service: paste the release's appsscript.json into Extensions > Apps Script (Project Settings > Show \"appsscript.json\").");
+    return urls;
+  }
+  ids.forEach(function (id, i) {
+    if (urls[i]) return;
+    try { urls[i] = Slides.Presentations.Pages.getThumbnail(deckId, id, q).contentUrl || ""; }
+    catch (e) { if (errors) errors.push("Slide picture refused: " + String(e.message || e).slice(0, 160)); }
+  });
+  return urls;
+}
+
+/** One request to the Slides API with the script's own token. */
 function slidesApi_(path, method, body) {
   var r = UrlFetchApp.fetch("https://slides.googleapis.com/v1/" + path, {
     method: method || "get", contentType: "application/json", payload: body ? JSON.stringify(body) : undefined,
@@ -560,22 +600,10 @@ function slidesApi_(path, method, body) {
  *  smaller, else PNG. Slides lets one person ask for about 60 a minute, so a long deck waits a minute between groups. Never throws
  *  for one slide (that slide is just left out); errors = [text]. */
 function slidePictures_(deckId, ids, errors) {
-  var out = {}, auth = { Authorization: "Bearer " + ScriptApp.getOAuthToken() };
+  var out = {};
   for (var g = 0; g < ids.length; g += THUMBS_PER_MIN) {
     if (g) Utilities.sleep(61000);
-    var group = ids.slice(g, g + THUMBS_PER_MIN), metas;
-    try {
-      metas = UrlFetchApp.fetchAll(group.map(function (id) {
-        return { url: "https://slides.googleapis.com/v1/presentations/" + deckId + "/pages/" + encodeURIComponent(id) +
-                      "/thumbnail?thumbnailProperties.thumbnailSize=LARGE&thumbnailProperties.mimeType=PNG", headers: auth, muteHttpExceptions: true };
-      }));
-    } catch (e) { errors.push("Couldn't ask Slides for pictures (" + e.message + ")."); continue; }
-    var urls = [];
-    metas.forEach(function (r, i) {
-      var u = "";
-      try { if (r.getResponseCode() === 200) u = JSON.parse(r.getContentText()).contentUrl || ""; else errors.push("Slide picture refused (" + r.getResponseCode() + "): " + r.getContentText().slice(0, 160)); } catch (e) {}
-      urls.push(u);
-    });
+    var group = ids.slice(g, g + THUMBS_PER_MIN), urls = slideThumbUrls_(deckId, group, "LARGE", errors);
     // Ask for both forms at once: the WebP is usually a quarter of the PNG.
     var reqs = [];
     urls.forEach(function (u) {
@@ -738,6 +766,7 @@ function doGet(e) {
   if (mode === "remote" || mode === "board") {   // the teacher's remote and projector pages (teacherOnly_ guards every call they make)
     var t = HtmlService.createTemplateFromFile("Teacher");
     t.mode = mode;
+    t.key = /^[0-9a-f]{64}$/.test(String(e.parameter.k || "")) ? String(e.parameter.k) : "";
     return t.evaluate().setTitle((mode === "board" ? "Board: " : "Remote: ") + ASSIGNMENT_TITLE)
       .addMetaTag("viewport", "width=device-width, initial-scale=1");
   }
@@ -1141,8 +1170,9 @@ var CLASS_PASS_URL = "https://physical-science-8.pages.dev/pass/";   // "" = stu
 var API_ = { getStudentState: getStudentState, saveAnswer: saveAnswer, turnIn: turnIn, livePoll: livePoll,
              getSlidePictures: getSlidePictures, signOut: signOut, classPass: classPass,
              sendSignInCode: sendSignInCode, verifySignInCode: verifySignInCode, signInWithGoogle: signInWithGoogle,
-             launchpadAction: launchpadAction, panelRequest: panelRequest };
-var API_NO_TOKEN_ = { classPass: true, sendSignInCode: true, verifySignInCode: true, signInWithGoogle: true, launchpadAction: true, panelRequest: true };   // launchpadAction: see LAUNCHPAD CONTROLS; panelRequest: see THE CLASS PASS PANEL
+             launchpadAction: launchpadAction, panelRequest: panelRequest, teacherCall: teacherCall };
+var API_NO_TOKEN_ = { classPass: true, sendSignInCode: true, verifySignInCode: true, signInWithGoogle: true, launchpadAction: true, panelRequest: true,
+                      teacherCall: true };   // teacherCall: the remote and board on the class website, with the private key (TEACHER VIEW)   // launchpadAction: see LAUNCHPAD CONTROLS; panelRequest: see THE CLASS PASS PANEL
 
 /**
  * The class website's requests: {fn, args, token} as text. The token goes in as the function's LAST argument
@@ -1480,14 +1510,44 @@ function livePoll(vis, token) {
   return { on: mine, live: mine ? livePublic_(L.live) : null, open: open, closed: !!L.closed, now: now, nt: cacheRaw_("note:" + email) || "" };
 }
 
-/** The remote and board need Google's own sign-in as the sheet's owner (they show names and answers). */
+/** The remote and board show names and answers: they need the teacher's private key from their links (teacherCall), or Google's own
+ *  sign-in as the sheet's owner. (2026.12.16d: Google's sign-in alone failed in Donny's Chrome, where his personal account is first.) */
+var TEACHER_KEY_OK_ = false;
 function teacherOnly_() {
+  if (TEACHER_KEY_OK_) { try { return String(Session.getEffectiveUser().getEmail() || "").toLowerCase(); } catch (e) { return ""; } }
   var email = String(Session.getActiveUser().getEmail() || "").toLowerCase();
   if (!isTeacher_(email)) {
-    throw new Error("Only the teacher who owns this lesson can open this page." +
-      (email ? "" : " If that's you, open it from the spreadsheet (Live Lesson > Open my remote), or in a private window signed in to only your school account."));
+    throw new Error("Only the teacher who owns this lesson can open this page. If that's you, open it again from the spreadsheet: " +
+      "Live Lesson > Live lesson > Open my remote and the projector board (its links carry your private key).");
   }
   return email;
+}
+
+/** The private key in the remote and board links (made the first time the menu shows them; Make new private links replaces it). */
+function teacherKey_(make) {
+  var k = props_().getProperty("TEACHER_KEY") || "";
+  if (!k && make) { k = Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, ""); props_().setProperty("TEACHER_KEY", k); }
+  return k;
+}
+function sameText_(a, b) {   // every character compared, so timing says nothing
+  a = String(a || ""); b = String(b || "");
+  if (!a || a.length !== b.length) return false;
+  var d = 0;
+  for (var i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+function teacherCalls_() {
+  return { getTeacherState: getTeacherState, teacherPictures: teacherPictures, liveStart: liveStart, liveGo: liveGo, liveSet: liveSet, liveQuick: liveQuick,
+           liveStatus: liveStatus, teacherAnswers: teacherAnswers, liveStar: liveStar, sendNote: sendNote, liveEnd: liveEnd, setPeriodOpen: setPeriodOpen, setClosed: setClosed };
+}
+/** Every call from the remote and board: the key from the page's link, the function, its arguments. The class website's copy
+ *  (/pass/lesson/teacher/, 2026.12.16d) sends it through doPost; the sheet's own /exec page through google.script.run. */
+function teacherCall(key, fn, args) {
+  var calls = teacherCalls_();
+  if (!Object.prototype.hasOwnProperty.call(calls, fn)) throw new Error("Unknown request.");
+  TEACHER_KEY_OK_ = sameText_(key, teacherKey_(false));
+  try { return calls[fn].apply(null, Array.isArray(args) ? args : []); }
+  finally { TEACHER_KEY_OK_ = false; }
 }
 
 /** Everything the remote and board need, the answer keys too (teacher only). */
@@ -3552,13 +3612,17 @@ function openRemote() {
   menuOnly_();
   var url = studentUrl_(true);
   if (!url) return;
-  var remote = url + "?mode=remote", board = url + "?mode=board";
+  // On the class website (2026.12.16d): Google's own /exec page shows "Sorry, unable to open the file" when the browser's first
+  // Google account isn't a school one. The key goes after # so it never leaves the browser.
+  var key = teacherKey_(true), m = /\/macros\/s\/([\w-]+)\/exec$/.exec(url), web = CLASS_PASS_URL && m ? CLASS_PASS_URL + "lesson/teacher/?app=" + m[1] : "";
+  var remote = web ? web + "&mode=remote#k=" + key : url + "?mode=remote&k=" + key, board = web ? web + "&mode=board#k=" + key : url + "?mode=board&k=" + key;
   var btn = function (href, label) { return '<p><a href="' + href + '" target="_blank" style="display:inline-block;background:#081c2b;color:#fff;font-weight:700;padding:10px 18px;border-radius:8px;text-decoration:none">' + label + '</a></p>'; };
   var html = HtmlService.createHtmlOutput(
     '<div style="font-family:Poppins,Arial,sans-serif;font-size:14px">' +
     '<p><b>Remote</b>: on your laptop or phone. You move the slides, lock screens and see answers.</p>' + btn(remote, "Open my remote") +
     '<p><b>Board</b>: on the computer that\'s on the projector. It shows the slide and, when you choose, the answers.</p>' + btn(board, "Open the projector board") +
-    '<p style="color:#555;font-size:12px">Both only work for you (the owner of this sheet).</p></div>').setWidth(460).setHeight(300);
+    '<p style="color:#555;font-size:12px">These two links are private: anyone with them can run this lesson, so don\'t share them. Bookmark them to skip this window next time. ' +
+    'They work in any browser, signed in or not.</p></div>').setWidth(460).setHeight(330);
   SpreadsheetApp.getUi().showModalDialog(html, "Live lesson");
 }
 
@@ -3747,14 +3811,9 @@ function panelThumbs_(deckId, ids) {
   try { have = c ? c.getAll(ids.map(key)) || {} : {}; } catch (e) { have = {}; }
   var miss = ids.filter(function (id) { if (have[key(id)]) { out[id] = have[key(id)]; return false; } return true; }).slice(0, THUMBS_PER_MIN);
   if (!miss.length) return out;
-  var auth = { Authorization: "Bearer " + ScriptApp.getOAuthToken() }, got = [];
-  try {
-    got = UrlFetchApp.fetchAll(miss.map(function (id) {
-      return { url: "https://slides.googleapis.com/v1/presentations/" + deckId + "/pages/" + encodeURIComponent(id) + "/thumbnail?thumbnailProperties.thumbnailSize=SMALL", headers: auth, muteHttpExceptions: true };
-    }));
-  } catch (e) { return out; }
-  var put = {};
-  got.forEach(function (r, i) { try { if (r.getResponseCode() === 200) { out[miss[i]] = JSON.parse(r.getContentText()).contentUrl || ""; put[key(miss[i])] = out[miss[i]]; } } catch (e) {} });
+  if (props_().getProperty("SLIDES_REST") === "off") miss = miss.slice(0, 12);   // one at a time through the Slides service: a few per ask (the panel asks again)
+  var urls = slideThumbUrls_(deckId, miss, "SMALL", null), put = {};
+  urls.forEach(function (u, i) { if (u) { out[miss[i]] = u; put[key(miss[i])] = u; } });
   try { if (c && Object.keys(put).length) c.putAll(put, 1200); } catch (e) {}
   return out;
 }
@@ -3803,7 +3862,11 @@ function installPanel() {
     var put = sid ? api("put", "projects/" + sid + "/content", { files: files }) : { code: 0 };
     if (put.code !== 200) {   // nothing there yet (or it was deleted): make the deck's own script
       var made = api("post", "projects", { title: "Class Pass buttons", parentId: id });
-      if (made.code !== 200 || !made.json.scriptId) throw new Error(made.code === 403 && /has not been used|disabled|User has not enabled/i.test(made.text) ? "API_OFF" : "Google said " + made.code + ": " + made.text.slice(0, 200));
+      if (made.code !== 200 || !made.json.scriptId) {
+        if (userScriptApiOff_(made.code, made.text)) throw new Error("API_OFF");
+        if (cloudApiOff_(made.code, made.text)) throw new Error("CLOUD_OFF");
+        throw new Error("Google said " + made.code + ": " + made.text.slice(0, 200));
+      }
       sid = made.json.scriptId;
       put = api("put", "projects/" + sid + "/content", { files: files });
       if (put.code !== 200) throw new Error("Google said " + put.code + ": " + put.text.slice(0, 200));
@@ -3811,7 +3874,9 @@ function installPanel() {
     }
   } catch (e) {
     if (e.message === "API_OFF") {
-      ui.alert("One-time switch first", "Google needs the Apps Script API turned on for your account:\n\n1. Open script.google.com/home/usersettings\n2. Turn on Google Apps Script API\n3. Come back and choose this menu item again.", ui.ButtonSet.OK);
+      ui.alert("One-time switch first", "Google needs the Apps Script API turned on for your account:\n\n1. Open script.google.com/home/usersettings\n2. Turn on Google Apps Script API\n3. Wait a few minutes, then come back and choose this menu item again.", ui.ButtonSet.OK);
+    } else if (e.message === "CLOUD_OFF") {
+      panelByHand_(files, "", true);
     } else {
       panelByHand_(files, e.message);
     }
@@ -3821,15 +3886,16 @@ function installPanel() {
            "Mark each slide, then press Update students' copy in the panel (or Live Lesson > Slides > Update students' copy of the slides here).", ui.ButtonSet.OK);
 }
 /** When the API can't do it: the two files to paste into the deck's Extensions > Apps Script by hand. */
-function panelByHand_(files, why) {
+function panelByHand_(files, why, cloudOff) {
   var code = files.filter(function (f) { return f.name === "Code"; })[0].source, side = files.filter(function (f) { return f.name === "Sidebar"; })[0].source;
-  var html = "<div style='font-family:Poppins,Arial,sans-serif;font-size:13px'><p>Google wouldn't let the sheet do it (" + htmlEsc_(why) + "). Paste it in by hand, once:</p><ol>" +
+  var html = "<div style='font-family:Poppins,Arial,sans-serif;font-size:13px'><p>" + (cloudOff ? "Your school's Google settings don't let this sheet add the buttons to the deck by itself (nothing for you to turn on). Paste them in by hand, once per deck:"
+                 : "Google wouldn't let the sheet do it (" + htmlEsc_(why) + "). Paste it in by hand, once per deck:") + "</p><ol>" +
     "<li>Open the deck, then Extensions &gt; Apps Script.</li>" +
     "<li><button onclick=\"cp('c',this)\">Copy the code</button> Click in Code.gs, Ctrl+A, Ctrl+V, Save.</li>" +
     "<li>Click + (Add a file) &gt; HTML, name it exactly <b>Sidebar</b>. <button onclick=\"cp('s',this)\">Copy the sidebar</button> Ctrl+A, Ctrl+V, Save.</li>" +
     "<li>Reload the deck: Class Pass &gt; Open the Class Pass buttons.</li></ol>" +
-    "<textarea id='c' style='position:absolute;left:-9999px'>" + htmlEsc_(code) + "</textarea><textarea id='s' style='position:absolute;left:-9999px'>" + htmlEsc_(side) + "</textarea>" +
-    "<script>function cp(id,b){var t=document.getElementById(id);t.select();var ok=false;try{ok=document.execCommand('copy')}catch(e){}b.textContent=ok?'Copied!':'Copy failed';}</script></div>";
+    "<textarea id='c' style='position:absolute;left:-9999px;width:480px;height:60px'>" + htmlEsc_(code) + "</textarea><textarea id='s' style='position:absolute;left:-9999px;width:480px;height:60px'>" + htmlEsc_(side) + "</textarea>" +
+    "<script>function cp(id,b){var t=document.getElementById(id);t.select();var ok=false;try{ok=document.execCommand('copy')}catch(e){}if(ok){b.textContent='Copied!';return}b.textContent='Click in the box below, Ctrl+A, Ctrl+C';t.style.position='static';t.focus();t.select();}</script></div>";
   SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(html).setWidth(520).setHeight(340), "Class Pass buttons");
 }
 /** The panel's files for the Apps Script API, with this sheet's web app address, the key and the deck baked in. */

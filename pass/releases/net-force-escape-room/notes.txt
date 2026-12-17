@@ -1,5 +1,9 @@
-net-force-escape-room v2026.12.16c
-Optional update: nothing changes in this assignment; the sheet only learns the name of the new Live Lesson kind.
+net-force-escape-room v2026.12.16d
+Optional update: nothing changes in this assignment; it only keeps the version number in step with a Live Lesson fix.
+
+- Nothing new for this kind. 2026.12.16d fixes the new Live Lesson sheets (their slide pictures and their "Put the Class Pass buttons
+  in my slides" step, when the school's Google settings block them). No new Settings rows and no new permissions. Students see no change.
+- Also in this release, for a sheet that doesn't have 2026.12.16c yet (everything below):
 
 - Nothing new for this kind. 2026.12.16c adds a new kind of sheet, the Live Lesson (Google Slides lessons you teach live, then
   students finish Self Paced, graded for answering and for being in the lesson). This sheet now knows its name, so the Launchpad and

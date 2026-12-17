@@ -416,6 +416,11 @@ var CP_ART = (function () {
 </script>
 <script>
 var MODE = "<?= mode ?>";
+var KEY = "<?= key ?>";   // the private key from the link (2026.12.16d): every call carries it
+if (!/^[0-9a-f]{64}$/.test(KEY)) KEY = new URLSearchParams(location.search).get("k") || new URLSearchParams(location.hash.slice(1)).get("k") || "";
+// On the class website (/pass/lesson/teacher/?app=<deployment>): calls go to the sheet's web app with fetch, like the student pages.
+var APP = new URLSearchParams(location.search).get("app") || "";
+var EXEC = /^AKfycb[\w-]{20,}$/.test(APP) ? "https://script.google.com/macros/s/" + APP + "/exec" : "";
 if (MODE !== "remote" && MODE !== "board") MODE = new URLSearchParams(location.search).get("mode") === "board" ? "board" : "remote";
 var BOARD = MODE === "board";
 var LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -442,8 +447,11 @@ function errText(err) { return String((err && err.message) || err || "Something 
 function api(fn) {
   var args = Array.prototype.slice.call(arguments, 1);
   return new Promise(function (ok, fail) {
-    var r = google.script.run.withSuccessHandler(ok).withFailureHandler(fail);
-    r[fn].apply(r, args);
+    if (!EXEC) { google.script.run.withSuccessHandler(ok).withFailureHandler(fail).teacherCall(KEY, fn, args); return; }
+    fetch(EXEC, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ fn: "teacherCall", args: [KEY, fn, args] }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (j && j.ok) ok(j.result); else fail(new Error((j && j.error) || "Something went wrong.")); },
+            function () { fail(new Error("Couldn't reach your lesson sheet. Check the internet connection, then try again.")); });
   });
 }
 function closeModal() { document.getElementById("modal").hidden = true; document.getElementById("modalCard").innerHTML = ""; }
@@ -762,7 +770,7 @@ function drawRemote() {
   top.appendChild(el("h1", null, T.title));
   top.appendChild(el("span", "chip" + (L ? " live" : ""), L ? "LIVE: " + periodName(L.period) : T.closed ? "Lesson closed" : "No live lesson"));
   top.appendChild(el("span", "grow"));
-  if (T.execUrl) { var bl = el("a", "plain", "Open the board"); bl.href = T.execUrl + "?mode=board"; bl.target = "_blank"; top.appendChild(bl); }
+  if (T.execUrl) { var bl = el("a", "plain", "Open the board"); bl.href = EXEC ? location.pathname + "?app=" + APP + "&mode=board#k=" + KEY : T.execUrl + "?mode=board" + (KEY ? "&k=" + KEY : ""); bl.target = "_blank"; top.appendChild(bl); }
   app.appendChild(top);
 
   if (T.deckError) { app.appendChild(el("div", "err", T.deckError)); return; }
