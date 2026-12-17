@@ -707,7 +707,7 @@ document.addEventListener("DOMContentLoaded", function(){
   // a kind's name for people, the same as KIND_NAMES_ in the sheets' code ("a Review Game")
   var KIND_NAMES = { "auto-grading-activity": "Self-Check (one column)", "reading-activity": "Reading page (two columns)", "friction-article": "Friction Article",
     "friction-speed-lab": "Friction and Speed Lab", "friction-sim-lab": "Friction Simulation Lab", "review-game": "Review Game",
-    "net-force-escape-room": "Escape Room", "video-check": "Video Check" };
+    "net-force-escape-room": "Escape Room", "video-check": "Video Check", "live-lesson": "Live Lesson" };
   function aKind(k){ var n = KIND_NAMES[k] || k; return (/^[AEIOU]/i.test(n) ? "an " : "a ") + n; }
   // what a card says about its sheet's code: null (no student link), or {cls, text, need, opt}
   function codeNote(a){
