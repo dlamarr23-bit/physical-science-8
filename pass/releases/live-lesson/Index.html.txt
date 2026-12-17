@@ -1,0 +1,2100 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_blank">
+<meta charset="utf-8">
+<style>
+  /* LIVE LESSON student page (2026-12-16). Built for a school Chromebook (1366 x 657 inside the browser): the slide on the left,
+     the answer beside it, nothing to scroll. Theme = the class website (cream paper, navy painted buttons, hand-drawn icons). */
+  :root { --ink: #2f2a26; --navy: #081c2b; --cream: #f3ead7; --paper: #fbf7ee; --sage: #9db08a; --mustard: #efb84a; --slate: #86a5bd;
+          --terra: #d9785f; --pale: #c9dbe7; --ok: #d9ead3; --okline: #4c8a3f; --some: #fff2cc; --grain: url(https://physical-science-8.pages.dev/assets/paper-grain.png); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 15px/1.4 "Poppins", Arial, sans-serif; color: var(--ink); background: #e9e1cf; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  #loading { padding: 40px; font-size: 18px; font-weight: 600; }
+  .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--navy); color: #fff; padding: 9px 16px; border-radius: 10px; z-index: 50; font-weight: 600; max-width: 90vw; }
+  .toast[hidden] { display: none; }
+  .navybtn { border: 0; border-radius: 10px; padding: 9px 16px; font-weight: 700; color: #fff; background: var(--grain), radial-gradient(circle at 30% 0%, #1d4060, var(--navy) 75%); }
+  .navybtn[disabled] { opacity: .5; cursor: default; }
+  .plain { border: 2px solid var(--ink); border-radius: 10px; background: #fff; padding: 6px 12px; font-weight: 600; }
+  .linkbtn { border: 0; background: none; padding: 0; text-decoration: underline; color: inherit; font-weight: 600; }
+
+  /* ---------- the stage: slide | answer ---------- */
+  .stage { height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) 380px; }
+  .left { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 10px 8px 8px 12px; gap: 8px; }
+  .slidebox { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  .sl { position: relative; overflow: hidden; background: #fff; border: 2px solid var(--ink); border-radius: 10px; box-shadow: 0 4px 0 rgba(47, 42, 38, .25); }
+  .sl img.pic { width: 100%; display: block; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+  .sl .wait { position: absolute; inset: 0; display: grid; place-items: center; color: #7d736a; font-weight: 600; background: var(--paper); }
+  .sl canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  .sl canvas.on { cursor: crosshair; }
+  .sl .layer { position: absolute; inset: 0; }
+  .lockcard { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 30px; background: var(--grain), var(--cream); }
+  .lockcard .ic { width: 90px; height: 90px; margin: 0 auto 10px; }
+  .lockcard b { display: block; font-size: 22px; margin-bottom: 6px; }
+  .quickcard { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 40px; background: var(--grain), var(--paper); }
+  .quickcard b { font-size: 30px; line-height: 1.25; }
+  .quickcard small { display: block; color: #7d736a; font-weight: 600; margin-bottom: 10px; letter-spacing: .04em; }
+  .lnav { display: flex; align-items: center; gap: 8px; min-height: 38px; }
+  .lnav .arrow { width: 44px; height: 36px; font-size: 20px; padding: 0; }
+  .dots { flex: 1; display: flex; gap: 4px; overflow-x: auto; padding: 2px; }
+  .dot { flex: 0 0 auto; min-width: 30px; height: 30px; border-radius: 8px; border: 2px solid var(--ink); background: #fff; font-size: 12px; font-weight: 700; padding: 0 4px; }
+  .dot.q { background: var(--some); }
+  .dot.ok { background: var(--ok); border-color: var(--okline); }
+  .dot.lk { background: #e6ded0; color: #8a7f74; border-style: dashed; }
+  .dot.on { outline: 3px solid var(--mustard); outline-offset: 1px; }
+
+  .side { display: flex; flex-direction: column; min-height: 0; padding: 10px 12px 10px 4px; gap: 8px; }
+  .who { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: #5b524a; }
+  .who b { color: var(--ink); }
+  .note { display: flex; gap: 8px; align-items: flex-start; border: 2px solid var(--ink); border-radius: 10px; padding: 6px 8px 6px 10px; font-size: 13px; font-weight: 600; background: var(--pale); }
+  .note.yel { background: #fff3cf; border-color: #b98a1d; }
+  .note.red { background: #fde8e1; border-color: var(--terra); }
+  .note span { flex: 1; }
+  .note .x { border: 0; background: none; font-size: 15px; line-height: 1; padding: 2px; color: #5b524a; }
+  .card { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; border: 2px solid var(--ink); border-radius: 12px; background: #fff; padding: 10px 12px; }
+  .card h3 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 16px; }
+  .card h3 .ic { width: 38px; height: 38px; flex: 0 0 auto; border: 1.5px solid var(--ink); border-radius: 9px; padding: 2px; background: var(--cream); }
+  .card h3 .ic svg, .lockcard .ic svg, .tray .tok svg { width: 100%; height: 100%; display: block; }
+  .card .ask { font-size: 13px; color: #5b524a; margin: 0; }
+  .card textarea { flex: 1; min-height: 60px; resize: none; border: 2px solid #b9ae9f; border-radius: 10px; padding: 8px 10px; background: var(--paper); font-size: 16px; }
+  .card textarea:focus, .card input:focus { outline: 3px solid var(--mustard); border-color: var(--ink); }
+  .card input.num { border: 2px solid #b9ae9f; border-radius: 10px; padding: 8px 10px; background: var(--paper); font-size: 22px; width: 100%; }
+  .starters { display: flex; flex-wrap: wrap; gap: 5px; }
+  .starters button { border: 1.5px solid #2c7a72; background: #e2f3f0; color: #1d4f4a; border-radius: 999px; padding: 2px 10px; font-size: 13px; font-weight: 600; }
+  .choices { display: flex; flex-direction: column; gap: 6px; overflow: auto; min-height: 0; }
+  .choice { display: flex; align-items: center; gap: 10px; text-align: left; border: 2px solid var(--ink); border-radius: 10px; background: var(--paper); padding: 7px 10px; font-weight: 600; }
+  .choice .l { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--ink); display: grid; place-items: center; flex: 0 0 auto; background: #fff; font-size: 13px; }
+  .choice.on { background: var(--grain), radial-gradient(circle at 30% 0%, #1d4060, var(--navy) 75%); color: #fff; border-color: var(--navy); }
+  .choice.on .l { background: var(--mustard); color: var(--ink); border-color: var(--mustard); }
+  .choice[disabled] { cursor: default; }
+  .tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .sw { width: 30px; height: 30px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px var(--ink); padding: 0; }
+  .sw.on { box-shadow: 0 0 0 3px var(--mustard), 0 0 0 5px var(--ink); }
+  .tool { border: 2px solid var(--ink); border-radius: 9px; background: var(--paper); padding: 4px 9px; font-size: 13px; font-weight: 600; }
+  .tool.on { background: var(--mustard); }
+  .tray { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; border: 2px dashed #b9ae9f; border-radius: 10px; min-height: 56px; background: var(--paper); }
+  .tok { width: 38px; height: 38px; touch-action: none; cursor: grab; user-select: none; }
+  .tok.word { width: auto; height: auto; padding: 3px 10px; border-radius: 8px; color: #fff; font-weight: 700; font-size: 14px; border: 2px solid var(--ink); }
+  .tok.placed { position: absolute; transform: translate(-50%, -50%); filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .35)); }
+  .tok.ghost { opacity: .25; cursor: default; }
+  .meter { font-size: 13px; font-weight: 600; color: #5b524a; }
+  .status { font-size: 13px; font-weight: 600; min-height: 18px; }
+  .status.ok { color: var(--okline); }
+  .status.bad { color: #a12b16; }
+  .tnote { border-left: 4px solid var(--slate); background: #eef4f8; padding: 5px 8px; font-size: 13px; border-radius: 0 8px 8px 0; }
+  .check { border: 2px solid var(--ink); border-radius: 10px; padding: 8px 10px; font-weight: 600; }
+  .check.right { background: var(--ok); border-color: var(--okline); }
+  .check.wrong { background: #fde8e1; border-color: var(--terra); }
+  .sfoot { display: flex; align-items: center; gap: 10px; justify-content: space-between; font-size: 13px; font-weight: 600; }
+  .sfoot .prog { flex: 1; }
+  .bar { height: 8px; border-radius: 6px; background: #e6ded0; border: 1.5px solid var(--ink); overflow: hidden; margin-top: 3px; }
+  .bar i { display: block; height: 100%; background: var(--sage); }
+
+  .cover { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; text-align: center; color: #fff; background: var(--grain), radial-gradient(circle at 50% 20%, #1d4060, var(--navy) 70%); }
+  .cover[hidden] { display: none; }
+  .cover b { font-size: 46px; display: block; }
+  .waitbox { max-width: 560px; margin: 60px auto; background: #fff; border: 2px solid var(--ink); border-radius: 14px; padding: 24px 26px; }
+  .waitbox h1 { margin: 0 0 6px; font-size: 24px; }
+  .modal { position: fixed; inset: 0; background: rgba(0, 0, 0, .45); display: grid; place-items: center; z-index: 60; padding: 20px; }
+  .modal[hidden] { display: none; }
+  .modal-card { background: #fff; border: 2px solid var(--ink); border-radius: 12px; max-width: 440px; width: 100%; padding: 20px; }
+  .modal-card p { margin: 0 0 18px; font-size: 16px; font-weight: 600; white-space: pre-line; }
+  .modal-btns { display: flex; justify-content: flex-end; gap: 10px; }
+
+  /* a phone or a narrow window: one column, scrolling allowed */
+  @media (max-width: 820px) {
+    .stage { height: auto; grid-template-columns: 1fr; }
+    .slidebox { flex: none; }
+    .card { min-height: 260px; }
+  }
+  /* @@CLASSPASS-CSS-BEGIN: Class Pass (the same in every page; change it in class-pass/classpass.css, then run class-pass/make-pass.ps1) */
+  .signin { background:#fff; border:2px solid #111; border-radius:8px; padding:16px; margin:14px 0; }
+  .signin h2 { font-size:18px; margin:0 0 6px; }
+  .signin p { font-size:14px; line-height:1.5; margin:6px 0 12px; }
+  .signin label { display:block; font-size:13px; font-weight:600; margin-bottom:10px; }
+  .signin input { display:block; width:100%; max-width:360px; margin-top:4px; padding:8px 10px; border:2px solid #111; border-radius:6px;
+                  font-family:Poppins, Arial, sans-serif; font-size:16px; background:#fff; outline:none; }
+  .signin input:focus { box-shadow: 0 0 0 3px rgba(60,120,216,.45); }
+  .signin input.si-code { max-width:200px; font-size:22px; letter-spacing:4px; }
+  .si-buttons { display:flex; flex-wrap:wrap; gap:8px; }
+  .si-status { font-weight:600; min-height:1.5em; }
+  .si-status.bad { color:#cc0000; }
+  .si-alt { font-size:13px; color:#555; font-style:italic; border-top:1px solid #ddd; padding-top:10px; margin-bottom:0 !important; }
+  .si-or { font-size:13px; font-weight:600; color:#555; border-top:1px solid #ddd; padding-top:12px; margin-top:16px !important; }
+  button.linkbtn { background:none; border:0; border-radius:0; padding:0; color:#1b4587; text-decoration:underline; font-weight:600; font-size:inherit; }
+  button.si-google, a.si-pass { display:inline-flex; align-items:center; gap:10px; background:#fff; color:#111; border:2px solid #111; border-radius:6px;
+                                font-family:Poppins, Arial, sans-serif; font-weight:700; font-size:15px; padding:9px 18px; text-decoration:none; cursor:pointer; }
+  button.si-google svg { width:20px; height:20px; flex:none; }
+  a.si-pass { background:#1b4587; border-color:#1b4587; color:#fff; }
+  .cp-brand { display:inline-block; font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#fff; background:#1b4587;
+              border-radius:4px; padding:2px 8px; margin:8px 0 2px; }
+  /* RETURN VISITS (2026.12.10b): the saved copy on the page while the sheet answers (cpSyncStart) */
+  .cp-sync { position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:9000; background:#1b4587; color:#fff;
+             font-family:Poppins, Arial, sans-serif; font-weight:700; font-size:14px; padding:6px 16px; border-radius:16px;
+             box-shadow:0 2px 8px rgba(0,0,0,.25); pointer-events:none; }
+  html.cp-syncing .cp-synclock canvas, html.cp-syncing .cp-synclock iframe, html.cp-syncing .cp-synclock video,
+  html.cp-syncing .cp-synclock textarea, html.cp-syncing .cp-synclock input, html.cp-syncing .cp-synclock select,
+  html.cp-syncing .cp-synclock button { pointer-events:none; }
+  /* the loading screen's progress bar (cpStep) */
+  .cp-load { max-width:400px; margin:0 auto; font-family:Poppins, Arial, sans-serif; text-align:center; }
+  .cp-step { font-size:16px; font-weight:600; color:#111; line-height:1.4; }
+  .cp-bar { position:relative; height:6px; margin:14px auto 0; border-radius:3px; background:#d5deeb; overflow:hidden; }
+  .cp-bar span { position:absolute; left:0; top:0; bottom:0; width:0; border-radius:3px; background:#1b4587; transition:width .5s linear; overflow:hidden; }
+  .cp-bar span::after { content:""; position:absolute; top:0; bottom:0; left:0; width:60%;
+                        background:linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.55), rgba(255,255,255,0)); animation:cp-sheen 1.3s linear infinite; }
+  @keyframes cp-sheen { from { transform:translateX(-100%); } to { transform:translateX(170%); } }
+  @media (prefers-reduced-motion: reduce) { .cp-bar span { transition:none; } .cp-bar span::after { animation:none; display:none; } }
+  .cp-slow { font-size:14px; font-weight:400; color:#555; margin-top:12px; min-height:1.5em; }
+  .cp-again { margin-top:10px; }
+  .cp-again button { background:#1b4587; border-color:#1b4587; color:#fff; }
+  .cp-detail { font-size:12px; font-weight:400; color:#777; margin-top:10px; }
+  /* @@CLASSPASS-CSS-END */
+</style>
+</head>
+<body>
+<div id="loading">Loading the lesson…</div>
+<div id="app" hidden></div>
+<div id="cover" class="cover" hidden><div><b>Eyes up front</b>Mr. LaMarr has paused the screens.</div></div>
+<div id="toast" class="toast" hidden></div>
+<div class="modal" id="confirmBox" hidden role="dialog" aria-modal="true" aria-labelledby="confirmText">
+  <div class="modal-card">
+    <p id="confirmText"></p>
+    <div class="modal-btns"><button class="plain" id="confirmNo" type="button">Cancel</button><button class="navybtn" id="confirmYes" type="button">OK</button></div>
+  </div>
+</div>
+
+<script>
+/*@@ART-BEGIN*/
+// LIVE LESSON ARTWORK (2026-12-16): the question-type buttons, drawn like the class website's hand-drawn icons
+// (thick dark outline, muted sage / mustard / slate blue / cream fills, a little paper grain).
+// Used by the Class Pass panel in Google Slides, the teacher remote and the student page. Edit here only.
+var CP_ART = (function () {
+  var O = "#2f2a26", SAGE = "#9db08a", MUST = "#efb84a", BLUE = "#86a5bd", CREAM = "#f3ead7", RED = "#d9785f", PALE = "#c9dbe7";
+  var GRAIN = '<filter id="cpGrain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="2" seed="7" result="n"/>' +
+    '<feColorMatrix in="n" type="matrix" values="0 0 0 0 .18 0 0 0 0 .14 0 0 0 0 .1 0 0 0 -.7 .42" result="s"/>' +
+    '<feComposite in="s" in2="SourceGraphic" operator="in" result="sp"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="sp"/></feMerge></filter>';
+  function svg(fills, lines) {
+    return '<svg class="cp-art" viewBox="0 0 66 66" aria-hidden="true" focusable="false"><defs>' + GRAIN + '</defs>' +
+      '<g filter="url(#cpGrain)">' + fills + '</g>' +
+      '<g fill="none" stroke="' + O + '" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">' + lines + '</g></svg>';
+  }
+  function txt(x, y, s) {
+    return '<text x="' + x + '" y="' + y + '" text-anchor="middle" font-family="Poppins,Arial,sans-serif" font-weight="800" font-size="17" fill="' + O + '">' + s + '</text>';
+  }
+  var card = "M10 13 Q9.5 10.5 12 10.6 L51 10 Q54 10 54.2 13 L54.6 48.5 Q54.6 51.6 51.5 51.6 L12.4 52.2 Q9.4 52.2 9.4 49 Z";
+  var A = {
+    text: svg('<path d="' + card + '" fill="' + CREAM + '"/><path d="M36 54 L52 37.5 L58.4 43.6 L42.2 60 Z" fill="' + MUST + '"/>' +
+        '<path d="M52 37.5 L55 34.5 Q57.2 32.4 59.4 34.5 L61.4 36.4 Q63.5 38.6 61.4 40.6 L58.4 43.6 Z" fill="' + RED + '"/><path d="M36 54 L42.2 60 L32.6 62.6 Z" fill="' + CREAM + '"/>',
+      '<path d="' + card + '"/><path d="M16.5 21.5 L44 20.8"/><path d="M16.5 29.6 L46.5 29.2"/><path d="M16.5 37.8 L33 37.6"/>' +
+        '<path d="M36 54 L52 37.5 L58.4 43.6 L42.2 60 Z"/><path d="M52 37.5 L55 34.5 Q57.2 32.4 59.4 34.5 L61.4 36.4 Q63.5 38.6 61.4 40.6 L58.4 43.6"/>' +
+        '<path d="M36 54 L32.6 62.6 L42.2 60"/><path d="M33.6 60 L32.6 62.6 L35.4 61.8" stroke-width="2.4"/>'),
+    number: svg('<rect x="5" y="22" width="22" height="22" rx="5" transform="rotate(-7 16 33)" fill="' + SAGE + '"/>' +
+        '<rect x="22" y="13" width="22" height="22" rx="5" transform="rotate(4 33 24)" fill="' + MUST + '"/>' +
+        '<rect x="39" y="25" width="22" height="22" rx="5" transform="rotate(-3 50 36)" fill="' + PALE + '"/>' +
+        '<g transform="rotate(-7 16 33)">' + txt(16, 39, "1") + '</g><g transform="rotate(4 33 24)">' + txt(33, 30, "2") + '</g><g transform="rotate(-3 50 36)">' + txt(50, 42, "3") + '</g>',
+      '<rect x="5" y="22" width="22" height="22" rx="5" transform="rotate(-7 16 33)"/><rect x="22" y="13" width="22" height="22" rx="5" transform="rotate(4 33 24)"/>' +
+        '<rect x="39" y="25" width="22" height="22" rx="5" transform="rotate(-3 50 36)"/><path d="M9 55 Q30 52.5 57 55.5" stroke-width="2.6"/>'),
+    choice: svg('<path d="' + card + '" fill="' + CREAM + '"/><circle cx="19" cy="31" r="5.6" fill="' + SAGE + '"/>',
+      '<path d="' + card + '"/><circle cx="19" cy="19.5" r="5"/><circle cx="19" cy="31" r="5.6"/><circle cx="19" cy="42.5" r="5"/>' +
+        '<path d="M16.4 31 L18.6 33.4 L22.4 28.6" stroke-width="2.6"/><path d="M29 19.5 L46 19"/><path d="M29 31 L47 30.6"/><path d="M29 42.5 L43 42.3"/>'),
+    poll: svg('<path d="M10.5 54 L10.8 35.5 Q11 32.5 14 32.4 L19.4 32.3 Q22.4 32.4 22.4 35.4 L22.6 54 Z" fill="' + PALE + '"/>' +
+        '<path d="M27 54 L27.2 19.5 Q27.4 16.4 30.5 16.4 L36 16.5 Q39 16.6 39 19.6 L38.8 54 Z" fill="' + MUST + '"/>' +
+        '<path d="M43.6 54 L43.5 28.4 Q43.6 25.4 46.6 25.4 L52 25.6 Q55 25.6 55 28.6 L55.2 54 Z" fill="' + SAGE + '"/>',
+      '<path d="M10.5 54 L10.8 35.5 Q11 32.5 14 32.4 L19.4 32.3 Q22.4 32.4 22.4 35.4 L22.6 54"/><path d="M27 54 L27.2 19.5 Q27.4 16.4 30.5 16.4 L36 16.5 Q39 16.6 39 19.6 L38.8 54"/>' +
+        '<path d="M43.6 54 L43.5 28.4 Q43.6 25.4 46.6 25.4 L52 25.6 Q55 25.6 55 28.6 L55.2 54"/><path d="M6 54.4 Q33 53.2 60 54.6"/>'),
+    draw: svg('<path d="M39.3 31.7 L50.6 10.6 L58.6 14.8 L47.3 35.9 Z" fill="' + MUST + '"/><path d="M50.6 10.6 L53 6.2 Q54.6 3.6 57.6 5 L59.8 6.2 Q62.4 7.8 61 10.6 L58.6 14.8 Z" fill="' + RED + '"/>' +
+        '<path d="M39.3 31.7 L47.3 35.9 L40 41 Z" fill="' + CREAM + '"/>',
+      '<path d="M6 51 C11 37 19.5 58 25.5 45 S35.5 34.5 39.6 40.4" stroke="' + BLUE + '" stroke-width="4.4"/>' +
+        '<path d="M39.3 31.7 L50.6 10.6 L58.6 14.8 L47.3 35.9 Z"/><path d="M50.6 10.6 L53 6.2 Q54.6 3.6 57.6 5 L59.8 6.2 Q62.4 7.8 61 10.6 L58.6 14.8"/><path d="M39.3 31.7 L40 41 L47.3 35.9"/>' +
+        '<path d="M39.2 37.6 L40 41 L42.8 39" stroke-width="2.4"/>'),
+    drag: svg('<ellipse cx="40" cy="53" rx="9" ry="2.6" fill="' + O + '" opacity=".22"/><path d="M40 8 C30.5 8 24.5 14.8 24.5 23.6 C24.5 34.6 40 48.4 40 48.4 C40 48.4 55.5 34.6 55.5 23.6 C55.5 14.8 49.5 8 40 8 Z" fill="' + RED + '"/>' +
+        '<circle cx="40" cy="23.4" r="6" fill="' + CREAM + '"/>',
+      '<path d="M40 8 C30.5 8 24.5 14.8 24.5 23.6 C24.5 34.6 40 48.4 40 48.4 C40 48.4 55.5 34.6 55.5 23.6 C55.5 14.8 49.5 8 40 8 Z"/><circle cx="40" cy="23.4" r="6"/>' +
+        '<path d="M5 58 Q14 44 27 50" stroke-dasharray="1 6.5" stroke-width="3.6"/><path d="M22 47 L27.4 50.4 L22.6 54.6" stroke-width="2.8"/>'),
+    answer: svg('<path d="M9 30 Q9 27.4 11.8 27.4 L41.4 27 Q44.2 27 44.2 29.8 L44.6 51.2 Q44.6 54 41.8 54 L11.6 54.4 Q8.8 54.4 8.8 51.6 Z" fill="' + BLUE + '"/>' +
+        '<circle cx="48" cy="48" r="11.5" fill="' + SAGE + '"/>',
+      '<path d="M9 30 Q9 27.4 11.8 27.4 L41.4 27 Q44.2 27 44.2 29.8 L44.6 51.2 Q44.6 54 41.8 54 L11.6 54.4 Q8.8 54.4 8.8 51.6 Z"/>' +
+        '<path d="M17 27.2 L17 18.6 C17 8.4 33.6 6.6 36.4 15.6"/><circle cx="26.6" cy="38.4" r="3"/><path d="M26.6 41.4 L26.6 46"/>' +
+        '<circle cx="48" cy="48" r="11.5"/><path d="M42.6 48.2 L46.4 52 L53.4 44.4"/>'),
+    none: svg('<path d="M8 11.4 Q8 9 10.6 9 L53.6 8.6 Q56.2 8.6 56.2 11.2 L56.4 39.6 Q56.4 42.2 53.8 42.2 L10.8 42.6 Q8.2 42.6 8.2 40 Z" fill="' + CREAM + '"/>' +
+        '<circle cx="44" cy="19.5" r="4.6" fill="' + MUST + '"/><path d="M13 38 L25.6 22.4 L34 32 L39.4 26.4 L51.4 38 Z" fill="' + SAGE + '"/>',
+      '<path d="M8 11.4 Q8 9 10.6 9 L53.6 8.6 Q56.2 8.6 56.2 11.2 L56.4 39.6 Q56.4 42.2 53.8 42.2 L10.8 42.6 Q8.2 42.6 8.2 40 Z"/>' +
+        '<circle cx="44" cy="19.5" r="4.6" stroke-width="2.6"/><path d="M13 38 L25.6 22.4 L34 32 L39.4 26.4 L51.4 38" stroke-width="2.6"/>' +
+        '<path d="M22.6 42.6 L16.4 59"/><path d="M41.8 42.4 L48 59"/><path d="M32.2 42.6 L32.2 53"/>')
+  };
+  A.names = { text: "Text", number: "Number", choice: "Choice", poll: "Poll", draw: "Draw", drag: "Draggable", answer: "Answer slide", none: "No question" };
+  return A;
+})();
+/*@@ART-END*/
+/*@@MARKS-BEGIN*/
+// LIVE LESSON MARKS (2026-12-16): what a slide asks students to do, kept in the slide's speaker notes.
+// One shared copy for the Slides panel, the lesson sheet and the student page (the build splices it in). Edit here only.
+//
+// In the notes, a marked slide starts with two lines the panel writes (and rewrites on every save):
+//   Class Pass: Choice. 16 cm (correct), 24 cm, 32 cm.          <- for people: the presenter view shows it
+//   Class Pass data: {"t":"choice","o":["16 cm","24 cm","32 cm"],"c":[0]}   <- what the code reads
+// The rest of the notes (the teacher's own) stays as it is. A slide with no data line falls back to Pear Deck's
+// own lines ("🍐 This is a Pear Deck Multiple Choice Slide", "🍐🍐 Correct options are: A: 16 cm"), so an old deck works as it is.
+//
+// A mark (short keys, since it lives in the notes):
+//   text   { t, w: words needed, st: [sentence starters] }
+//   number { t, a: [accepted numbers as text], r: must be right }
+//   choice { t, o: [options], c: [indexes of correct options], r: must be right }
+//   poll   { t, o: [options], m: can pick more than one }
+//   draw   { t, k: marks (strokes) needed }
+//   drag   { t, i: [{ s: dot|star|check|x|arrow|word, c: "#rrggbb", w: words on a word label }] }
+//   answer { t, f: slide id of the question it answers }
+//   none   { t }
+var CP_MARK_TYPES = ["text", "number", "choice", "poll", "draw", "drag", "answer", "none"];
+var CP_MARK_QUESTIONS = ["text", "number", "choice", "poll", "draw", "drag"];
+var CP_MARK_NAMES = { text: "Text", number: "Number", choice: "Choice", poll: "Poll", draw: "Draw", drag: "Draggable", answer: "Answer slide", none: "No question" };
+var CP_MARK_SHAPES = ["dot", "star", "check", "x", "arrow", "word"];
+var CP_MARK_COLORS = ["#d62828", "#1d4ed8", "#1f9d55", "#111111", "#e0a100"];
+var CP_MARK_LIMITS = { opts: 6, pollOpts: 10, drag: 10, starters: 6, numbers: 5, text: 120, words: [1, 60], marks: [1, 30] };
+var CP_MARK_LINE = "Class Pass: ";
+var CP_MARK_DATA = "Class Pass data: ";
+
+function cpMarkIsQuestion(m) { return !!m && CP_MARK_QUESTIONS.indexOf(m.t) !== -1; }
+
+/** A fresh mark of a type, with the panel's starting settings. */
+function cpMarkNew(t) {
+  if (t === "text") return { t: t, w: 6, st: [] };
+  if (t === "number") return { t: t, a: [], r: false };
+  if (t === "choice") return { t: t, o: ["Option 1", "Option 2"], c: [], r: false };
+  if (t === "poll") return { t: t, o: ["Option 1", "Option 2"], m: false };
+  if (t === "draw") return { t: t, k: 3 };
+  if (t === "drag") return { t: t, i: [{ s: "dot", c: CP_MARK_COLORS[0], w: "" }] };
+  if (t === "answer") return { t: t, f: "" };
+  return { t: "none" };
+}
+
+function cpMarkText_(s, max) { return String(s == null ? "" : s).replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max || CP_MARK_LIMITS.text); }
+function cpMarkInt_(n, range, dflt) { n = Math.round(Number(n)); if (!isFinite(n)) n = dflt; return Math.max(range[0], Math.min(range[1], n)); }
+
+/** Any object in, a mark that is safe to store and use out (unknown type = null). */
+function cpMarkClean(m) {
+  if (!m || typeof m !== "object" || CP_MARK_TYPES.indexOf(m.t) === -1) return null;
+  var t = m.t, out = { t: t }, L = CP_MARK_LIMITS;
+  var list = function (a, max) { return (Array.isArray(a) ? a : []).map(function (x) { return cpMarkText_(x); }).filter(function (x) { return x; }).slice(0, max); };
+  if (t === "text") { out.w = cpMarkInt_(m.w, L.words, 6); out.st = list(m.st, L.starters); }
+  if (t === "number") {
+    out.a = list(m.a, L.numbers).map(function (x) { return x.replace(/,/g, ""); }).filter(function (x) { return cpMarkNumber_(x) != null; });
+    out.r = !!m.r && out.a.length > 0;
+  }
+  if (t === "choice") {
+    out.o = list(m.o, L.opts);
+    out.c = (Array.isArray(m.c) ? m.c : []).map(Number).filter(function (i, k, a) { return i >= 0 && i < out.o.length && Math.floor(i) === i && a.indexOf(i) === k; }).sort();
+    out.r = !!m.r && out.c.length > 0;
+  }
+  if (t === "poll") { out.o = list(m.o, L.pollOpts); out.m = !!m.m; }
+  if (t === "draw") out.k = cpMarkInt_(m.k, L.marks, 3);
+  if (t === "drag") {
+    out.i = (Array.isArray(m.i) ? m.i : []).slice(0, L.drag).map(function (x) {
+      x = x || {};
+      var s = CP_MARK_SHAPES.indexOf(x.s) !== -1 ? x.s : "dot";
+      var c = /^#[0-9a-f]{6}$/i.test(String(x.c || "")) ? String(x.c).toLowerCase() : CP_MARK_COLORS[0];
+      return { s: s, c: c, w: s === "word" ? (cpMarkText_(x.w, 24) || "Label") : "" };
+    });
+  }
+  if (t === "answer") out.f = cpMarkText_(m.f, 80);
+  return out;
+}
+
+/** "16", "-3.5", "1,200", "2e3" -> a number; anything else -> null. */
+function cpMarkNumber_(s) {
+  s = String(s == null ? "" : s).replace(/,/g, "").trim();
+  if (!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s)) return null;
+  var n = Number(s);
+  return isFinite(n) ? n : null;
+}
+
+/** Notes text -> { mark, from: "classpass" | "peardeck" | "" }. A broken data line counts as no mark (never throws). */
+function cpMarkRead(notes) {
+  var lines = String(notes || "").split(/\r?\n/);
+  for (var i = 0; i < lines.length; i++) {
+    var l = lines[i].trim();
+    if (l.indexOf(CP_MARK_DATA) === 0) {
+      var m = null;
+      try { m = cpMarkClean(JSON.parse(l.slice(CP_MARK_DATA.length))); } catch (e) { m = null; }
+      if (m) return { mark: m, from: "classpass" };
+    }
+  }
+  var pd = cpPearDeck(notes);
+  return pd ? { mark: pd, from: "peardeck" } : { mark: null, from: "" };
+}
+
+/** Pear Deck's own speaker-note lines -> a mark (Website and Audio slides come back as "none": not in round 1). */
+function cpPearDeck(notes) {
+  var text = String(notes || ""), kind = /🍐\s*This is a Pear Deck\s+(.+?)\s+Slide/i.exec(text);
+  if (!kind) return null;
+  var k = kind[1].toLowerCase();
+  var opts = function (label) {
+    var got = new RegExp("🍐🍐\\s*" + label + "\\s*:?\\s*(.*)", "i").exec(text);
+    if (!got) return null;
+    return got[1].split(/,\s*(?=[A-Z]\s*:\s)/).map(function (x) { return x.replace(/^[A-Z]\s*:\s*/, "").trim(); }).filter(function (x) { return x; });
+  };
+  if (/draw/.test(k)) return cpMarkClean({ t: "draw", k: 3 });
+  if (/text/.test(k)) return cpMarkClean({ t: "text", w: 6, st: [] });
+  if (/number/.test(k)) return cpMarkClean({ t: "number", a: [], r: false });
+  if (/drag/.test(k)) return cpMarkClean({ t: "drag", i: [{ s: "dot", c: CP_MARK_COLORS[0] }] });
+  if (/choice/.test(k)) {
+    var o = opts("Your current options are") || [], right = opts("Correct options are") || [];
+    var c = right.map(function (r) { return o.indexOf(r); }).filter(function (i) { return i >= 0; });
+    if (!o.length) o = ["Option 1", "Option 2"];
+    return c.length ? cpMarkClean({ t: "choice", o: o, c: c, r: false }) : cpMarkClean({ t: "poll", o: o, m: false });
+  }
+  return { t: "none" };
+}
+
+/** The line people read. slideNum(id) names an answer slide's question ("slide 7"). */
+function cpMarkSummary(m, slideNum) {
+  m = cpMarkClean(m);
+  if (!m) return "";
+  var n = CP_MARK_NAMES[m.t];
+  if (m.t === "text") return n + ". At least " + m.w + " word" + (m.w === 1 ? "" : "s") + "." + (m.st.length ? " Starters: " + m.st.join(" / ") : "");
+  if (m.t === "number") return n + "." + (m.a.length ? " Right answer" + (m.a.length > 1 ? "s: " : ": ") + m.a.join(", ") + "." : "") + (m.r ? " Must be right." : " Any number counts.");
+  if (m.t === "choice") return n + ". " + m.o.map(function (o, i) { return o + (m.c.indexOf(i) !== -1 ? " (correct)" : ""); }).join(", ") + "." + (m.r ? " Must be right." : " Any pick counts.");
+  if (m.t === "poll") return n + ". " + m.o.join(", ") + "." + (m.m ? " Pick any." : "");
+  if (m.t === "draw") return n + ". At least " + m.k + " mark" + (m.k === 1 ? "" : "s") + ".";
+  if (m.t === "drag") return n + ". " + m.i.map(function (x) { return x.s === "word" ? '"' + x.w + '"' : x.s; }).join(", ") + ".";
+  if (m.t === "answer") { var q = m.f && slideNum ? slideNum(m.f) : 0; return n + (q ? " for slide " + q + "." : ". (Pick its question in the panel.)"); }
+  return n + ".";
+}
+
+/** Notes with this mark written in (null = take the mark out). The teacher's own lines stay; Pear Deck's are left alone. */
+function cpMarkWrite(notes, m, slideNum) {
+  var keep = String(notes || "").split(/\r?\n/).filter(function (l) {
+    var s = l.trim();
+    return s.indexOf(CP_MARK_LINE) !== 0 && s.indexOf(CP_MARK_DATA) !== 0;
+  });
+  while (keep.length && !keep[0].trim()) keep.shift();
+  m = cpMarkClean(m);
+  if (!m) return keep.join("\n");
+  return [CP_MARK_LINE + cpMarkSummary(m, slideNum), CP_MARK_DATA + JSON.stringify(m)].concat(keep).join("\n").replace(/\n+$/, "");
+}
+
+/** Pear Deck's "interactive slide" bar (a picture along the bottom, titled "This is a Pear Deck interactive slide ...").
+ *  els = [{ title, description, top, height }] in points; pageH = the slide's height. Returns the share of the slide
+ *  height to leave off the bottom of a student's copy (0 = none). */
+function cpPearBarCut(els, pageH) {
+  var cut = 0;
+  (els || []).forEach(function (e) {
+    var name = String((e && (e.title || e.description)) || "");
+    if (!/Pear Deck interactive slide/i.test(name) || !(pageH > 0)) return;
+    var top = Number(e.top) / pageH, bottom = (Number(e.top) + Number(e.height)) / pageH;
+    if (bottom >= 0.97 && top > 0.6 && top < 1) cut = Math.max(cut, 1 - top);
+  });
+  return Math.round(cut * 10000) / 10000;
+}
+
+/** Does this answer count for the participation grade? Returns { ok, why } (why = what the student still needs). */
+function cpAnswerCounts(m, a) {
+  m = cpMarkClean(m);
+  if (!cpMarkIsQuestion(m)) return { ok: false, why: "" };
+  if (a == null || a === "") return { ok: false, why: "Not answered yet." };
+  if (m.t === "text") {
+    var w = (String(a).trim().match(/\S+/g) || []).length;
+    return w >= m.w ? { ok: true, why: "" } : { ok: false, why: w + " of " + m.w + " words." };
+  }
+  if (m.t === "number") {
+    var n = cpMarkNumber_(a);
+    if (n == null) return { ok: false, why: "Type a number." };
+    if (!m.r) return { ok: true, why: "" };
+    var right = m.a.some(function (x) { var k = cpMarkNumber_(x); return k != null && Math.abs(k - n) <= Math.max(1e-9, Math.abs(k) * 1e-6); });
+    return right ? { ok: true, why: "" } : { ok: false, why: "Only a correct answer counts on this slide." };
+  }
+  if (m.t === "choice") {
+    var i = Number(a);
+    if (!(i >= 0 && i < m.o.length)) return { ok: false, why: "Pick an answer." };
+    return !m.r || m.c.indexOf(i) !== -1 ? { ok: true, why: "" } : { ok: false, why: "Only a correct answer counts on this slide." };
+  }
+  if (m.t === "poll") {
+    var picks = (Array.isArray(a) ? a : [a]).map(Number).filter(function (k) { return k >= 0 && k < m.o.length; });
+    return picks.length ? { ok: true, why: "" } : { ok: false, why: "Pick an answer." };
+  }
+  if (m.t === "draw") {
+    var k = Array.isArray(a) ? a.length : Number(a) || 0;
+    return k >= m.k ? { ok: true, why: "" } : { ok: false, why: k + " of " + m.k + " marks." };
+  }
+  if (m.t === "drag") {
+    var moved = (Array.isArray(a) ? a : []).filter(function (p) { return p && p.on; }).length;
+    return moved ? { ok: true, why: "" } : { ok: false, why: "Drag at least one onto the slide." };
+  }
+  return { ok: false, why: "" };
+}
+
+if (typeof module !== "undefined") module.exports = { cpMarkNew: cpMarkNew, cpMarkClean: cpMarkClean, cpMarkRead: cpMarkRead, cpPearDeck: cpPearDeck,
+  cpMarkSummary: cpMarkSummary, cpMarkWrite: cpMarkWrite, cpPearBarCut: cpPearBarCut, cpAnswerCounts: cpAnswerCounts, cpMarkIsQuestion: cpMarkIsQuestion };
+/*@@MARKS-END*/
+</script>
+<script>
+/* ============================== BASICS ============================== */
+var S = null;                 // the student's state from the sheet
+var A = {};                   // answers on this page: { slideId: value } (a drawing = its strokes)
+var SAVE = {};                // per slide: { timer, busy, again, tries }
+var PICS = {};                // slide pictures: { slideId: object URL }
+var AT = 0;                   // the slide on screen (index into S.slides)
+var QUICK = {};               // the teacher's quick questions: { id: answer }
+var LETTERS = "ABCDEFGHIJ";
+var TOKEN_ARGS = { getStudentState: 0, saveAnswer: 2, turnIn: 0, livePoll: 1, getSlidePictures: 1, signOut: 0 };
+
+/* ============================== CLASS PASS (@@CLASSPASS-BEGIN) ==============================
+   Class Pass signs a student in when Google can't tell this page who they are: a browser where a personal
+   Google account is signed in before the school one (Google won't even open the web app there), or one with
+   no Google account at all. The student signs in with Google (on the Class Pass page, where they can pick
+   their school account) or, only if the teacher allows it in the Settings tab, with a 6-digit code emailed to
+   their school address. Either one keeps that browser signed in to that assignment for 14 days.
+
+   THE SAME BLOCK is in Video Check's and Self-Check's Index.html and in the Class Pass page on the class
+   website. Change it only in class-pass/classpass.js, then run class-pass/make-pass.ps1, which copies it into
+   every page (the tests fail if a copy is different).
+
+   Where it runs (window.CLASS_PASS_PAGE, set by the page):
+     (not set) "exec": the web app's own page, script.google.com/.../exec. Google usually says who it is.
+     "pass": the Class Pass page, /pass/?app=<deployment ID>, the link students get. It asks Google quietly who
+             the student is (a school Chromebook: no box at all) or shows the sign-in card, then opens the
+             assignment's page under /pass/. Never the sheet's /exec page (2026.12.10b).
+     "app":  an assignment's page on the class website (/pass/video/, /pass/check/). It talks to the sheet
+             with fetch (see doPost in Code.gs), so no Google sign-in rides along and nothing can mix up.
+
+   ONE SIGN-IN FOR EVERY ASSIGNMENT: each sheet keeps its own sign-ins, so a pass from one sheet means nothing
+   to another. Instead, the device remembers which school account signed in with Google (classpass-me), and
+   the next assignment asks Google for that account quietly (prompt=none): no box, just a quick trip through
+   Google. That sheet checks Google's answer itself. An emailed code is only ever good for its own sheet.
+
+   The host page sets CP_HOST before anything here runs:
+     { tokenKey: where the /exec page keeps its sign-in, tokenArgs: { fn: arguments before the token },
+       clear(title): empty the page and return the element to put a sign-in card in } */
+var CP_WHERE = window.CLASS_PASS_PAGE || "exec";
+var CP_SITE = CP_WHERE !== "exec";   // on the class website: every call to the sheet goes through fetch
+var CP_DAYS = 14;
+var CP_KINDS = { "video-check": "video", "auto-grading-activity": "check",   // what the sheet says it is: its page under /pass/
+                 "live-lesson": "lesson",                                  // a Google Slides lesson taught live, then Self Paced (live-lesson/)
+                 "net-force-escape-room": "net-force-escape",              // (one-off pages: self-check/custom/, built by make-pass.ps1)
+                 "reading-activity": "reading",                            // a side-by-side reading page whose article comes from a Google Doc
+                 "friction-article": "friction",
+                 "friction-speed-lab": "friction-lab",
+                 "review-game": "review",                                   // a Wayground-style review game: multiple choice, one try each, points and a leaderboard
+                 "friction-sim-lab": "friction-sim" };                      // the same lab with the ramp simulation live on the left (Directions / Simulation buttons)                    // the friction and speed lab: handout on the left, stopwatch + data table + graph, rubric-scored conclusion
+var CP_PREFETCH = ["video", "check"];   // the pages the Class Pass page fetches ahead (not the one-offs: they're big and rare)
+var CP_BACK = CP_WHERE === "pass" ? cpTakeGoogleReturn() : null;          // just back from Google's sign-in page
+var CP_APP = CP_SITE ? (new URLSearchParams(location.search).get("app") || (CP_BACK && CP_BACK.app) || "") : "";
+var CP_EXEC = /^AKfycb[\w-]{20,}$/.test(CP_APP) ? "https://script.google.com/macros/s/" + CP_APP + "/exec" : "";
+
+function cpEl(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function cpBtn(label, cls, onClick) { var b = cpEl("button", cls || "", label); b.type = "button"; if (onClick) b.addEventListener("click", onClick); return b; }
+function cpIsSignInError(err) { return /SIGNIN/.test(String((err && err.message) || err || "")); }
+function cpSignInText(err) { return String((err && err.message) || err || "").replace(/^[\s\S]*?SIGNIN:\s*/, "").replace(/^(BUSY|NETWORK): /, ""); }
+/** Leaves this page. replace = the Back button skips it (so it can't send the student straight back). */
+function cpGo(url, replace) {
+  if (window.__classPassGo) return window.__classPassGo(url, replace);   // local tests only
+  if (replace) location.replace(url); else location.assign(url);
+}
+/** The Class Pass page for this assignment, from an assignment's page on the class website. */
+function cpPassUrl(extra) { return new URL("../?app=" + encodeURIComponent(CP_APP) + (extra || ""), location.href).href; }
+/** A Class Pass link that skips the out-of-sight check (?signin=1): the /exec page already knows Google can't say who this is. */
+function cpSignInLink(u) { u = String(u || ""); return /[?&]signin=1(&|#|$)/.test(u) ? u : u + (u.indexOf("?") === -1 ? "?" : "&") + "signin=1"; }
+/** A message in place of the loading screen (a problem, or a choice to make): no progress bar. */
+function cpStatus(text) { var ld = document.getElementById("loading"); if (ld) { cpStepStop(); ld.hidden = false; ld.textContent = text; } }
+/** What the browser's console shows (DevTools > Console), to find a slow step: seconds since this page started loading. */
+function cpLog(what) { try { console.info("Class Pass " + (performance.now() / 1000).toFixed(1) + " s: " + what); } catch (e) {} }
+
+/* ---------- the loading screen: a thin progress bar with the step in words ----------
+   Every wait before the assignment is on the page says which step it's on:
+     Step 1 of 3: Checking your school sign-in…  the quiet Google try (the Class Pass page)
+     Step 2 of 3: Signing you in…               Google's answer, checked by the sheet
+     Step 3 of 3: Opening your assignment…      the Class Pass page, then the assignment's page
+   The /exec page shows the bar with no step number. After CP_SLOW_MS on one step it adds "Still working", after
+   CP_STUCK_MS a Try again button (reloads the page) and, in small print, what it's waiting for. A step's clock carries
+   on to the next page in the same tab (sessionStorage classpass-step), so a slow step can't hide behind a page change. */
+var CP_STEPS = 3, CP_SLOW_MS = 10000, CP_STUCK_MS = 25000, CP_STEP_CARRY_MS = 30000;
+var cpStepNow = null, cpStepTimer = 0, cpCalls = {}, cpCallN = 0;
+/** n = the step (1 to 3; 0 = no number), text = what's happening. The same step again only changes the words. */
+function cpStep(n, text) {
+  var ld = document.getElementById("loading");
+  if (!ld) return;
+  var box = document.getElementById("cpLoad");
+  if (!box || !ld.contains(box)) {
+    ld.textContent = ""; cpStepNow = null;
+    box = cpEl("div", "cp-load"); box.id = "cpLoad";
+    var line = cpEl("div", "cp-step"), bar = cpEl("div", "cp-bar"), slow = cpEl("div", "cp-slow"), again = cpEl("div", "cp-again");
+    line.setAttribute("aria-live", "polite"); slow.setAttribute("aria-live", "polite");   // (not the small print: it counts seconds)
+    bar.setAttribute("aria-hidden", "true"); bar.appendChild(cpEl("span"));
+    again.hidden = true;
+    again.appendChild(cpBtn("Try again", "", function () { cpStepForget(); location.reload(); }));
+    again.appendChild(cpEl("div", "cp-detail"));
+    box.appendChild(line); box.appendChild(bar); box.appendChild(slow); box.appendChild(again);
+    ld.appendChild(box);
+  }
+  ld.hidden = false;
+  cpSetText(box.querySelector(".cp-step"), (n ? "Step " + n + " of " + CP_STEPS + ": " : "") + text);
+  if (cpStepNow && cpStepNow.n === n) return;
+  var now = Date.now(), at = now, kept = null;
+  try { kept = JSON.parse(sessionStorage.getItem("classpass-step") || "null"); } catch (e) { kept = null; }
+  if (!cpStepNow && kept && kept.n === n && kept.a === CP_APP && now - kept.at >= 0 && now - kept.at < CP_STEP_CARRY_MS) at = kept.at;   // carried on from the last page
+  cpStepNow = { n: n, at: at, note: "" };
+  try { sessionStorage.setItem("classpass-step", JSON.stringify({ n: n, a: CP_APP, at: at })); } catch (e) {}
+  box.querySelector(".cp-again").hidden = true;
+  cpLog("step " + n + ", " + text + (at < now ? " (" + ((now - at) / 1000).toFixed(1) + " s so far)" : ""));
+  clearInterval(cpStepTimer);
+  cpStepTimer = setInterval(cpStepTick, 500);
+  cpStepTick();
+}
+/** A line under the bar for this step (a retry, a busy sheet). */
+function cpStepNote(text) { if (cpStepNow) { cpStepNow.note = text || ""; cpStepTick(); } }
+function cpStepTick() {
+  var ld = document.getElementById("loading"), box = document.getElementById("cpLoad");
+  if (!cpStepNow || !ld || !box || ld.hidden || !ld.contains(box)) return cpStepStop();   // the card or the assignment took its place
+  var t = Date.now() - cpStepNow.at, n = cpStepNow.n, from = n ? (n - 1) / CP_STEPS : 0, part = n ? 1 / CP_STEPS : 1;
+  // this step's share of the bar, filling toward its end (and a little slower the longer it takes)
+  box.querySelector(".cp-bar span").style.width = (100 * (from + part * (0.1 + 0.8 * (1 - Math.exp(-t / 8000))))).toFixed(1) + "%";
+  cpSetText(box.querySelector(".cp-slow"), [t >= CP_SLOW_MS ? "Still working, this can take a moment." : "", cpStepNow.note].filter(Boolean).join(" "));
+  var again = box.querySelector(".cp-again");
+  if (t >= CP_STUCK_MS) {
+    if (again.hidden) { again.hidden = false; cpLog("still on step " + n + " after " + Math.round(t / 1000) + " s. " + cpWaitingFor(t)); }
+    again.querySelector(".cp-detail").textContent = cpWaitingFor(t);
+  }
+}
+/** For the small print under Try again: the step, its time, and what it's waiting on. */
+function cpWaitingFor(t) {
+  var now = Date.now(), list = Object.keys(cpCalls).map(function (k) { return cpCalls[k].fn + " " + Math.round((now - cpCalls[k].at) / 1000) + " s"; });
+  return "Step " + (cpStepNow ? cpStepNow.n : 0) + ", " + Math.round(t / 1000) + " s. " + (list.length ? "Waiting for the sheet: " + list.join(", ") + "." : "Not waiting for the sheet.");
+}
+/** Changes the words only when they change (a screen reader reads a live line again on every change). */
+function cpSetText(e, s) { if (e.textContent !== s) e.textContent = s; }
+function cpStepStop() { clearInterval(cpStepTimer); cpStepTimer = 0; if (cpStepNow) { cpStepNow = null; cpStepForget(); } }
+function cpStepForget() { try { sessionStorage.removeItem("classpass-step"); } catch (e) {} }
+/* On the class website, whatever a sheet sends is untrusted: a ?app= link can name ANY web app, and a script that ran on
+   this site could read every Class Pass sign-in on the device. So its text only ever goes in as text, and its links
+   and pictures only as web addresses (never javascript: or data:). */
+/** A link (a simulation button, say): http(s) only, or "". */
+function cpLinkUrl(u) { u = String(u == null ? "" : u).trim(); return /^https?:\/\/[^\s"'<>\\]+$/i.test(u) ? u : ""; }
+/** A picture to show or open: https, or a picture this page made from the sheet's answer (blob:, image types only). */
+function cpImgUrl(u) { u = String(u == null ? "" : u).trim(); return /^https:\/\/[^\s"'<>\\]+$/i.test(u) || /^blob:/.test(u) ? u : ""; }
+/** The page under /pass/ for what a sheet says it is, or "". */
+function cpPageFor(kind) { return Object.prototype.hasOwnProperty.call(CP_KINDS, String(kind)) ? CP_KINDS[kind] : ""; }
+/** The kind whose page opens for a sheet's answer (classPass, signInWithGoogle): its "page" (2026.12.02: a Self-Check sheet's Settings
+    checkbox "Two columns" picks the one- or two-column page, whatever kind of code it runs), else its kind (an older sheet). */
+function cpOpenKind(x) { return x && x.page && cpPageFor(x.page) ? x.page : x ? x.kind : ""; }
+/** LAYOUT SWITCH (2026.12.02): on an assignment's page on the class website, the sheet says it opens on another page now (the teacher
+    checked or unchecked "Two columns", or this device remembered the old page). Goes there with the assignment in hand (no second trip
+    to the sheet) and returns true. At most once in 15 seconds in a tab, so two pages can never send a student back and forth. */
+var CP_LAYOUT_PAGES = { check: 1, reading: 1 };
+function cpOtherPage(state) {
+  if (CP_WHERE !== "app" || !state || !state.pageKind || !CP_EXEC) return false;
+  var want = cpPageFor(state.pageKind), m = /\/pass\/([^\/]+)\/(index\.html)?$/.exec(location.pathname);
+  if (!want || !m || m[1] === want || !CP_LAYOUT_PAGES[want] || !CP_LAYOUT_PAGES[m[1]]) return false;   // only between the one- and two-column pages
+  try {
+    var last = Number(sessionStorage.getItem("classpass-hop")) || 0;
+    if (Date.now() - last >= 0 && Date.now() - last < 15000) return false;
+    sessionStorage.setItem("classpass-hop", String(Date.now()));
+  } catch (e) { return false; }
+  var rec = cpPass();
+  if (rec) cpSetToken(rec.t, rec.e, state.pageKind);
+  cpKeepState(state);
+  cpLog("this assignment opens on the " + want + " page now");
+  cpGo(new URL("../" + want + "/?app=" + encodeURIComponent(CP_APP), location.href).href, true);
+  return true;
+}
+
+/* ---------- what this device keeps (localStorage; memory only if the browser blocks it) ---------- */
+var cpMem = {};
+function cpGet(k) {
+  var v = null;
+  try { v = localStorage.getItem(k); } catch (e) { v = null; }
+  return v != null ? v : (cpMem.hasOwnProperty(k) ? cpMem[k] : null);
+}
+function cpPut(k, v) {
+  if (v == null) delete cpMem[k]; else cpMem[k] = String(v);
+  try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, String(v)); } catch (e) { /* kept for this visit only */ }
+}
+function cpJSON(k) { try { return JSON.parse(cpGet(k) || "null"); } catch (e) { return null; } }
+
+/** On the class website: this assignment's sign-in, { t: token, e: email, k: what the sheet is, x: when it runs out }, or null. */
+function cpPass() {
+  var k = "classpass:" + CP_APP, r = cpJSON(k);
+  if (!r) {   // signed in on the old Video Check front door (/video/) before Class Pass: keep that sign-in
+    var old = cpGet("videocheck-signin:" + CP_APP);
+    if (old && /^[0-9a-f]{64}$/.test(old)) {
+      r = { t: old, e: "", k: "video-check", x: Date.now() + CP_DAYS * 86400000 };
+      cpPut(k, JSON.stringify(r));
+      cpPut("videocheck-signin:" + CP_APP, null);
+    }
+  }
+  return r && typeof r.t === "string" && r.t && !(r.x && r.x < Date.now()) ? r : null;
+}
+/** This browser's sign-in token for this assignment, or "". */
+function cpToken() {
+  if (!CP_SITE) return cpGet(CP_HOST.tokenKey) || "";
+  var r = cpPass();
+  return r ? r.t : "";
+}
+function cpSetToken(t, email, kind) {
+  if (!CP_SITE) { cpPut(CP_HOST.tokenKey, t || null); return; }
+  var k = "classpass:" + CP_APP, old = cpJSON(k) || {};
+  if (!t) { cpPut(k, null); return; }
+  cpPut(k, JSON.stringify({ t: t, e: email || old.e || "", k: kind || old.k || "", x: Date.now() + CP_DAYS * 86400000 }));
+}
+/** The school account last signed in with Class Pass on this device (for 14 days): { e: email, g: with Google, at } or null. */
+function cpMe() { var m = cpJSON("classpass-me"); return m && m.e && Date.now() - m.at < CP_DAYS * 86400000 ? m : null; }
+function cpRemember(email, google) {
+  if (!CP_SITE || !/^[^@\s"<>]+@[^@\s"<>]+\.[a-z]{2,}$/i.test(String(email || ""))) return;
+  cpPut("classpass-me", JSON.stringify({ e: String(email).toLowerCase(), g: !!google, at: Date.now() }));
+  cpPut("classpass-out", null);   // someone signed in here again: quiet Google tries are back on (see cpPassBoot)
+}
+/** "Not you? Sign out": ends this assignment's sign-in on the sheet, and forgets every Class Pass sign-in on this device.
+    done() runs once the sheet has answered (or after 4 s), so leaving the page can't cut the request off. */
+function cpSignOut(done) {
+  var over = false;
+  function end() { if (over) return; over = true; if (done) done(); }
+  cpRun("signOut", [], end, end);   // sends the token now, before it's forgotten below
+  setTimeout(end, 4000);
+  if (!CP_SITE) { cpSetToken(""); cpPut(cpCodeKey(), null); return; }
+  var keys = [];
+  try { for (var i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i)); } catch (e) {}
+  keys.concat(Object.keys(cpMem)).forEach(function (k) {
+    if (/^(classpass[:\-]|videocheck-signin|videocheck-code-sent)/.test(String(k))) cpPut(k, null);   // (the saved copies, classpass-saved:, too)
+  });
+  // A different student may use this device next, so the Class Pass page won't sign in whoever Google knows on its own (no quiet
+  // try without a known account) until someone signs in here again (cpRemember).
+  cpPut("classpass-out", String(Date.now()));
+}
+
+/* ---------- talking to the sheet ---------- */
+/** From the class website: {fn, args, token} as text/plain (so the browser sends no CORS check first) to doPost. */
+function cpFetch(fn, args, ok, fail) {
+  fetch(CP_EXEC, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+                   body: JSON.stringify({ fn: fn, args: args, token: cpToken() }) })   // the server puts the token in place
+    .then(function (r) {
+      if (!r.ok) throw new Error("NETWORK: The assignment's sheet didn't answer (" + r.status + "). Wait a minute and try again.");
+      return r.text();
+    })
+    .then(function (text) {
+      var out = null;
+      try { out = JSON.parse(text); } catch (e) { out = null; }
+      if (!out) {
+        if (/doPost/.test(text)) throw new Error("This assignment isn't ready for Class Pass yet. Please tell your teacher: its sheet needs the newest version.");
+        throw new Error("NETWORK: The assignment's sheet sent something unexpected. Wait a minute and try again.");
+      }
+      return out;
+    })
+    .then(function (out) {
+      if (out.ok) { if (ok) ok(out.result); }
+      else fail(new Error(out.error || "Something went wrong. Reload the page."));
+    }, function (err) {
+      var m = String((err && err.message) || "");
+      fail(/^NETWORK|isn't ready/.test(m) ? err : new Error("NETWORK: Couldn't reach the assignment's sheet. Check your internet connection."));
+    });
+}
+/** Every call to the sheet. On the /exec page the token goes in as the last argument (missing ones are null).
+    Calls on their way are listed in cpCalls (for the loading screen's small print) and timed in the console. */
+function cpRun(fn, args, ok, fail) {
+  fail = fail || function () {};
+  // RETURN VISITS: while the saved copy is on the page, everything but the sheet's answer waits (pictures, the article, drawings),
+  // so a page that then redraws (or reloads) from the sheet's answer never asks the sheet twice for them
+  if (cpSync && CP_SITE && fn !== "getStudentState" && fn !== "signOut") { cpSync.queue.push([fn, args, ok, fail]); return; }
+  var id = ++cpCallN, t0 = Date.now();
+  cpCalls[id] = { fn: fn, at: t0 };
+  function done(f, how) {
+    return function (x) {
+      delete cpCalls[id];
+      if (cpStepNow) cpLog(fn + " " + how + " in " + ((Date.now() - t0) / 1000).toFixed(1) + " s");   // only while a loading screen shows
+      if (f) f(x);
+    };
+  }
+  if (CP_SITE) return cpFetchHedged(fn, (args || []).slice(), done(ok, "answered"), done(fail, "failed"));
+  var a = (args || []).slice(), n = CP_HOST.tokenArgs || {};
+  if (n.hasOwnProperty(fn)) { while (a.length < n[fn]) a.push(null); a.push(cpToken()); }
+  var r = google.script.run.withSuccessHandler(done(ok, "answered")).withFailureHandler(done(fail, "failed"));
+  r[fn].apply(r, a);
+}
+/* Now and then one answer from the sheet takes far longer than the rest (seen on 2026-09-30: classPass 26.8 s while the
+   same sheet answered the probe, sent at the same moment, in 1.9 s, and every call before and after in 1 to 4 s).
+   So a call that is safe to repeat and hasn't answered in CP_HEDGE_MS (plus up to 2 s, so a class doesn't all send at once)
+   is sent once more alongside, and whichever answers first wins. Saves are never sent twice this way (they have their own retries).
+   10 s, not 6: when a whole class opens at once, a 6 s answer is often just the line, and a second copy from everyone made it longer. */
+var CP_HEDGE = { classPass: 1, getStudentState: 1, signInWithGoogle: 1 }, CP_HEDGE_MS = 10000;
+function cpFetchHedged(fn, args, ok, fail) {
+  var sent = 1, failed = 0, over = false, timer = 0;
+  function win(x) { if (over) return; over = true; clearTimeout(timer); ok(x); }
+  function lose(e) { failed++; if (over || failed < sent) return; over = true; clearTimeout(timer); fail(e); }   // only when every try failed
+  cpFetch(fn, args, win, lose);
+  if (CP_HEDGE[fn]) timer = setTimeout(function () {
+    if (over) return;
+    sent++;
+    cpLog(fn + " is slow: asking once more alongside");
+    cpFetch(fn, args, win, lose);
+  }, CP_HEDGE_MS + Math.floor(Math.random() * 2000));
+}
+function cpCall(fn, args) { return function (ok, fail) { cpRun(fn, args || [], ok, fail); }; }
+/** A busy server or a blip: try again quietly a few times. Sign-in answers are final. */
+var CP_RETRY = [1500, 3500, 7000, 12000];
+function cpRetry(c, ok, fail, attempt) {
+  attempt = attempt || 0;
+  c(ok, function (err) {
+    var m = String((err && err.message) || err || "");
+    if (attempt < CP_RETRY.length && !/SIGNIN|Unknown request|isn't ready|NOT OPEN|NOT YET|Unknown picture/.test(m)) {
+      cpLog("trying again: " + m);
+      cpStepNote("The assignment's sheet didn't answer. Trying again…");   // on a loading screen only
+      setTimeout(function () { cpRetry(c, ok, fail, attempt + 1); }, CP_RETRY[attempt] + Math.floor(Math.random() * 1500));
+    } else fail(err);
+  });
+}
+
+/* ---------- the sign-in card ---------- */
+/* A code on its way is remembered on this device for its lifetime, so a student who leaves to read their email
+   (on a phone this often reloads the page) comes back to the box for the code, not to "Email me a code". */
+function cpCodeKey() { return CP_SITE ? "classpass-code:" + CP_APP : CP_HOST.tokenKey + ":code"; }
+function cpPending(set) {
+  if (set === null) { cpPut(cpCodeKey(), null); return null; }
+  if (set) { cpPut(cpCodeKey(), JSON.stringify(set)); return set; }
+  var p = cpJSON(cpCodeKey());
+  return p && p.email && Date.now() - p.at < p.minutes * 60000 ? p : null;
+}
+var cpCardOpen = false, cpEmail = "";
+var CP_G = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.2C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 7l7.2 5.6c4.2-3.9 7.1-9.6 7.1-17.1z"/><path fill="#FBBC05" d="M10.6 28.5c-.5-1.4-.8-2.9-.8-4.5s.3-3.1.8-4.5l-7.9-6.2C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.2-5.6c-2 1.4-4.7 2.3-8.7 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>';
+
+/**
+ * The Class Pass card, put into box. info comes from the sheet: { title, domain, googleClient, code, minutes, passLink, kind }.
+ * opt: { midway: the page already shows work (a sign-in ran out while working), note: a message to show, done(r): signed in, r = { token, email } }.
+ * Sign in with Google is on the Class Pass page, and (in a new tab) on an assignment's page midway. The /exec page links to Class Pass.
+ */
+function cpCard(box, info, opt) {
+  opt = opt || {};
+  cpCardOpen = true;
+  cpStepStop();   // the card takes the loading screen's place; whatever comes after it starts its own clock
+  var midway = !!opt.midway, codeOk = info.code !== false;   // sheets older than Class Pass always allow the code
+  var google = info.googleClient && (CP_WHERE === "pass" || (CP_WHERE === "app" && midway)) ? info.googleClient : "";
+  var passLink = CP_WHERE === "exec" && /^https:\/\//.test(info.passLink || "") ? cpSignInLink(info.passLink) : "";
+  if (CP_WHERE === "pass") cpPrefetch();   // the assignment's page, ready for when this sign-in is done
+  var card = cpEl("div", "signin"), pa = null; card.id = "cpCard";
+  card.appendChild(cpEl("h2", null, midway ? "Sign in again to keep saving" : "Sign in with Class Pass"));
+  card.appendChild(cpEl("p", null, midway
+    ? "Your sign-in on this device ran out. Your answers are still on this page. Sign in again, then press Check on any answer that didn't save."
+    : CP_WHERE === "exec"
+      ? "This browser isn't signed in to your school Google account first, so this page can't tell who you are."
+      : "Class Pass signs you in with your school account" + (info.title ? " to open " + info.title : "") + ". You'll stay signed in on this device for " + CP_DAYS + " days."));
+  var status = cpEl("p", "si-status"); status.setAttribute("aria-live", "polite");
+  function say(text, bad) { status.textContent = text || ""; status.className = "si-status" + (bad ? " bad" : ""); }
+
+  if (google) {
+    var gBtn = cpBtn("", "si-google", function () {
+      if (CP_WHERE === "pass") return cpGoogle(google, { tab: !!opt.tab }, say);
+      // midway on an assignment's page: sign in on a new tab, so nothing typed here is lost
+      cpTabSignIn(say, function (r) { if (opt.done) opt.done(r, card); });
+    });
+    gBtn.innerHTML = CP_G;
+    gBtn.appendChild(document.createTextNode("Sign in with Google"));
+    card.appendChild(gBtn);
+    card.appendChild(cpEl("p", null, "Pick your school account" + (info.domain ? " (it ends in @" + info.domain + ")" : "") + ". If it isn't in the list, choose Use another account."));
+  }
+  if (passLink && !midway) {
+    pa = cpEl("a", "si-pass", "Open with Class Pass");
+    pa.href = passLink; pa.target = "_top"; pa.rel = "noopener";
+    card.appendChild(pa);
+    card.appendChild(cpEl("p", null, "Class Pass lets you sign in with your school Google account on any device."));
+  }
+
+  var step1 = null, step2 = null, em = null, code = null, sendBtn, haveBtn, goBtn, againBtn, otherBtn, sentTo;
+  if (codeOk) {
+    if (google || (passLink && !midway)) card.appendChild(cpEl("p", "si-or", "Or get a 6-digit code at your school email (it comes from your teacher's email):"));
+    else card.appendChild(cpEl("p", null, "We'll email a 6-digit code to your school address. It comes from your teacher's email."));
+    step1 = cpEl("form"); step1.noValidate = true;
+    var l1 = cpEl("label", null, "Your school email");
+    em = cpEl("input"); em.type = "text"; em.inputMode = "email"; em.autocomplete = "email"; em.spellcheck = false;
+    em.setAttribute("autocapitalize", "none"); em.placeholder = "yourname@" + (info.domain || "school.org"); em.value = cpEmail;
+    l1.appendChild(em); step1.appendChild(l1);
+    sendBtn = cpEl("button", null, "Email me a code"); sendBtn.type = "submit";
+    haveBtn = cpBtn("I already have a code", "secondary");
+    var b1 = cpEl("div", "si-buttons"); b1.appendChild(sendBtn); b1.appendChild(haveBtn); step1.appendChild(b1);
+    step2 = cpEl("form"); step2.noValidate = true; step2.hidden = true;
+    sentTo = cpEl("p");
+    var l2 = cpEl("label", null, "6-digit code");
+    code = cpEl("input", "si-code"); code.type = "text"; code.inputMode = "numeric"; code.autocomplete = "one-time-code"; code.maxLength = 7;
+    l2.appendChild(code);
+    goBtn = cpEl("button", null, "Sign in"); goBtn.type = "submit";
+    againBtn = cpBtn("Send a new code", "secondary"); otherBtn = cpBtn("Use a different email", "secondary");
+    var b2 = cpEl("div", "si-buttons"); b2.appendChild(goBtn); b2.appendChild(againBtn); b2.appendChild(otherBtn);
+    step2.appendChild(sentTo); step2.appendChild(l2); step2.appendChild(b2);
+    card.appendChild(step1); card.appendChild(step2);
+  } else if (!google && !passLink) {
+    card.appendChild(cpEl("p", null, "Signing in on this page isn't turned on for this assignment. Open it from the link in Google Classroom, or ask your teacher."));
+  }
+  if (passLink && midway) {
+    var pm = cpEl("p", "si-alt");
+    pm.appendChild(document.createTextNode("Or open this assignment with "));
+    var pl = cpEl("a", null, "Class Pass"); pl.href = passLink; pl.target = "_blank"; pl.rel = "noopener";
+    pm.appendChild(pl); pm.appendChild(document.createTextNode(" in a new tab (answers that didn't save here need to be typed there again)."));
+    card.appendChild(pm);
+  }
+  card.appendChild(status);
+  if (CP_WHERE === "exec") card.appendChild(cpEl("p", "si-alt", "Or open a private window, sign in to your school account at accounts.google.com, then open this link again."));
+  box.appendChild(card);
+  if (!codeOk) { if (opt.note) say(opt.note, true); if (pa) pa.focus(); return card; }
+
+  function busy(on) { [sendBtn, haveBtn, goBtn, againBtn, otherBtn].forEach(function (b) { b.disabled = on; }); }
+  function showStep2(email, minutes) {
+    cpEmail = email;
+    step1.hidden = true; step2.hidden = false;
+    sentTo.textContent = "We emailed a code to " + email + ". Open your school email, then type the code here. It works for " + minutes + " minutes.";
+    code.value = ""; code.focus();
+  }
+  function send(to) {
+    busy(true); say("Sending a code…");
+    // Safe to repeat if the answer gets lost: asking again within 45 s gets "sent" back, with no second email.
+    cpRetry(cpCall("sendSignInCode", [to]), function (r) {
+      busy(false);
+      cpPending({ email: r.email, at: Date.now(), minutes: r.minutes });
+      showStep2(r.email, r.minutes); say("");
+    }, function (err) { busy(false); say(cpSignInText(err), true); });
+  }
+  step1.addEventListener("submit", function (e) { e.preventDefault(); if (em.value.trim()) send(em.value); else say("Type your school email first.", true); });
+  haveBtn.addEventListener("click", function () {
+    var p = cpPending(), typed = em.value.trim();
+    if (!typed && !p) { say("Type your school email first, then press I already have a code.", true); return; }
+    var e = typed || p.email;
+    if (e.indexOf("@") === -1 && info.domain) e += "@" + info.domain;
+    showStep2(e.toLowerCase(), info.minutes || 10); say("");
+  });
+  againBtn.addEventListener("click", function () { send(cpEmail); });
+  otherBtn.addEventListener("click", function () { step2.hidden = true; step1.hidden = false; say(""); em.value = cpEmail; em.focus(); });
+  step2.addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (code.value.replace(/\D/g, "").length !== 6) { say("The code has 6 digits.", true); return; }
+    busy(true); say("Checking your code…");
+    // Safe to repeat: the same right code again within 2 minutes gets the same sign-in back.
+    cpRetry(cpCall("verifySignInCode", [cpEmail, code.value]), function (r) {
+      cpSetToken(r.token, r.email, cpOpenKind(info));
+      cpRemember(r.email, false);
+      cpPending(null);
+      cpCardOpen = false;
+      if (opt.done) opt.done(r, card);
+    }, function (err) { busy(false); say(cpSignInText(err), true); code.select(); });
+  });
+  var pend = midway ? null : cpPending();
+  if (pend) showStep2(pend.email, pend.minutes);   // back from reading the email: straight to the box for the code
+  if (opt.note) say(opt.note, true);
+  if (pa && !pend) pa.focus();   // the /exec page: Open with Class Pass is the one thing to do
+  else if (!google) (step1.hidden ? code : em).focus();
+  return card;
+}
+
+/** Midway on an assignment's page: sign in with Google on a new tab. When it's done there, this tab carries on. */
+function cpTabSignIn(say, done) {
+  var before = cpToken(), w = null, timer = 0;
+  try { w = window.open(cpPassUrl("&signin=1&tab=1"), "_blank"); } catch (e) { w = null; }
+  if (!w) { say("Your browser blocked the new tab. Allow pop-ups for this page, or reload the page to sign in (answers that didn't save need to be typed again).", true); return; }
+  say("Finish signing in on the new tab. This page carries on by itself when you're done.");
+  function check() {
+    var r = cpPass();
+    if (!r || r.t === before) return;
+    clearInterval(timer); window.removeEventListener("storage", check);
+    cpCardOpen = false;
+    if (done) done({ token: r.t, email: r.e });
+  }
+  timer = setInterval(check, 1500);
+  window.addEventListener("storage", check);
+}
+
+/* ---------- Sign in with Google (the Class Pass page only) ----------
+   Google's own sign-in page, so the student can pick their school account even when another account is signed in
+   first. It sends the browser back here with an ID token after the # (never to any server), and the sheet checks
+   that token with Google before signing this browser in. The nonce ties the answer to this tab. */
+function cpGoogle(client, opt, say) {
+  opt = opt || {};
+  var nonce = "";
+  try {
+    var a = new Uint8Array(16);
+    crypto.getRandomValues(a);
+    // The nonce ends with the deployment this sign-in is for. Google puts it inside the signed ID token, and each sheet
+    // refuses a token made for a different deployment, so a link to some other web app can't collect a student's
+    // Google sign-in and use it at a real assignment.
+    nonce = Array.prototype.map.call(a, function (b) { return ("0" + b.toString(16)).slice(-2); }).join("") + "." + CP_APP;
+    sessionStorage.setItem("classpass-google", JSON.stringify({ n: nonce, s: !!opt.silent, t: !!opt.tab, a: CP_APP }));
+  } catch (e) { nonce = ""; }
+  if (!nonce) { if (say) say("This browser blocks a step Google sign-in needs (a private window can do that). Try a regular window.", true); return false; }
+  // Google only returns to the exact address registered with the client ID: .../pass/ (never .../pass/index.html)
+  var p = { client_id: client, redirect_uri: location.origin + location.pathname.replace(/index\.html$/, ""), response_type: "id_token",
+            scope: "openid email", nonce: nonce, state: CP_APP, hd: "*" };
+  // silent: no box at all, Google answers at once (or says it needs the student). consent: Google's own one-time Allow page for the
+  // account it already knows (a quiet try said consent_required), with no account list. Otherwise the account list.
+  if (opt.silent) p.prompt = "none";
+  else if (!opt.consent) p.prompt = "select_account";
+  if ((opt.silent || opt.consent) && opt.hint) p.login_hint = opt.hint;   // the account this device used before (none = whoever Google knows)
+  cpGo("https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams(p).toString());
+  return true;
+}
+/** Back from Google's sign-in page? Its answer is after the # in the address. Returns { app, idToken, error } and takes
+    the answer out of the address bar and the history, or returns null. */
+function cpTakeGoogleReturn() {
+  var h = location.hash.length > 1 ? new URLSearchParams(location.hash.slice(1)) : null;
+  if (!h || !(h.get("id_token") || h.get("error"))) return null;
+  var out = { app: String(h.get("state") || ""), idToken: h.get("id_token") || "", error: h.get("error") || "" };
+  var app = new URLSearchParams(location.search).get("app") || out.app;
+  try { history.replaceState(null, "", location.pathname + (/^AKfycb[\w-]{20,}$/.test(app) ? "?app=" + app : "")); } catch (e) {}
+  return out;
+}
+function cpClaims(t) {
+  try {
+    var p = String(t).split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    while (p.length % 4) p += "=";
+    return JSON.parse(decodeURIComponent(escape(atob(p))));
+  } catch (e) { return null; }
+}
+/** done(note, r, how, error): r = { token, email } when signed in; note = what to tell the student otherwise ("" = nothing:
+    the quiet try just needs the student to pick). how = { s: quiet try, t: sign in for another tab }; error = Google's word for why
+    a quiet try came back without a sign-in (consent_required, login_required, interaction_required ...). */
+function cpFinishGoogle(back, kind, done) {
+  var want = null;
+  try { want = JSON.parse(sessionStorage.getItem("classpass-google") || "null"); sessionStorage.removeItem("classpass-google"); } catch (e) { want = null; }
+  if (!want) {   // started on the old Video Check front door (/video/) just before it moved here
+    try { var old = sessionStorage.getItem("videocheck-google-nonce"); if (old) want = { n: old }; sessionStorage.removeItem("videocheck-google-nonce"); } catch (e) {}
+  }
+  want = want || {};
+  if (back.error) {
+    if (want.s) return done("", null, want, back.error);
+    return done(back.error === "access_denied" ? "Google sign-in was canceled. Press Sign in with Google to try again."
+              : "Google sign-in didn't work here (" + back.error + "). Try again, or ask your teacher.", null, want);
+  }
+  var claims = back.idToken ? cpClaims(back.idToken) : null;
+  if (!claims || !want.n || claims.nonce !== want.n || (want.a && want.a !== CP_APP)) return done("That Google sign-in didn't start on this page. Press Sign in with Google again.", null, want);
+  cpStep(2, "Signing you in…");
+  cpRetry(cpCall("signInWithGoogle", [back.idToken]), function (r) {
+    cpSetToken(r.token, r.email, cpPageFor(cpOpenKind(r)) ? cpOpenKind(r) : kind);
+    cpRemember(r.email, true);
+    done("", r, want);
+  }, function (err) { done(cpSignInText(err), null, want); });
+}
+/** The quiet Google try happens at most once a minute in a tab, so a sheet that keeps refusing can't cause a loop. */
+function cpMayTryQuietly() {
+  try {
+    var last = Number(sessionStorage.getItem("classpass-quiet:" + CP_APP)) || 0;
+    if (Date.now() - last < 60000) return false;
+    sessionStorage.setItem("classpass-quiet:" + CP_APP, String(Date.now()));
+    return true;
+  } catch (e) { return false; }
+}
+
+/* ---------- ALWAYS THE CLASS WEBSITE (2026.12.10b) ----------
+   Until 2026.12.10b the Class Pass page loaded the sheet's /exec page out of sight (cpProbe) and sent a school Chromebook (Google
+   knows the student) on to that plain /exec link. Donny, 2026-12-10: no more /exec for students (Google's banner across the top and
+   Google's icon in the tab). Now every student opens the assignment's page here on the class website, and the page that used to
+   check out of sight asks Google quietly instead (prompt=none, no box): on a school Chromebook Google answers at once with the
+   student's school account, the sheet checks that answer (signInWithGoogle), and the assignment opens. No sign-in card unless
+   Google says it doesn't know the student.
+   Google's client ID for that quiet try is remembered on the device (classpass-client), so a class opening at once makes no trip
+   to the sheet before Google answers (the sheet's own answer after it says what it is and sends the assignment). */
+var CP_CLIENT_RE = /^[\w.-]+\.apps\.googleusercontent\.com$/;
+function cpClient() { var c = cpGet("classpass-client"); return c && CP_CLIENT_RE.test(c) ? c : ""; }
+/** Google's one-time Allow page (a quiet try said consent_required) at most once in 10 minutes in a tab, so it can't loop. */
+function cpMayAskConsent() {
+  try {
+    var k = "classpass-consent:" + CP_APP, last = Number(sessionStorage.getItem(k)) || 0;
+    if (Date.now() - last >= 0 && Date.now() - last < 600000) return false;
+    sessionStorage.setItem(k, String(Date.now()));
+    return true;
+  } catch (e) { return false; }
+}
+
+/** What the sheet says about itself: { kind, title, domain, googleClient, code, minutes }. A Video Check sheet from
+    before Class Pass (2026.09.29 or older) doesn't know this question, so its sign-in card's details are used. */
+function cpInfo(ok, fail) {
+  cpRetry(cpCall("classPass"), function (i) { ok(i); }, function (err) {
+    if (!/Unknown request/.test(String((err && err.message) || err))) return fail(err);
+    cpRetry(cpCall("getStudentState"), function (s) {
+      ok({ kind: "video-check", title: s.title || "", domain: s.domain || "", googleClient: s.googleClient || "", code: true, minutes: s.minutes || 10 });
+    }, fail);
+  });
+}
+function cpFail(err) {
+  var m = String((err && err.message) || err || "Something went wrong. Reload the page.").replace(/^(BUSY|NETWORK): /, "");
+  if (/^NETWORK/.test(String((err && err.message) || ""))) m += " If it keeps happening, please tell your teacher.";
+  cpStatus(m);
+  var app = document.getElementById("app"); if (app) app.hidden = true;
+}
+
+/**
+ * The Class Pass page (/pass/?app=<deployment ID>), start to finish:
+ *   1. Just back from Google: finish that sign-in (a quiet try that needs the student's one-time Allow goes to Google's Allow page).
+ *   2. Already signed in to this assignment on this device: open it.
+ *   3. Otherwise ask Google quietly who this is (the account this device used before, or whoever Google knows: on a school
+ *      Chromebook that's the student). No answer: the card. Never the sheet's /exec page (2026.12.10b).
+ *      After "Not you? Sign out" on this device the quiet try only asks for a known account, so the next student picks their own.
+ * Meanwhile it asks the sheet what it is (Video Check or Self-Check) when it needs to, which picks the page that opens, and it
+ * prefetches both assignment pages. With a Google sign-in the sheet sends the assignment too (2026.09.30 on); after
+ * any other sign-in it asks for it (getStudentState). Either way it hands the answer to the assignment's page
+ * (cpKeepState), which then draws without asking again.
+ * ?tab=1: opened by an assignment's page to sign in again. It signs in, then sends the student back to that tab.
+ * ?signin=1 (older links: the /exec page's card, Sign out) means the same as no flag now: there is no out-of-sight check to skip.
+ */
+function cpPassBoot() {
+  document.title = "Class Pass";
+  var q = new URLSearchParams(location.search), tab = q.get("tab") === "1";
+  if (!CP_EXEC) return cpFail("This link is missing part of its address. Open it again from Google Classroom.");
+  var info = null, waiting = [], failed = null, pre = null, left = false, asked = false;
+  function withInfo(f) { getInfo(); if (info) f(info); else if (failed) cpFail(failed); else waiting.push(f); }
+  function getInfo() {   // asks the sheet once, the first time anything needs it
+    if (asked) return;
+    asked = true;
+    cpInfo(function (i) {
+      info = i;
+      if (i && CP_CLIENT_RE.test(String(i.googleClient || ""))) cpPut("classpass-client", i.googleClient);   // for the next quiet try
+      waiting.splice(0).forEach(function (f) { f(i); });
+    }, function (err) { failed = err; waiting.splice(0); if (!left) cpFail(err); });   // (already on the way to the assignment: no matter)
+  }
+  function page(kind) { return cpPageFor(kind) ? new URL(cpPageFor(kind) + "/?app=" + encodeURIComponent(CP_APP), location.href).href : ""; }
+  function preload() {   // just signed in: ask for the assignment now (once, no retries), for its page
+    if (tab || pre) return;
+    var p = pre = { over: false, state: null, then: [] };
+    function end(s) { if (p.over) return; p.over = true; p.state = s; p.then.splice(0).forEach(function (f) { f(); }); }
+    cpRun("getStudentState", [], function (s) { end(s && typeof s === "object" && !s.needSignIn ? s : null); }, function () { end(null); });
+    setTimeout(function () { end(null); }, CP_PRELOAD_MS);   // too slow: the assignment's page asks for itself
+  }
+  function open(r) {   // signed in: the assignment's own page under /pass/, or back to the tab that asked
+    if (!tab) cpStep(3, "Opening your assignment…");
+    // A sheet from 2026.09.30 on sends the assignment with its Google sign-in (r.state): no second trip to the sheet.
+    if (!tab && !pre && r && r.state && typeof r.state === "object" && !r.state.needSignIn) pre = { over: true, state: r.state, then: [] };
+    preload();
+    function onward(kind) {
+      var rec = cpPass();
+      if (rec && rec.k !== kind) cpSetToken(rec.t, rec.e, kind);
+      if (tab) return cpSignedInTab();
+      var url = page(kind);
+      if (!url) return cpFail("This assignment can't open with Class Pass yet. Please tell your teacher.");
+      function go() { left = true; if (pre && pre.state) cpKeepState(pre.state); cpGo(url, true); }
+      if (pre && !pre.over) pre.then.push(go); else go();
+    }
+    // It also says what it is (r.kind), so this doesn't wait for classPass (one slow answer held students here).
+    if (r && cpPageFor(cpOpenKind(r))) return onward(cpOpenKind(r));
+    withInfo(function (i) { onward(cpOpenKind(i)); });
+  }
+  function card(note) {
+    withInfo(function (i) { cpCard(CP_HOST.clear(i.title), i, { tab: tab, note: note, done: open }); });
+  }
+  /** Asks Google quietly (no box) for the account this device used before, or whoever Google knows (a school Chromebook: the
+      student), unless someone signed out here; else the card. */
+  function signIn(note) {
+    cpPrefetch();
+    var me = cpMe(), hint = me && me.g ? me.e : "", quiet = !note && (!!hint || !cpGet("classpass-out")), client = cpClient();
+    if (quiet) cpStep(1, "Checking your school sign-in…"); else cpStep(2, "Signing you in…");
+    if (quiet && client) {   // no trip to the sheet first
+      if (cpMayTryQuietly() && cpGoogle(client, { silent: true, hint: hint, tab: tab })) return;
+      quiet = false;
+    }
+    withInfo(function (i) {
+      if (quiet && i.googleClient && cpMayTryQuietly() && cpGoogle(i.googleClient, { silent: true, hint: hint, tab: tab })) return;
+      card(note);
+    });
+  }
+  /** A quiet try said Google knows the student but they haven't said Allow to Class Pass yet: Google's own Allow page, once
+      (no account list, no password), then back here signed in. */
+  function consent() {
+    var me = cpMe(), hint = me && me.g ? me.e : "";
+    function go(client) { return client && cpMayAskConsent() && cpGoogle(client, { consent: true, hint: hint, tab: tab }); }
+    if (go(cpClient())) return;
+    withInfo(function (i) { if (!go(i.googleClient)) card(""); });
+  }
+  if (CP_BACK) {
+    cpStep(2, "Signing you in…");
+    cpPrefetch();
+    return cpFinishGoogle(CP_BACK, "", function (note, r, how, error) {
+      if (how && how.t) tab = true;
+      if (r) return open(r);
+      if (how && how.s && error === "consent_required") return consent();
+      card(note);
+    });
+  }
+  var rec = tab ? null : cpPass();   // ?tab=1: the sign-in here just ran out, so it doesn't count
+  if (rec) {
+    cpStep(3, "Opening your assignment…");
+    if (page(rec.k)) return cpGo(page(rec.k), true);
+    getInfo(); return open();
+  }
+  signIn("");
+}
+/** ?tab=1 is done: the assignment's own tab carries on by itself (it watches for the new sign-in). */
+function cpSignedInTab() {
+  var box = CP_HOST.clear(""), c = cpEl("div", "signin");
+  c.appendChild(cpEl("h2", null, "You're signed in"));
+  c.appendChild(cpEl("p", null, "Go back to your assignment's tab. Your answers are still there, and it keeps saving now."));
+  var row = cpEl("div", "si-buttons");
+  row.appendChild(cpBtn("Close this tab", "", function () { try { window.close(); } catch (e) {} }));
+  c.appendChild(row); box.appendChild(c);
+}
+
+/** The Class Pass page: fetch both assignment pages (their exact addresses) into the browser's cache now, so the one
+    that opens after signing in is already here. Chrome keeps a prefetched page for 5 minutes. */
+function cpPrefetch() {
+  if (CP_WHERE !== "pass" || !CP_EXEC || cpPrefetch.done) return;
+  cpPrefetch.done = true;
+  CP_PREFETCH.forEach(function (page) {
+    var l = document.createElement("link");
+    l.rel = "prefetch"; l.href = new URL(page + "/?app=" + encodeURIComponent(CP_APP), location.href).href;
+    document.head.appendChild(l);
+  });
+}
+
+/* ---------- the assignment, handed from the Class Pass page to the assignment's page ----------
+   Right after signing in, the Class Pass page asks the sheet for the assignment (getStudentState, cpPassBoot's
+   preload) and leaves the answer in this tab's sessionStorage (classpass-state). The assignment's page uses it only
+   for the same assignment, the same sign-in, under CP_HANDOFF_MS old, and only once; otherwise it asks the sheet. */
+var CP_PRELOAD_MS = 15000, CP_HANDOFF_MS = 60000;
+function cpKeepState(s) {
+  var r = cpPass();
+  if (!r) return;
+  try { sessionStorage.setItem("classpass-state", JSON.stringify({ a: CP_APP, t: r.t.slice(-16), at: Date.now(), s: s })); } catch (e) {}   // too big: the page asks
+}
+/** On an assignment's page: the assignment as the Class Pass page just got it, or null. */
+function cpTakeState() {
+  if (CP_WHERE !== "app") return null;
+  var h = null, r = cpPass(), age;
+  try { h = JSON.parse(sessionStorage.getItem("classpass-state") || "null"); sessionStorage.removeItem("classpass-state"); } catch (e) { h = null; }
+  if (!h || !r || h.a !== CP_APP || h.t !== r.t.slice(-16)) return null;
+  age = Date.now() - Number(h.at);
+  if (!(age >= 0 && age < CP_HANDOFF_MS) || !h.s || typeof h.s !== "object" || h.s.needSignIn) return null;
+  try { sessionStorage.removeItem("classpass-resync"); } catch (e) {}   // RETURN VISITS: the reload got its copy, so the next visit may draw the saved one again
+  cpLog("the assignment came with the sign-in (" + (age / 1000).toFixed(1) + " s old)");
+  return h.s;
+}
+
+/* ---------- RETURN VISITS (2026.12.10b) ----------
+   Donny: make Self-Checks and Video Check open instantly on return visits. After every answer from the sheet with the assignment in
+   it (getStudentState, or the one a sign-in brings), the page keeps a copy on this device: localStorage classpass-saved:<deployment
+   ID>:<email> = { at, s }. Never anything named rubric, never more than CP_SAVED_MAX characters (a bigger one isn't kept), at most
+   CP_SAVED_KEEP copies and CP_SAVED_TOTAL characters in all (the oldest go first), CP_DAYS days at most. Not for a review game, a
+   live lesson or a Video Check that isn't open yet. Next time, the page draws that copy at once (cpSavedState) while it asks the
+   sheet, with "Syncing…" at the top and the answer boxes, Check / Submit and I'm finished locked (cpSyncStart); every other trip to
+   the sheet waits (cpRun). When the sheet answers: nothing a student would see changed (cpSameAsKept) = unlock, and the waiting
+   trips go (cpSyncEnd(true)); something changed = the page draws the sheet's answer instead. Sign out forgets every copy on the
+   device (cpSignOut), a refused sign-in this assignment's (cpNeedSignIn), Reset my answers the page's own (cpForgetState).
+   Every read and write of the storage is in try / catch: a browser that blocks it just opens the way it always did. */
+var CP_SAVED_PREFIX = "classpass-saved:", CP_SAVED_MAX = 250000, CP_SAVED_TOTAL = 1200000, CP_SAVED_KEEP = 8;
+var cpSync = null, cpKeptText = "";   // cpSync while a saved copy is on the page and the sheet hasn't answered: { roots, locked, queue, obs, pill }
+function cpSavedKey(email) { return CP_SAVED_PREFIX + CP_APP + ":" + String(email || "").toLowerCase(); }
+/** The state as text, without what changes on every answer (the sheet's clock) and without anything named rubric. */
+function cpStateText(s) {
+  try { return JSON.stringify(s, function (k, v) { return k === "now" || /rubric/i.test(k) ? undefined : v; }); } catch (e) { return ""; }
+}
+/** Keeps the sheet's answer for next time (on an assignment's page on the class website, for the student signed in here). */
+function cpSaveState(s) {
+  if (CP_WHERE !== "app" || !CP_APP || !s || typeof s !== "object" || s.needSignIn || !s.email || !Array.isArray(s.questions)) return;
+  if (s.game || (s.mode && s.mode !== "self")) return;   // a review game (its own saves), a live lesson or a lesson not open yet: always fresh
+  var rec = cpPass();
+  if (!rec || !rec.e || String(rec.e).toLowerCase() !== String(s.email).toLowerCase()) return;
+  var key = cpSavedKey(s.email), text = "";
+  try { text = JSON.stringify({ at: Date.now(), s: s }, function (k, v) { return /rubric/i.test(k) ? undefined : v; }); } catch (e) { text = ""; }
+  try {
+    if (!text || text.length > CP_SAVED_MAX) { localStorage.removeItem(key); return; }
+    cpSavedPrune(key, text.length);
+    localStorage.setItem(key, text);
+  } catch (e) {
+    try { localStorage.removeItem(key); } catch (e2) {}   // full, or blocked: no copy (the page opens as it always did)
+  }
+}
+/** Room for a new copy: the oldest copies go when there are too many, or too much in all, or they're too old. */
+function cpSavedPrune(keep, adding) {
+  try {
+    var list = [], now = Date.now(), total = adding;
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (!k || k.indexOf(CP_SAVED_PREFIX) !== 0 || k === keep) continue;
+      var v = localStorage.getItem(k) || "", m = /^\{"at":(\d+)/.exec(v);
+      list.push({ k: k, n: v.length, at: m ? Number(m[1]) : 0 });
+    }
+    list.sort(function (a, b) { return b.at - a.at; });   // newest first
+    list.forEach(function (x, j) {
+      total += x.n;
+      if (j >= CP_SAVED_KEEP - 1 || total > CP_SAVED_TOTAL || !(now - x.at < CP_DAYS * 86400000)) localStorage.removeItem(x.k);
+    });
+  } catch (e) {}
+}
+/** This student's saved copy of this assignment, or null. Its clock is moved on to now (the sheet's clock, as the page knew it). */
+function cpSavedState() {
+  cpKeptText = "";
+  if (CP_WHERE !== "app" || !CP_APP) return null;
+  try {
+    // the page just reloaded itself to draw the sheet's answer (cpSyncReload) and that answer wasn't handed over: ask the sheet
+    var re = Number(sessionStorage.getItem("classpass-resync")) || 0;
+    sessionStorage.removeItem("classpass-resync");
+    if (Date.now() - re >= 0 && Date.now() - re < 30000) return null;
+  } catch (e) {}
+  var rec = cpPass(), box = null;
+  if (!rec || !rec.e) return null;
+  try { box = JSON.parse(localStorage.getItem(cpSavedKey(rec.e)) || "null"); } catch (e) { box = null; }
+  var s = box && box.s;
+  if (!s || typeof s !== "object" || !Array.isArray(s.questions) || String(s.email || "").toLowerCase() !== String(rec.e).toLowerCase() ||
+      s.needSignIn || !(Date.now() - Number(box.at) < CP_DAYS * 86400000)) return null;
+  if (cpOtherPageName(s)) return null;   // kept on the other layout's page: wait for the sheet, which moves this page there
+  cpKeptText = cpStateText(s);   // before the page draws it (drawing can add to it)
+  if (typeof s.now === "number") s.now = Date.now() + (s.now - Number(box.at));
+  cpLog("drew the copy saved on this device (" + Math.round((Date.now() - Number(box.at)) / 60000) + " min old)");
+  return s;
+}
+/** Forgets this assignment's saved copies on this device. */
+function cpForgetState() {
+  if (!CP_SITE || !CP_APP) return;
+  try {
+    var gone = [];
+    for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(CP_SAVED_PREFIX + CP_APP + ":") === 0) gone.push(k); }
+    gone.forEach(function (k) { localStorage.removeItem(k); });
+  } catch (e) {}
+}
+/** The sheet's answer shows nothing new compared with the saved copy on the page. */
+function cpSameAsKept(s) { return !!cpKeptText && cpStateText(s) === cpKeptText; }
+/** The saved copy is on the page: lock what saves (inside roots: typing boxes read-only, buttons and the rest disabled, also
+    what's drawn later), say "Syncing…", and hold every trip to the sheet but the one for the assignment (cpRun). */
+var CP_SYNC_CONTROLS = "button, input, textarea, select";
+function cpSyncStart(roots) {
+  cpSyncEnd(false);
+  var sy = cpSync = { roots: roots.filter(Boolean), locked: [], queue: [], obs: null, pill: null };
+  document.documentElement.classList.add("cp-syncing");
+  sy.roots.forEach(function (r) { r.classList.add("cp-synclock"); cpSyncLock(r); });
+  try {
+    sy.obs = new MutationObserver(function (list) {
+      list.forEach(function (m) { [].forEach.call(m.addedNodes, function (n) { if (n.nodeType === 1) cpSyncLock(n); }); });
+    });
+    sy.roots.forEach(function (r) { sy.obs.observe(r, { childList: true, subtree: true }); });
+  } catch (e) { sy.obs = null; }
+  var pill = sy.pill = cpEl("div", "cp-sync", "Syncing…");
+  pill.id = "cpSync"; pill.setAttribute("role", "status");
+  document.body.appendChild(pill);
+}
+function cpSyncLock(root) {
+  var sy = cpSync;
+  if (!sy) return;
+  var all = root.matches && root.matches(CP_SYNC_CONTROLS) ? [root] : [];
+  if (root.querySelectorAll) all = all.concat([].slice.call(root.querySelectorAll(CP_SYNC_CONTROLS)));
+  all.forEach(function (x) {
+    var typing = x.tagName === "TEXTAREA" || (x.tagName === "INPUT" && /^(text|search|number|email|url|tel)?$/i.test(x.getAttribute("type") || ""));
+    if (typing) { if (!x.readOnly) { x.readOnly = true; sy.locked.push([x, "readOnly"]); } }
+    else if (!x.disabled) { x.disabled = true; sy.locked.push([x, "disabled"]); }
+  });
+}
+/** The sheet answered. keep = the saved copy stays on the page: unlock it and send the trips that waited. Not kept = the page
+    draws the sheet's answer itself (whatever was locked goes with the old drawing). */
+function cpSyncEnd(keep) {
+  var sy = cpSync;
+  if (!sy) return;
+  cpSync = null;
+  if (sy.obs) sy.obs.disconnect();
+  if (keep) sy.locked.forEach(function (p) { if (p[0].isConnected) p[0][p[1]] = false; });
+  sy.roots.forEach(function (r) { r.classList.remove("cp-synclock"); });
+  document.documentElement.classList.remove("cp-syncing");
+  if (sy.pill) sy.pill.remove();
+  if (keep) sy.queue.forEach(function (j) { cpRun(j[0], j[1], j[2], j[3]); });
+}
+/** The sheet never answered: the saved copy stays on the page, still locked, with the page's own error message. */
+function cpSyncFail() {
+  if (!cpSync) return;
+  if (cpSync.pill) cpSync.pill.remove();
+  cpSync.pill = null; cpSync.queue = [];
+}
+/** A page that can't draw itself twice (Self-Check): reload, and draw the sheet's answer, handed over, with no second wait. */
+function cpSyncReload(state) {
+  cpKeepState(state);
+  try { sessionStorage.setItem("classpass-resync", String(Date.now())); } catch (e) {}
+  cpLog("the sheet's copy is newer than this device's: drawing it");
+  cpGo(location.href, true);
+}
+/** LAYOUT SWITCH: the other layout's page name when the state opens there, else "" (no side effects). */
+function cpOtherPageName(state) {
+  if (CP_WHERE !== "app" || !state || !state.pageKind) return "";
+  var want = cpPageFor(state.pageKind), m = /\/pass\/([^\/]+)\/(index\.html)?$/.exec(location.pathname);
+  return want && m && m[1] !== want && CP_LAYOUT_PAGES[want] && CP_LAYOUT_PAGES[m[1]] ? want : "";
+}
+
+/** An assignment's page on the class website: signed in to it on this device? Then start(). If not, the Class Pass page. */
+function cpAppBoot(start) {
+  if (!CP_EXEC) return cpFail("This link is missing part of its address. Open it again from Google Classroom.");
+  if (!cpToken()) return cpGo(cpPassUrl(""), true);
+  start();
+}
+/** The sheet says this device isn't signed in (or its sign-in ran out) and nothing is on the page yet. true = handled
+    here (off to the Class Pass page); false = the host shows the card (the /exec page).
+    state = the sheet's answer: on the /exec page, with a Class Pass link, it tries to go straight to Class Pass
+    (?signin=1, no out-of-sight check). Google's frame only lets a page leave after a tap, so the card with its
+    Open with Class Pass button usually stays. */
+function cpNeedSignIn(state) {
+  cpSetToken("");
+  cpForgetState();   // RETURN VISITS: that sign-in's saved copy goes too
+  if (CP_WHERE === "exec") {
+    var link = state && /^https:\/\//.test(state.passLink || "") ? cpSignInLink(state.passLink) : "";
+    if (link && window.__classPassGo) window.__classPassGo(link, true);   // local tests only
+    else if (link) try { window.top.location.replace(link); } catch (e) { cpLog("Google's frame kept this page here (" + e.name + ")"); }
+    return false;
+  }
+  if (CP_WHERE !== "app") return false;
+  cpGo(cpPassUrl("&signin=1"), true);
+  return true;
+}
+
+/* ---------- pictures ----------
+   On the class website a Google Drive picture comes through the sheet: Drive only shows a picture shared with the district
+   to a browser whose FIRST Google account is a school one. A page that sets CP_HOST.pictures gets them ALL in one trip
+   (getPictures, 2026.11.11c: one answer carries every picture, already shrunk and kept in the sheet's short-term cache; a class of
+   36 made one trip per picture per student before). Anything that trip doesn't bring (an older sheet, a picture too big for it,
+   a page without CP_HOST.pictures) comes by itself (getPicture), two at a time, each once.
+   On the sheet's own /exec page a Drive picture loads straight from Drive; if Drive refuses it (a class asking for the same
+   pictures at once can be turned away), it comes through the sheet instead. */
+var cpPics = {}, cpPicQ = [], cpPicBusy = 0, cpPicAll = 0;   // cpPicAll: 0 = the one-trip answer isn't asked for yet, 1 = on its way, 2 = done
+var CP_PIC_TYPES = /^image\/(png|jpeg|gif|webp|bmp)$/, CP_PIC_FAILED = "The picture didn't load. Reload the page to try again.";
+function cpPicture(img, src, idx) {
+  if (!/^https:\/\/drive\.google\.com\/thumbnail\?/.test(String(src))) { if (cpImgUrl(src)) img.src = cpImgUrl(src); return; }
+  if (!CP_SITE) {
+    img.addEventListener("error", function once() {
+      img.removeEventListener("error", once);
+      cpLog("Drive didn't show picture " + idx + ": asking the sheet for it");
+      cpPicQ.push({ img: img, src: "", idx: idx });
+      cpPicNext();
+    });
+    img.src = cpImgUrl(src);
+    return;
+  }
+  if (cpPics[idx]) { img.src = cpPics[idx]; return; }
+  cpPicQ.push({ img: img, src: src, idx: idx });
+  if (CP_HOST.pictures && cpPicAll === 0) cpPicBundle(0);
+  cpPicNext();
+}
+/** A picture the sheet sent, as an address the page can show (a blob: address also opens in a new tab), or "". Never a page or a script. */
+function cpPicUrl(r) {
+  if (!r || !CP_PIC_TYPES.test(String(r.mime)) || typeof r.data !== "string") return "";
+  try {
+    var bin = atob(r.data), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return URL.createObjectURL(new Blob([bytes], { type: r.mime }));
+  } catch (e) { return ""; }
+}
+/** Every picture in one trip (and again from where the last answer stopped, while there are more). */
+function cpPicBundle(from) {
+  cpPicAll = 1;
+  function done() { cpPicAll = 2; cpPicNext(); }
+  cpRun("getPictures", [from], function (r) {
+    var p = r && r.pics && typeof r.pics === "object" ? r.pics : {};
+    Object.keys(p).forEach(function (k) { if (!cpPics[k]) { var u = cpPicUrl(p[k]); if (u) cpPics[k] = u; } });
+    cpPicQ = cpPicQ.filter(function (job) { if (!cpPics[job.idx]) return true; job.img.src = cpPics[job.idx]; return false; });
+    var next = r ? Math.floor(Number(r.next)) || 0 : 0;
+    if (next > from) cpPicBundle(next); else done();
+  }, done);   // an older sheet, or a busy one: one at a time, as before
+}
+function cpPicNext() {
+  if (cpPicAll === 1) return;   // the one-trip answer is on its way: what it doesn't bring is asked for after it
+  while (cpPicBusy < 2 && cpPicQ.length) (function (job) {
+    if (cpPics[job.idx]) { job.img.src = cpPics[job.idx]; return; }
+    cpPicBusy++;
+    cpRetry(cpCall("getPicture", [job.idx]), function (r) {
+      cpPicBusy--;
+      var u = cpPicUrl(r);
+      if (!u) { job.img.alt = CP_PIC_FAILED; cpPicNext(); return; }
+      cpPics[job.idx] = u;
+      job.img.src = u;
+      cpPicNext();
+    }, function (err) {
+      cpPicBusy--;
+      if (job.src && /Unknown request/.test(String((err && err.message) || err))) job.img.src = job.src;   // a sheet from before Class Pass
+      else job.img.alt = CP_PIC_FAILED;
+      cpPicNext();
+    });
+  })(cpPicQ.shift());
+}
+/* ============================== (@@CLASSPASS-END) ============================== */
+
+var CP_HOST = {
+  tokenKey: "livelesson-signin",
+  tokenArgs: TOKEN_ARGS,
+  clear: function (title) { stopTimers(); var app = clearApp(); var box = el("div", "waitbox"); box.appendChild(el("h1", null, title || document.title)); app.appendChild(box); return box; }
+};
+var api = { run: function (fn, args, ok, fail) { cpRun(fn, args, ok, fail || showError); } };
+function isSignInError(err) { return cpIsSignInError(err); }
+
+function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function btn(label, cls, onClick) { var b = el("button", cls || "", label); b.type = "button"; if (onClick) b.addEventListener("click", onClick); return b; }
+function svgBox(cls, svg) { var s = el("span", cls); s.innerHTML = svg || ""; return s; }
+var toastTimer = null;
+function toast(msg, ms) {
+  var t = document.getElementById("toast");
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, ms || 3500);
+}
+function errText(err) { return String((err && err.message) || err || "").replace(/^(NOT OPEN|CLOSED|BUSY|NETWORK|DRAWFULL): /, ""); }
+function showError(err) {
+  var msg = errText(err), ld = document.getElementById("loading");
+  if (document.getElementById("app").hidden) { cpStatus(msg); return; }
+  toast(msg, 7000);
+}
+function askConfirm(text, onYes, yesLabel) {
+  var box = document.getElementById("confirmBox"), yes = document.getElementById("confirmYes"), no = document.getElementById("confirmNo");
+  document.getElementById("confirmText").textContent = text;
+  yes.textContent = yesLabel || "OK";
+  box.hidden = false; yes.focus();
+  function close(go) { box.hidden = true; yes.onclick = no.onclick = null; if (go) onYes(); }
+  yes.onclick = function () { close(true); };
+  no.onclick = function () { close(false); };
+}
+function clearApp() {
+  document.getElementById("loading").hidden = true;
+  var app = document.getElementById("app");
+  app.hidden = false; app.innerHTML = "";
+  return app;
+}
+var timers = [];
+function stopTimers() { timers.forEach(function (t) { clearTimeout(t); }); timers = []; }
+function later(fn, ms) { var t = setTimeout(fn, ms); timers.push(t); return t; }
+
+/* ============================== START ============================== */
+function studentBoot() {
+  if (document.getElementById("app").hidden) cpStep(CP_SITE ? 3 : 0, CP_SITE ? "Opening your lesson…" : "Loading the lesson…");
+  var handed = cpTakeState();
+  if (handed) return gotState(handed);
+  api.run("getStudentState", [], gotState, function (err) {
+    if (CP_SITE && /^NETWORK/.test(String(err && err.message))) err = new Error(err.message + " If it still won't open, please tell your teacher.");
+    showError(err);
+  });
+}
+function gotState(state) {
+  if (state && state.needSignIn) { S = null; if (!cpNeedSignIn(state)) showSignIn(state); return; }
+  stopTimers();
+  S = state;
+  document.title = S.title || "Live Lesson";
+  if (S.mode === "wait") return renderWait();
+  A = {};
+  Object.keys(S.answers || {}).forEach(function (k) { A[k] = S.answers[k]; });
+  S.counts = S.counts || {}; S.why = S.why || {};
+  var keepId = S.slides[AT] ? S.slides[AT].id : "";
+  AT = 0;
+  if (S.mode === "live") AT = Math.max(0, idxOf(S.live.cur));
+  else if (keepId && idxOf(keepId) >= 0) AT = idxOf(keepId);
+  render();
+  loadPictures(S.slides.filter(function (s) { return s.pic && !s.locked && !PICS[s.id]; }).map(function (s) { return s.id; }), true);
+  startPolling();
+}
+function showSignIn(info, midway) {
+  var box = midway ? null : CP_HOST.clear(info.title);
+  if (midway) { box = el("div", "waitbox"); document.body.appendChild(box); box.style.position = "fixed"; box.style.inset = "40px auto auto 50%"; box.style.transform = "translateX(-50%)"; box.style.zIndex = 70; }
+  cpCard(box, info, { midway: midway, done: function (r, card) {
+    if (!midway) { document.getElementById("app").hidden = true; studentBoot(); }
+    else { box.remove(); toast("You're signed in again.", 4000); retryAllSaves(); }
+  } });
+}
+var signInShown = false;
+function signedOutMidway() {
+  if (signInShown) return;
+  signInShown = true;
+  api.run("getStudentState", [], function (st) { signInShown = false; if (st && st.needSignIn) showSignIn(st, true); }, function () { signInShown = false; });
+}
+function signOutHere() {
+  askConfirm("Sign out of this lesson on this computer?", function () {
+    api.run("signOut", [], function () { cpSignOut(); location.reload(); }, function () { cpSignOut(); location.reload(); });
+  }, "Sign out");
+}
+
+function idxOf(id) { for (var i = 0; i < S.slides.length; i++) if (S.slides[i].id === id) return i; return -1; }
+function slide() { return S.slides[AT]; }
+function isQ(s) { return s && cpMarkIsQuestion(s.mark); }
+function canAnswer() { return !S.locked && S.mode !== "closed"; }
+
+/* ============================== WAITING ============================== */
+function renderWait() {
+  var app = clearApp(), box = el("div", "waitbox");
+  box.appendChild(el("h1", null, S.title));
+  box.appendChild(el("p", null, S.message || "This lesson isn't open yet."));
+  box.appendChild(el("p", "meta", "This page checks by itself. When your class's lesson starts, it opens right here."));
+  var who = el("p", "meta", "Signed in as " + (S.name || S.email) + ". ");
+  if (S.via === "code") who.appendChild(btn("Not you? Sign out", "linkbtn", signOutHere));
+  box.appendChild(who);
+  app.appendChild(box);
+  (function poll() {
+    later(function () {
+      api.run("livePoll", [vis()], function (r) { if (r && (r.on || r.open)) studentBoot(); else poll(); },
+        function (err) { if (isSignInError(err)) signedOutMidway(); poll(); });
+    }, 5000 + Math.floor(Math.random() * 2500));
+  })();
+}
+
+/* ============================== THE STAGE ============================== */
+var UI = {};
+function render() {
+  var app = clearApp();
+  var stage = el("div", "stage");
+  var left = el("div", "left"), side = el("div", "side");
+  UI.box = el("div", "slidebox");
+  UI.sl = el("div", "sl");
+  UI.box.appendChild(UI.sl);
+  UI.nav = el("div", "lnav");
+  left.appendChild(UI.box); left.appendChild(UI.nav);
+  UI.who = el("div", "who");
+  UI.notes = el("div");
+  UI.notes.style.display = "flex"; UI.notes.style.flexDirection = "column"; UI.notes.style.gap = "6px";
+  UI.card = el("div", "card");
+  UI.foot = el("div", "sfoot");
+  side.appendChild(UI.who); side.appendChild(UI.notes); side.appendChild(UI.card); side.appendChild(UI.foot);
+  stage.appendChild(left); stage.appendChild(side);
+  app.appendChild(stage);
+  drawNotes();
+  showSlide();
+  drawFoot();
+}
+window.addEventListener("resize", function () { if (UI.sl && S && S.slides) { fitSlide(); redrawInk(); placeTokens(); } });
+
+/** The messages at the top of the answer side. Each can be closed (it comes back when the lesson changes mode). */
+function drawNotes() {
+  UI.notes.innerHTML = "";
+  var list = [];
+  if (S.mode === "live") list.push({ k: "live", c: "", t: "Live lesson: your screen follows Mr. LaMarr. Answer on this side." });
+  if (S.mode === "self") list.push({ k: "self", c: "yel", t: S.wasLive ? "Self Paced: go back to any slide and add to your answers." : "Self Paced: you can do the whole lesson here. Answer every question slide to get full credit." });
+  if (S.mode === "closed") list.push({ k: "closed", c: "red", t: S.message || "This lesson is closed. You can look at your answers." });
+  if (S.turnedIn && S.mode !== "live") list.push({ k: "done", c: "", t: "You finished this lesson. You can still add to your answers" + (S.locked ? " (they're locked now)." : ".") });
+  list.forEach(function (n) {
+    var key = "ll-note:" + S.email + ":" + n.k + ":" + S.mode;
+    try { if (sessionStorage.getItem(key)) return; } catch (e) {}
+    var box = el("div", "note " + n.c);
+    box.appendChild(el("span", null, n.t));
+    box.appendChild(btn("✕", "x", function () { box.remove(); try { sessionStorage.setItem(key, "1"); } catch (e) {} }));
+    box.lastChild.setAttribute("aria-label", "Close this message");
+    UI.notes.appendChild(box);
+  });
+}
+
+function drawWho() {
+  UI.who.innerHTML = "";
+  var a = el("span"); a.appendChild(el("b", null, S.name || S.email));
+  if (S.period) a.appendChild(document.createTextNode(" · Period " + S.period));
+  if (S.via === "code") { a.appendChild(document.createTextNode(" · ")); a.appendChild(btn("Sign out", "linkbtn", signOutHere)); }
+  UI.who.appendChild(a);
+  var s = slide();
+  UI.who.appendChild(el("span", null, quickOn() ? "Quick question" : "Slide " + s.n + " of " + S.slides[S.slides.length - 1].n));
+}
+
+function quickOn() { return S.mode === "live" && S.live && S.live.quick && /^quick:/.test(S.live.cur || ""); }
+
+function showSlide() {
+  stopInk(); UI.sl.innerHTML = ""; UI.tokens = null;
+  drawWho();
+  if (quickOn()) { showQuick(); drawNav(); return; }
+  var s = slide();
+  if (s.locked) {
+    var lc = el("div", "lockcard");
+    var inner = el("div");
+    inner.appendChild(svgBox("ic", CP_ART.answer));
+    inner.appendChild(el("b", null, "Answer slide"));
+    inner.appendChild(el("div", null, "It opens after you answer slide " + (s.forN || "before it") + "."));
+    lc.appendChild(inner);
+    UI.sl.appendChild(lc);
+  } else if (PICS[s.id]) {
+    var img = el("img", "pic"); img.src = PICS[s.id]; img.alt = s.prompt || ("Slide " + s.n);
+    UI.sl.appendChild(img);
+  } else {
+    UI.sl.appendChild(el("div", "wait", s.pic ? "Loading the slide…" : "This slide has no picture yet."));
+  }
+  fitSlide();
+  drawCard();
+  drawNav();
+}
+
+/** The slide as big as it fits, its shape kept (minus Pear Deck's bar along the bottom, if the slide had one). */
+function fitSlide() {
+  var s = quickOn() ? { cut: 0 } : slide(), cut = Math.min(0.5, Math.max(0, Number(s.cut) || 0));
+  var ratio = (16 / 9) / (1 - cut), bw = UI.box.clientWidth, bh = UI.box.clientHeight;
+  if (!bw || !bh) return;
+  var w = Math.min(bw, bh * ratio), h = w / ratio;
+  UI.sl.style.width = Math.floor(w) + "px"; UI.sl.style.height = Math.floor(h) + "px";
+}
+
+function drawNav() {
+  UI.nav.innerHTML = "";
+  if (S.mode === "live") {
+    UI.nav.appendChild(el("span", "meta", quickOn() ? "Answer Mr. LaMarr's quick question on the right." : "Mr. LaMarr moves the slides."));
+    return;
+  }
+  UI.nav.appendChild(btn("‹", "plain arrow", function () { go(AT - 1); }));
+  var dots = el("div", "dots");
+  S.slides.forEach(function (s, i) {
+    var c = "dot" + (s.locked ? " lk" : isQ(s) ? (S.counts[s.id] ? " ok" : " q") : "") + (i === AT ? " on" : "");
+    var d = btn(String(s.n), c, function () { go(i); });
+    d.title = "Slide " + s.n + (isQ(s) ? ": " + CP_MARK_NAMES[s.mark.t] + (S.counts[s.id] ? " (counts)" : "") : s.locked ? ": answer slide (locked)" : "");
+    dots.appendChild(d);
+  });
+  UI.nav.appendChild(dots);
+  UI.nav.appendChild(btn("›", "plain arrow", function () { go(AT + 1); }));
+  var on = dots.children[AT];
+  if (on && on.scrollIntoView) on.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+function go(i) {
+  if (S.mode === "live" || i < 0 || i >= S.slides.length || i === AT) return;
+  saveNow(slide().id);
+  AT = i;
+  showSlide();
+}
+document.addEventListener("keydown", function (e) {
+  if (!S || !S.slides || S.mode === "live" || /^(TEXTAREA|INPUT|SELECT)$/.test((e.target && e.target.tagName) || "")) return;
+  if (e.key === "ArrowRight" || e.key === "PageDown") go(AT + 1);
+  if (e.key === "ArrowLeft" || e.key === "PageUp") go(AT - 1);
+});
+
+/* ============================== THE ANSWER SIDE ============================== */
+function drawCard() {
+  var s = slide(), c = UI.card, m = s.mark;
+  c.innerHTML = "";
+  var h = el("h3");
+  h.appendChild(svgBox("ic", CP_ART[m.t] || CP_ART.none));
+  h.appendChild(document.createTextNode(m.t === "none" ? "No question on this slide" : m.t === "answer" ? "Answer slide" : CP_MARK_NAMES[m.t] + " question"));
+  c.appendChild(h);
+  if (m.t === "none") { c.appendChild(el("p", "ask", S.mode === "live" ? "Listen and think. A question is coming." : "Read the slide, then go on with ›.")); }
+  else if (m.t === "answer") drawAnswerSlide(c, s);
+  else if (m.t === "text") drawText(c, s);
+  else if (m.t === "number") drawNumber(c, s);
+  else if (m.t === "choice" || m.t === "poll") drawChoices(c, s, m, A[s.id], function (v) { setAnswer(s.id, v, 0); });
+  else if (m.t === "draw") drawDraw(c, s);
+  else if (m.t === "drag") drawDrag(c, s);
+  if (isQ(s)) { UI.status = el("div", "status"); c.appendChild(UI.status); paintStatus(s); }
+  var tn = S.notes && S.notes[s.id];
+  if (tn) c.appendChild(el("div", "tnote", "Mr. LaMarr: " + tn));
+}
+function paintStatus(s) {
+  if (!UI.status || slide() !== s) return;
+  var st = SAVE[s.id] || {};
+  if (A[s.id] == null || A[s.id] === "" || (Array.isArray(A[s.id]) && !A[s.id].length) || (s.mark.t === "drag" && !SAVE[s.id] && !A[s.id].some(function (p) { return p && p.on; }))) { UI.status.textContent = ""; UI.status.className = "status"; return; }
+  if (st.busy || st.timer) { UI.status.textContent = "Saving…"; UI.status.className = "status"; return; }
+  if (st.err) { UI.status.textContent = st.err; UI.status.className = "status bad"; return; }
+  if (S.counts[s.id]) { UI.status.textContent = "Saved. This slide counts ✓"; UI.status.className = "status ok"; return; }
+  UI.status.textContent = "Saved. " + (S.why[s.id] || "Keep going to make it count.");
+  UI.status.className = "status";
+}
+
+function drawText(c, s) {
+  var m = s.mark;
+  c.appendChild(el("p", "ask", "Type your answer. It counts at " + m.w + " word" + (m.w === 1 ? "" : "s") + "."));
+  var ta = el("textarea");
+  ta.value = A[s.id] || ""; ta.disabled = !canAnswer(); ta.setAttribute("aria-label", "Your answer");
+  ta.placeholder = "Type here…";
+  if ((m.st || []).length && canAnswer()) {
+    var st = el("div", "starters");
+    m.st.forEach(function (t) {
+      var b = btn(t, "", function () { insertAtCaret(ta, t + " "); });
+      b.addEventListener("mousedown", function (e) { e.preventDefault(); });
+      st.appendChild(b);
+    });
+    c.appendChild(st);
+  }
+  c.appendChild(ta);
+  var meter = el("div", "meter");
+  c.appendChild(meter);
+  function count() { var n = (ta.value.trim().match(/\S+/g) || []).length; meter.textContent = n + " of " + m.w + " words"; }
+  count();
+  ta.addEventListener("input", function () { count(); setAnswer(s.id, ta.value, 1500); });
+  ta.addEventListener("blur", function () { saveNow(s.id); });
+  if (S.blockPaste) ta.addEventListener("paste", function (e) { e.preventDefault(); toast("Type it in your own words."); });
+}
+function insertAtCaret(ta, t) {
+  var a = ta.selectionStart || 0, b = ta.selectionEnd || 0;
+  ta.value = ta.value.slice(0, a) + t + ta.value.slice(b);
+  ta.focus(); ta.selectionStart = ta.selectionEnd = a + t.length;
+  ta.dispatchEvent(new Event("input"));
+}
+function drawNumber(c, s) {
+  c.appendChild(el("p", "ask", "Type a number." + (s.mark.r ? " It counts when it's right." : "")));
+  var inp = el("input", "num");
+  inp.type = "text"; inp.inputMode = "decimal"; inp.value = A[s.id] || ""; inp.disabled = !canAnswer(); inp.setAttribute("aria-label", "Your number");
+  inp.addEventListener("input", function () { setAnswer(s.id, inp.value, 1200); });
+  inp.addEventListener("blur", function () { saveNow(s.id); });
+  c.appendChild(inp);
+}
+/** Choice (one pick) and Poll (one, or several when the teacher allowed it). */
+function drawChoices(c, s, m, value, onPick) {
+  var many = m.t === "poll" && m.m;
+  c.appendChild(el("p", "ask", m.t === "choice" ? "Pick one answer." : many ? "Vote: pick as many as you like." : "Vote: pick one."));
+  var box = el("div", "choices"), picks = many ? [].concat(value || []) : value;
+  (m.o || []).forEach(function (o, i) {
+    var on = many ? picks.indexOf(i) !== -1 : (m.t === "poll" ? [].concat(picks == null ? [] : picks)[0] === i : Number(picks) === i && picks !== "" && picks != null);
+    var b = btn("", "choice" + (on ? " on" : ""), function () {
+      if (!canAnswer()) return;
+      var v;
+      if (many) { v = picks.indexOf(i) === -1 ? picks.concat([i]) : picks.filter(function (k) { return k !== i; }); }
+      else v = m.t === "poll" ? [i] : i;
+      onPick(v);
+      c.innerHTML = ""; drawCard();
+    });
+    b.disabled = !canAnswer();
+    b.appendChild(el("span", "l", LETTERS.charAt(i)));
+    b.appendChild(el("span", null, o));
+    box.appendChild(b);
+  });
+  c.appendChild(box);
+}
+
+function drawAnswerSlide(c, s) {
+  if (s.locked) {
+    c.appendChild(el("p", "ask", "This slide shows the answer to slide " + (s.forN || "before it") + ". Answer that slide first, then come back."));
+    var qi = idxOf(s.mark.f);
+    if (qi >= 0 && S.mode !== "live") c.appendChild(btn("Go to slide " + S.slides[qi].n, "navybtn", function () { go(qi); }));
+    return;
+  }
+  c.appendChild(el("p", "ask", "Compare the answer on the slide with yours. You can go back and add to your answer."));
+  var q = S.slides[idxOf(s.mark.f)];
+  if (s.check) {
+    var k = el("div", "check " + (s.check.right ? "right" : "wrong"), "You answered: " + s.check.picked + (s.check.right ? ". That matches ✓" : ". That doesn't match. Look at why."));
+    c.appendChild(k);
+  } else if (q && A[q.id] != null && A[q.id] !== "") {
+    c.appendChild(el("div", "check", "Your answer: " + answerWords(q, A[q.id])));
+  }
+  if (q && S.mode !== "live") c.appendChild(btn("Back to slide " + q.n, "plain", function () { go(idxOf(q.id)); }));
+}
+function answerWords(q, v) {
+  var m = q.mark;
+  if (m.t === "choice") return m.o[Number(v)] || "";
+  if (m.t === "poll") return [].concat(v).map(function (k) { return m.o[k]; }).join(", ");
+  if (m.t === "draw") return "your drawing";
+  if (m.t === "drag") return "where you put the pieces";
+  return String(v);
+}
+
+/* ============================== SAVING ============================== */
+/** A new answer on this page; it saves after `wait` ms of no changes (0 = now). */
+function setAnswer(id, v, wait) {
+  A[id] = v;
+  var st = SAVE[id] = SAVE[id] || {};
+  st.err = "";
+  clearTimeout(st.timer); st.timer = 0;
+  if (wait) st.timer = setTimeout(function () { st.timer = 0; saveNow(id); }, wait);
+  else saveNow(id);
+  var s = S.slides[idxOf(id)];
+  if (s) { S.counts[id] = cpAnswerCounts(s.mark, v).ok || false; paintStatus(s); drawNavMarks(); drawFoot(); }
+}
+function saveNow(id) {
+  var st = SAVE[id];
+  if (!st || (!st.timer && !st.dirty && st.sent === JSON.stringify(A[id]))) return;
+  clearTimeout(st.timer); st.timer = 0;
+  if (st.busy) { st.again = true; return; }
+  var v = A[id], body = JSON.stringify(v);
+  if (st.sent === body) return;
+  st.busy = true; st.again = false;
+  var s = S.slides[idxOf(id)];
+  if (s) paintStatus(s);
+  api.run("saveAnswer", [id, v], function (r) {
+    st.busy = false; st.sent = body; st.tries = 0; st.err = "";
+    if (s) { S.counts[id] = !!r.ok; S.why[id] = r.why || ""; }
+    if (r.grade != null) S.grade = r.grade;
+    if (st.again || JSON.stringify(A[id]) !== body) { st.again = false; saveNow(id); }
+    if (s) { paintStatus(s); drawNavMarks(); drawFoot(); unlockAnswersFor(id); }
+  }, function (err) {
+    st.busy = false;
+    var msg = String((err && err.message) || err);
+    if (isSignInError(err)) { st.err = "Not saved: sign in again."; signedOutMidway(); }
+    else if (/^(CLOSED|NOT OPEN|DRAWFULL)/.test(msg)) { st.err = errText(err); st.sent = body; }
+    else {   // busy or the network: try again by itself, a little later each time
+      st.tries = (st.tries || 0) + 1;
+      st.err = st.tries > 2 ? "Not saved yet. Trying again…" : "";
+      st.timer = setTimeout(function () { st.timer = 0; st.dirty = true; saveNow(id); }, Math.min(30000, 1500 * st.tries + Math.random() * 2000));
+    }
+    if (s) paintStatus(s);
+  });
+}
+function retryAllSaves() { Object.keys(SAVE).forEach(function (id) { SAVE[id].dirty = true; SAVE[id].err = ""; saveNow(id); }); }
+function savesRunning() { return Object.keys(SAVE).some(function (id) { var st = SAVE[id]; return st.busy || st.timer || (st.sent !== JSON.stringify(A[id]) && A[id] != null); }); }
+function drawNavMarks() { if (S.mode !== "live") drawNav(); }
+window.addEventListener("beforeunload", function (e) {
+  if (!S || !S.slides) return;
+  Object.keys(SAVE).forEach(saveNow);
+  if (savesRunning()) { e.preventDefault(); e.returnValue = ""; }
+});
+
+/** After a question saves (Self Paced): its answer slides open. Their pictures come now (the sheet checks it's allowed). */
+function unlockAnswersFor(qid) {
+  var ids = S.slides.filter(function (s) { return s.locked && s.mark.t === "answer" && s.mark.f === qid; }).map(function (s) { return s.id; });
+  if (ids.length && S.mode !== "live") loadPictures(ids, false);
+}
+/** Slide pictures, several per trip. first = the first load (the slide on screen comes first). */
+function loadPictures(ids, first) {
+  if (!ids.length) return;
+  if (first) { var cur = slide() ? slide().id : ""; ids.sort(function (a, b) { return (b === cur) - (a === cur); }); }
+  api.run("getSlidePictures", [ids.slice(0, 60)], function (r) {
+    Object.keys(r.pics || {}).forEach(function (id) {
+      var p = r.pics[id], bin = atob(p.data), arr = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      PICS[id] = URL.createObjectURL(new Blob([arr], { type: p.mime }));
+    });
+    var redraw = false;
+    Object.keys(r.open || {}).forEach(function (id) {
+      var s = S.slides[idxOf(id)];
+      if (s && s.locked) { s.locked = false; s.prompt = r.open[id].prompt || ""; s.check = r.open[id].check; redraw = true; }
+      else if (s) s.check = r.open[id].check;
+    });
+    var cur = slide();
+    if (cur && (r.pics[cur.id] || redraw)) showSlide(); else if (redraw) drawNav();
+    var rest = (r.next || []).concat(ids.slice(60));
+    if (rest.length) loadPictures(rest, false);
+  }, function (err) { if (isSignInError(err)) signedOutMidway(); else setTimeout(function () { loadPictures(ids, false); }, 4000); });
+}
+
+/* ============================== DRAW ============================== */
+var INK = { color: CP_MARK_COLORS[0], size: 6, hi: false, erase: false, strokes: null, cv: null, live: null };
+function drawDraw(c, s) {
+  if (!Array.isArray(A[s.id])) A[s.id] = [];
+  INK.strokes = A[s.id];
+  c.appendChild(el("p", "ask", "Draw on the slide. It counts at " + s.mark.k + " mark" + (s.mark.k === 1 ? "" : "s") + "."));
+  var tools = el("div", "tools");
+  CP_MARK_COLORS.forEach(function (col) {
+    var b = btn("", "sw" + (col === INK.color && !INK.erase ? " on" : ""), function () { INK.color = col; INK.erase = false; drawCard(); });
+    b.style.background = col; b.setAttribute("aria-label", "Color");
+    tools.appendChild(b);
+  });
+  c.appendChild(tools);
+  var t2 = el("div", "tools");
+  [["Thin", 3], ["Thick", 8]].forEach(function (z) { t2.appendChild(btn(z[0], "tool" + (INK.size === z[1] && !INK.hi ? " on" : ""), function () { INK.size = z[1]; INK.hi = false; INK.erase = false; drawCard(); })); });
+  t2.appendChild(btn("Highlighter", "tool" + (INK.hi ? " on" : ""), function () { INK.hi = !INK.hi; INK.erase = false; drawCard(); }));
+  t2.appendChild(btn("Eraser", "tool" + (INK.erase ? " on" : ""), function () { INK.erase = !INK.erase; drawCard(); }));
+  t2.appendChild(btn("Undo", "tool", function () { if (!canAnswer()) return; INK.strokes.pop(); inkChanged(s); }));
+  t2.appendChild(btn("Clear", "tool", function () { if (!canAnswer() || !INK.strokes.length) return; askConfirm("Clear your whole drawing?", function () { INK.strokes.length = 0; inkChanged(s); }, "Clear"); }));
+  c.appendChild(t2);
+  UI.inkMeter = el("div", "meter");
+  c.appendChild(UI.inkMeter);
+  startInk(s);
+}
+function inkChanged(s) { setAnswer(s.id, INK.strokes, 1500); redrawInk(); }
+function startInk(s) {
+  if (!INK.cv || !UI.sl.contains(INK.cv)) {
+    INK.cv = el("canvas", canAnswer() ? "on" : "");
+    UI.sl.appendChild(INK.cv);
+    var cv = INK.cv, pts = null;
+    var at = function (e) { var r = cv.getBoundingClientRect(); return [Math.round(Math.min(1000, Math.max(0, (e.clientX - r.left) / r.width * 1000))), Math.round(Math.min(1000, Math.max(0, (e.clientY - r.top) / r.height * 1000)))]; };
+    cv.addEventListener("pointerdown", function (e) {
+      if (!canAnswer()) return;
+      e.preventDefault(); cv.setPointerCapture(e.pointerId);
+      if (INK.erase) { eraseAt(at(e), s); pts = "erase"; return; }
+      pts = [at(e)];
+      INK.live = { c: INK.color, w: INK.hi ? 18 : INK.size, h: INK.hi ? 1 : 0, pts: pts };
+      redrawInk();
+    });
+    cv.addEventListener("pointermove", function (e) {
+      if (!pts) return;
+      if (pts === "erase") { eraseAt(at(e), s); return; }
+      var p = at(e), q = pts[pts.length - 1];
+      if (Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) < 3) return;
+      pts.push(p); redrawInk();
+    });
+    var end = function () {
+      if (!pts) return;
+      if (pts !== "erase" && INK.live) {
+        if (pts.length === 1) pts.push([pts[0][0] + 1, pts[0][1] + 1]);
+        INK.strokes.push({ c: INK.live.c, w: INK.live.w, h: INK.live.h, p: pts.map(function (q) { return q[0] + "," + q[1]; }).join(" ") });
+        INK.live = null;
+        inkChanged(s);
+      }
+      pts = null;
+    };
+    cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+  }
+  redrawInk();
+}
+function stopInk() { INK.cv = null; INK.live = null; }
+function eraseAt(p, s) {
+  var hit = -1;
+  INK.strokes.forEach(function (st, i) {
+    st.p.split(" ").forEach(function (q) { var xy = q.split(","); if (Math.abs(xy[0] - p[0]) < 18 && Math.abs(xy[1] - p[1]) < 18) hit = i; });
+  });
+  if (hit >= 0) { INK.strokes.splice(hit, 1); inkChanged(s); }
+}
+/** Draws strokes (x and y from 0 to 1000 of the slide) on a canvas the size of the slide. Also used for the answer slide's look-back. */
+function paintStrokes(cv, strokes, live) {
+  var r = cv.getBoundingClientRect(), k = window.devicePixelRatio || 1;
+  cv.width = Math.max(1, Math.round(r.width * k)); cv.height = Math.max(1, Math.round(r.height * k));
+  var g = cv.getContext("2d"), sx = cv.width / 1000, sy = cv.height / 1000, unit = cv.width / 1000;
+  g.lineCap = "round"; g.lineJoin = "round";
+  (strokes || []).concat(live ? [live] : []).forEach(function (st) {
+    var pts = st.pts || st.p.split(" ").map(function (q) { return q.split(",").map(Number); });
+    g.globalAlpha = st.h ? 0.35 : 1;
+    g.strokeStyle = st.c; g.lineWidth = Math.max(1.5, st.w * unit * 1.6);
+    g.beginPath();
+    pts.forEach(function (q, i) { if (i) g.lineTo(q[0] * sx, q[1] * sy); else g.moveTo(q[0] * sx, q[1] * sy); });
+    g.stroke();
+  });
+  g.globalAlpha = 1;
+}
+function redrawInk() {
+  if (!INK.cv || !UI.sl.contains(INK.cv)) return;
+  paintStrokes(INK.cv, INK.strokes, INK.live);
+  if (UI.inkMeter) { var s = slide(); UI.inkMeter.textContent = INK.strokes.length + " of " + (s.mark.k || 1) + " marks"; }
+}
+
+/* ============================== DRAG ============================== */
+var SHAPE_SVG = {
+  dot: '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="13" fill="C" stroke="#2f2a26" stroke-width="3"/></svg>',
+  star: '<svg viewBox="0 0 40 40"><path d="M20 3l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z" fill="C" stroke="#2f2a26" stroke-width="2.6" stroke-linejoin="round"/></svg>',
+  check: '<svg viewBox="0 0 40 40"><path d="M7 21l9 9 17-19" fill="none" stroke="#2f2a26" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 21l9 9 17-19" fill="none" stroke="C" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  x: '<svg viewBox="0 0 40 40"><path d="M9 9l22 22M31 9L9 31" stroke="#2f2a26" stroke-width="10" stroke-linecap="round"/><path d="M9 9l22 22M31 9L9 31" stroke="C" stroke-width="5.5" stroke-linecap="round"/></svg>',
+  arrow: '<svg viewBox="0 0 40 40"><path d="M5 20h22M19 10l11 10-11 10" fill="none" stroke="#2f2a26" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 20h22M19 10l11 10-11 10" fill="none" stroke="C" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+};
+function tokenEl(item) {
+  if (item.s === "word") { var w = el("div", "tok word", item.w || "Label"); w.style.background = item.c; return w; }
+  return svgBox("tok", (SHAPE_SVG[item.s] || SHAPE_SVG.dot).replace(/="C"/g, '="' + item.c + '"'));
+}
+function drawDrag(c, s) {
+  var items = s.mark.i || [];
+  c.appendChild(el("p", "ask", "Drag each piece onto the slide. Drag it back here to take it off."));
+  UI.tray = el("div", "tray");
+  c.appendChild(UI.tray);
+  UI.layer = el("div", "layer");
+  UI.sl.appendChild(UI.layer);
+  UI.tokens = items.map(function (it, i) {
+    var t = tokenEl(it); t.dataset.i = i;
+    t.addEventListener("pointerdown", function (e) { if (canAnswer()) startDrag(e, s, i); });
+    return t;
+  });
+  placeTokens();
+}
+function placeTokens() {
+  if (!UI.tokens || !UI.layer) return;
+  var s = slide(), v = dragValue(s);
+  UI.tokens.forEach(function (t, i) {
+    var p = v[i] || {};
+    if (p.on) { t.classList.add("placed"); t.style.left = (p.x * 100) + "%"; t.style.top = (p.y * 100) + "%"; UI.layer.appendChild(t); }
+    else { t.classList.remove("placed"); t.style.left = t.style.top = ""; UI.tray.appendChild(t); }
+  });
+}
+/** Where each piece is now: [{ x, y, on }] one per piece (a copy). */
+function dragValue(s) {
+  var v = (Array.isArray(A[s.id]) ? A[s.id] : []).map(function (p) { return { x: p.x, y: p.y, on: !!p.on }; });
+  while (v.length < (s.mark.i || []).length) v.push({ x: 0, y: 0, on: false });
+  return v;
+}
+function startDrag(e, s, i) {
+  e.preventDefault();
+  var t = UI.tokens[i], ghost = t.cloneNode(true);
+  ghost.classList.add("placed"); ghost.style.position = "fixed"; ghost.style.zIndex = 30; ghost.style.pointerEvents = "none";
+  document.body.appendChild(ghost);
+  t.classList.add("ghost");
+  var move = function (ev) { ghost.style.left = ev.clientX + "px"; ghost.style.top = ev.clientY + "px"; };
+  move(e);
+  var up = function (ev) {
+    document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up);
+    ghost.remove(); t.classList.remove("ghost");
+    var r = UI.sl.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height;
+    var v = dragValue(s);
+    v[i] = (x >= 0 && x <= 1 && y >= 0 && y <= 1) ? { x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000, on: true } : { x: 0, y: 0, on: false };
+    setAnswer(s.id, v, 800);
+    placeTokens();
+  };
+  document.addEventListener("pointermove", move); document.addEventListener("pointerup", up);
+}
+
+/* ============================== QUICK QUESTION (live) ============================== */
+function showQuick() {
+  var q = S.live.quick, card = el("div", "quickcard"), inner = el("div");
+  inner.appendChild(el("small", null, "QUICK QUESTION"));
+  inner.appendChild(el("b", null, q.prompt || "Answer on the right."));
+  card.appendChild(inner);
+  UI.sl.appendChild(card);
+  fitSlide();
+  var c = UI.card, key = q.id, m = { t: q.t, o: q.o || [], m: !!q.m };
+  c.innerHTML = "";
+  var h = el("h3"); h.appendChild(svgBox("ic", CP_ART[q.t] || CP_ART.text)); h.appendChild(document.createTextNode("Quick question")); c.appendChild(h);
+  var send = function (v, wait) {
+    QUICK[key] = v;
+    clearTimeout(QUICK["t" + key]);
+    QUICK["t" + key] = setTimeout(function () {
+      api.run("saveAnswer", ["quick:" + key, v], function () { if (UI.qs) UI.qs.textContent = "Sent ✓"; }, function (err) { if (UI.qs) UI.qs.textContent = errText(err); });
+    }, wait || 0);
+    if (UI.qs) UI.qs.textContent = "Sending…";
+  };
+  if (q.t === "choice" || q.t === "poll") drawChoices(c, { id: "quick" }, m, QUICK[key], function (v) { send(v, 0); setTimeout(showQuick, 0); });
+  else if (q.t === "draw") {
+    c.appendChild(el("p", "ask", "Draw your answer on the left."));
+    if (!Array.isArray(QUICK[key])) QUICK[key] = [];
+    var cv = el("canvas", "on"); card.appendChild(cv); var pts = null, strokes = QUICK[key];
+    var at = function (e) { var r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / r.width * 1000), Math.round((e.clientY - r.top) / r.height * 1000)]; };
+    cv.addEventListener("pointerdown", function (e) { pts = [at(e)]; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener("pointermove", function (e) { if (pts) { pts.push(at(e)); paintStrokes(cv, strokes, { c: "#111111", w: 6, pts: pts }); } });
+    cv.addEventListener("pointerup", function () { if (!pts) return; strokes.push({ c: "#111111", w: 6, h: 0, p: pts.map(function (p) { return p.join(","); }).join(" ") }); pts = null; paintStrokes(cv, strokes); send(strokes, 1200); });
+    setTimeout(function () { paintStrokes(cv, strokes); }, 0);
+    c.appendChild(btn("Clear", "tool", function () { strokes.length = 0; paintStrokes(cv, strokes); send(strokes, 0); }));
+  } else {
+    var ta = el(q.t === "number" ? "input" : "textarea", q.t === "number" ? "num" : "");
+    ta.value = QUICK[key] || "";
+    ta.addEventListener("input", function () { send(ta.value, 1200); });
+    c.appendChild(ta);
+    setTimeout(function () { ta.focus(); }, 50);
+  }
+  UI.qs = el("div", "status"); c.appendChild(UI.qs);
+  c.appendChild(el("p", "ask", "Quick questions don't change your grade."));
+}
+
+/* ============================== FOOTER: progress, grade, I'm finished ============================== */
+function drawFoot() {
+  if (!UI.foot) return;
+  UI.foot.innerHTML = "";
+  var qs = S.slides.filter(isQ), done = qs.filter(function (s) { return S.counts[s.id]; }).length;
+  var prog = el("div", "prog");
+  prog.appendChild(el("div", null, done + " of " + qs.length + " question slides count" + (S.showGrade && S.grade != null && S.mode !== "live" ? " · " + S.grade + " / " + S.maxPoints + " points" : "")));
+  var bar = el("div", "bar"), fill = el("i"); fill.style.width = (qs.length ? Math.round(100 * done / qs.length) : 0) + "%"; bar.appendChild(fill); prog.appendChild(bar);
+  UI.foot.appendChild(prog);
+  if (S.mode === "self" && !S.locked) UI.foot.appendChild(btn(S.turnedIn ? "Finished ✓" : "I'm finished", "navybtn", finish));
+}
+function finish() {
+  var b = this;
+  Object.keys(SAVE).forEach(saveNow);
+  var left = S.slides.filter(function (s) { return isQ(s) && !S.counts[s.id]; });
+  var go = function () {
+    b.disabled = true; b.textContent = "Saving…";
+    var t0 = Date.now();
+    (function wait() {
+      if (savesRunning() && Date.now() - t0 < 90000) { Object.keys(SAVE).forEach(saveNow); return setTimeout(wait, 600); }
+      if (savesRunning()) { b.disabled = false; b.textContent = "I'm finished"; toast("Some answers haven't saved yet. Keep this page open and press I'm finished again in a minute.", 8000); return; }
+      api.run("turnIn", [], function (r) { S.turnedIn = r.turnedIn; if (r.grade != null) S.grade = r.grade; if (r.locked) S.locked = true; toast("Finished. Nice work!", 4000); drawNotes(); drawFoot(); },
+        function (err) { b.disabled = false; b.textContent = "I'm finished"; showError(err); });
+    })();
+  };
+  if (left.length) askConfirm(left.length + " question slide" + (left.length === 1 ? " doesn't" : "s don't") + " count yet (slide " + left.map(function (s) { return s.n; }).join(", ") + "). Finish anyway?", go, "Finish");
+  else go();
+}
+
+/* ============================== FOLLOWING THE LESSON ============================== */
+function vis() { return document.visibilityState === "visible" && (!document.hasFocus || document.hasFocus()); }
+var lastNote = "";
+function startPolling() {
+  var bad = 0;
+  (function poll(ms) {
+    later(function () {
+      api.run("livePoll", [vis()], function (r) {
+        bad = 0;
+        if (!r) return poll();
+        if (r.nt && lastNote && r.nt !== lastNote) { lastNote = r.nt; Object.keys(SAVE).forEach(saveNow); return later(studentBoot, 800); }   // a note from the teacher
+        lastNote = r.nt || lastNote || "-";
+        if (S.mode === "live" && !r.on) { Object.keys(SAVE).forEach(saveNow); toast("The live lesson ended. You're Self Paced now.", 5000); return later(studentBoot, savesRunning() ? 2500 : 700); }
+        if (S.mode !== "live" && r.on) { Object.keys(SAVE).forEach(saveNow); return later(studentBoot, 500); }
+        if ((S.mode === "closed") !== !!r.closed) return later(studentBoot, 500);
+        if (S.mode === "live") followLive(r.live);
+        poll();
+      }, function (err) {
+        if (isSignInError(err)) signedOutMidway();
+        bad++;
+        poll(bad <= 3 ? 600 + Math.floor(Math.random() * 900) : undefined);
+      });
+    }, ms != null ? ms : S.mode === "live" ? 2500 + Math.floor(Math.random() * 1000) : 20000 + Math.floor(Math.random() * 10000));
+  })();
+}
+function followLive(L) {
+  if (!L) return;
+  var was = S.live || {}, moved = L.cur !== was.cur || (L.quick && (!was.quick || was.quick.id !== L.quick.id));
+  document.getElementById("cover").hidden = !L.lock;
+  var newly = (L.opened || []).filter(function (id) { return (was.opened || []).indexOf(id) === -1; });
+  S.live = L;
+  // answer slides the teacher opened: their pictures come now
+  var want = newly.concat([L.cur]).filter(function (id) { var s = S.slides[idxOf(id)]; return s && s.pic && (!PICS[id] || s.locked); });
+  if (want.length) loadPictures(want, false);
+  if (moved) {
+    var old = slide();
+    if (old) saveNow(old.id);
+    if (!/^quick:/.test(L.cur)) AT = Math.max(0, idxOf(L.cur));
+    showSlide();
+  }
+}
+
+(function boot() {
+  if (CP_SITE) return cpAppBoot(studentBoot);
+  studentBoot();
+})();
+</script>
+</body>
+</html>

@@ -1,5 +1,11 @@
-net-force-escape-room v2026.12.16b
+net-force-escape-room v2026.12.16c
+Optional update: nothing changes in this assignment; the sheet only learns the name of the new Live Lesson kind.
 
+- Nothing new for this kind. 2026.12.16c adds a new kind of sheet, the Live Lesson (Google Slides lessons you teach live, then
+  students finish Self Paced, graded for answering and for being in the lesson). This sheet now knows its name, so the Launchpad and
+  the paste-safety warning say "Live Lesson" instead of "an unknown kind".
+- No new Settings rows and no new permissions. Students see no change.
+- Also in this release, for a sheet that doesn't have 2026.12.16b yet (everything below):
 - FIX: see-through pictures no longer show a black background. A see-through PNG in the Questions tab (question pictures, section
   pictures, picture choices, the mystery picture) could be made smaller as a JPEG, which can't be see-through, so its see-through parts
   showed black. Now a see-through picture is only made smaller as a WebP or PNG that keeps them, else it is stored as it is.

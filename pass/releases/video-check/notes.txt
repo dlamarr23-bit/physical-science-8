@@ -1,6 +1,11 @@
-video-check v2026.12.16b
-Optional update: nothing changes in Video Check; it only keeps the version number in step with the Self-Checks.
+video-check v2026.12.16c
+Optional update: nothing changes in this assignment; the sheet only learns the name of the new Live Lesson kind.
 
+- Nothing new for this kind. 2026.12.16c adds a new kind of sheet, the Live Lesson (Google Slides lessons you teach live, then
+  students finish Self Paced, graded for answering and for being in the lesson). This sheet now knows its name, so the Launchpad and
+  the paste-safety warning say "Live Lesson" instead of "an unknown kind".
+- No new Settings rows and no new permissions. Students see no change.
+- Also in this release, for a sheet that doesn't have 2026.12.16b yet (everything below):
 - Nothing new in Video Check. 2026.12.16b keeps see-through pictures see-through in the Self-Check assignments (no more black
   backgrounds); Video Check has no article or picture questions.
 - Also in this release, for a sheet that doesn't have 2026.12.16 yet (everything below):

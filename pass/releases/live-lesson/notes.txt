@@ -1,0 +1,21 @@
+live-lesson v2026.12.16c
+
+- NEW: the Live Lesson, a Pear Deck replacement on Class Pass. You keep teaching from Google Slides. Students open ONE Class Pass
+  link and see your slides with the answer box beside each slide (built for Chromebook screens: no scrolling).
+- Question slides: Text, Number, Choice, Poll, Draw (on the slide) and Draggable (pieces dragged onto the slide). Mark them with the
+  Class Pass buttons in your deck (its Class Pass menu > Open the Class Pass buttons). The marks live in the speaker notes.
+  Decks already marked with Pear Deck work as they are: their marks are read straight from the speaker notes, and the panel can turn
+  them into Class Pass marks.
+- Answer slides: a slide marked "Answer slide" stays locked for a student until they answer its question (or you show it live).
+- LIVE: start the lesson for one period from your remote (laptop or phone). Every student's screen follows your slide. Lock screens,
+  show answers on the projector board (names on or off, the right answer on or off), star an answer, send a student a note, and ask
+  a quick question on the fly. You see who is here, who answered and who hasn't joined.
+- SELF PACED: when you end the live lesson, that period can go back to any slide and add to their answers. Absent students can do
+  the whole lesson from home.
+- The grade (out of 10 by default): 8 points for answering every question slide with real effort, plus 2 points for being on the page
+  for most of the live lesson. A student who was absent gets the 2 lesson points once every question slide counts. All of it is in the
+  Settings tab.
+- Grades go to Google Classroom like Video Check (link classes, post, automatic grades until the quarter closes, the Launchpad).
+- The sheet's tabs: Live Results (one row per student, one column per question slide), Slide Summary, Answer Log, and hidden tabs
+  for the slide pictures and drawings.
+- To set one up: see the Live Lesson setup guide (Code.gs, Index, Teacher and appsscript.json, then a web app deployment).

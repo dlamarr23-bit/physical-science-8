@@ -1,14 +1,22 @@
 {
-  "auto-grading-activity": "2026.12.16b",
+  "auto-grading-activity": "2026.12.16c",
   "class-list": "2026.12.14",
-  "friction-article": "2026.12.16b",
-  "friction-sim-lab": "2026.12.16b",
-  "friction-speed-lab": "2026.12.16b",
-  "net-force-escape-room": "2026.12.16b",
-  "reading-activity": "2026.12.16b",
-  "review-game": "2026.12.16b",
-  "video-check": "2026.12.16b",
+  "friction-article": "2026.12.16c",
+  "friction-sim-lab": "2026.12.16c",
+  "friction-speed-lab": "2026.12.16c",
+  "live-lesson": "2026.12.16c",
+  "net-force-escape-room": "2026.12.16c",
+  "reading-activity": "2026.12.16c",
+  "review-game": "2026.12.16c",
+  "video-check": "2026.12.16c",
   "_optional": {
-    "video-check": {"needed":"2026.12.10b","notes":[["2026.12.11","the Assignment Launchpad can post this assignment to Classroom, change its due date, topic, points and checklist, and upload grades."],["2026.12.14","nothing changes in Video Check; it only keeps the version number in step with the Self-Checks."],["2026.12.16","nothing changes in Video Check; it only keeps the version number in step with the Self-Checks."],["2026.12.16b","nothing changes in Video Check; it only keeps the version number in step with the Self-Checks."]]}
+    "auto-grading-activity": {"needed":"2026.12.16b","notes":[["2026.12.16c","nothing changes in this assignment; the sheet only learns the name of the new Live Lesson kind."]]},
+    "friction-article": {"needed":"2026.12.16b","notes":[["2026.12.16c","nothing changes in this assignment; the sheet only learns the name of the new Live Lesson kind."]]},
+    "friction-sim-lab": {"needed":"2026.12.16b","notes":[["2026.12.16c","nothing changes in this assignment; the sheet only learns the name of the new Live Lesson kind."]]},
+    "friction-speed-lab": {"needed":"2026.12.16b","notes":[["2026.12.16c","nothing changes in this assignment; the sheet only learns the name of the new Live Lesson kind."]]},
+    "net-force-escape-room": {"needed":"2026.12.16b","notes":[["2026.12.16c","nothing changes in this assignment; the sheet only learns the name of the new Live Lesson kind."]]},
+    "reading-activity": {"needed":"2026.12.16b","notes":[["2026.12.16c","nothing changes in this assignment; the sheet only learns the name of the new Live Lesson kind."]]},
+    "review-game": {"needed":"2026.12.16b","notes":[["2026.12.16c","nothing changes in this assignment; the sheet only learns the name of the new Live Lesson kind."]]},
+    "video-check": {"needed":"2026.12.10b","notes":[["2026.12.11","the Assignment Launchpad can post this assignment to Classroom, change its due date, topic, points and checklist, and upload grades."],["2026.12.14","nothing changes in Video Check; it only keeps the version number in step with the Self-Checks."],["2026.12.16","nothing changes in Video Check; it only keeps the version number in step with the Self-Checks."],["2026.12.16b","nothing changes in Video Check; it only keeps the version number in step with the Self-Checks."],["2026.12.16c","nothing changes in this assignment; the sheet only learns the name of the new Live Lesson kind."]]}
   }
 }

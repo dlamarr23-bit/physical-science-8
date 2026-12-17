@@ -526,6 +526,7 @@ var CP_WHERE = window.CLASS_PASS_PAGE || "exec";
 var CP_SITE = CP_WHERE !== "exec";   // on the class website: every call to the sheet goes through fetch
 var CP_DAYS = 14;
 var CP_KINDS = { "video-check": "video", "auto-grading-activity": "check",   // what the sheet says it is: its page under /pass/
+                 "live-lesson": "lesson",                                  // a Google Slides lesson taught live, then Self Paced (live-lesson/)
                  "net-force-escape-room": "net-force-escape",              // (one-off pages: self-check/custom/, built by make-pass.ps1)
                  "reading-activity": "reading",                            // a side-by-side reading page whose article comes from a Google Doc
                  "friction-article": "friction",

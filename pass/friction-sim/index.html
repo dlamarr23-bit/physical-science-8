@@ -1635,6 +1635,7 @@ var CP_WHERE = window.CLASS_PASS_PAGE || "exec";
 var CP_SITE = CP_WHERE !== "exec";   // on the class website: every call to the sheet goes through fetch
 var CP_DAYS = 14;
 var CP_KINDS = { "video-check": "video", "auto-grading-activity": "check",   // what the sheet says it is: its page under /pass/
+                 "live-lesson": "lesson",                                  // a Google Slides lesson taught live, then Self Paced (live-lesson/)
                  "net-force-escape-room": "net-force-escape",              // (one-off pages: self-check/custom/, built by make-pass.ps1)
                  "reading-activity": "reading",                            // a side-by-side reading page whose article comes from a Google Doc
                  "friction-article": "friction",
@@ -4763,7 +4764,7 @@ function render() {
 }
 
 /* ---------- light / dark mode ---------- */
-var PAGE_VERSION = "2026.12.16b";   // shown small at the bottom with the sheet's version, to spot an old page or deployment
+var PAGE_VERSION = "2026.12.16c";   // shown small at the bottom with the sheet's version, to spot an old page or deployment
 var THEME_ICONS = { dark: '<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/>',
                     light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' };
 // The Help button opens the class website's Chromebook help page (read aloud, dictation, translate, ctrl + F) in the same mode as this page.

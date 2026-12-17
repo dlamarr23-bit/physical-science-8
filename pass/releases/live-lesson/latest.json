@@ -1,0 +1,11 @@
+{
+  "kind": "live-lesson",
+  "version": "2026.12.16c",
+  "optional": "",
+  "files": {
+    "Code.gs": "Code.gs.txt",
+    "Index.html": "Index.html.txt",
+    "Teacher.html": "Teacher.html.txt",
+    "What changed.txt": "notes.txt"
+  }
+}
