@@ -1,5 +1,14 @@
-live-lesson v2026.12.16d
+live-lesson v2026.12.16e
 
+- FIX: the whole slide shows. The pages assumed every deck is widescreen (16:9), so a deck in the older, squarer 4:3 shape lost its
+  bottom on the projector board, the remote and students' screens. The sheet now reads the deck's own shape. The board also fills the
+  projector screen top to bottom.
+- FASTER SLIDES: slide pictures are stored smaller (1280 pixels wide, a compressed WebP or JPEG, whichever is smaller: usually about a
+  third of before). The slide on screen loads first by itself, then the rest a few at a time, instead of one big download of every
+  slide. Each Chromebook (and your remote and board) keeps the pictures, so the next visit shows every slide at once without asking
+  the sheet (kept 60 days; a slide you change gets a new picture).
+- AFTER UPDATING: run Live Lesson > Slides > Update students' copy of the slides once, so the pictures are stored again at the new size.
+- Also in this release, for a sheet that doesn't have 2026.12.16d yet (everything below):
 - FIX: Live Lesson > Slides > Put the Class Pass buttons in my slides said "One time switch first: turn on the Apps Script API" even
   after you turned it on. The real reason was a different switch: the hidden Google Cloud project behind the sheet's script has that
   API off, and the school's Google settings don't let it be turned on there. Now the sheet says so and opens a window with two Copy

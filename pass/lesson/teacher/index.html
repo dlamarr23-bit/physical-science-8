@@ -59,7 +59,7 @@
   .tg.on { background: var(--mustard); }
   .strip { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 8px; }
   .th { flex: 0 0 auto; width: 132px; border: 2px solid var(--ink); border-radius: 8px; background: #fff; padding: 0; overflow: hidden; position: relative; text-align: left; }
-  .th img { width: 100%; display: block; aspect-ratio: 16 / 9; object-fit: cover; object-position: top; background: var(--paper); }
+  .th img { width: 100%; display: block; aspect-ratio: var(--ratio, 16 / 9); object-fit: cover; object-position: top; background: var(--paper); }
   .th .lab { display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; padding: 2px 6px; }
   .th .lab .ic { width: 18px; height: 18px; }
   .th.on { outline: 4px solid var(--mustard); outline-offset: 1px; }
@@ -431,6 +431,8 @@ var LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 var T = null;          // getTeacherState: { title, slides, periods, live, closed, waitForLive, studentLink, execUrl }
 var ST = null;         // the last liveStatus
 var PICS = {};         // slide id -> picture (blob address)
+var RATIO = 16 / 9;    // the deck's shape (getTeacherState.ratio, 2026.12.16e)
+function setRatio(r) { r = Number(r); RATIO = r > 0.5 && r < 4 ? r : 16 / 9; document.documentElement.style.setProperty("--ratio", String(RATIO)); }
 var VIEW = "";         // the slide the remote looks at when no live lesson runs
 var ANS = null;        // teacherAnswers for VIEW (no live lesson): { answers, total }
 var APERIOD = "";      // which class's answers the remote shows when no live lesson runs ("" = all)
@@ -508,14 +510,14 @@ function fmtWhen(iso) {
 function slideBox(s, opts) {
   opts = opts || {};
   var sl = el("div", "sl"), cut = Math.min(0.5, Math.max(0, Number(s && s.cut) || 0));
-  sl.style.aspectRatio = String((16 / 9) / (1 - cut));
+  sl.style.aspectRatio = String(RATIO / (1 - cut));
   if (s && PICS[s.id]) { var img = el("img", "pic"); img.src = PICS[s.id]; img.alt = "Slide " + s.n; sl.appendChild(img); }
   else sl.appendChild(el("div", "wait", s ? (s.pic ? "Loading the slide…" : "No picture yet. Use Live Lesson > Slides > Update students' copy of the slides.") : ""));
   return sl;
 }
 /** Fits a slide box inside a box (keeps its shape). */
 function fitInto(sl, box, s) {
-  var cut = Math.min(0.5, Math.max(0, Number(s && s.cut) || 0)), ratio = (16 / 9) / (1 - cut);
+  var cut = Math.min(0.5, Math.max(0, Number(s && s.cut) || 0)), ratio = RATIO / (1 - cut);
   var bw = box.clientWidth, bh = box.clientHeight;
   if (!bw || !bh) return;
   var w = Math.min(bw, bh * ratio);
@@ -626,7 +628,7 @@ function drawAnswers(box, mark, answers, opts) {
     answers.forEach(function (a) {
       var m = btn("", "mini" + (a.star ? " star" : ""), opts.board ? null : function () { bigAnswer(a, mark, s); });
       var sl = s ? slideBox(s) : el("div", "sl");
-      if (!s) { sl.style.aspectRatio = "16 / 9"; sl.style.background = "var(--paper)"; }
+      if (!s) { sl.style.aspectRatio = String(RATIO); sl.style.background = "var(--paper)"; }
       if (mark.t === "draw") addInk(sl, a.a); else addPieces(sl, mark, [a]);
       m.appendChild(sl);
       if (showName) { var cap = el("div", "cap"); if (a.star) cap.appendChild(el("span", null, "★")); cap.appendChild(el("span", null, a.name)); m.appendChild(cap); }
@@ -702,20 +704,85 @@ function noteBox(a) {
 }
 
 /* ============================== pictures ============================== */
+/* ---------- slide pictures kept on this device (2026.12.16e) ----------
+   IndexedDB "livelesson-pics", key "<slide id>:<picture length>": a slide whose picture changed gets a new key.
+   A return visit shows every slide at once. Kept 60 days. Anything that fails = ask the sheet, as before. */
+var PICDB = null, PICDB_WAIT = [];
+function picDb(cb) {
+  if (PICDB !== null) return cb(PICDB);
+  PICDB_WAIT.push(cb);
+  if (PICDB_WAIT.length > 1) return;
+  var done = function (db) { PICDB = db; var w = PICDB_WAIT; PICDB_WAIT = []; w.forEach(function (f) { f(db); }); };
+  try {
+    var rq = indexedDB.open("livelesson-pics", 1);
+    rq.onupgradeneeded = function () { rq.result.createObjectStore("p"); };
+    rq.onsuccess = function () { done(rq.result); picPrune(); };
+    rq.onerror = rq.onblocked = function () { done(false); };
+  } catch (e) { done(false); }
+}
+function picKey(s) { return s.id + ":" + s.v; }
+/** list = slides with v; cb({ id: Blob }). */
+function picsFromDevice(list, cb) {
+  list = list.filter(function (s) { return s && s.v; });
+  if (!list.length) return cb({});
+  picDb(function (db) {
+    var out = {}, left = list.length, fin = function () { if (--left === 0) cb(out); };
+    if (!db) return cb({});
+    try {
+      var st = db.transaction("p", "readonly").objectStore("p");
+      list.forEach(function (s) {
+        var g = st.get(picKey(s));
+        g.onsuccess = function () { if (g.result && g.result.b) out[s.id] = g.result.b; fin(); };
+        g.onerror = fin;
+      });
+    } catch (e) { cb({}); }
+  });
+}
+/** items = [{ s: slide, b: Blob }]. */
+function picsToDevice(items) {
+  items = items.filter(function (x) { return x.s && x.s.v; });
+  if (!items.length) return;
+  picDb(function (db) {
+    if (!db) return;
+    try { var st = db.transaction("p", "readwrite").objectStore("p"); items.forEach(function (x) { st.put({ b: x.b, at: Date.now() }, picKey(x.s)); }); } catch (e) {}
+  });
+}
+function picPrune() {
+  try {
+    var old = Date.now() - 60 * 86400000, st = PICDB.transaction("p", "readwrite").objectStore("p"), c = st.openCursor();
+    c.onsuccess = function () { var k = c.result; if (!k) return; if (!k.value || !(k.value.at > old)) k.delete(); k.continue(); };
+  } catch (e) {}
+}
+function picBlob(p) {
+  var bin = atob(p.data), arr = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], { type: p.mime || "image/png" });
+}
+
+function slideOf(id) { for (var i = 0; i < (T ? T.slides.length : 0); i++) if (T.slides[i].id === id) return T.slides[i]; return null; }
+/** The slide on screen first, from this device when it has it, else from the sheet a few at a time (2026.12.16e: one big trip
+ *  for every slide made the first one wait for all of them). */
 function loadPictures(ids) {
+  ids = ids.filter(function (id) { return !PICS[id]; });
   if (!ids.length) return;
   var cur = curSlide();
   if (cur) ids.sort(function (a, b) { return (b === cur.id) - (a === cur.id); });
-  api("teacherPictures", ids.slice(0, 60)).then(function (r) {
-    Object.keys(r.pics || {}).forEach(function (id) {
-      var p = r.pics[id], bin = atob(p.data), arr = new Uint8Array(bin.length);
-      for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-      PICS[id] = URL.createObjectURL(new Blob([arr], { type: p.mime || "image/png" }));
-    });
+  picsFromDevice(ids.map(slideOf), function (got) {
+    Object.keys(got).forEach(function (id) { PICS[id] = URL.createObjectURL(got[id]); });
+    if (Object.keys(got).length) draw();
+    fetchPictures(ids.filter(function (id) { return !PICS[id]; }), true);
+  });
+}
+function fetchPictures(ids, first) {
+  if (!ids.length) return;
+  var batch = ids.slice(0, first ? 1 : 6), rest = ids.slice(batch.length);
+  api("teacherPictures", batch).then(function (r) {
+    var keep = [];
+    Object.keys(r.pics || {}).forEach(function (id) { var b = picBlob(r.pics[id]); PICS[id] = URL.createObjectURL(b); keep.push({ s: slideOf(id), b: b }); });
+    picsToDevice(keep);
     draw();
-    var rest = (r.next || []).concat(ids.slice(60));
-    if (rest.length) loadPictures(rest);
-  }, function () { setTimeout(function () { loadPictures(ids); }, 5000); });
+    fetchPictures((r.next || []).concat(rest), false);
+  }, function () { setTimeout(function () { fetchPictures(ids, first); }, 5000); });
 }
 
 /* ============================== polling ============================== */
@@ -742,6 +809,7 @@ function reloadState() {
   return api("getTeacherState").then(function (r) {
     var had = T;
     T = r;
+    setRatio(r.ratio);
     if (!VIEW && T.slides.length) VIEW = T.slides[0].id;
     var need = T.slides.filter(function (s) { return s.pic && !PICS[s.id]; }).map(function (s) { return s.id; });
     if (!had || need.length) loadPictures(need);
@@ -789,6 +857,7 @@ function drawRemote() {
   box.appendChild(sl);
   if (L && L.show && s && s.mark.t === "drag" && ST && ST.answers) addPieces(sl, s.mark, ST.answers);
   main.appendChild(box);
+  fitInto(sl, box, q ? { cut: 0 } : s);
   requestAnimationFrame(function () { fitInto(sl, box, q ? { cut: 0 } : s); });
 
   // moving
@@ -856,7 +925,7 @@ function drawRemote() {
   window.scrollTo(0, keepScroll);
 }
 function quickBox(q) {
-  var sl = el("div", "sl"); sl.style.aspectRatio = "16 / 9";
+  var sl = el("div", "sl"); sl.style.aspectRatio = String(RATIO);
   var c = el("div", "quickcard"), inner = el("div");
   inner.appendChild(el("small", null, "QUICK QUESTION"));
   inner.appendChild(el("b", null, q.prompt || "Answer on your screen."));
@@ -1051,6 +1120,7 @@ function drawBoard() {
       p.appendChild(box);
       wrap.appendChild(p);
     }
+    fitInto(sl, sb, q ? { cut: 0 } : s);   // now (a hidden tab may never run an animation frame), and again after layout
     requestAnimationFrame(function () { fitInto(sl, sb, q ? { cut: 0 } : s); });
   }
   var foot = el("div", "bfoot");

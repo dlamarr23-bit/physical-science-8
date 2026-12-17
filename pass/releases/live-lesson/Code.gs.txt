@@ -56,7 +56,7 @@ var AUTO_UPDATE_DAYS = 7;        // not used (grades keep updating until the qua
 
 // ============================== VERSION ==============================
 var SKILL_NAME = "live-lesson";
-var SKILL_VERSION = "2026.12.16d";
+var SKILL_VERSION = "2026.12.16e";
 var SKILL_UPDATES_FOLDER = "Claude Skill Updates";
 var SKILL_UPDATES_URL = "https://physical-science-8.pages.dev/pass/releases/";
 
@@ -471,7 +471,8 @@ if (typeof module !== "undefined") module.exports = { cpMarkNew: cpMarkNew, cpMa
 // deck_() = everything but the pictures, kept in the cache. Skipped slides (Slides > Skip slide) are left out.
 var SLIDE_FIXED = 9, SLIDE_CHUNK = 40000, SLIDE_PIC_MAX = 2 * 1024 * 1024;
 var SLIDE_HEAD = ["Slide ID", "Slide", "Mark", "Words on the slide", "Cut at bottom", "Type", "Characters", "Pieces", "Speaker notes", "Picture (pieces, do not edit)"];
-var SLIDE_PX = 1600;        // the picture's width (Google's LARGE thumbnail)
+var SLIDE_PX = 1280;        // the picture's width (2026.12.16e: was 1600; big enough for a projector, a third of the bytes)
+var SLIDE_Q = 80;           // WebP / JPEG quality
 var THUMBS_PER_MIN = 40;    // Slides lets one person ask for about 60 slide pictures a minute
 
 /** The Slides file ID from the Settings tab's link (or a bare ID), or "". */
@@ -498,6 +499,19 @@ function deck_() {
   else if (!out.slides.length) out.error = "The slides haven't been copied for students yet. Run Live Lesson > Update students' copy of the slides.";
   cachePut_("deck", out, DECK_CACHE_SECS);
   return out;
+}
+/** The deck's shape, width / height (2026.12.16e: a 4:3 deck was shown cut off as 16:9). Saved by Update students' copy; else read once. */
+function deckRatio_() {
+  var r = Number(props_().getProperty("DECK_RATIO"));
+  if (r > 0.5 && r < 4) return r;
+  try {
+    var id = deckId_();
+    if (id) {
+      var p = SlidesApp.openById(id), w = p.getPageWidth(), h = p.getPageHeight();
+      if (w > 0 && h > 0) { props_().setProperty("DECK_RATIO", String(w / h)); return w / h; }
+    }
+  } catch (e) {}
+  return 16 / 9;
 }
 function slideById_(D, id) { for (var i = 0; i < D.slides.length; i++) if (D.slides[i].id === id) return D.slides[i]; return null; }
 function questionSlides_(D) { return D.slides.filter(function (s) { return cpMarkIsQuestion(s.mark); }); }
@@ -529,7 +543,8 @@ function readDeckNow_() {
   if (!id) throw new Error("There's no Slides link yet. Paste your deck's link in the Settings tab (Slides link).");
   var pres;
   try { pres = SlidesApp.openById(id); } catch (e) { throw new Error("Can't open the deck from the Settings tab's Slides link (" + e.message + "). Make sure it's your deck (or shared with you so you can edit)."); }
-  var pageH = pres.getPageHeight(), out = [], n = 0;
+  var pageH = pres.getPageHeight(), pageW = 0, out = [], n = 0;
+  try { pageW = pres.getPageWidth(); } catch (e) { pageW = 0; }
   pres.getSlides().forEach(function (s) {
     n++;
     try { if (s.isSkipped && s.isSkipped()) return; } catch (e) {}
@@ -543,7 +558,7 @@ function readDeckNow_() {
     });
     out.push({ id: s.getObjectId(), n: n, notes: notes, mark: got.mark || { t: "none" }, from: got.from, prompt: slideWords_(s), cut: cpPearBarCut(els, pageH) });
   });
-  return { id: id, title: pres.getName(), slides: out };
+  return { id: id, title: pres.getName(), slides: out, ratio: pageW > 0 && pageH > 0 ? pageW / pageH : 0 };
 }
 
 /** Google's two "API is off" answers (2026.12.16d). The hidden Google Cloud project behind a sheet's script has an API off (Google's words name the
@@ -607,7 +622,9 @@ function slidePictures_(deckId, ids, errors) {
     // Ask for both forms at once: the WebP is usually a quarter of the PNG.
     var reqs = [];
     urls.forEach(function (u) {
-      reqs.push(u ? { url: u.replace(/=s\d+$/, "") + "=w" + SLIDE_PX + "-rw", muteHttpExceptions: true } : null);
+      var base = u ? u.replace(/=s\d+$/, "") : "";
+      reqs.push(u ? { url: base + "=w" + SLIDE_PX + "-rw-l" + SLIDE_Q, muteHttpExceptions: true } : null);
+      reqs.push(u ? { url: base + "=w" + SLIDE_PX + "-rj-l" + SLIDE_Q, muteHttpExceptions: true } : null);
       reqs.push(u ? { url: u, muteHttpExceptions: true } : null);
     });
     var live = reqs.filter(function (x) { return x; }), got = [];
@@ -616,7 +633,7 @@ function slidePictures_(deckId, ids, errors) {
     group.forEach(function (id, i) {
       if (!urls[i]) return;
       var best = null;
-      [got[k++], got[k++]].forEach(function (r) {
+      [got[k++], got[k++], got[k++]].forEach(function (r) {
         if (!r || r.getResponseCode() !== 200) return;
         var b = r.getBlob(), mime = String(b.getContentType() || "").split(";")[0], bytes = b.getBytes();
         if (!/^image\/(png|webp|jpeg)$/.test(mime) || !bytes.length) return;
@@ -661,6 +678,7 @@ function updateSlides_(pictures) {
   }
   try { sh.hideSheet(); } catch (e) {}
   props_().setProperty("DECK_AT", new Date().toISOString());
+  if (now.ratio) props_().setProperty("DECK_RATIO", String(now.ratio));
   cacheDel_(["deck"]);
   var D = deck_();
   return { slides: D.slides.length, questions: questionSlides_(D).length, pictures: D.slides.filter(function (s) { return s.len; }).length,
@@ -705,7 +723,7 @@ function markForStudent_(m) {
  *  An answer slide stays locked (no words, no picture) until the student answers its question, or the teacher shows it live. */
 function slidesForStudent_(D, rec, acc) {
   return D.slides.map(function (s) {
-    var o = { id: s.id, n: s.n, mark: markForStudent_(s.mark), prompt: s.prompt, cut: s.cut, pic: !!s.len };
+    var o = { id: s.id, n: s.n, mark: markForStudent_(s.mark), prompt: s.prompt, cut: s.cut, pic: !!s.len, v: s.len };
     if (s.mark.t === "answer") {
       var q = slideById_(D, s.mark.f);
       o.forN = q ? q.n : 0;
@@ -740,7 +758,7 @@ function getSlidePictures(ids, token) {
   loadConfig_();
   var email = currentStudent_(token), roster = readRoster_(), acc = access_(email, roster);
   if (acc.mode === "wait") throw new Error("NOT OPEN: This lesson isn't open for you yet.");
-  perHour_("pics", email, 120);
+  perHour_("pics", email, 300);   // the page asks a few slides at a time (2026.12.16e)
   var D = deck_(), rec = readRecord_(email) || newRecord_();
   ids = (Array.isArray(ids) ? ids : []).map(String).slice(0, 200);
   var ok = ids.filter(function (id) { return slideOpen_(slideById_(D, id), rec, acc, D); });
@@ -814,6 +832,7 @@ function getStudentState(token) {
   if (D.error && !D.slides.length) { base.mode = "wait"; base.message = acc.teacher ? D.error : "This lesson isn't ready yet. Please tell your teacher."; return base; }
   var rec = readRecord_(email) || newRecord_();
   base.slides = slidesForStudent_(D, rec, acc);
+  base.ratio = deckRatio_();
   base.answers = answersForPage_(email, rec, D);
   base.counts = rec.ok;
   base.why = whyNotYet_(rec, D);
@@ -1555,7 +1574,7 @@ function getTeacherState() {
   loadConfig_();
   teacherOnly_();
   var L = liveInfo_(), D = deck_();
-  return { title: ASSIGNMENT_TITLE, deckError: D.error, slides: D.slides.map(function (s) { return { id: s.id, n: s.n, mark: s.mark, prompt: s.prompt, cut: s.cut, pic: !!s.len, notes: s.talk || "" }; }),
+  return { title: ASSIGNMENT_TITLE, ratio: deckRatio_(), deckError: D.error, slides: D.slides.map(function (s) { return { id: s.id, n: s.n, v: s.len, mark: s.mark, prompt: s.prompt, cut: s.cut, pic: !!s.len, notes: s.talk || "" }; }),
            periods: periodsForTeacher_(L), live: L.live, closed: L.closed, waitForLive: !!WAIT_FOR_LIVE,
            studentLink: props_().getProperty("WEBAPP_URL") ? classPassLink_(props_().getProperty("WEBAPP_URL")) : "",
            execUrl: plainUrl_(props_().getProperty("WEBAPP_URL") || "") };
