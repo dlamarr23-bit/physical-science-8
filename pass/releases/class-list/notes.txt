@@ -1,5 +1,12 @@
-class-list v2026.12.14
+class-list v2026.12.17
 
+- Live Lesson assignments now get Launchpad numbers. Before, the Launchpad said their numbers weren't set up. Now:
+  - Done: the student clicked I'm finished.
+  - Started: the student answered any slide or was in the live lesson.
+  - Average score: the Grade in the Live Lesson's Live Results, as a percent of Points for answering + Points for staying the whole live lesson.
+- Live Lesson assignments don't get the blue "grades to send" chip yet.
+- No new permission: the Launchpad's Update now in its Class List box can install this one.
+- Also in this release, for a Class List sheet that doesn't have 2026.12.14 yet (everything below):
 - Grades to send: when this sheet counts a Self-Check assignment (every hour, Refresh metrics, or Refresh numbers for one assignment), it
   also compares each student's grade in Live Results with the grade that assignment sheet last sent to Classroom, and counts, per period,
   the grades that changed and the students with a grade who were never sent one after the due date. The Launchpad shows a blue "to send"

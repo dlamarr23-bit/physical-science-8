@@ -430,7 +430,7 @@ function cpPearBar(els, pageW, pageH) {
     var name = String(e.title || e.description || ""), shape = Number(e.width) / Math.max(0.001, Number(e.height));
     var pear = /Pear Deck interactive slide/i.test(name) || /^SLIDES_API/.test(String(e.id || "")) || (shape > 11 && shape < 15);
     var x = Number(e.left) / pageW, y = Number(e.top) / pageH, w = Number(e.width) / pageW, h = Number(e.height) / pageH;
-    if (pear && x < 0.02 && w > 0.95 && y > 0.7 && y + h > 0.93 && h > 0.02 && h < 0.2) out = [x, y, w, h].map(function (v) { return Math.round(v * 10000) / 10000; });
+    if (pear && x < 0.02 && w > 0.95 && y > 0.7 && y < 0.97 && y + h > 0.93 && h > 0.02 && h < 0.2) out = [x, y, w, h].map(function (v) { return Math.round(v * 10000) / 10000; });
   });
   return out;
 }
@@ -2322,7 +2322,7 @@ function startPolling() {
         if (S.mode === "live" && !r.on) { Object.keys(SAVE).forEach(saveNow); toast("The live lesson ended. You're Self Paced now.", 5000); return later(studentBoot, savesRunning() ? 2500 : 700); }
         if (S.mode !== "live" && r.on) { Object.keys(SAVE).forEach(saveNow); return later(studentBoot, 500); }
         if ((S.mode === "closed") !== !!r.closed) return later(studentBoot, 500);
-        if (r.da && S.deckAt && r.da !== S.deckAt) { Object.keys(SAVE).forEach(saveNow); return later(studentBoot, savesRunning() ? 2500 : 700); }   // the teacher updated the slides
+        if (r.da && r.da !== S.deckAt) { Object.keys(SAVE).forEach(saveNow); return later(studentBoot, savesRunning() ? 2500 : 700); }   // the teacher updated the slides
         if (S.mode === "live") followLive(r.live);
         poll();
       }, function (err) {

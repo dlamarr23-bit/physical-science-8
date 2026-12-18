@@ -366,7 +366,7 @@ function cpPearBar(els, pageW, pageH) {
     var name = String(e.title || e.description || ""), shape = Number(e.width) / Math.max(0.001, Number(e.height));
     var pear = /Pear Deck interactive slide/i.test(name) || /^SLIDES_API/.test(String(e.id || "")) || (shape > 11 && shape < 15);
     var x = Number(e.left) / pageW, y = Number(e.top) / pageH, w = Number(e.width) / pageW, h = Number(e.height) / pageH;
-    if (pear && x < 0.02 && w > 0.95 && y > 0.7 && y + h > 0.93 && h > 0.02 && h < 0.2) out = [x, y, w, h].map(function (v) { return Math.round(v * 10000) / 10000; });
+    if (pear && x < 0.02 && w > 0.95 && y > 0.7 && y < 0.97 && y + h > 0.93 && h > 0.02 && h < 0.2) out = [x, y, w, h].map(function (v) { return Math.round(v * 10000) / 10000; });
   });
   return out;
 }
@@ -1010,7 +1010,7 @@ function pollNow() {
       if (!r.on || Date.now() > HOLD.until || liveSig(r.live) === HOLD.sig) HOLD = null;
       else { schedulePoll(); return; }
     }
-    if (r.deckAt && T.deckAt && r.deckAt !== T.deckAt) { reloadState(); return; }   // Update students' copy ran: new pictures
+    if (r.deckAt && r.deckAt !== T.deckAt) { reloadState(); return; }   // (no T.deckAt = opened before this sheet's update)   // Update students' copy ran: new pictures
     var was = live();
     if (r.on && (!was || was.id !== r.live.id)) { reloadState(); return; }
     if (!r.on && was) { reloadState(); return; }

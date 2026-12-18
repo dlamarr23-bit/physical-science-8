@@ -1,5 +1,20 @@
-live-lesson v2026.12.17c
+live-lesson v2026.12.17d
 
+- FIX: what sits on top of a GIF now lines up. The picture of those things was made in a new presentation, and Google makes every new
+  presentation widescreen (16:9), so on a 4:3 deck like yours the X and the words came out stretched and lower than they should be. The
+  picture is now made on a temporary slide at the end of your own deck (the same size as your slides), which is removed right away. If you
+  have the deck open while you update, you may see a magenta slide appear at the end for a few seconds. If an update ever stops halfway, the
+  next update removes it (its speaker notes say "Live Lesson temporary slide").
+- You can delete the presentation "Live Lesson helper" from your Google Drive: nothing uses it anymore.
+- FIX: a board, remote or student page opened before the sheet's code update now loads the new slides by itself after Update students' copy.
+  Before, it kept showing the old slides (Pear Deck bars and GIFs without what sits on top) until it was reloaded.
+- FIX: the Assignment Launchpad's side panel for a Live Lesson said "FULL_CREDIT_AT is not defined" under Controls. A Live Lesson has no
+  "Full credit at" setting (it was left over from Video Check's code). The panel's Controls (posting to Classroom, due date, topic, points,
+  the checklist, uploading grades) now open.
+- The Launchpad's completion and average score numbers for a Live Lesson come from your Class List sheet: update it too (Update now in the
+  Class List box on the Launchpad).
+- AFTER UPDATING: run Live Lesson > Slides > Update students' copy of the slides again, so the pictures over GIFs are made at the right size.
+- Also in this release, for a sheet that doesn't have 2026.12.17c yet (everything below):
 - FIX: Update students' copy of the slides now says what it found, so you can see whether it worked: "Pear Deck bars covered: 40.
   Videos: 2. Moving GIFs: 9. Pictures of what sits on top of a GIF: 3 of 3." and, at the end, which Live Lesson code ran. Before, a
   problem making the pictures over GIFs was never shown.

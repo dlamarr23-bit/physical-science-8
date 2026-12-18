@@ -44,7 +44,7 @@
  */
 
 var CL_NAME = "class-list";
-var CL_VERSION = "2026.12.14";
+var CL_VERSION = "2026.12.17";
 var SITE_URL = "https://vocabulary-room901.pages.dev";                       // the Class Pass and Leaderboard site
 var RELEASES_URL = "https://physical-science-8.pages.dev/pass/releases/";    // released code for every kind, and for this sheet
 var SCRIPT_API = "https://script.googleapis.com/v1/";
@@ -715,7 +715,7 @@ function projectFile_(files, label) {
 
 function kindName_(k) {
   return ({ "auto-grading-activity": "Self-Check", "reading-activity": "Reading page", "friction-article": "Friction Article", "friction-speed-lab": "Friction and Speed Lab",
-    "friction-sim-lab": "Friction Simulation Lab", "review-game": "Review Game", "net-force-escape-room": "Escape Room", "video-check": "Video Check", "class-list": "Class List" })[k] || k;
+    "friction-sim-lab": "Friction Simulation Lab", "review-game": "Review Game", "net-force-escape-room": "Escape Room", "video-check": "Video Check", "live-lesson": "Live Lesson", "class-list": "Class List" })[k] || k;
 }
 
 /**
@@ -833,7 +833,10 @@ function undoAssignment_(req) {
      FASTER: the sheet's kind is kept 6 hours (lpkind:<sheet>:<app>), so a recount doesn't ask the assignment's web app each time. */
 var METRIC_KINDS = { "auto-grading-activity": "final_submission", "reading-activity": "final_submission", "friction-article": "final_submission",
   "friction-speed-lab": "final_submission", "friction-sim-lab": "final_submission", "net-force-escape-room": "final_submission",
-  "review-game": "game_finished", "video-check": "final_submission" };
+  "review-game": "game_finished", "video-check": "final_submission", "live-lesson": "final_submission" };
+// 2026.12.17 (Donny: the Launchpad said a Live Lesson's numbers aren't set up): live-lesson = I'm finished; started = any answer or any
+// time in a live lesson (rec.a / rec.live); Points possible = Points for answering + Points for staying the whole live lesson.
+var MET_LIVE_POINTS = ["points for answering", "points for staying the whole live lesson"];
 var MET_DATA_TAB = "_data (do not edit)", MET_ROSTER_TAB = "Roster", LP_LIST_SECS = 120;
 var MET_LIVE_TAB = "Live Results", MET_SETTINGS_TAB = "Settings", MET_POINTS_LABEL = "points possible", MET_KIND_SECS = 21600, LP_QUARTER_SECS = 43200;
 
@@ -964,9 +967,19 @@ function metToSend_(ss, roster, grades, sheet, key) {
 }
 
 /** The results sheet's Points possible (Settings tab), 10 when blank or not a number above 0. */
-function metPoints_(ss) {
+function metPoints_(ss, kind) {
   var sh = ss.getSheetByName(MET_SETTINGS_TAB), pts = 10;
   if (!sh || sh.getLastRow() < 2) return pts;
+  if (kind === "live-lesson") {   // two rows added up (8 + 2 when blank)
+    var parts = [8, 2];
+    sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().forEach(function (r) {
+      var i = MET_LIVE_POINTS.indexOf(String(r[0]).trim().toLowerCase());
+      if (i === -1) return;
+      var n = typeof r[1] === "number" ? r[1] : parseFloat(String(r[1]));
+      if (isFinite(n) && n >= 0) parts[i] = n;
+    });
+    return parts[0] + parts[1] > 0 ? parts[0] + parts[1] : 10;
+  }
   sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().some(function (r) {
     if (String(r[0]).trim().toLowerCase() !== MET_POINTS_LABEL) return false;
     var n = typeof r[1] === "number" ? r[1] : parseFloat(String(r[1]));
@@ -1133,11 +1146,12 @@ function launchpadMetrics_(req, key) {
     if (!rec || typeof rec !== "object") return;
     var drafts = Array.isArray(rec.drafts) && rec.drafts.some(function (d) { return d != null && d !== ""; });
     if (rec.turnedIn) fin[email] = true;
-    if (rec.turnedIn || Number(rec.checks) > 0 || drafts || Number(rec.watched) > 0) act[email] = true;
+    var lessonWork = kind === "live-lesson" && ((rec.a && typeof rec.a === "object" && Object.keys(rec.a).length > 0) || (rec.live && typeof rec.live === "object" && Object.keys(rec.live).length > 0));
+    if (rec.turnedIn || Number(rec.checks) > 0 || drafts || Number(rec.watched) > 0 || lessonWork) act[email] = true;
     if (Array.isArray(rec.statuses) && !(email in marks)) { marks[email] = rec.statuses.slice(0, MET_MAX_Q); qn = Math.max(qn, marks[email].length); }
   });
   // average score: each roster student's grade in Live Results, as a percent of Points possible
-  var grades = metGrades_(ss), points = metPoints_(ss), scores = grades !== null;
+  var grades = metGrades_(ss), points = metPoints_(ss, kind), scores = grades !== null;
   if (scores) Object.keys(roster).forEach(function (email) { if (email in grades && (grades[email] < 0 || grades[email] > points * 1.0001)) scores = false; });
   var by = {};
   Object.keys(roster).forEach(function (email) {
@@ -1175,7 +1189,7 @@ function launchpadMetrics_(req, key) {
   }
   var disputes = metDisputes_(ss);
   if (disputes) out.assignment.disputes = disputes;
-  if (kind !== "video-check" && grades !== null) {   // GRADES TO SEND (2026.12.14): grades that changed since the last upload, or were never sent
+  if (kind !== "video-check" && kind !== "live-lesson" && grades !== null) {   // Live Lesson keeps no sent-grades list yet   // GRADES TO SEND (2026.12.14): grades that changed since the last upload, or were never sent
     try { out.assignment.grades = metToSend_(ss, roster, grades, sheet, key); }
     catch (e) { out.assignment.grades = { status: "unknown", reason: "Couldn't compare the grades with what was sent (" + e.message + ")." }; }
   }
