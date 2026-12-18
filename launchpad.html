@@ -139,6 +139,9 @@
   html[data-theme="dark"] .lp-unit-blue{--unit-bg:#243d66}html[data-theme="dark"] .lp-unit-purple{--unit-bg:#45365f}html[data-theme="dark"] .lp-unit-green{--unit-bg:#244937}html[data-theme="dark"] .lp-unit-gold{--unit-bg:#514225}html[data-theme="dark"] .lp-unit-teal{--unit-bg:#244953}html[data-theme="dark"] .lp-unit-rose{--unit-bg:#513746}
   .lp-table-title{ display:flex; gap:6px; align-items:center; font-weight:700; }
   .lp-row-flags{ display:flex; flex-wrap:wrap; gap:4px; margin:3px 0 0 34px; }
+  .lp-lesson-btns{ display:flex; flex-wrap:wrap; gap:6px; margin:5px 0 1px 34px; }
+  .lp-lesson-btns .lp-btn{ padding:3px 10px; font-size:12px; display:inline-flex; align-items:center; gap:5px; }
+  .lp-lesson-btns .lp-btn[disabled]{ opacity:.6; cursor:wait; }
   .lp-flag{ font-size:11px; font-weight:700; padding:1px 7px; border-radius:4px; background:var(--lp-warn); border-left:3px solid var(--lp-warnline); color:var(--ink); }
   .lp-toggle{ background:transparent; border:0; color:var(--ink); font:inherit; font-weight:700; cursor:pointer; min-width:28px; min-height:28px; border-radius:5px; flex:none; }
   .lp-toggle:hover, .lp-toggle:focus-visible{ background:var(--lp-strip); }
@@ -810,6 +813,50 @@ document.addEventListener("DOMContentLoaded", function(){
   var NEEDS_OK_RE = /do not have permission to call|Required permissions|Authorization is required|insufficient authentication scopes/i;
   var NEEDS_OK_TEXT = "Your Class List sheet is waiting for your OK on its new permission, so Google stops everything it does until you give it. Open the Class List sheet, choose Class List > Sync now, and click Allow when Google asks (choose your school account). Then reload this page.";
   // one request to the Class List sheet's web app; it checks the key
+  /* PROJECTOR AND REMOTE (2026.12.17e, Donny: "I want the projector and remote button added to the assignment in the launch pad"):
+     a Live Lesson's row has Projector and Remote buttons. Their links are private (they hold the lesson's teacher key), so they come from
+     the sheet's info answer (lesson: {board, remote}) through his own Class List sheet, live only in this page's memory (lessonLinks: never
+     in localStorage, wiped with the numbers on sign-out) and are asked for again after a reload. The first click opens a tab at once (so
+     the browser allows it) that says it is waiting, then sends it to the link when the sheet answers (a few seconds). */
+  var lessonLinks = {};
+  function isLesson(a){ var id = appId(a.link), c = id && codes[id]; return Boolean(c && c.kind === "live-lesson") || /^live lesson\b/i.test(a.title || ""); }
+  function goodLessonLink(u){ return /^https:\/\/(physical-science-8\.pages\.dev\/|script\.google\.com\/)[^\s"'<>]+$/.test(String(u || "")) ? String(u) : ""; }
+  function lessonBtns(a){
+    var box = el("div", "lp-lesson-btns");
+    [["board", "Projector", "Open the projector board for " + a.title + " (the computer on the projector)"],
+     ["remote", "Remote", "Open your remote for " + a.title + " (move the slides, lock screens, see answers)"]].forEach(function(x){
+      var b = el("button", "lp-btn alt"); b.type = "button"; b.dataset.focus = x[0] + ":" + a.id;
+      b.appendChild(document.createTextNode((x[0] === "board" ? "\u25B6 " : "\u2630 ") + x[1]));
+      withTip(b, x[2]);
+      b.addEventListener("click", function(){ openLesson(a, x[0], b); });
+      box.appendChild(b);
+    });
+    return box;
+  }
+  function openLesson(a, which, b){
+    var known = lessonLinks[a.id] && goodLessonLink(lessonLinks[a.id][which]);
+    if(known){ var t = window.open(known, "_blank"); if(t) t.opener = null; return; }
+    if(!helperReady() || !appId(a.link) || !a.sheet){ openPanel(a, "code"); return; }
+    var w = window.open("", "_blank");
+    if(w){ try { w.opener = null; w.document.title = "Opening your " + (which === "board" ? "projector board" : "remote") + "...";
+      w.document.body.style.cssText = "font:16px Poppins,Arial,sans-serif;padding:30px;color:#081c2b";
+      w.document.body.textContent = "Asking your Live Lesson sheet for the link. This takes a few seconds..."; } catch(e){} }
+    var was = b.textContent; b.disabled = true; b.textContent = "Opening...";
+    askHelper("sheetAction", {sheet: a.sheet, action: "info", args: {}}, 150000).then(function(r){
+      return r && r.pending ? waitFor(a, r.id, r.topicNotes, 0, true) : r;
+    }).then(function(r){
+      r = r || {};
+      if(r.lesson){ lessonLinks[a.id] = r.lesson; delete r.lesson; }
+      var url = lessonLinks[a.id] && goodLessonLink(lessonLinks[a.id][which]);
+      if(!url) throw new Error("This Live Lesson sheet's code doesn't have the Projector and Remote buttons yet. Click Update now (in Code and updates), then try again.");
+      if(w) w.location.href = url; else { var t2 = window.open(url, "_blank"); if(t2) t2.opener = null; }
+    }).catch(function(err){
+      if(w){ try { w.close(); } catch(e){} }
+      openPanel(a, "code");
+      var c = ctl[a.id];
+      if(c){ c.msg = {lines: [], errors: [ctlError(err)]}; c.msgAt = "code"; if(panelFor === a.id) drawPanel(false); }
+    }).then(function(){ b.disabled = false; b.textContent = was; });
+  }
   function askHelper(fn, extra, ms){
     var body = {fn: fn, key: helper.key};
     Object.keys(extra || {}).forEach(function(k){ body[k] = extra[k]; });
@@ -1109,7 +1156,7 @@ document.addEventListener("DOMContentLoaded", function(){
      totals add the sums, never average the averages. No grade yet = a dash, never 0%. */
   var metrics = {}, metQueue = [], metRunning = 0, metRun = 0, metAt = 0, metTotal = 0;
   var metKeep = {}, metSaved = {n: 0, at: 0}, metQuarters = [], metQuartersWhy = "", metGettingSaved = false;
-  function clearMetrics(){ metrics = {}; metQueue = []; metRun++; metAt = 0; metTotal = 0; metKeep = {}; metSaved = {n: 0, at: 0}; metQuarters = []; metQuartersWhy = ""; metGettingSaved = false; metHourlyAt = 0; metSavedTried = false; }
+  function clearMetrics(){ lessonLinks = {}; metrics = {}; metQueue = []; metRun++; metAt = 0; metTotal = 0; metKeep = {}; metSaved = {n: 0, at: 0}; metQuarters = []; metQuartersWhy = ""; metGettingSaved = false; metHourlyAt = 0; metSavedTried = false; }
   function isCount(n){ return typeof n === "number" && isFinite(n) && Math.floor(n) === n && n >= 0; }
   function cleanText(s, max){ return String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").slice(0, max || 200); }
   function sortPeriod(a, b){ return ((Number(a) || 999) - (Number(b) || 999)) || String(a).localeCompare(String(b)); }
@@ -1440,7 +1487,7 @@ document.addEventListener("DOMContentLoaded", function(){
     if(!m){ cell.appendChild(dash("unk", "", "Not loaded yet: click Refresh metrics.")); return; }
     if(m.state === "loading" && !d){ var sk = el("span", "lp-skel wide"); sk.setAttribute("role", "img"); sk.setAttribute("aria-label", "Loading"); cell.appendChild(sk); return; }
     if(!d){
-      var t = el("span", "lp-note-small", m.state === "unsupported" ? "Completion not supported" : "Couldn't load");
+      var t = el("span", "lp-note-small", m.state === "unsupported" ? (/^Completion numbers are not set up for /.test(m.reason) ? "Update your Class List sheet" : "Completion not supported") : "Couldn't load");
       withTip(t, m.reason); t.tabIndex = 0; cell.appendChild(t); return;
     }
     var s = sumOf([d]);
@@ -1768,6 +1815,7 @@ document.addEventListener("DOMContentLoaded", function(){
     if(d0 && d0.disputes && d0.disputes.open) wrap.appendChild(disputeLink(a, d0.disputes, false));
     if(toSendOf(d0) && d0.toSend.n) wrap.appendChild(toSendChip(a, d0.toSend));
     title.appendChild(wrap);
+    if(isLesson(a) && okLink(a.link)) title.appendChild(lessonBtns(a));
     var flags = el("div", "lp-row-flags"), dup = twins(a, items);
     if(dup.length) flags.appendChild(el("span", "lp-flag", "Duplicate entry"));
     if(!okLink(a.link)) flags.appendChild(el("span", "lp-flag", "No student link"));
@@ -1942,6 +1990,7 @@ document.addEventListener("DOMContentLoaded", function(){
     }).then(function(r){
       r = r || {};
       var info = action === "info" ? r : r.info;
+      if(info && info.lesson){ lessonLinks[a.id] = info.lesson; delete info.lesson; }   // memory only (PROJECTOR AND REMOTE)
       if(info && Array.isArray(info.classes)){ c.info = info; c.state = "done"; c.infoAt = Date.now(); c.refreshError = ""; pickDefaults(c); keepInfo(a.id, info); }
       if(action !== "info") c.msg = {lines: Array.isArray(r.lines) ? r.lines : [], errors: Array.isArray(r.errors) ? r.errors : []};
       if(action === "setting" || action === "points" || action === "late"){ var id = appId(a.link); if(id && codes[id] && codes[id].state === "done" && queue.indexOf(id) === -1){ codes[id].refreshing = true; queue.push(id); pump(); } }
