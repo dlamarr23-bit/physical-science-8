@@ -34,6 +34,8 @@
   .fx { position: absolute; inset: 0; pointer-events: none; }
   .fx > * { position: absolute; box-sizing: border-box; }
   .fxgif { display: block; }
+  .fxtop { overflow: hidden; }
+  .fxtop img { position: absolute; display: block; max-width: none; }
   .fxbar { background: var(--paper); border-top: 2px solid var(--ink); display: flex; align-items: center; gap: 1.5%; padding: 0 2%; container-type: size; color: var(--ink); overflow: hidden; }
   .fxbar .ic { height: 72cqh; width: 72cqh; flex: none; display: block; }
   .fxbar .ic svg { width: 100%; height: 100%; display: block; }
@@ -158,6 +160,27 @@
   .bpanel .acard .ah { font-size: 15px; }
   .bpanel .cards { overflow: hidden; }
   .bpanel .minis { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); overflow: hidden; }
+  /* answers fill the board (2026.12.18) */
+  .bpanel.full { flex: 1 1 auto; max-width: none; padding: 20px 26px; gap: 14px; background: #eef1f3; }
+  .bpanel.full .bq { display: flex; align-items: center; gap: 14px; background: #fff; border: 2px solid var(--ink); border-radius: 12px; padding: 10px 16px; }
+  .bpanel.full .bq .ic { width: 44px; height: 44px; flex: none; }
+  .bpanel.full .bq .ic svg { width: 100%; height: 100%; display: block; }
+  .bpanel.full .bqw { flex: 1; font-size: 26px; line-height: 1.25; }
+  .bpanel.full .bcount { font-weight: 800; font-size: 20px; white-space: nowrap; background: var(--navy); color: #fff; border-radius: 999px; padding: 6px 14px; }
+  .bpanel.full .banswers { min-height: 0; flex: 1; overflow: hidden; }
+  .bpanel.full .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; align-items: start; }
+  .bpanel.full .acard { background: #fff; border: 0; border-radius: 12px; box-shadow: 0 2px 6px rgba(0, 0, 0, .12); padding: 14px 18px; position: relative; }
+  .bpanel.full .acard::after { content: ""; position: absolute; left: 22px; bottom: -9px; border: 9px solid transparent; border-top-color: #fff; border-bottom: 0; }
+  .bpanel.full .acard.star { background: #fff4d6; }
+  .bpanel.full .acard.star::after { border-top-color: #fff4d6; }
+  .bpanel.full .acard .at { font-size: 24px; line-height: 1.3; }
+  .bpanel.full .acard .ah { font-size: 16px; }
+  .bpanel.full .bars { gap: 16px; max-width: 1200px; }
+  .bpanel.full .barrow .bl { font-size: 26px; }
+  .bpanel.full .barrow .bt { height: 38px; }
+  .bpanel.full .numc { font-size: 32px; }
+  .bpanel.full .minis { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .bpanel.full .bkey { font-size: 24px; }
   .bfoot { position: fixed; left: 0; right: 0; bottom: 0; height: 36px; display: flex; align-items: center; gap: 14px; padding: 0 16px; color: #fff; font-weight: 600; font-size: 15px; }
   .bfoot .grow { flex: 1; }
   .bfoot .pill { background: rgba(255, 255, 255, .14); border-radius: 999px; padding: 3px 12px; }
@@ -336,16 +359,18 @@ function cpPearBarCut(els, pageH) {
 }
 
 /** Pear Deck's bar, found by its place (2026.12.17: newer bars have no title): a picture Pear Deck put in through the Slides API
- *  (object ID "SLIDES_API...", or the old title) that runs the whole width along the very bottom. els = [{ id, image, title, description,
+ *  (object ID "SLIDES_API...", or the old title), or (2026.12.18: a copied slide's bar has a new ID) a picture shaped like it (about 13 times
+ *  as wide as tall), that runs the whole width along the bottom (2026.12.18: some sit a little above the very bottom). els = [{ id, image, title, description,
  *  left, top, width, height }] in points. Returns [x, y, w, h] as shares of the slide's width and height, or null. */
 function cpPearBar(els, pageW, pageH) {
   var out = null;
   if (!(pageW > 0) || !(pageH > 0)) return null;
   (els || []).forEach(function (e) {
     if (!e || !e.image) return;
-    var name = String(e.title || e.description || ""), pear = /Pear Deck interactive slide/i.test(name) || /^SLIDES_API/.test(String(e.id || ""));
+    var name = String(e.title || e.description || ""), shape = Number(e.width) / Math.max(0.001, Number(e.height));
+    var pear = /Pear Deck interactive slide/i.test(name) || /^SLIDES_API/.test(String(e.id || "")) || (shape > 11 && shape < 15);
     var x = Number(e.left) / pageW, y = Number(e.top) / pageH, w = Number(e.width) / pageW, h = Number(e.height) / pageH;
-    if (pear && x < 0.02 && w > 0.95 && y + h > 0.97 && h > 0.02 && h < 0.2) out = [x, y, w, h].map(function (v) { return Math.round(v * 10000) / 10000; });
+    if (pear && x < 0.02 && w > 0.95 && y > 0.7 && y + h > 0.93 && h > 0.02 && h < 0.2) out = [x, y, w, h].map(function (v) { return Math.round(v * 10000) / 10000; });
   });
   return out;
 }
@@ -814,14 +839,18 @@ function addFx(sl, s, opts) {
   if (!fx) return;
   opts = opts || {};
   var cut = Math.min(0.5, Math.max(0, Number(s.cut) || 0)), lay = el("div", "fx");
-  if (fx.bar) {
-    var bar = el("div", "fxbar"), t = s.mark && s.mark.t;
-    fxBox(bar, fx.bar, cut, 0);
-    if (t && FX_WORDS[t] && CP_ART[t]) { bar.appendChild(svgBox("ic", CP_ART[t])); bar.appendChild(el("span", null, FX_WORDS[t])); }
-    lay.appendChild(bar);
-  }
   (fx.media || []).forEach(function (m) {
-    if (m.k === "gif") {
+    if (m.k === "top") {
+      // what sits on top of the GIF before it (2026.12.18): the whole slide's top things, seen only over the GIF's box
+      var tb = el("div", "fxtop"), ti = el("img");
+      fxBox(tb, m.box, cut, 0);
+      ti.alt = ""; ti.setAttribute("data-media", m.key);
+      ti.style.width = (100 / m.box[2]) + "%"; ti.style.height = (100 / m.box[3]) + "%";
+      ti.style.left = (-m.box[0] / m.box[2] * 100) + "%"; ti.style.top = (-m.box[1] / m.box[3] * 100) + "%";
+      if (MEDIA[m.key]) ti.src = MEDIA[m.key]; else ti.hidden = true;
+      tb.appendChild(ti);
+      lay.appendChild(tb);
+    } else if (m.k === "gif") {
       var im = el("img", "fxgif");
       im.alt = ""; im.setAttribute("data-media", m.key);
       if (MEDIA[m.key]) im.src = MEDIA[m.key]; else im.hidden = true;
@@ -836,6 +865,12 @@ function addFx(sl, s, opts) {
       lay.appendChild(v);
     }
   });
+  if (fx.bar) {   // last: Pear Deck's bar sits on top of everything in the deck
+    var bar = el("div", "fxbar"), t = s.mark && s.mark.t;
+    fxBox(bar, fx.bar, cut, 0);
+    if (t && FX_WORDS[t] && CP_ART[t]) { bar.appendChild(svgBox("ic", CP_ART[t])); bar.appendChild(el("span", null, FX_WORDS[t])); }
+    lay.appendChild(bar);
+  }
   sl.appendChild(lay);
 }
 function playVideo(key, m) {
@@ -870,7 +905,7 @@ window.addEventListener("scroll", fxPlace, true);
 /** The GIFs of these slides: from this device, else the sheet (one or two per trip). fetchOne(keys, ok(r), fail) asks the sheet. */
 function fxWant(slides, fetchOne) {
   var want = [];
-  slides.forEach(function (s) { ((s && s.fx && s.fx.media) || []).forEach(function (m) { if (m.k === "gif" && !MEDIA[m.key] && !MEDIA_ASK[m.key]) want.push({ id: m.key, v: m.v }); }); });
+  slides.forEach(function (s) { ((s && s.fx && s.fx.media) || []).forEach(function (m) { if ((m.k === "gif" || m.k === "top") && !MEDIA[m.key] && !MEDIA_ASK[m.key]) want.push({ id: m.key, v: m.v }); }); });
   if (!want.length) return;
   want.forEach(function (x) { MEDIA_ASK[x.id] = 1; });
   picsFromDevice(want, function (got) {
@@ -881,12 +916,36 @@ function fxWant(slides, fetchOne) {
       var x = left.shift();
       fetchOne([x.id], function (r) {
         var p = r && r.media && r.media[x.id];
-        if (p) { var b = picBlob(p); fxGot(x.id, b); picsToDevice([{ s: x, b: b }]); } else delete MEDIA_ASK[x.id];
-        next();
+        if (!p) { delete MEDIA_ASK[x.id]; return next(); }
+        var b = picBlob(p);
+        if (!/\|top$/.test(x.id)) { fxGot(x.id, b); picsToDevice([{ s: x, b: b }]); return next(); }
+        seeThrough(b, function (c) { if (c) { fxGot(x.id, c); picsToDevice([{ s: x, b: c }]); } next(); });
       }, function () { delete MEDIA_ASK[x.id]; left.forEach(function (y) { delete MEDIA_ASK[y.id]; }); });
     };
     next();
   });
+}
+/** The top things' picture: its magenta background made see-through (edges blended with magenta get their own color back). */
+function seeThrough(blob, cb) {
+  var img = new Image(), u = URL.createObjectURL(blob);
+  img.onerror = function () { URL.revokeObjectURL(u); cb(null); };
+  img.onload = function () {
+    try {
+      var c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+      var g = c.getContext("2d"); g.drawImage(img, 0, 0);
+      var d = g.getImageData(0, 0, c.width, c.height), p = d.data, k = function (v) { return v < 0 ? 0 : v > 255 ? 255 : v; };
+      for (var i = 0; i < p.length; i += 4) {
+        var r = p[i], gr = p[i + 1], b = p[i + 2], a = Math.max(255 - r, gr, 255 - b) / 255;
+        if (a < 0.06) { p[i + 3] = 0; continue; }
+        if (a < 1) { p[i] = k((r - 255 * (1 - a)) / a); p[i + 1] = k(gr / a); p[i + 2] = k((b - 255 * (1 - a)) / a); }
+        p[i + 3] = Math.round(a * 255);
+      }
+      g.putImageData(d, 0, 0);
+      URL.revokeObjectURL(u);
+      c.toBlob(function (out) { cb(out); }, "image/png");
+    } catch (e) { URL.revokeObjectURL(u); cb(null); }
+  };
+  img.src = u;
 }
 function fxGot(key, blob) {
   MEDIA[key] = URL.createObjectURL(blob);
@@ -924,13 +983,38 @@ function fetchPictures(ids, first) {
 }
 
 /* ============================== polling ============================== */
-function pollEvery() { return live() ? (BOARD ? 2000 : 2500) : (BOARD ? 4000 : 10000); }
+/* 2026.12.18 (Donny: about 4 s from Next to the projector, and the slide going back for a moment): a change made here (SEQ) makes any check
+   still on its way out of date, and the remote tells a board open in the same browser at once (BroadcastChannel). HOLD = what this page shows
+   now; checks that disagree are skipped until the sheet agrees (or 8 s pass). */
+var SEQ = 0, HOLD = null, CH = null;
+try { CH = new BroadcastChannel("livelesson:" + (APP || "exec")); } catch (e) { CH = null; }
+function liveSig(l) { return l ? [l.id, l.cur, !!l.lock, !!l.show, !!l.names, !!l.key, l.quick ? l.quick.id || JSON.stringify(l.quick) : ""].join("|") : ""; }
+function holdLive() { SEQ++; HOLD = { sig: liveSig(T.live), until: Date.now() + 8000 }; }
+function tellBoard() { if (CH && T && T.live) { try { CH.postMessage({ live: T.live }); } catch (e) {} } }
+function changedHere() { holdLive(); tellBoard(); }
+if (CH) CH.onmessage = function (e) {
+  var l = e.data && e.data.live;
+  if (!BOARD || !T || !l) return;
+  if (!live() || live().id !== l.id) { reloadState(); return; }
+  var moved = live().cur !== l.cur;
+  T.live = l; holdLive();
+  if (moved) ST = null;
+  draw();
+};
+function pollEvery() { return live() ? (BOARD ? 1500 : 2500) : (BOARD ? 4000 : 10000); }
 function schedulePoll() { clearTimeout(POLL); POLL = setTimeout(pollNow, pollEvery()); }
 function pollNow() {
   if (polling) return;
   polling = true;
+  var seq = SEQ;
   api("liveStatus").then(function (r) {
     polling = false;
+    if (seq !== SEQ) { schedulePoll(); return; }   // something changed here while it was out: its answer is older
+    if (HOLD) {
+      if (!r.on || Date.now() > HOLD.until || liveSig(r.live) === HOLD.sig) HOLD = null;
+      else { schedulePoll(); return; }
+    }
+    if (r.deckAt && T.deckAt && r.deckAt !== T.deckAt) { reloadState(); return; }   // Update students' copy ran: new pictures
     var was = live();
     if (r.on && (!was || was.id !== r.live.id)) { reloadState(); return; }
     if (!r.on && was) { reloadState(); return; }
@@ -1014,8 +1098,8 @@ function drawRemote() {
     var tog = function (label, key, icon) {
       var b = btn("", "tg" + (L[key] ? " on" : ""), function () {
         var o = {}; o[key] = !L[key];
-        L[key] = !L[key]; drawRemote();
-        api("liveSet", o).then(function (r) { T.live = r; drawRemote(); }, fail);
+        L[key] = !L[key]; changedHere(); drawRemote();
+        api("liveSet", o).then(function (r) { T.live = r; changedHere(); drawRemote(); }, fail);
       });
       b.appendChild(el("span", null, (L[key] ? "✓ " : "") + label));
       return b;
@@ -1025,11 +1109,11 @@ function drawRemote() {
     ctrls.appendChild(tog("Names on the board", "names"));
     var m = curMark();
     if ((m.t === "choice" && (m.c || []).length) || (m.t === "number" && (m.a || []).length)) ctrls.appendChild(tog("Right answer on the board", "key"));
-    if (q) ctrls.appendChild(btn("End the quick question", "plain", function () { api("liveQuick", null).then(function (r) { T.live = r; drawRemote(); }, fail); }));
+    if (q) ctrls.appendChild(btn("End the quick question", "plain", function () { api("liveQuick", null).then(function (r) { T.live = r; changedHere(); drawRemote(); }, fail); }));
     else ctrls.appendChild(btn("Quick question", "plain", quickBoxOpen));
     ctrls.appendChild(btn("End the live lesson", "redbtn", function () {
       askConfirm("End the live lesson for " + periodName(L.period) + "?\nEvery waiting answer is saved, each student's time in the lesson is counted, and the class goes Self Paced.", function () {
-        api("liveEnd").then(function (r) { T = r; ST = null; VIEW = (s && s.id) || VIEW; toast("Live lesson ended. " + periodName(L.period) + " is Self Paced now."); drawRemote(); schedulePoll(); }, fail);
+        api("liveEnd").then(function (r) { if (CH) { try { CH.postMessage({ live: { id: "ended" } }); } catch (e) {} } T = r; ST = null; VIEW = (s && s.id) || VIEW; toast("Live lesson ended. " + periodName(L.period) + " is Self Paced now."); drawRemote(); schedulePoll(); }, fail);
       }, "End it");
     }));
     main.appendChild(ctrls);
@@ -1080,8 +1164,9 @@ function moveTo(k) {
     T.live.cur = id; T.live.quick = null; T.live.lock = false; T.live.show = false; T.live.key = false;
     if (T.live.opened.indexOf(id) === -1) T.live.opened.push(id);
     ST = null;
+    changedHere();
     drawRemote();
-    api("liveGo", id).then(function (r) { T.live = r; pollNow(); }, fail);
+    api("liveGo", id).then(function (r) { if (live() && live().cur === id) { T.live = r; changedHere(); } pollNow(); }, fail);
   } else {
     VIEW = id; ANS = null;
     drawRemote();
@@ -1219,7 +1304,7 @@ function quickBoxOpen() {
     if (!q.prompt) { toast("Type the question first."); return; }
     if ((q.t === "poll" || q.t === "choice") && q.o.length < 2) { toast("Give at least two answers to pick from."); return; }
     closeModal();
-    api("liveQuick", q).then(function (r) { T.live = r; ST = null; drawRemote(); pollNow(); }, fail);
+    api("liveQuick", q).then(function (r) { T.live = r; ST = null; changedHere(); drawRemote(); pollNow(); }, fail);
   }));
   card.appendChild(row);
   prompt.focus();
@@ -1243,25 +1328,33 @@ function drawBoard() {
     wrap.appendChild(idle);
   } else {
     var q = quick(), s = curSlide(), m = curMark();
-    var sb = el("div", "bslide"), sl = q ? quickBox(q) : slideBox(s);
-    if (!q && s) { addFx(sl, s, { play: true }); teacherFx(s); }
-    sb.appendChild(sl);
-    wrap.appendChild(sb);
-    if (L.show && r && s && s.mark.t === "drag") addPieces(sl, s.mark, r.answers);
     if (L.show && r && (q || isQ(s)) && !(s && s.mark.t === "drag")) {
-      var p = el("div", "bpanel" + (m.t === "draw" ? " wide" : "")), h = el("h2");
+      // answers on the board fill it (2026.12.18, Donny: "I don't need the original slide up", like Pear Deck's responses): the question's
+      // words on top, then the answers
+      var p = el("div", "bpanel full" + (m.t === "draw" ? " draw" : "")), h = el("div", "bq");
       h.appendChild(svgBox("ic", CP_ART[m.t] || CP_ART.none));
-      h.appendChild(el("span", null, r.answered + " answer" + (r.answered === 1 ? "" : "s")));
+      var words = el("div", "bqw");
+      words.appendChild(el("b", null, String((q ? q.prompt : s && s.prompt) || "").slice(0, 220) || (q ? "Quick question" : "Slide " + (s ? s.n : ""))));
+      h.appendChild(words);
+      // starred answers only, once any are starred (like Pear Deck's chosen responses); never for vote bars and number counts
+      var list = r.answers || [], starred = list.filter(function (a) { return a.star; });
+      var pick = starred.length && (m.t === "text" || m.t === "draw");
+      h.appendChild(el("span", "bcount", pick ? starred.length + " of " + r.answered + " starred" : r.answered + " answer" + (r.answered === 1 ? "" : "s")));
       p.appendChild(h);
       if (L.key) { var kt = keyText(m); if (kt) p.appendChild(el("div", "bkey", "Answer: " + kt)); }
-      var box = el("div");
-      box.style.minHeight = "0";
-      drawAnswers(box, m, r.answers, { board: true, names: L.names, key: L.key, s: s });
+      var box = el("div", "banswers");
+      drawAnswers(box, m, pick ? starred : list, { board: true, names: L.names, key: L.key, s: s });
       p.appendChild(box);
       wrap.appendChild(p);
+    } else {
+      var sb = el("div", "bslide"), sl = q ? quickBox(q) : slideBox(s);
+      if (!q && s) { addFx(sl, s, { play: true }); teacherFx(s); }
+      sb.appendChild(sl);
+      wrap.appendChild(sb);
+      if (L.show && r && s && s.mark.t === "drag") addPieces(sl, s.mark, r.answers);
+      fitInto(sl, sb, q ? { cut: 0 } : s);   // now (a hidden tab may never run an animation frame), and again after layout
+      requestAnimationFrame(function () { fitInto(sl, sb, q ? { cut: 0 } : s); fxPlace(); });
     }
-    fitInto(sl, sb, q ? { cut: 0 } : s);   // now (a hidden tab may never run an animation frame), and again after layout
-    requestAnimationFrame(function () { fitInto(sl, sb, q ? { cut: 0 } : s); fxPlace(); });
   }
   var foot = el("div", "bfoot");
   if (L) {

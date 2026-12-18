@@ -1,6 +1,6 @@
 {
   "kind": "friction-sim-lab",
-  "version": "2026.12.17",
+  "version": "2026.12.17b",
   "optional": "nothing changes in this assignment; it only keeps the version number in step with a Live Lesson update.",
   "files": {
     "Code.gs": "Code.gs.txt",

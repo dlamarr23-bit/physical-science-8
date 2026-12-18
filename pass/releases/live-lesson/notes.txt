@@ -1,5 +1,29 @@
-live-lesson v2026.12.17
+live-lesson v2026.12.17b
 
+- FIX: the projector board follows your remote at once. When the remote and the board are open in the same browser (two tabs or
+  two windows on your laptop), Back, Next, Lock screens and Answers on the board move the board the moment you click. A board on a
+  different computer checks every 1.5 seconds (it was 2), so it follows within about 2 seconds.
+- FIX: the slide no longer jumps back for a moment. Clicking Next sometimes showed the next slide, then the one before, then the right
+  one: a check of the lesson that started before your click came back after it. Checks that are older than your last click are now
+  ignored.
+- NEW: answers fill the projector board, like Pear Deck's responses. With "Answers on the board" on, the slide goes away and the board
+  shows the question's words on top and the answers below (big cards for typed answers, big bars for votes, drawings in a grid).
+  Turn "Answers on the board" off to bring the slide back.
+- NEW: star answers to choose what the class sees. Once you star any typed answer or drawing on your remote, the board shows only the
+  starred ones ("2 of 24 starred"). With no stars, it shows every answer that counts, as before. Votes and numbers always show all.
+- FIX: things drawn on top of a GIF stay on top. A moving GIF used to cover everything, like the red X over the GIF on "Unauthorized
+  experiments are never allowed." Update students' copy now also stores a see-through picture of whatever sits above each GIF in your
+  slide and puts it over the moving GIF. To do this it keeps one helper presentation in your Google Drive, "Live Lesson helper (Update
+  students' copy uses it; you can leave it alone)". Leave it there; if it is deleted, the next update makes a new one.
+- FIX: more Pear Deck bars are covered. Some of your slides (the True/False ones) have Pear's bar a little above the very bottom, and a
+  copied slide's bar can have a different name, so our bar didn't cover them. Now a picture shaped like Pear's bar (long and thin, the
+  whole width, in the bottom part of the slide) is covered too. Our bar is now always on top.
+- NEW: slide changes reach a lesson that is already open. After Live Lesson > Slides > Update students' copy of the slides, the board,
+  your remote and every student's screen load the new slides by themselves within a few seconds (students' typed answers are saved
+  first). Editing the deck alone changes nothing until you run Update students' copy.
+- AFTER UPDATING: run Live Lesson > Slides > Update students' copy of the slides once, so the bars and the pictures over GIFs are found.
+  It takes up to a minute longer than before when GIFs have things on top of them.
+- Also in this release, for a sheet that doesn't have 2026.12.17 yet (everything below):
 - NEW: YouTube videos play. A video on a slide gets a big red play button on the projector board; it plays right on its spot (from the start
   and end times set in Slides) and stops when you change slides. On your remote it says "Video: press play on the board". In Self Paced,
   students can play it on their own Chromebook; during a live lesson their screen says "Watch the video on the board".
