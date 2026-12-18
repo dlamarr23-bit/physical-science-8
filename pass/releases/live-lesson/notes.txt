@@ -1,5 +1,12 @@
-live-lesson v2026.12.17b
+live-lesson v2026.12.17c
 
+- FIX: Update students' copy of the slides now says what it found, so you can see whether it worked: "Pear Deck bars covered: 40.
+  Videos: 2. Moving GIFs: 9. Pictures of what sits on top of a GIF: 3 of 3." and, at the end, which Live Lesson code ran. Before, a
+  problem making the pictures over GIFs was never shown.
+- FIX: a line drawn from bottom to top (one of the two lines of the X on "Unauthorized experiments are never allowed.") could be measured
+  with a negative height and missed. It now counts as sitting on top of the GIF.
+- AFTER UPDATING: run Live Lesson > Slides > Update students' copy of the slides, and read its message.
+- Also in this release, for a sheet that doesn't have 2026.12.17b yet (everything below):
 - FIX: the projector board follows your remote at once. When the remote and the board are open in the same browser (two tabs or
   two windows on your laptop), Back, Next, Lock screens and Answers on the board move the board the moment you click. A board on a
   different computer checks every 1.5 seconds (it was 2), so it follows within about 2 seconds.

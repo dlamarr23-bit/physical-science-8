@@ -1,6 +1,6 @@
 {
   "kind": "review-game",
-  "version": "2026.12.17b",
+  "version": "2026.12.17c",
   "optional": "nothing changes in this assignment; it only keeps the version number in step with a Live Lesson update.",
   "files": {
     "Code.gs": "Code.gs.txt",
