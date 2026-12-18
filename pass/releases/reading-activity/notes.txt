@@ -1,5 +1,9 @@
-reading-activity v2026.12.16e
-Optional update: nothing changes in this assignment; it only keeps the version number in step with a Live Lesson fix.
+reading-activity v2026.12.17
+Optional update: nothing changes in this assignment; it only keeps the version number in step with a Live Lesson update.
+
+- Nothing new for this kind. 2026.12.17 adds videos and moving GIFs to Live Lesson slides. No new Settings rows and no new permissions.
+  Students see no change.
+- Also in this release, for a sheet that doesn't have 2026.12.16e yet (everything below):
 
 - Nothing new for this kind. 2026.12.16e fixes how Live Lesson slides fit the screen and load. No new Settings rows and no new
   permissions. Students see no change.

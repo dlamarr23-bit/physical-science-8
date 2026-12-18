@@ -1,5 +1,16 @@
-live-lesson v2026.12.16e
+live-lesson v2026.12.17
 
+- NEW: YouTube videos play. A video on a slide gets a big red play button on the projector board; it plays right on its spot (from the start
+  and end times set in Slides) and stops when you change slides. On your remote it says "Video: press play on the board". In Self Paced,
+  students can play it on their own Chromebook; during a live lesson their screen says "Watch the video on the board".
+- NEW: GIFs move. Update students' copy of the slides now stores every moving GIF in the deck (Google's own copy, so GIFs whose website is gone
+  still work) in a new hidden tab, "_slide media (do not edit)". They move on the board, the remote and students' screens. A GIF over 4.5 MB
+  stays still.
+- NEW: Pear Deck's bar is covered by our own: the question's icon and what to do ("Draw your answer", "Pick an answer" ...). Nothing depends on
+  Pear Deck's bar, so you may also delete it from your slides.
+- NOT POSSIBLE: animations on click. Google doesn't share a slide's animations with any other program, so slides still show everything at once.
+- AFTER UPDATING: run Live Lesson > Slides > Update students' copy of the slides once, so the videos, GIFs and bars are found.
+- Also in this release, for a sheet that doesn't have 2026.12.16e yet (everything below):
 - FIX: the whole slide shows. The pages assumed every deck is widescreen (16:9), so a deck in the older, squarer 4:3 shape lost its
   bottom on the projector board, the remote and students' screens. The sheet now reads the deck's own shape. The board also fills the
   projector screen top to bottom.

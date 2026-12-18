@@ -26,6 +26,25 @@
   .left { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 10px 8px 8px 12px; gap: 8px; }
   .slidebox { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
   .sl { position: relative; overflow: hidden; background: #fff; border: 2px solid var(--ink); border-radius: 10px; box-shadow: 0 4px 0 rgba(47, 42, 38, .25); }
+/* videos, GIFs and our bar over a slide (2026.12.17) */
+  .fx { position: absolute; inset: 0; pointer-events: none; }
+  .fx > * { position: absolute; box-sizing: border-box; }
+  .fxgif { display: block; }
+  .fxbar { background: var(--paper); border-top: 2px solid var(--ink); display: flex; align-items: center; gap: 1.5%; padding: 0 2%; container-type: size; color: var(--ink); overflow: hidden; }
+  .fxbar .ic { height: 72cqh; width: 72cqh; flex: none; display: block; }
+  .fxbar .ic svg { width: 100%; height: 100%; display: block; }
+  .fxbar span:last-child { font-weight: 800; font-size: 40cqh; white-space: nowrap; }
+  .fxvid { pointer-events: auto; z-index: 3; display: flex; align-items: center; justify-content: center; }
+  .fxplay { width: 16%; min-width: 46px; aspect-ratio: 1; border-radius: 50%; background: #d62828; border: 3px solid #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, .45);
+            cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
+  .fxplay:hover { transform: scale(1.06); }
+  .fxplay svg { width: 46%; height: 46%; margin-left: 8%; display: block; }
+  .fxtag { position: absolute; left: 10px; bottom: 10px; background: rgba(8, 28, 43, .88); color: #fff; font-weight: 700; font-size: 13px; line-height: 1;
+           padding: 7px 11px; border-radius: 999px; white-space: nowrap; }
+  .fxplaying { position: fixed; z-index: 30; background: #000; }   /* under the paused cover, pop-ups and messages */
+  .fxplaying iframe { width: 100%; height: 100%; border: 0; display: block; }
+  .fxclose { position: absolute; top: -16px; right: -16px; width: 36px; height: 36px; border-radius: 50%; background: #fff; color: var(--ink); border: 2px solid var(--ink);
+             font-size: 22px; font-weight: 800; line-height: 1; cursor: pointer; padding: 0; box-shadow: 0 2px 6px rgba(0, 0, 0, .35); }
   .sl img.pic { width: 100%; display: block; user-select: none; -webkit-user-drag: none; pointer-events: none; }
   .sl .wait { position: absolute; inset: 0; display: grid; place-items: center; color: #7d736a; font-weight: 600; background: var(--paper); }
   .sl canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
@@ -390,6 +409,21 @@ function cpPearBarCut(els, pageH) {
   return Math.round(cut * 10000) / 10000;
 }
 
+/** Pear Deck's bar, found by its place (2026.12.17: newer bars have no title): a picture Pear Deck put in through the Slides API
+ *  (object ID "SLIDES_API...", or the old title) that runs the whole width along the very bottom. els = [{ id, image, title, description,
+ *  left, top, width, height }] in points. Returns [x, y, w, h] as shares of the slide's width and height, or null. */
+function cpPearBar(els, pageW, pageH) {
+  var out = null;
+  if (!(pageW > 0) || !(pageH > 0)) return null;
+  (els || []).forEach(function (e) {
+    if (!e || !e.image) return;
+    var name = String(e.title || e.description || ""), pear = /Pear Deck interactive slide/i.test(name) || /^SLIDES_API/.test(String(e.id || ""));
+    var x = Number(e.left) / pageW, y = Number(e.top) / pageH, w = Number(e.width) / pageW, h = Number(e.height) / pageH;
+    if (pear && x < 0.02 && w > 0.95 && y + h > 0.97 && h > 0.02 && h < 0.2) out = [x, y, w, h].map(function (v) { return Math.round(v * 10000) / 10000; });
+  });
+  return out;
+}
+
 /** Does this answer count for the participation grade? Returns { ok, why } (why = what the student still needs). */
 function cpAnswerCounts(m, a) {
   m = cpMarkClean(m);
@@ -427,7 +461,7 @@ function cpAnswerCounts(m, a) {
 }
 
 if (typeof module !== "undefined") module.exports = { cpMarkNew: cpMarkNew, cpMarkClean: cpMarkClean, cpMarkRead: cpMarkRead, cpPearDeck: cpPearDeck,
-  cpMarkSummary: cpMarkSummary, cpMarkWrite: cpMarkWrite, cpPearBarCut: cpPearBarCut, cpAnswerCounts: cpAnswerCounts, cpMarkIsQuestion: cpMarkIsQuestion };
+  cpMarkSummary: cpMarkSummary, cpMarkWrite: cpMarkWrite, cpPearBarCut: cpPearBarCut, cpPearBar: cpPearBar, cpAnswerCounts: cpAnswerCounts, cpMarkIsQuestion: cpMarkIsQuestion };
 /*@@MARKS-END*/
 </script>
 <script>
@@ -1588,6 +1622,13 @@ function showSlide() {
   } else {
     UI.sl.appendChild(el("div", "wait", s.pic ? "Loading the slide…" : "This slide has no picture yet."));
   }
+  if (!s.locked) {
+    // a video plays on a student's own screen only in Self Paced (live, it plays on the board for everyone)
+    addFx(UI.sl, s, S.mode === "live" ? { tag: "Watch the video on the board" } : { play: true });
+    fxWant([s, S.slides[AT + 1]], function (keys, ok, fail) {
+      api.run("getSlideMedia", [keys], ok, function (err) { if (isSignInError(err)) signedOutMidway(); fail(err); });
+    });
+  }
   fitSlide();
   drawCard();
   drawNav();
@@ -1601,6 +1642,7 @@ function fitSlide() {
   if (!bw || !bh) return;
   var w = Math.min(bw, bh * ratio), h = w / ratio;
   UI.sl.style.width = Math.floor(w) + "px"; UI.sl.style.height = Math.floor(h) + "px";
+  fxPlace();
 }
 
 function drawNav() {
@@ -1860,6 +1902,107 @@ function picBlob(p) {
   var bin = atob(p.data), arr = new Uint8Array(bin.length);
   for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
   return new Blob([arr], { type: p.mime || "image/png" });
+}
+
+
+/* ---------- videos, GIFs and the Pear Deck bar (2026.12.17) ----------
+   Google's slide picture is a still: a YouTube video shows its first frame and a GIF stands still. s.fx = { bar, media } (from the sheet's
+   _slide media tab) says where each one sits, as shares of the slide; the page puts the real thing over its spot. Pear Deck's bar along
+   the bottom is covered by our own, with the question's icon. A playing video lives outside the page's redraws (moving an iframe
+   restarts it) and follows its spot. */
+var MEDIA = {}, MEDIA_ASK = {}, FX_PLAY = null;
+var FX_WORDS = { text: "Type your answer", number: "Type a number", choice: "Pick an answer", poll: "Vote", draw: "Draw your answer", drag: "Drag the pieces", answer: "Answer slide" };
+var FX_PLAY_ART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5v17l14.5-8.5z" fill="#fff"/></svg>';
+function fxBox(node, b, cut, rot) {
+  var vis = 1 - cut;
+  node.style.left = (b[0] * 100) + "%"; node.style.top = (b[1] / vis * 100) + "%";
+  node.style.width = (b[2] * 100) + "%"; node.style.height = (b[3] / vis * 100) + "%";
+  if (rot) node.style.transform = "rotate(" + rot + "deg)";
+}
+/** opts.play = a play button on each video; opts.tag = words on a video instead (it plays somewhere else). */
+function addFx(sl, s, opts) {
+  var fx = s && s.fx;
+  if (!fx) return;
+  opts = opts || {};
+  var cut = Math.min(0.5, Math.max(0, Number(s.cut) || 0)), lay = el("div", "fx");
+  if (fx.bar) {
+    var bar = el("div", "fxbar"), t = s.mark && s.mark.t;
+    fxBox(bar, fx.bar, cut, 0);
+    if (t && FX_WORDS[t] && CP_ART[t]) { bar.appendChild(svgBox("ic", CP_ART[t])); bar.appendChild(el("span", null, FX_WORDS[t])); }
+    lay.appendChild(bar);
+  }
+  (fx.media || []).forEach(function (m) {
+    if (m.k === "gif") {
+      var im = el("img", "fxgif");
+      im.alt = ""; im.setAttribute("data-media", m.key);
+      if (MEDIA[m.key]) im.src = MEDIA[m.key]; else im.hidden = true;
+      fxBox(im, m.box, cut, m.rot);
+      lay.appendChild(im);
+    } else if (m.k === "yt" || m.k === "drive") {
+      var key = s.id + "|" + m.e, v = el("div", "fxvid");
+      v.setAttribute("data-vid", key);
+      fxBox(v, m.box, cut, m.rot);
+      if (opts.play) { var b = btn("", "fxplay", function () { playVideo(key, m); }); b.innerHTML = FX_PLAY_ART; b.title = "Play the video"; b.setAttribute("aria-label", "Play the video"); v.appendChild(b); }
+      else if (opts.tag) v.appendChild(el("span", "fxtag", opts.tag));
+      lay.appendChild(v);
+    }
+  });
+  sl.appendChild(lay);
+}
+function playVideo(key, m) {
+  stopVideo();
+  var wrap = el("div", "fxplaying"), f = document.createElement("iframe");
+  f.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture"; f.allowFullscreen = true;
+  f.referrerPolicy = "strict-origin-when-cross-origin";
+  f.src = m.k === "yt"
+    ? "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(m.id) + "?autoplay=1&rel=0&playsinline=1" + (m.s ? "&start=" + m.s : "") + (m.end ? "&end=" + m.end : "") + (m.mute ? "&mute=1" : "")
+    : "https://drive.google.com/file/d/" + encodeURIComponent(m.id) + "/preview";
+  wrap.appendChild(f);
+  var x = btn("×", "fxclose", stopVideo); x.title = "Close the video"; x.setAttribute("aria-label", "Close the video");
+  wrap.appendChild(x);
+  document.body.appendChild(wrap);
+  FX_PLAY = { key: key, wrap: wrap };
+  fxPlace();
+}
+function stopVideo() { if (FX_PLAY) { FX_PLAY.wrap.remove(); FX_PLAY = null; } }
+/** Keeps the playing video over its spot (call after every redraw); its slide gone = it stops. */
+function fxPlace() {
+  if (!FX_PLAY) return;
+  var spots = document.querySelectorAll("[data-vid]"), spot = null;
+  for (var i = 0; i < spots.length; i++) if (spots[i].getAttribute("data-vid") === FX_PLAY.key && spots[i].offsetWidth) spot = spots[i];
+  if (!spot) { stopVideo(); return; }
+  var r = spot.getBoundingClientRect(), sl = spot.closest(".sl"), c = sl ? sl.getBoundingClientRect() : r;
+  var left = Math.max(r.left, c.left), top = Math.max(r.top, c.top), right = Math.min(r.right, c.right), bottom = Math.min(r.bottom, c.bottom);
+  var w = FX_PLAY.wrap.style;
+  w.left = left + "px"; w.top = top + "px"; w.width = Math.max(0, right - left) + "px"; w.height = Math.max(0, bottom - top) + "px";
+}
+window.addEventListener("resize", function () { setTimeout(fxPlace, 50); });
+window.addEventListener("scroll", fxPlace, true);
+/** The GIFs of these slides: from this device, else the sheet (one or two per trip). fetchOne(keys, ok(r), fail) asks the sheet. */
+function fxWant(slides, fetchOne) {
+  var want = [];
+  slides.forEach(function (s) { ((s && s.fx && s.fx.media) || []).forEach(function (m) { if (m.k === "gif" && !MEDIA[m.key] && !MEDIA_ASK[m.key]) want.push({ id: m.key, v: m.v }); }); });
+  if (!want.length) return;
+  want.forEach(function (x) { MEDIA_ASK[x.id] = 1; });
+  picsFromDevice(want, function (got) {
+    Object.keys(got).forEach(function (k) { fxGot(k, got[k]); });
+    var left = want.filter(function (x) { return !MEDIA[x.id]; });
+    var next = function () {
+      if (!left.length) return;
+      var x = left.shift();
+      fetchOne([x.id], function (r) {
+        var p = r && r.media && r.media[x.id];
+        if (p) { var b = picBlob(p); fxGot(x.id, b); picsToDevice([{ s: x, b: b }]); } else delete MEDIA_ASK[x.id];
+        next();
+      }, function () { delete MEDIA_ASK[x.id]; left.forEach(function (y) { delete MEDIA_ASK[y.id]; }); });
+    };
+    next();
+  });
+}
+function fxGot(key, blob) {
+  MEDIA[key] = URL.createObjectURL(blob);
+  var imgs = document.querySelectorAll("img[data-media]");
+  for (var i = 0; i < imgs.length; i++) if (imgs[i].getAttribute("data-media") === key) { imgs[i].src = MEDIA[key]; imgs[i].hidden = false; }
 }
 
 /** Slide pictures. first = the first load: the slide on screen comes first. A slide this device already has shows at once (an answer
