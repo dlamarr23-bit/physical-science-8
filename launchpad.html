@@ -1005,7 +1005,7 @@ document.addEventListener("DOMContentLoaded", function(){
     var id = appId(a.link), c = id && codes[id];
     if(!c || c.state !== "done") return null;
     var s = c.sets;
-    if(!s) return c.kind === "video-check" ? null : el("div", "lp-sets-later", "Auto grade and full credit show here after this sheet's code update.");
+    if(!s) return c.kind === "video-check" || c.kind === "live-lesson" ? null : el("div", "lp-sets-later", "Auto grade and full credit show here after this sheet's code update.");
     var box = el("div", "lp-sets");
     if(typeof s.autoGrades === "boolean"){
       var p;
