@@ -56,7 +56,7 @@ var AUTO_UPDATE_DAYS = 7;        // not used (grades keep updating until the qua
 
 // ============================== VERSION ==============================
 var SKILL_NAME = "live-lesson";
-var SKILL_VERSION = "2026.12.17d";
+var SKILL_VERSION = "2026.12.17e";
 var SKILL_UPDATES_FOLDER = "Claude Skill Updates";
 var SKILL_UPDATES_URL = "https://physical-science-8.pages.dev/pass/releases/";
 
@@ -3743,6 +3743,9 @@ function lpInfo_() {
     return (x === -1 ? 999 : x) - (y === -1 ? 999 : y);
   });
   out.toggles = defs.map(function (d) { return { key: d[1], label: d[0], on: d[1] === "AUTO_GRADES" ? timer : getGlobal_(d[1]) === true, help: String(d[3] || "") }; });
+  // PROJECTOR AND REMOTE ON THE LAUNCHPAD (2026.12.17e): the row's buttons open these. Only the teacher's Launchpad gets this answer
+  // (through his own Class List sheet); the Launchpad keeps them in memory only.
+  try { out.lesson = teacherLinks_(); } catch (e) {}
   return out;
 }
 
@@ -3936,14 +3939,20 @@ function lpGrades_(a) {
 }
 
 // ============================== LIVE LESSON MENU ==============================
+/** The private remote and board links ({ remote, board }), or null with no web app yet. On the class website (2026.12.16d): Google's own
+ *  /exec page shows "Sorry, unable to open the file" when the browser's first Google account isn't a school one. The key goes after #
+ *  so it never leaves the browser. fromMenu: studentUrl_ may show its "deploy first" message. */
+function teacherLinks_(fromMenu) {
+  var url = studentUrl_(fromMenu === true);
+  if (!url) return null;
+  var key = teacherKey_(true), m = /\/macros\/s\/([\w-]+)\/exec$/.exec(url), web = CLASS_PASS_URL && m ? CLASS_PASS_URL + "lesson/teacher/?app=" + m[1] : "";
+  return { remote: web ? web + "&mode=remote#k=" + key : url + "?mode=remote&k=" + key, board: web ? web + "&mode=board#k=" + key : url + "?mode=board&k=" + key };
+}
 function openRemote() {
   menuOnly_();
-  var url = studentUrl_(true);
-  if (!url) return;
-  // On the class website (2026.12.16d): Google's own /exec page shows "Sorry, unable to open the file" when the browser's first
-  // Google account isn't a school one. The key goes after # so it never leaves the browser.
-  var key = teacherKey_(true), m = /\/macros\/s\/([\w-]+)\/exec$/.exec(url), web = CLASS_PASS_URL && m ? CLASS_PASS_URL + "lesson/teacher/?app=" + m[1] : "";
-  var remote = web ? web + "&mode=remote#k=" + key : url + "?mode=remote&k=" + key, board = web ? web + "&mode=board#k=" + key : url + "?mode=board&k=" + key;
+  var links = teacherLinks_(true);
+  if (!links) return;
+  var remote = links.remote, board = links.board;
   var btn = function (href, label) { return '<p><a href="' + href + '" target="_blank" style="display:inline-block;background:#081c2b;color:#fff;font-weight:700;padding:10px 18px;border-radius:8px;text-decoration:none">' + label + '</a></p>'; };
   var html = HtmlService.createHtmlOutput(
     '<div style="font-family:Poppins,Arial,sans-serif;font-size:14px">' +

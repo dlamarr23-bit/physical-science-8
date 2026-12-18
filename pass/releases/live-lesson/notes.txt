@@ -1,5 +1,12 @@
-live-lesson v2026.12.17d
+live-lesson v2026.12.17e
 
+- NEW: Projector and Remote buttons on the Assignment Launchpad. A Live Lesson's row has two buttons under its name: Projector opens the
+  board (for the computer on the projector) and Remote opens your remote. The first click takes a few seconds (the Launchpad asks this
+  sheet for the private links); after that they open at once until you reload the Launchpad. The links are never saved in the browser.
+- FIX: the board kept showing the old picture of what sits on top of a GIF after Update students' copy, even though the remote showed the
+  new one (the X and words on "Unauthorized experiments are never allowed." were stretched and low on the projector only). A page now
+  notices that a picture changed and loads the new one; until it arrives, the old one is hidden instead of shown in the wrong place.
+- Also in this release, for a sheet that doesn't have 2026.12.17d yet (everything below):
 - FIX: what sits on top of a GIF now lines up. The picture of those things was made in a new presentation, and Google makes every new
   presentation widescreen (16:9), so on a 4:3 deck like yours the X and the words came out stretched and lower than they should be. The
   picture is now made on a temporary slide at the end of your own deck (the same size as your slides), which is removed right away. If you

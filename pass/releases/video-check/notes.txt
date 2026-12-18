@@ -1,6 +1,9 @@
-video-check v2026.12.17d
+video-check v2026.12.17e
 Optional update: nothing changes in this assignment; it only keeps the version number in step with a Live Lesson update.
 
+- Nothing new for this kind. 2026.12.17e adds Projector and Remote buttons for Live Lessons on the Launchpad. No new Settings rows and no new
+  permissions. Students see no change.
+- Also in this release, for a sheet that doesn't have 2026.12.17d yet (everything below):
 - Nothing new for this kind. 2026.12.17d fixes the Launchpad's side panel for Live Lesson sheets and lines up what sits on top of their GIFs. No new Settings rows and no new permissions.
   Students see no change.
 - Also in this release, for a sheet that doesn't have 2026.12.17c yet (everything below):

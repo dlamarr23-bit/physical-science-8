@@ -1921,7 +1921,8 @@ function picBlob(p) {
    _slide media tab) says where each one sits, as shares of the slide; the page puts the real thing over its spot. Pear Deck's bar along
    the bottom is covered by our own, with the question's icon. A playing video lives outside the page's redraws (moving an iframe
    restarts it) and follows its spot. */
-var MEDIA = {}, MEDIA_ASK = {}, FX_PLAY = null;
+var MEDIA = {}, MEDIA_V = {}, MEDIA_ASK = {}, FX_PLAY = null;   // MEDIA_V = which version each picture is (a new one after Update students' copy)
+function mediaHas(m) { return !!MEDIA[m.key] && MEDIA_V[m.key] === m.v; }
 var FX_WORDS = { text: "Type your answer", number: "Type a number", choice: "Pick an answer", poll: "Vote", draw: "Draw your answer", drag: "Drag the pieces", answer: "Answer slide" };
 var FX_PLAY_ART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5v17l14.5-8.5z" fill="#fff"/></svg>';
 function fxBox(node, b, cut, rot) {
@@ -1944,13 +1945,13 @@ function addFx(sl, s, opts) {
       ti.alt = ""; ti.setAttribute("data-media", m.key);
       ti.style.width = (100 / m.box[2]) + "%"; ti.style.height = (100 / m.box[3]) + "%";
       ti.style.left = (-m.box[0] / m.box[2] * 100) + "%"; ti.style.top = (-m.box[1] / m.box[3] * 100) + "%";
-      if (MEDIA[m.key]) ti.src = MEDIA[m.key]; else ti.hidden = true;
+      if (mediaHas(m)) ti.src = MEDIA[m.key]; else ti.hidden = true;
       tb.appendChild(ti);
       lay.appendChild(tb);
     } else if (m.k === "gif") {
       var im = el("img", "fxgif");
       im.alt = ""; im.setAttribute("data-media", m.key);
-      if (MEDIA[m.key]) im.src = MEDIA[m.key]; else im.hidden = true;
+      if (mediaHas(m)) im.src = MEDIA[m.key]; else im.hidden = true;
       fxBox(im, m.box, cut, m.rot);
       lay.appendChild(im);
     } else if (m.k === "yt" || m.k === "drive") {
@@ -2002,12 +2003,12 @@ window.addEventListener("scroll", fxPlace, true);
 /** The GIFs of these slides: from this device, else the sheet (one or two per trip). fetchOne(keys, ok(r), fail) asks the sheet. */
 function fxWant(slides, fetchOne) {
   var want = [];
-  slides.forEach(function (s) { ((s && s.fx && s.fx.media) || []).forEach(function (m) { if ((m.k === "gif" || m.k === "top") && !MEDIA[m.key] && !MEDIA_ASK[m.key]) want.push({ id: m.key, v: m.v }); }); });
+  slides.forEach(function (s) { ((s && s.fx && s.fx.media) || []).forEach(function (m) { if ((m.k === "gif" || m.k === "top") && !mediaHas(m) && MEDIA_ASK[m.key] !== m.v) want.push({ id: m.key, v: m.v }); }); });
   if (!want.length) return;
-  want.forEach(function (x) { MEDIA_ASK[x.id] = 1; });
+  want.forEach(function (x) { MEDIA_ASK[x.id] = x.v; });
   picsFromDevice(want, function (got) {
-    Object.keys(got).forEach(function (k) { fxGot(k, got[k]); });
-    var left = want.filter(function (x) { return !MEDIA[x.id]; });
+    want.forEach(function (x) { if (got[x.id]) fxGot(x.id, got[x.id], x.v); });
+    var left = want.filter(function (x) { return !got[x.id]; });
     var next = function () {
       if (!left.length) return;
       var x = left.shift();
@@ -2015,8 +2016,8 @@ function fxWant(slides, fetchOne) {
         var p = r && r.media && r.media[x.id];
         if (!p) { delete MEDIA_ASK[x.id]; return next(); }
         var b = picBlob(p);
-        if (!/\|top$/.test(x.id)) { fxGot(x.id, b); picsToDevice([{ s: x, b: b }]); return next(); }
-        seeThrough(b, function (c) { if (c) { fxGot(x.id, c); picsToDevice([{ s: x, b: c }]); } next(); });
+        if (!/\|top$/.test(x.id)) { fxGot(x.id, b, x.v); picsToDevice([{ s: x, b: b }]); return next(); }
+        seeThrough(b, function (c) { if (c) { fxGot(x.id, c, x.v); picsToDevice([{ s: x, b: c }]); } next(); });
       }, function () { delete MEDIA_ASK[x.id]; left.forEach(function (y) { delete MEDIA_ASK[y.id]; }); });
     };
     next();
@@ -2044,8 +2045,9 @@ function seeThrough(blob, cb) {
   };
   img.src = u;
 }
-function fxGot(key, blob) {
-  MEDIA[key] = URL.createObjectURL(blob);
+function fxGot(key, blob, v) {
+  if (MEDIA[key]) { try { URL.revokeObjectURL(MEDIA[key]); } catch (e) {} }
+  MEDIA[key] = URL.createObjectURL(blob); MEDIA_V[key] = v;
   var imgs = document.querySelectorAll("img[data-media]");
   for (var i = 0; i < imgs.length; i++) if (imgs[i].getAttribute("data-media") === key) { imgs[i].src = MEDIA[key]; imgs[i].hidden = false; }
 }
