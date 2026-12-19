@@ -818,15 +818,20 @@ document.addEventListener("DOMContentLoaded", function(){
      the sheet's info answer (lesson: {board, remote}) through his own Class List sheet, live only in this page's memory (lessonLinks: never
      in localStorage, wiped with the numbers on sign-out) and are asked for again after a reload. The first click opens a tab at once (so
      the browser allows it) that says it is waiting, then sends it to the link when the sheet answers (a few seconds). */
+  /* VIDEO CHECK LIVE LESSON (2026.12.18c, Donny: "I want the live lesson button added to the launchpad"; the sheet's own /exec link showed
+     Google's "Sorry, unable to open the file"): a Video Check's row has one Live lesson button. Its link (lesson: {live}) is the class
+     website's live screen with the sheet's private key after #, kept and asked for exactly like the Projector and Remote links. */
   var lessonLinks = {};
   function isLesson(a){ var id = appId(a.link), c = id && codes[id]; return Boolean(c && c.kind === "live-lesson") || /^live lesson\b/i.test(a.title || ""); }
+  function isVideoCheck(a){ var id = appId(a.link), c = id && codes[id]; return Boolean(c && c.kind === "video-check") || (!(c && c.kind) && /^video check\b/i.test(a.title || "")); }
   function goodLessonLink(u){ return /^https:\/\/(physical-science-8\.pages\.dev\/|script\.google\.com\/)[^\s"'<>]+$/.test(String(u || "")) ? String(u) : ""; }
   function lessonBtns(a){
     var box = el("div", "lp-lesson-btns");
+    (isVideoCheck(a) ? [["live", "Live lesson", "Open the live lesson screen for " + a.title + " (put it on the projector: the video stops at each question and it pops up on every student's device)"]] :
     [["board", "Projector", "Open the projector board for " + a.title + " (the computer on the projector)"],
-     ["remote", "Remote", "Open your remote for " + a.title + " (move the slides, lock screens, see answers)"]].forEach(function(x){
+     ["remote", "Remote", "Open your remote for " + a.title + " (move the slides, lock screens, see answers)"]]).forEach(function(x){
       var b = el("button", "lp-btn alt"); b.type = "button"; b.dataset.focus = x[0] + ":" + a.id;
-      b.appendChild(document.createTextNode((x[0] === "board" ? "\u25B6 " : "\u2630 ") + x[1]));
+      b.appendChild(document.createTextNode((x[0] === "remote" ? "\u2630 " : "\u25B6 ") + x[1]));
       withTip(b, x[2]);
       b.addEventListener("click", function(){ openLesson(a, x[0], b); });
       box.appendChild(b);
@@ -838,9 +843,10 @@ document.addEventListener("DOMContentLoaded", function(){
     if(known){ var t = window.open(known, "_blank"); if(t) t.opener = null; return; }
     if(!helperReady() || !appId(a.link) || !a.sheet){ openPanel(a, "code"); return; }
     var w = window.open("", "_blank");
-    if(w){ try { w.opener = null; w.document.title = "Opening your " + (which === "board" ? "projector board" : "remote") + "...";
+    var vc = which === "live";
+    if(w){ try { w.opener = null; w.document.title = "Opening your " + (vc ? "live lesson screen" : which === "board" ? "projector board" : "remote") + "...";
       w.document.body.style.cssText = "font:16px Poppins,Arial,sans-serif;padding:30px;color:#081c2b";
-      w.document.body.textContent = "Asking your Live Lesson sheet for the link. This takes a few seconds..."; } catch(e){} }
+      w.document.body.textContent = "Asking your " + (vc ? "Video Check" : "Live Lesson") + " sheet for the link. This takes a few seconds..."; } catch(e){} }
     var was = b.textContent; b.disabled = true; b.textContent = "Opening...";
     askHelper("sheetAction", {sheet: a.sheet, action: "info", args: {}}, 150000).then(function(r){
       return r && r.pending ? waitFor(a, r.id, r.topicNotes, 0, true) : r;
@@ -848,7 +854,8 @@ document.addEventListener("DOMContentLoaded", function(){
       r = r || {};
       if(r.lesson){ lessonLinks[a.id] = r.lesson; delete r.lesson; }
       var url = lessonLinks[a.id] && goodLessonLink(lessonLinks[a.id][which]);
-      if(!url) throw new Error("This Live Lesson sheet's code doesn't have the Projector and Remote buttons yet. Click Update now (in Code and updates), then try again.");
+      if(!url) throw new Error(vc ? "This Video Check sheet's code doesn't have the Live lesson button yet. Click Update now (in Code and updates), then try again." :
+        "This Live Lesson sheet's code doesn't have the Projector and Remote buttons yet. Click Update now (in Code and updates), then try again.");
       if(w) w.location.href = url; else { var t2 = window.open(url, "_blank"); if(t2) t2.opener = null; }
     }).catch(function(err){
       if(w){ try { w.close(); } catch(e){} }
@@ -1815,7 +1822,7 @@ document.addEventListener("DOMContentLoaded", function(){
     if(d0 && d0.disputes && d0.disputes.open) wrap.appendChild(disputeLink(a, d0.disputes, false));
     if(toSendOf(d0) && d0.toSend.n) wrap.appendChild(toSendChip(a, d0.toSend));
     title.appendChild(wrap);
-    if(isLesson(a) && okLink(a.link)) title.appendChild(lessonBtns(a));
+    if((isLesson(a) || isVideoCheck(a)) && okLink(a.link)) title.appendChild(lessonBtns(a));
     var flags = el("div", "lp-row-flags"), dup = twins(a, items);
     if(dup.length) flags.appendChild(el("span", "lp-flag", "Duplicate entry"));
     if(!okLink(a.link)) flags.appendChild(el("span", "lp-flag", "No student link"));
