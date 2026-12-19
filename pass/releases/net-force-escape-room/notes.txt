@@ -1,6 +1,9 @@
-net-force-escape-room v2026.12.18c
+net-force-escape-room v2026.12.18d
 Optional update: nothing changes in this assignment; it only keeps the version number in step with a Video Check update.
 
+- Nothing new for this kind. 2026.12.18d makes Video Check's live lesson screen wait for a sheet's new code right after Update now,
+  instead of saying "Unknown request.". No new Settings rows and no new permissions. Students see no change.
+- Also in this release, for a sheet that doesn't have 2026.12.18c yet (everything below):
 - Nothing new for this kind. 2026.12.18c opens Video Check's live lesson screen on the class website and adds a Live lesson button to the
   Launchpad. No new Settings rows and no new permissions. Students see no change.
 - Also in this release, for a sheet that doesn't have 2026.12.18b yet (everything below):

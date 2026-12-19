@@ -4267,10 +4267,30 @@ function liveKeyFromLink() {
   var h = location.hash.length > 1 ? new URLSearchParams(location.hash.slice(1)) : null, k = h ? String(h.get("k") || "") : "";
   return /^[0-9a-f]{32,64}$/.test(k) ? k : "";
 }
+/* JUST UPDATED (2026.12.18d, Donny clicked Live lesson right after Update now and got "Unknown request."): for a moment after a code update
+   Google can still run the sheet's old code, which doesn't know teacherCall. Until the screen has loaded once, that answer is asked again
+   every TEACHER_WAIT_GAP_MS for up to TEACHER_WAIT_MS (the loading screen says why); after that, or later on, it is a plain sentence. */
+var TEACHER_WAIT_MS = 90000, TEACHER_WAIT_GAP_MS = 5000;
+function teacherOldCode() {
+  return new Error("This sheet isn't ready for this link yet: it is still running older Video Check code. Click Update now for this sheet " +
+                   "on the Launchpad, wait a minute, then reload this page.");
+}
 function teacherSiteBoot(key) {
   if (!CP_EXEC) return cpFail("This link is missing part of its address. Open the live lesson screen again from the Launchpad.");
-  var plain = cpRun;
-  cpRun = function (fn, args, ok, fail) { plain("teacherCall", [key, fn, (args || []).slice()], ok, fail); };
+  var plain = cpRun, ready = false, t0 = Date.now();
+  cpRun = function (fn, args, ok, fail) {
+    var a = (args || []).slice();
+    (function ask() {
+      plain("teacherCall", [key, fn, a], function (r) { ready = true; if (ok) ok(r); }, function (err) {
+        var old = /^Unknown request/.test(String((err && err.message) || err));
+        if (old && !ready && Date.now() - t0 < TEACHER_WAIT_MS) {
+          cpStep(0, "Waiting for the sheet's new code (right after Update now, Google can take a minute)…");
+          return setTimeout(ask, TEACHER_WAIT_GAP_MS);
+        }
+        if (fail) fail(old ? teacherOldCode() : err);
+      });
+    })();
+  };
   teacherBoot();
 }
 (function boot() {

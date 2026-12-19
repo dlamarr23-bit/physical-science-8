@@ -1,5 +1,13 @@
-video-check v2026.12.18c
+video-check v2026.12.18d
+Optional update: nothing to paste; the fix is in the class website's page, which every Video Check sheet already uses.
 
+- FIXED: the live lesson screen no longer says "Unknown request." when you open it right after Update now. For a minute or so after
+  a code update, Google can still run this sheet's old code. The screen now says "Waiting for the sheet's new code" and opens by
+  itself as soon as the new code answers (it keeps trying for a minute and a half). If the sheet really is still on older code, it
+  says to click Update now on the Launchpad, wait a minute, and reload the page.
+- This fix is in the class website's page, so every Video Check sheet on 2026.12.18c has it already. Students see no change. No new
+  Settings rows and no new permissions.
+- Also in this release, for a sheet that doesn't have 2026.12.18c yet (everything below):
 - FIXED: the live lesson screen no longer shows Google's "Sorry, unable to open the file at this time". Google shows that page for this
   sheet's own web app link when the browser's first Google account isn't your school one. The live lesson screen now opens on the class
   website from a private link, so it works in any browser, signed in or not.
