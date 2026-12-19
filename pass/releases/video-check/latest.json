@@ -1,7 +1,7 @@
 {
   "kind": "video-check",
-  "version": "2026.12.18d",
-  "optional": "nothing to paste; the fix is in the class website's page, which every Video Check sheet already uses.",
+  "version": "2026.12.18e",
+  "optional": "nothing to paste for the class website's pages; the sheet's own page gets it after the update.",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

@@ -1,6 +1,19 @@
-video-check v2026.12.18d
-Optional update: nothing to paste; the fix is in the class website's page, which every Video Check sheet already uses.
+video-check v2026.12.18e
+Optional update: nothing to paste for the class website's pages; the sheet's own page gets it after the update.
 
+- NEW: on the live lesson screen a question now opens beside the paused video, like Edpuzzle Live: the video moves to the left
+  (60% of the width) and the question fills the right side, with the answered count, Show results, Who hasn't answered and
+  Continue. The class can still see the paused picture while they answer.
+- FIXED: full screen. The square on the video used to make only the video full screen, so a question popped up where nobody could
+  see it. That square is gone. The new square in the video's top right corner (or the Full screen button in the black bar) puts the
+  whole live lesson screen on the screen: the video fills it, with the black bar above and the question dots below, and each
+  question opens beside the video as usual. Press Esc (or the square again) to leave full screen. Double-clicking the video does
+  the same.
+- Students: the square in their video's corner puts their video full screen with its questions showing over it, so a question
+  never hides behind full screen on their Chromebooks either.
+- The live lesson screen from the Launchpad's Live lesson button (and students on the class website) get this at once. Only the
+  sheet's own page (/exec) needs this update. No new Settings rows and no new permissions.
+- Also in this release, for a sheet that doesn't have 2026.12.18d yet (everything below):
 - FIXED: the live lesson screen no longer says "Unknown request." when you open it right after Update now. For a minute or so after
   a code update, Google can still run this sheet's old code. The screen now says "Waiting for the sheet's new code" and opens by
   itself as soon as the new code answers (it keeps trying for a minute and a half). If the sheet really is still on older code, it

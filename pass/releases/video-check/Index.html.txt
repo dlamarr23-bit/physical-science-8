@@ -136,6 +136,34 @@
   body.teacher .ocard .qnum { font-size: clamp(14px, 1.6vw, 20px); }
   body.teacher .ocard .choice { font-size: clamp(16px, 2vw, 26px); padding: 10px 16px; cursor: default; }
   body.teacher .ocard .choice .let { width: 1.6em; height: 1.6em; }
+  /* QUESTION BESIDE THE VIDEO (2026.12.18e, Donny's Edpuzzle Live video): on the live lesson screen an open question sits beside the
+     paused video (video on the left 60%, question on the right 40%, the whole height), in full screen too. */
+  body.teacher .stage.qopen video, body.teacher .stage.qopen iframe { width:60%; right:auto; }
+  body.teacher .stage.qopen .overlay { left:60%; padding:0; background:none; display:block; }
+  body.teacher .stage.qopen .ocard { max-width:none; min-height:100%; margin:0; border-radius:0; display:flex; flex-direction:column; }
+  body.teacher .stage.qopen .ocard > div { flex:1 0 auto; display:flex; flex-direction:column; }
+  body.teacher .stage.qopen .ocard .obtns { margin-top:auto; }
+  body.teacher .stage.qopen .ocard .qtext { font-size: clamp(17px, 1.75vw, 30px); }
+  body.teacher .stage.qopen .ocard .choice { font-size: clamp(15px, 1.45vw, 24px); }
+  @media (max-width: 800px) {
+    body.teacher .stage.qopen video, body.teacher .stage.qopen iframe { width:100%; }
+    body.teacher .stage.qopen .overlay { left:0; padding:14px; background: rgba(0,0,0,.6); }
+  }
+  /* FULL SCREEN (2026.12.18e): the video's own full screen square is gone (it showed the video alone, so the question popped up where
+     nobody could see it). The square in the video's corner (and the live lesson screen's Full screen button) put the whole live lesson
+     screen on the screen instead: the video fills it, with the black bar above and the question dots below. On a student's page the
+     square puts the video box on the screen, with its questions. */
+  .fsbtn { position:absolute; top:8px; right:8px; z-index:2; width:40px; height:40px; padding:0; border:0; border-radius:6px;
+           background: rgba(0,0,0,.55); color:#fff; opacity:.8; display:grid; place-items:center; }
+  .fsbtn:hover, .fsbtn:focus-visible { opacity:1; background: rgba(0,0,0,.85); }
+  .fsbtn svg { width:22px; height:22px; display:block; }
+  .stage:fullscreen { width:100vw; height:100vh; aspect-ratio:auto; border:0; border-radius:0; }
+  .stage video::-webkit-media-controls-fullscreen-button { display:none; }   /* Chrome draws it grayed out with nofullscreen */
+  body.teacher.vfull .wrap { max-width:none; height:100vh; margin:0; padding:6px 12px 4px; display:flex; flex-direction:column; }
+  body.teacher.vfull .vcstyle, body.teacher.vfull #app > h1, body.teacher.vfull .skipnote { display:none; }
+  body.teacher.vfull #app { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
+  body.teacher.vfull #app > * { flex:none; }
+  body.teacher.vfull #app > .stage { flex:1 1 auto; min-height:0; aspect-ratio:auto; }
   .choice .tbarfill { position:absolute; left:0; top:0; bottom:0; width:0; background: rgba(27,69,135,.18); transition: width .4s; }
   .choice .tcount { position:relative; font-size: .8em; font-weight:700; white-space:nowrap; }
   .choice.right { border-color: var(--gd); background: var(--green); }
@@ -2268,13 +2296,15 @@ function makePlayer(host, v, opt) {
   } else {
     host.appendChild(el("div", "vmsg", v.error || "There's no video yet."));
   }
+  if (v.kind && !v.error && fullOk()) host.appendChild(fullButton());   // FULL SCREEN: the square in the video's corner
   function playFile(src, isBlob, onFail) {
     var vd = document.createElement("video");
     // A streamed or saved Drive video can't go to AirPlay anyway, and Apple's ManagedMediaSource (iPhones, and Chrome
     // or Edge on an iPad) only starts when this is set BEFORE the video gets its source.
     if (isBlob) try { vd.disableRemotePlayback = true; } catch (e) {}
     vd.src = src; vd.controls = true; vd.playsInline = true; vd.preload = "metadata";
-    vd.disablePictureInPicture = true; vd.setAttribute("controlsList", "nodownload");
+    vd.disablePictureInPicture = true; vd.setAttribute("controlsList", "nodownload nofullscreen");   // FULL SCREEN: our square instead
+    vd.addEventListener("dblclick", function (e) { e.preventDefault(); if (fullOk()) fullToggle(); });
     vd.addEventListener("loadedmetadata", function () {
       if (opt.start > 0) vd.currentTime = opt.start;
       P.ready = true; if (opt.onReady) opt.onReady();
@@ -2708,6 +2738,44 @@ function closeOverlayEl(stage) {
   if (ov) ov.parentNode.removeChild(ov);
   if (stage) stage.classList.remove("qopen");
 }
+
+/* FULL SCREEN (2026.12.18e, Donny: with the video's own full screen square "the question is not visible"). A video's own full screen
+   shows only the video, never the question laid over it, so the video's square is turned off (controlsList nofullscreen, and a
+   double-click on the video does this instead). fullToggle(): the live lesson screen (teacher, preview too) puts the whole page on the
+   screen (body.vfull: the video fills it); a student's page puts the video box (#stage, with its question overlay) on the screen. */
+var FULL_ICON_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>';
+var FULL_ICON_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>';
+function fullEl() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+function fullOk() { return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled); }
+function fullToggle() {
+  if (fullEl()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+  var t = document.body.classList.contains("teacher") ? document.documentElement : document.getElementById("stage");
+  if (!t) return;
+  try { var p = (t.requestFullscreen || t.webkitRequestFullscreen).call(t); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+}
+function fullButton() {
+  var b = document.createElement("button");
+  b.type = "button"; b.className = "fsbtn";
+  b.addEventListener("click", function (e) { e.stopPropagation(); fullToggle(); });
+  fullPaint(b);
+  return b;
+}
+function fullPaint(b) {
+  var on = !!fullEl();
+  b.innerHTML = on ? FULL_ICON_OFF : FULL_ICON_ON;
+  b.title = on ? "Exit full screen (Esc)" : "Full screen";
+  b.setAttribute("aria-label", b.title);
+}
+function fullChanged() {
+  var f = fullEl();
+  if (f && f.tagName === "VIDEO") { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {} return; }
+  document.body.classList.toggle("vfull", !!f && f === document.documentElement);
+  Array.prototype.forEach.call(document.querySelectorAll(".fsbtn"), fullPaint);
+  var tb = document.getElementById("tFull");
+  if (tb) tb.textContent = f ? "Exit full screen" : "Full screen";
+}
+document.addEventListener("fullscreenchange", fullChanged);
+document.addEventListener("webkitfullscreenchange", fullChanged);
 
 /* ============================== QUESTION CARD (students) ============================== */
 function blockPaste(field, i) {
@@ -3878,9 +3946,7 @@ function renderTeacherLive(preview) {
     pollTeacherNow();
   }));
   bar.appendChild(el("span", "grow"));
-  if (document.fullscreenEnabled) bar.appendChild(btn("Full screen", "", function () {
-    if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function () {});
-  }));
+  if (fullOk()) { var fb = btn(fullEl() ? "Exit full screen" : "Full screen", "", fullToggle); fb.id = "tFull"; bar.appendChild(fb); }
   bar.appendChild(btn(preview ? "Exit preview" : "End live lesson", preview ? "" : "danger", preview ? function () { renderTeacherHome(); } : endLive));
   app.appendChild(bar);
   var nj = el("div", "notjoined"); nj.id = "tNotJoined"; nj.hidden = true;

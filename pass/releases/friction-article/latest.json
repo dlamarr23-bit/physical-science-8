@@ -1,6 +1,6 @@
 {
   "kind": "friction-article",
-  "version": "2026.12.18d",
+  "version": "2026.12.18e",
   "optional": "nothing changes in this assignment; it only keeps the version number in step with a Video Check update.",
   "files": {
     "Code.gs": "Code.gs.txt",
