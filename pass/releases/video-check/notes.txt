@@ -1,6 +1,16 @@
-video-check v2026.12.17e
-Optional update: nothing changes in this assignment; it only keeps the version number in step with a Live Lesson update.
+video-check v2026.12.18
 
+- NEW: a live lesson sends each question to the whole class at the same moment. Your live lesson screen now also joins a "room" on the
+  class website, and the room sends each question to every student's device the instant the video stops. Before, every device asked
+  this sheet for news every 2 to 3 seconds, and Google answers only about 30 of those at once, which is why some students got questions
+  late (on 9/29 the video coming from Google Drive through this sheet stalled for the same reason). In a test with 40 pretend students,
+  every one of them got each question within a fifth of a second. Answers still save and grade in this sheet, exactly as before.
+- The black bar on the live lesson screen now says "Instant link: N devices" (how many devices are in the room). If the room can't be
+  reached, students' devices ask the sheet the way they did before, so nothing stops working.
+- TIP: for a live lesson, play the video from the class video site, not Google Drive: paste its link (https://ps8-videos.pages.dev/v/...)
+  into Settings > Video link. Then the projector's video never goes through this sheet at all.
+- No new Settings rows and no new permissions.
+- Also in this release, for a sheet that doesn't have 2026.12.17e yet (everything below):
 - Nothing new for this kind. 2026.12.17e adds Projector and Remote buttons for Live Lessons on the Launchpad. No new Settings rows and no new
   permissions. Students see no change.
 - Also in this release, for a sheet that doesn't have 2026.12.17d yet (everything below):

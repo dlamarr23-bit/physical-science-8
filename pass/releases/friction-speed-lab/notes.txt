@@ -1,6 +1,9 @@
-friction-speed-lab v2026.12.17e
-Optional update: nothing changes in this assignment; it only keeps the version number in step with a Live Lesson update.
+friction-speed-lab v2026.12.18
+Optional update: nothing changes in this assignment; it only keeps the version number in step with a Video Check update.
 
+- Nothing new for this kind. 2026.12.18 makes Video Check's live lessons send each question to every student at the same moment. No new
+  Settings rows and no new permissions. Students see no change.
+- Also in this release, for a sheet that doesn't have 2026.12.17e yet (everything below):
 - Nothing new for this kind. 2026.12.17e adds Projector and Remote buttons for Live Lessons on the Launchpad. No new Settings rows and no new
   permissions. Students see no change.
 - Also in this release, for a sheet that doesn't have 2026.12.17d yet (everything below):

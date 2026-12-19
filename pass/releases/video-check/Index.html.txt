@@ -119,6 +119,8 @@
   .tbar { display:flex; flex-wrap:wrap; gap:10px 14px; align-items:center; background:#111; color:#fff; border-radius:8px; padding:10px 14px; margin: 8px 0 12px; font-weight:600; }
   .tbar .live { color:#fff; font-weight:700; }
   .tbar .grow { flex:1; }
+  .tbar .roomlink { font-weight:600; color:#bbb; font-size:13px; }
+  .tbar .roomlink.on::before { content:""; display:inline-block; width:8px; height:8px; border-radius:50%; background:#3ddc84; margin-right:6px; vertical-align:middle; }
   .tbar button { background:#fff; color:#111; border-color:#fff; }
   .tbar button.danger { background:#cc0000; border-color:#cc0000; color:#fff; }
   table.periods { width:100%; border-collapse: collapse; background:#fff; border:2px solid #111; }
@@ -2204,6 +2206,7 @@ var timers = [];
 function stopTimers() {
   timers.forEach(function (t) { clearInterval(t); clearTimeout(t); });
   timers = [];
+  roomStop(); teacherRoomStop();   // LIVE ROOM
   if (P) { P.destroy(); P = null; }
   window.onResultHook = null;
 }
@@ -2238,47 +2241,179 @@ function renderStudentLive() {
   window.onResultHook = function () { drawLiveChips(); };
   showLiveQ();
   updateProgress();
-  var bad = 0;   // checks in a row that failed
-  dropLiveSoon(); liveSelf = -1;
-  (function poll(ms) {
-    timers.push(setTimeout(function () {
-      var sent = Date.now();
-      api.run("livePoll", [], function (r) {
-        bad = 0;
-        noteLiveClock(r, sent);
-        if (!r || !r.on) {
-          dropLiveSoon();
-          // The teacher ended the live lesson: open the video on this device right away.
-          var q = S.live.q;
-          if (q >= 0 && Q(q).type === "open" && answerOf(q) && answerOf(q) !== saved[q]) check(q, false);
-          cameFromLive = true;
-          setTimeout(studentBoot, savesRunning() ? 2500 : 600);
-          return;
-        }
-        // soon = the coming question and its moment (a sheet on 2026.11.11 or newer): this page shows it by its own clock.
-        var rq = r.q, soon = rq < 0 && r.soon && r.soon.question ? r.soon : null;
-        if (soon && liveSelf === soon.q && S.live.q === soon.q) rq = soon.q;   // already showing it: the sheet answered a moment before the stop
-        else if (soon) armLiveSoon(soon);
-        else dropLiveSoon();
-        if (r.q >= 0 || !soon) liveSelf = -1;
-        var changed = rq !== S.live.q;
-        S.live.opened = r.opened || [];
-        if (rq >= 0 && S.live.opened.indexOf(rq) === -1) S.live.opened.push(rq);
-        if (r.question && r.q >= 0) S.questions[r.q] = r.question;   // the question the teacher just opened
-        if (changed) {
-          var old = S.live.q;
-          if (old >= 0 && Q(old).type === "open" && answerOf(old) && answerOf(old) !== saved[old]) check(old, false);   // teacher moved on: keep what was typed
-          S.live.q = rq;
-          showLiveQ();
-        } else drawLiveChips();
-        poll(livePollDelay(r));
-      }, function (err) {
-        if (isSignInError(err)) { signedOutMidway(); poll(); return; }   // keeps polling: it works again once they sign back in
-        bad++;
-        poll(bad <= 3 ? 400 + Math.floor(Math.random() * 800) : undefined);   // a refused check (a busy moment) tries again quickly
-      });
-    }, ms != null ? ms : 2200 + Math.floor(Math.random() * 1200)));
-  })();
+  dropLiveSoon(); liveSelf = -1; liveBad = 0; livePolling = false;
+  roomStart(S.live.room);   // LIVE ROOM: questions come from there the moment the projector says so
+  livePollIn();
+}
+/* The live lesson's checks with the sheet. While the LIVE ROOM works they only say "I'm here" (for Joined and the watched
+   credit) every 20 to 30 s and catch the end of the lesson; otherwise they bring the questions, every 2 to 3 s, as before. */
+var liveBad = 0, livePollTimer = 0, livePolling = false, liveEndedFor = "";
+function livePollIn(ms) {
+  clearTimeout(livePollTimer);
+  livePollTimer = setTimeout(livePollRun, ms != null ? ms : roomOk() ? 20000 + Math.floor(Math.random() * 10000) : 2200 + Math.floor(Math.random() * 1200));
+  timers.push(livePollTimer);
+}
+/** Check with the sheet soon (the room was lost): spread over a second and a half so the class doesn't ask at once. */
+function liveCheckSoon() { if (!livePolling) livePollIn(200 + Math.floor(Math.random() * 1500)); }
+function livePollRun() {
+  livePollTimer = 0;
+  if (!S || !S.live || !document.getElementById("livehost")) return;
+  var sent = Date.now(), lesson = S.live.id, here = function () { return S && S.live && S.live.id === lesson && document.getElementById("livehost"); };
+  livePolling = true;
+  api.run("livePoll", [], function (r) {
+    livePolling = false;
+    if (!here()) return;
+    liveBad = 0;
+    noteLiveClock(r, sent);
+    if (!r || !r.on) return liveEnded();   // the teacher ended the live lesson
+    if (r.room && !S.live.room) { S.live.room = r.room; roomStart(r.room); }
+    if (roomOk()) {   // LIVE ROOM: the room has the questions; just add anything opened meanwhile
+      liveOpened(r.opened);
+      drawLiveChips();
+      return livePollIn();
+    }
+    // soon = the coming question and its moment (a sheet on 2026.11.11 or newer): this page shows it by its own clock.
+    var rq = r.q, soon = rq < 0 && r.soon && r.soon.question ? r.soon : null;
+    if (soon && liveSelf === soon.q && S.live.q === soon.q) rq = soon.q;   // already showing it: the sheet answered a moment before the stop
+    else if (soon) armLiveSoon(soon);
+    else dropLiveSoon();
+    if (r.q >= 0 || !soon) liveSelf = -1;
+    var changed = rq !== S.live.q;
+    S.live.opened = r.opened || [];
+    if (rq >= 0 && S.live.opened.indexOf(rq) === -1) S.live.opened.push(rq);
+    if (r.question && r.q >= 0) S.questions[r.q] = r.question;   // the question the teacher just opened
+    if (changed) {
+      var old = S.live.q;
+      if (old >= 0 && Q(old).type === "open" && answerOf(old) && answerOf(old) !== saved[old]) check(old, false);   // teacher moved on: keep what was typed
+      S.live.q = rq;
+      showLiveQ();
+    } else drawLiveChips();
+    livePollIn(livePollDelay(r));
+  }, function (err) {
+    livePolling = false;
+    if (!here()) return;
+    if (isSignInError(err)) { signedOutMidway(); livePollIn(); return; }   // keeps checking: it works again once they sign back in
+    liveBad++;
+    livePollIn(liveBad <= 3 ? 400 + Math.floor(Math.random() * 800) : undefined);   // a refused check (a busy moment) tries again quickly
+  });
+}
+/** The teacher ended the live lesson: open the video on this device right away. */
+function liveEnded() {
+  if (!S || !S.live) return;
+  if (liveEndedFor === S.live.id) { roomStop(); return; }   // the sheet still says live: its checks decide from here
+  liveEndedFor = S.live.id;
+  roomStop(); dropLiveSoon();
+  clearTimeout(livePollTimer);
+  var q = S.live.q;
+  if (q >= 0 && Q(q).type === "open" && answerOf(q) && answerOf(q) !== saved[q]) check(q, false);
+  cameFromLive = true;
+  setTimeout(studentBoot, savesRunning() ? 2500 : 600);
+}
+function liveOpened(list) {
+  S.live.opened = S.live.opened || [];
+  (list || []).forEach(function (i) { if (S.live.opened.indexOf(i) === -1) S.live.opened.push(i); });
+}
+/** The projector moved to question rq (-1 = back to the video). question = its text, when it came along. */
+function liveGo(rq, question) {
+  var wasHidden = rq >= 0 && Q(rq) && Q(rq).hidden;
+  if (rq >= 0 && question) S.questions[rq] = question;
+  if (rq >= 0) liveOpened([rq]);
+  liveSelf = -1;
+  if (rq === S.live.q) {
+    if (wasHidden && question && liveShown === rq) showLiveQ(); else drawLiveChips();
+    return;
+  }
+  var old = S.live.q;
+  if (old >= 0 && Q(old).type === "open" && answerOf(old) && answerOf(old) !== saved[old]) check(old, false);   // teacher moved on: keep what was typed
+  S.live.q = rq;
+  showLiveQ();
+}
+
+/* ---------- LIVE ROOM (2026.12.18) ----------
+   Donny: "I need to be able to play the video live and have 36 students simultaneously receive the questions at the correct
+   time." Each live lesson has a room on the class website's game server. The projector's screen says each thing once (a stop
+   coming in a few seconds, open, Continue, End) and the room passes it to every page in that period at the same moment over an
+   open connection, instead of 36 pages asking the sheet every few seconds (Google runs only about 30 calls at once). The sheet
+   still gets everything from the screen and saves and grades every answer, so a page that can't reach the room works as before.
+   RM (this student's page): up = connected, host = the projector's screen is in the room. Only then does the room decide. */
+var RM = null;
+function roomOk() { return !!(RM && RM.up && RM.host); }
+function roomStart(url) {
+  roomStop();
+  if (!url || !window.WebSocket || !/^wss:\/\/|^ws:\/\/(127\.0\.0\.1|localhost)[:\/]/.test(url)) return;
+  RM = { url: url, up: false, host: false, tries: 0, timer: 0, ping: 0, ws: null };
+  roomConnect(RM);
+}
+function roomStop() {
+  var r = RM;
+  if (!r) return;
+  RM = null;
+  clearTimeout(r.timer); clearInterval(r.ping);
+  if (r.ws) try { r.ws.onopen = r.ws.onclose = r.ws.onmessage = r.ws.onerror = null; r.ws.close(); } catch (e) {}
+}
+function roomConnect(r) {
+  if (RM !== r) return;
+  var ws;
+  try { ws = new WebSocket(r.url); } catch (e) { return roomRetry(r); }
+  r.ws = ws;
+  ws.onopen = function () {
+    if (RM !== r) return;
+    r.up = true; r.tries = 0;
+    clearInterval(r.ping);
+    r.ping = setInterval(function () { try { ws.send("ping"); } catch (e) {} }, 25000);   // keeps school networks from dropping a quiet connection
+  };
+  ws.onmessage = function (e) {
+    if (RM !== r) return;
+    var m = null;
+    try { m = JSON.parse(e.data); } catch (x) { return; }   // "pong"
+    if (m) roomMessage(r, m);
+  };
+  ws.onclose = function () {
+    if (RM !== r) return;
+    var was = roomOk();
+    r.up = false; r.host = false; r.ws = null;
+    clearInterval(r.ping);
+    if (was) liveCheckSoon();
+    roomRetry(r);
+  };
+  ws.onerror = function () {};
+}
+function roomRetry(r) {
+  if (RM !== r) return;
+  r.tries++;
+  clearTimeout(r.timer);
+  r.timer = setTimeout(function () { roomConnect(r); }, Math.min(30000, 600 * Math.pow(2, Math.min(6, r.tries - 1))) + Math.floor(Math.random() * 1500));
+}
+function roomMessage(r, m) {
+  if (!S || !S.live || !document.getElementById("livehost")) return;
+  if (m.t === "error") { roomStop(); return; }   // not a room, or full: the sheet's checks carry on
+  if (m.t === "host") {
+    var was = roomOk();
+    r.host = !!m.on;
+    if (was && !roomOk()) liveCheckSoon();
+    return;
+  }
+  if (m.t === "state") {
+    r.host = !!m.host;
+    if (!r.host) return;   // an empty room (the projector's screen isn't in it): nothing it says counts yet
+    if (m.ended) return liveEnded();
+    liveOpened(m.opened);
+    if (m.q >= 0 && m.question) liveGo(m.q, m.question);
+    else if (m.q < 0 && !(liveSoon && m.soon && liveSoon.q === m.soon.q)) liveGo(-1);
+    if (m.soon && m.soon.question) armLiveSoonAt(m.soon.q, Date.now() + m.soon.inMs + 30, m.soon.question);
+    else if (m.q < 0) dropLiveSoon();
+    drawLiveChips();
+    return;
+  }
+  if (m.t === "soon") { if (m.question) armLiveSoonAt(m.q, Date.now() + Math.max(0, Number(m.inMs) || 0) + 30, m.question); return; }
+  if (m.t === "cancel") {
+    dropLiveSoon();
+    if (liveSelf >= 0 && S.live.q === liveSelf) liveGo(-1);   // opened a hair early here: take it back, the projector didn't stop
+    return;
+  }
+  if (m.t === "open") { liveOpened(m.opened); liveGo(m.q, m.question); return; }
+  if (m.t === "close") { dropLiveSoon(); liveOpened(m.opened); liveGo(-1); return; }
+  if (m.t === "end") return liveEnded();
 }
 /* The server's clock minus this device's, from the quickest check so far (the quickest gives the truest reading). */
 var liveClock = { off: 0, rtt: 0 };
@@ -2303,11 +2438,11 @@ function livePollDelay(r) {
    liveSelf = the question this page opened that way, until the sheet's own answer says it is open (or was cancelled). */
 var liveSoon = null, liveSoonTimer = 0, liveSelf = -1;
 function dropLiveSoon() { clearTimeout(liveSoonTimer); liveSoonTimer = 0; liveSoon = null; }
-function armLiveSoon(soon) {
-  var at = soon.at - liveClock.off + 80;   // on this device's clock (a hair late, never early)
-  if (liveSoon && liveSoon.q === soon.q && Math.abs(liveSoon.at - at) < 150) { liveSoon.question = soon.question; return; }
+function armLiveSoon(soon) { armLiveSoonAt(soon.q, soon.at - liveClock.off + 80, soon.question); }   // on this device's clock (a hair late, never early)
+function armLiveSoonAt(q, at, question) {
+  if (liveSoon && liveSoon.q === q && Math.abs(liveSoon.at - at) < 150) { liveSoon.question = question; return; }
   dropLiveSoon();
-  var mine = liveSoon = { q: soon.q, at: at, question: soon.question };
+  var mine = liveSoon = { q: q, at: at, question: question };
   liveSoonTimer = setTimeout(function () {
     if (liveSoon !== mine) return;
     liveSoon = null; liveSoonTimer = 0;
@@ -2864,7 +2999,10 @@ function paintVideoSave() {
     "Saving the video on this computer while it plays, so it can't buffer in class: " + pct + "%. No need to wait: start whenever you're ready.";
 }
 function startLive(period) {
-  withRetry(call("liveStart", [period]), function (live) { T.live = live; renderTeacherLive(false); }, showError);
+  withRetry(call("liveStart", [period]), function (live) {
+    T.room = live.host || null; delete live.host;   // LIVE ROOM: this screen's key to the lesson's room
+    T.live = live; renderTeacherLive(false);
+  }, showError);
 }
 
 function renderTeacherLive(preview) {
@@ -2882,6 +3020,7 @@ function renderTeacherLive(preview) {
   bar.appendChild(lab);
   var joined = el("span", null, preview ? "" : "Joined: …"); joined.id = "tJoined";
   bar.appendChild(joined);
+  if (!preview && T.room) { var rl = el("span", "roomlink", ""); rl.id = "tRoom"; bar.appendChild(rl); }
   if (!preview) bar.appendChild(btn("Who hasn't joined", "", function (e) {
     TL.showNotJoined = !TL.showNotJoined;
     e.target.textContent = TL.showNotJoined ? "Hide names" : "Who hasn't joined";
@@ -2917,6 +3056,7 @@ function renderTeacherLive(preview) {
   timers.push(setInterval(tickTeacher, 200));
   if (!preview) {
     pollTeacher();
+    teacherRoomStart();
     if (T.live.q >= 0) setTimeout(function () { openTeacherQ(T.live.q, false); }, 300);   // page reloaded during a question
   }
 }
@@ -2980,6 +3120,9 @@ function armNext(t, running) {
 }
 function sendNext(q, ms) {
   var sent = Date.now();
+  // LIVE ROOM: every student's page gets it at once (the same moment, less the trip to the room).
+  if (q >= 0) teacherRoomSend({ t: "soon", q: q, inMs: Math.max(0, Math.round(ms - (TRM ? TRM.oneWay : 40))), question: studentQ(q) });
+  else teacherRoomSend({ t: "cancel" });
   // The server counts from when the call reaches it, so take off the trip there (half the quickest round trip so far).
   api.run("liveNext", [q, Math.max(0, Math.round(ms - TL.oneWay))], function (live) {
     TL.oneWay = Math.max(60, Math.min(TL.oneWay, (Date.now() - sent) / 2));
@@ -3079,6 +3222,7 @@ function openTeacherQ(i, tellStudents) {
   stageOverlay(document.getElementById("stage"), wrap);
   paintTeacherQ();
   if (tellStudents && !TL.preview) {
+    teacherRoomSend({ t: "open", q: i, question: studentQ(i) });   // LIVE ROOM
     withRetry(call("liveOpen", [i, Math.round(TL.reach)]), function (live) { T.live = live; drawTeacherMarkers(); pollTeacherNow(); }, showError);
   }
 }
@@ -3123,6 +3267,7 @@ function teacherContinue() {
   TL.open = -1;
   closeOverlayEl(document.getElementById("stage"));
   if (!TL.preview) {
+    teacherRoomSend({ t: "close" });   // LIVE ROOM
     var reach = Math.round(TL.reach);
     api.run("liveClose", [reach], function (live) { if (live) T.live = live; }, function () { api.run("liveClose", [reach], function () {}, function () {}); });
   }
@@ -3134,7 +3279,8 @@ function endLive() {
   var p = T.live.period;
   askConfirm("End the live lesson for Period " + p + "?\n\nThe video opens on every Period " + p + " device right away. Students who joined get credit for everything the class watched together, and can fix answers until the due date.", function () {
     withRetry(call("liveEnd", [true, Math.round(TL.reach), Math.round(endT())]), function (periods) {
-      T.live = null; T.periods = periods;
+      teacherRoomSend({ t: "end" });   // LIVE ROOM: only now, so pages that reload find the lesson over
+      T.live = null; T.room = null; T.periods = periods;
       renderTeacherHome("Live lesson ended. The video is now open for Period " + p + " to rewatch and fix answers.");
     }, showError);
   }, "End live lesson");
@@ -3167,6 +3313,84 @@ function gotStatus(s) {
   TL.lastStatus = s;
   paintNotJoined();
   if (TL.open >= 0 && s.live && s.live.q === TL.open) { TL.status = s; paintTeacherQ(); }
+}
+/* LIVE ROOM (2026.12.18): this screen is the room's host (T.room = { url, key } from the sheet, teacher only). It says each
+   stop, open, Continue and End there as well as to the sheet; the room passes it to every student's page at once. #tRoom shows
+   how many devices are connected to the room. If the room can't be reached, students' pages ask the sheet as before. */
+var TRM = null;
+function studentQ(i) { return T && T.studentQuestions ? T.studentQuestions[i] || null : null; }
+function teacherRoomStart() {
+  teacherRoomStop();
+  if (!T || !T.live || !T.room || !T.room.url || !T.room.key || !window.WebSocket || TL.preview) return;
+  TRM = { url: T.room.url + "?host=" + encodeURIComponent(T.room.key) + "&lesson=" + encodeURIComponent(T.live.id),
+          ws: null, up: false, tries: 0, timer: 0, ping: 0, n: null, oneWay: 40, refused: "" };
+  teacherRoomConnect(TRM);
+  paintRoom();
+}
+function teacherRoomStop() {
+  var r = TRM;
+  if (!r) return;
+  TRM = null;
+  clearTimeout(r.timer); clearInterval(r.ping);
+  if (r.ws) try { r.ws.onopen = r.ws.onclose = r.ws.onmessage = r.ws.onerror = null; r.ws.close(); } catch (e) {}
+}
+function teacherRoomConnect(r) {
+  if (TRM !== r) return;
+  var ws;
+  try { ws = new WebSocket(r.url); } catch (e) { return teacherRoomRetry(r); }
+  r.ws = ws;
+  ws.onopen = function () {
+    if (TRM !== r) return;
+    r.up = true; r.tries = 0;
+    teacherRoomSync();
+    clearInterval(r.ping);
+    var ping = function () { try { ws.send(JSON.stringify({ t: "ping", id: Date.now() })); } catch (e) {} };
+    ping();
+    r.ping = setInterval(ping, 20000);
+    paintRoom();
+  };
+  ws.onmessage = function (e) {
+    if (TRM !== r) return;
+    var m = null;
+    try { m = JSON.parse(e.data); } catch (x) { return; }
+    if (!m) return;
+    if (m.t === "count") { r.n = m.n; paintRoom(); }
+    else if (m.t === "pong" && m.id) r.oneWay = Math.max(5, Math.min(400, (Date.now() - m.id) / 2));
+    else if (m.t === "error") { r.refused = m.code || "error"; paintRoom(); }
+  };
+  ws.onclose = function () {
+    if (TRM !== r) return;
+    r.up = false; r.ws = null;
+    clearInterval(r.ping);
+    paintRoom();
+    if (!r.refused) teacherRoomRetry(r);
+  };
+  ws.onerror = function () {};
+}
+function teacherRoomRetry(r) {
+  if (TRM !== r) return;
+  r.tries++;
+  clearTimeout(r.timer);
+  r.timer = setTimeout(function () { teacherRoomConnect(r); }, Math.min(15000, 500 * Math.pow(2, Math.min(5, r.tries - 1))));
+}
+function teacherRoomSend(m) {
+  if (!TRM || !TRM.up || !TRM.ws || TL.preview) return false;
+  try { TRM.ws.send(JSON.stringify(m)); return true; } catch (e) { return false; }
+}
+/** Back in the room (first time, or after a dropped connection): tell it what this screen shows now. */
+function teacherRoomSync() {
+  if (TL.open >= 0) return teacherRoomSend({ t: "open", q: TL.open, question: studentQ(TL.open) });
+  teacherRoomSend({ t: "close" });
+  if (TL.next.q >= 0 && TL.next.at > Date.now()) teacherRoomSend({ t: "soon", q: TL.next.q, inMs: TL.next.at - Date.now(), question: studentQ(TL.next.q) });
+}
+function paintRoom() {
+  var box = document.getElementById("tRoom");
+  if (!box) return;
+  var r = TRM;
+  box.className = "roomlink" + (r && r.up ? " on" : "");
+  box.textContent = !r ? "" : r.refused ? "Instant link: off" : r.up ? "Instant link: " + (r.n == null ? "…" : r.n + (r.n === 1 ? " device" : " devices")) : "Instant link: connecting…";
+  box.title = r && r.up ? "Devices getting each question the instant the video stops (the rest get it from the sheet a moment later)." :
+    "Students' devices get the questions from the sheet until this connects.";
 }
 document.addEventListener("keydown", function (e) {
   if (!T || !P || /TEXTAREA|INPUT/.test((e.target && e.target.tagName) || "")) return;

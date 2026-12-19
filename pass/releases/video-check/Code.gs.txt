@@ -109,7 +109,7 @@ var ITEMS = [];   // website releases carry no starter questions or answer keys:
 // Used by Video Check > Check for skill updates (same system as Self-Check). Claude bumps
 // SKILL_VERSION (YYYY.MM.DD, plus a letter for a second change the same day) every time this code changes.
 var SKILL_NAME = "video-check";
-var SKILL_VERSION = "2026.12.17e";
+var SKILL_VERSION = "2026.12.18";
 var SKILL_UPDATES_FOLDER = "Claude Skill Updates";
 var SKILL_UPDATES_URL = "https://physical-science-8.pages.dev/pass/releases/";   // releases on the class website (<kind>/latest.json); "" = only the Drive folder
 
@@ -740,7 +740,7 @@ function getStudentState(token) {
   base.credit = CREDIT; base.fullCreditAt = FULL_CREDIT_AT; base.roundTo = ROUND_TO;
   base.watched = rec.watched || 0;
   base.dur = rec.dur || 0;   // lets the page tell, on a reload, that the whole video was already watched
-  if (acc.mode === "live") base.live = { id: acc.live.id, q: acc.live.q, opened: acc.live.opened || [] };
+  if (acc.mode === "live") base.live = { id: acc.live.id, q: acc.live.q, opened: acc.live.opened || [], room: (LIVE_ROOM && acc.live.room) || "" };
   else {
     base.video = videoForClient_(v);
     base.preventSkip = !!PREVENT_SKIPPING && !acc.teacher;
@@ -1490,7 +1490,7 @@ function livePoll(token) {
   var left = mine && L.live.next && L.live.q < 0 ? L.live.next - Date.now() : 0;
   var soon = left > 0 && left <= REVEAL_EARLY_SECS * 1000 && ITEMS[L.live.nextQ]
     ? { q: L.live.nextQ, at: L.live.next, question: questionsForClient_(false)[L.live.nextQ] } : null;
-  return { on: mine, soon: soon, id: mine ? L.live.id : "", q: mine ? L.live.q : -1, opened: mine ? (L.live.opened || []) : [], open: open,
+  return { on: mine, soon: soon, id: mine ? L.live.id : "", room: mine && LIVE_ROOM ? L.live.room || "" : "", q: mine ? L.live.q : -1, opened: mine ? (L.live.opened || []) : [], open: open,
            next: mine && L.live.next ? L.live.next : 0, now: Date.now(),
            question: mine && L.live.q >= 0 && ITEMS[L.live.q] ? questionsForClient_(false)[L.live.q] : null };   // only the one the teacher just opened
 }
@@ -1542,6 +1542,7 @@ function getTeacherState() {
     numberStyle: String(QUESTION_NUMBER_STYLE == null || QUESTION_NUMBER_STYLE === "" ? "1" : QUESTION_NUMBER_STYLE),
     periods: periodsForTeacher_(L),
     live: L.live, waitForLive: !!WAIT_FOR_LIVE,
+    room: liveRoomHost_(L.live), studentQuestions: questionsForClient_(false),   // LIVE ROOM: what the screen passes on (no key)
     studentLink: props_().getProperty("WEBAPP_URL") ? classPassLink_(props_().getProperty("WEBAPP_URL")) : ""
   };
 }
@@ -1560,8 +1561,51 @@ function liveStart(period) {
   if (!courses_().some(function (c) { return String(c.period) === period; })) throw new Error("Period " + period + " isn't linked. Use Video Check > 1. Link Google Classroom classes first.");
   var L = liveInfo_();
   var live = { id: "L" + Date.now().toString(36), period: period, q: -1, opened: [], started: new Date().toISOString() };
+  var room = liveRoomUrl_(live.id);
+  if (room) live.room = room;
   cacheDel_(["live:next"]);
-  return saveLive_(live, L.done).live;
+  var out = JSON.parse(JSON.stringify(saveLive_(live, L.done).live));
+  out.host = liveRoomHost_(out);   // for this screen only (never stored, never sent to a student)
+  return out;
+}
+
+// ============================== LIVE ROOM ==============================
+// 2026.12.18 (Donny: "I need to be able to play the video live and have 36 students simultaneously receive the questions at the
+// correct time"). Each live lesson also gets a room on the class website's game server (Cloudflare). The live screen tells the room
+// each coming stop, open, Continue and End, and the room passes it to every student's page at once over an open connection, so no
+// page has to ask. The sheet still gets the same calls from the screen and still saves and grades every answer; students' pages
+// only check with it every 20 to 30 s while the room works (it was every 2 to 3 s: 36 pages at once, and Google runs only about 30
+// calls of a web app at a time). A page or screen that can't reach the room works exactly as before.
+// The room name (live.room, the first 40 hex digits of SHA-256 of the host key) goes to students in their period; the host key
+// (SHA-256 of a secret Script property and the lesson's id) only to the live screen, so a student can listen but never send.
+var LIVE_ROOM = true;   // false = the sheet only, as before 2026.12.18
+function liveRoomHex_(text) {
+  var d = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(text), Utilities.Charset.UTF_8);
+  return d.map(function (b) { return ("0" + (b & 255).toString(16)).slice(-2); }).join("");
+}
+function liveRoomKey_(id, make) {
+  var p = props_(), secret = p.getProperty("LIVE_ROOM_SECRET") || "";
+  if (!secret && make) {
+    secret = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, "");
+    p.setProperty("LIVE_ROOM_SECRET", secret);
+  }
+  return secret ? liveRoomHex_(secret + ":" + id) : "";
+}
+/** wss://<class website>/api/vclive/<room>/ws for a new lesson, or "" (LIVE_ROOM off, or no class website). */
+function liveRoomUrl_(id) {
+  var origin = classPassOrigin_().replace(/^https:/, "wss:");
+  // The dev tests point it at a game server on this computer (Script property LIVE_ROOM_ORIGIN, ws://127.0.0.1:<port>).
+  var dev = String(props_().getProperty("LIVE_ROOM_ORIGIN") || "");
+  if (/^ws:\/\/(127\.0\.0\.1|localhost):\d+$/.test(dev)) origin = dev;
+  if (!LIVE_ROOM || !origin || !id) return "";
+  var key = liveRoomKey_(id, true);
+  return key ? origin + "/api/vclive/" + liveRoomHex_(key).slice(0, 40) + "/ws" : "";
+}
+/** The live screen's way into its room: the address and the host key. Teacher only. */
+function liveRoomHost_(live) {
+  if (!LIVE_ROOM || !live || !live.room) return null;
+  var key = liveRoomKey_(live.id, false);
+  return key ? { url: live.room, key: key } : null;
 }
 /** reach = the furthest point the projector's video has been, however it got there (played, skipped, or fast-forwarded). */
 function noteReach_(live, reach) {
