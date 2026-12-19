@@ -1,7 +1,7 @@
 {
   "kind": "video-check",
-  "version": "2026.12.18",
-  "optional": "",
+  "version": "2026.12.18b",
+  "optional": "a Style dropdown on the video page and the live lesson screen, with the same looks students pick in Self-Checks.",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

@@ -56,7 +56,7 @@ var AUTO_UPDATE_DAYS = 7;        // not used (grades keep updating until the qua
 
 // ============================== VERSION ==============================
 var SKILL_NAME = "live-lesson";
-var SKILL_VERSION = "2026.12.18";
+var SKILL_VERSION = "2026.12.18b";
 var SKILL_UPDATES_FOLDER = "Claude Skill Updates";
 var SKILL_UPDATES_URL = "https://physical-science-8.pages.dev/pass/releases/";
 

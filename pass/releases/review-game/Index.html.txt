@@ -1624,6 +1624,9 @@ function setUpLens() {
    REVIEW GAME (2026.12.03c, Donny: "let's do something similar for the review game"): this same block runs on the review game page, with
    the same STYLES and the same saved pick, so a student's style follows them between Self-Checks and review games. The game's look for each
    style is in self-check/gamestyles.css (its page has no Self-Check classes); its dropdowns go in its two .styleslot spots.
+   VIDEO CHECK (2026.12.18b, Donny: "add themes to video check"): this same block runs on video-check/Index.html too (same STYLES, same saved
+   pick, its dropdown in the .styleslot at the top right), with styles.css for the class names it shares with Self-Check and
+   video-check/videostyles.css for its own parts (video frame, choices, timeline, live lesson screen).
    SEASONAL STYLES (2026.12.10): an entry with season: "jan" (New Year), "feb" (Valentine's Day), "mar" (St. Patrick's Day), "spring" (March 18 to May 31) or "oct"
    (Halloween) shows under "Seasonal (limited time)" only in that window (STYLE_SEASONS), every year; out of season it shows Classic like a holiday one.
    ADD A STYLE: one entry in STYLES below (id, name, its Google Fonts families) and one html[data-style="<id>"] section in styles.css
