@@ -272,7 +272,7 @@ var ITEMS = [];   // website releases carry no starter questions or answer keys:
 // Used by Self-Check > Check for skill updates. Claude bumps SKILL_VERSION (YYYY.MM.DD)
 // every time the auto-grading-activity skill's template changes.
 var SKILL_NAME = "friction-sim-lab";   // a one-off Self-Check with its own page (self-check\custom\friction-sim-lab\)
-var SKILL_VERSION = "2026.12.18e";
+var SKILL_VERSION = "2026.12.19";
 var SKILL_UPDATES_FOLDER = "Claude Skill Updates";
 var SKILL_UPDATES_URL = "https://physical-science-8.pages.dev/pass/releases/";   // releases on the class website (<kind>/latest.json); "" = only the Drive folder
 
@@ -2102,7 +2102,11 @@ function checkAnswer(idx, answer, token) {
     rec = readRecord_(email) || newRecord_();
     if (LOCK_AFTER_TURN_IN && rec.turnedIn) throw new Error("You already turned this in, so answers are locked.");
     keepOnTimeCopy_(rec, due);   // first save after the due date: remember the work as it was at the due date
-    if (ITEMS[idx].stars) { answer = starsMerge_(rec.answers[idx], answer); result = feedbackFor_(idx, answer); }   // STARS FROM A GAME: a save never lowers a level's stars
+    var scoreUp = false;
+    if (ITEMS[idx].stars) {   // STARS FROM A GAME: a save never lowers a level's stars (or the best score: STARS LEADERBOARD)
+      scoreUp = starsScore_(answer) > starsScore_(rec.answers[idx]);
+      answer = starsMerge_(rec.answers[idx], answer); result = feedbackFor_(idx, answer);
+    }
     if (isCredited_(rec.credited, idx, answer)) result = fullResult_(idx, result);   // the teacher gave this answer full credit
     changed = rec.answers[idx] !== answer;
     rec.answers[idx] = answer;
@@ -2114,6 +2118,7 @@ function checkAnswer(idx, answer, token) {
     liveRowLater_(email, rec, roster, due);
     out = { result: result, grade: lateGrade_(rec, due).grade };
     if (ITEMS[idx].stars) out.answer = answer;   // STARS FROM A GAME: the merged stars, so the page and its game follow the sheet
+    if (scoreUp) cacheDel_(["board"]);   // STARS LEADERBOARD: the new best score shows on the next leaderboard
   } finally {
     unlock_(lock);
   }
@@ -2773,10 +2778,16 @@ function getLeaderboard(token) {
 function boardRows_() {
   var recs = allRecords_(), roster = readRoster_(), names = shortNames_(roster), rows = [];
   Object.keys(recs).forEach(function (e) {
-    var r = recs[e], v = Math.max(r.topPoints || 0, r.game ? r.game.points || 0 : 0);
+    var r = recs[e], v = Math.max(r.topPoints || 0, r.game ? r.game.points || 0 : 0, starsBoardScore_(r));
     if (v > 0) rows.push({ e: e, n: names[e] || "Student", p: roster[e] && roster[e].period != null ? String(roster[e].period) : "", v: v });
   });
   return rows.sort(function (a, b) { return b.v - a.v || a.n.localeCompare(b.n); });
+}
+/** STARS LEADERBOARD (2026.12.19): a student's best game score from any stars question (see starsScore_). */
+function starsBoardScore_(r) {
+  var v = 0;
+  for (var i = 0; i < ITEMS.length; i++) if (ITEMS[i].stars && r.answers) v = Math.max(v, starsScore_(r.answers[i]));
+  return v;
 }
 /** "Maya R." for each student (more of the last name when two would look the same), like the website's leaderboard. */
 function shortNames_(roster) {
@@ -4547,12 +4558,22 @@ function starsParse_(answer) {
   for (var i = 0; i < out.length; i++) if (out[i] == null) out[i] = 0;
   return out;
 }
-function starsText_(list) { return list.map(function (s, i) { return "Level " + (i + 1) + ": " + s + (s === 1 ? " star" : " stars"); }).join(" | "); }
-/** The best of both, level by level. */
+/** STARS LEADERBOARD (2026.12.19): a game with a leaderboard (it sends leaderboard: true, like Matter Drop) also sends its game score, and the
+ *  answer ends "| Best score: 1234". 0 = none. */
+function starsScore_(answer) {
+  var m = /best\s*score\s*:\s*(\d{1,8})/i.exec(String(answer || ""));
+  return m ? Math.min(99999999, +m[1]) : 0;
+}
+function starsText_(list, score) {
+  var t = list.map(function (s, i) { return "Level " + (i + 1) + ": " + s + (s === 1 ? " star" : " stars"); }).join(" | ");
+  return score > 0 ? (t ? t + " | " : "") + "Best score: " + Math.round(score) : t;
+}
+/** The best of both, level by level, and the higher best score. */
 function starsMerge_(before, after) {
   var a = starsParse_(before), b = starsParse_(after), n = Math.max(a.length, b.length), out = [];
+  var score = Math.max(starsScore_(before), starsScore_(after));
   for (var i = 0; i < n; i++) out.push(Math.max(a[i] || 0, b[i] || 0));
-  return n ? starsText_(out) : String(after || "");
+  return n || score ? starsText_(out, score) : String(after || "");
 }
 function starsFeedback_(item, answer) {
   var s = starsParse_(answer);

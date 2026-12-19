@@ -1454,7 +1454,7 @@
 /** Student calls that carry this browser's sign-in token, and how many arguments come before it.
     Missing arguments are filled with null so the token always lands in the same place. */
 var TOKEN_ARGS = { getStudentState: 0, gradeAnswer: 2, checkAnswer: 2, saveDraft: 2, turnIn: 0, signOut: 0, getPicture: 1, getPictures: 1,
-                   uploadPicture: 3, getMyUpload: 1, tryAnswer: 4, openHint: 2, quickTry: 4, resetMyAnswers: 0, contestAnswer: 3 };
+                   uploadPicture: 3, getMyUpload: 1, tryAnswer: 4, openHint: 2, quickTry: 4, resetMyAnswers: 0, contestAnswer: 3, getLeaderboard: 0 };
 
 /* ============================== CLASS PASS (@@CLASSPASS-BEGIN) ==============================
    Class Pass signs a student in when Google can't tell this page who they are: a browser where a personal
@@ -4155,6 +4155,7 @@ function queueSave(i, val) {
     updateProgress();
     if (saveWant[i] !== v) { queueSave(i, saveWant[i]); return; }
     if (isStarsQ(i) && resp && typeof resp.answer === "string" && resp.answer !== v) starsFromSheet(i, resp.answer, resp.result);   // the sheet kept stars this page didn't know
+    else if (isStarsQ(i)) starsBoard(i);   // STARS LEADERBOARD: the saved score is on the board now
     if (answerOf(i) === v) setMeta(i, "Saved " + stamp(), "#666");
   }, function (err) {
     saving[i] = false;
@@ -4236,8 +4237,13 @@ function updateProgress() {
    answer "Level 1: 4.5 stars | Level 2: 3 stars | ..." through check() (grade and color from the sheet, as for any answer). The game asks with
    { simStarsReady: 1 } and gets { simStars: { best, own: true, unlockAll, compact: true, note } }: own = the sheet is the record (its locks follow
    the saved stars, not the device), unlockAll = the teacher's own page (S.teacher). { simHeight } sizes the frame. Messages count only from that
-   frame, from its own site. Nothing to type: Save my stars sends them again (after a failed save, say). */
-var STARS = {};   // question index -> { frame, origin, now: the stars text to save }
+   frame, from its own site. Nothing to type: Save my stars sends them again (after a failed save, say).
+   STARS LEADERBOARD (2026.12.19, Donny: "I also want a leaderboard added to the game to drive competition"): a game may also send its score
+   ({ simStars: { levels, score } }); the page keeps the best one in the answer ("... | Best score: 1234", the sheet never lowers it) and tells
+   the game ({ simStars: { ..., bestScore } }). A game that asks ({ simStarsReady: 1, leaderboard: 1 }, or { simBoardWant: 1 } later) gets the
+   class leaderboard from the sheet (getLeaderboard, the review game's: short names, no emails), and again after each save:
+   { simBoard: { period, mine: { rows, mine, players }, all: { rows, mine, players } } }. */
+var STARS = {};   // question index -> { frame, origin, now: the stars text to save, board: the game wants the leaderboard }
 var STARS_LISTENING = false;
 function isStarsQ(i) { return !!(S.questions[i] && S.questions[i].stars); }
 function starsUrlOk(u) {
@@ -4251,7 +4257,11 @@ function starsList(text) {   // the same reading as the sheet's starsParse_
   for (var k = 0; k < out.length; k++) if (out[k] == null) out[k] = 0;
   return out;
 }
-function starsText(list) { return list.map(function (s, k) { return "Level " + (k + 1) + ": " + s + (s === 1 ? " star" : " stars"); }).join(" | "); }
+function starsText(list, score) {   // the same writing as the sheet's starsText_
+  var t = list.map(function (s, k) { return "Level " + (k + 1) + ": " + s + (s === 1 ? " star" : " stars"); }).join(" | ");
+  return score > 0 ? (t ? t + " | " : "") + "Best score: " + Math.round(score) : t;
+}
+function starsScore(text) { var m = /best\s*score\s*:\s*(\d{1,8})/i.exec(String(text || "")); return m ? +m[1] : 0; }   // the sheet's starsScore_
 function starsBox(i) {
   var box = el("div", "starsq"); box.id = "a" + i;
   var line = el("div", "starsline"); line.id = "sl" + i;
@@ -4272,9 +4282,10 @@ function starsMessage(e) {
   Object.keys(STARS).forEach(function (k) {
     var s = STARS[k], i = Number(k), d = e.data;
     if (!s.frame || e.source !== s.frame.contentWindow || e.origin !== s.origin || !d || typeof d !== "object") return;
-    if (d.simStarsReady) starsTell(i);
+    if (d.simStarsReady) { if (d.leaderboard) s.board = true; starsTell(i); starsBoard(i); }
+    if (d.simBoardWant) { s.board = true; starsBoard(i); }
     if (typeof d.simHeight === "number" && isFinite(d.simHeight)) s.frame.style.height = Math.max(320, Math.min(2400, Math.round(d.simHeight))) + "px";
-    if (d.simStars && Array.isArray(d.simStars.levels)) starsGot(i, d.simStars.levels);
+    if (d.simStars && Array.isArray(d.simStars.levels)) starsGot(i, d.simStars.levels, d.simStars.score);
   });
 }
 /** Tells the game the stars this student already has (the sheet's, plus any not saved yet), and whether stars are being saved. */
@@ -4282,15 +4293,29 @@ function starsTell(i) {
   var s = STARS[i];
   if (!s || !s.frame.contentWindow) return;
   var note = S.locked ? "This assignment is closed, so new stars aren't saved." : "Your best stars on each level save to this assignment by themselves.";
-  try { s.frame.contentWindow.postMessage({ simStars: { best: starsList(answerOf(i)), own: true, unlockAll: !!S.teacher, compact: true, note: note } }, s.origin); } catch (e) {}
+  try { s.frame.contentWindow.postMessage({ simStars: { best: starsList(answerOf(i)), bestScore: starsScore(answerOf(i)), own: true, unlockAll: !!S.teacher, compact: true, note: note } }, s.origin); } catch (e) {}
+}
+/** STARS LEADERBOARD: sends the game the class leaderboard, when it asked for one. One request at a time; a failure just leaves the old board. */
+function starsBoard(i) {
+  var s = STARS[i];
+  if (!s || !s.board || !api.run) return;
+  if (s.boardBusy) { s.boardAgain = true; return; }
+  s.boardBusy = true; s.boardAgain = false;
+  api.run("getLeaderboard", [], function (b) {
+    s.boardBusy = false;
+    try { if (b && s.frame.contentWindow) s.frame.contentWindow.postMessage({ simBoard: b }, s.origin); } catch (e) {}
+    if (s.boardAgain) starsBoard(i);
+  }, function () { s.boardBusy = false; });
 }
 /** The game finished a level: keep the best of each level and save when anything went up. */
-function starsGot(i, levels) {
-  var before = starsList(answerOf(i)), got = levels.slice(0, 12).map(function (x) { x = Number(x); return isFinite(x) ? Math.max(0, Math.min(5, Math.floor(x * 2) / 2)) : 0; });
+function starsGot(i, levels, score) {
+  var was = answerOf(i), before = starsList(was), best = starsScore(was), got = levels.slice(0, 12).map(function (x) { x = Number(x); return isFinite(x) ? Math.max(0, Math.min(5, Math.floor(x * 2) / 2)) : 0; });
   var n = Math.max(before.length, got.length), out = [], up = got.length > before.length;
   for (var k = 0; k < n; k++) { out.push(Math.max(before[k] || 0, got[k] || 0)); if (out[k] > (before[k] || 0)) up = true; }
+  score = Math.round(Number(score));
+  if (isFinite(score) && score > best) { best = Math.min(99999999, score); up = true; }   // STARS LEADERBOARD: a new best score saves too
   if (!up) return;
-  STARS[i].now = starsText(out);
+  STARS[i].now = starsText(out, best);
   starsLine(i);
   starsSave(i);
 }
@@ -4305,14 +4330,16 @@ function starsFromSheet(i, text, res) {
   saved[i] = saveWant[i] = savedChecked[i] = draftSaved[i] = text;
   if (res) paint(i, res);
   S.grade = localGrade(); updateProgress();
-  starsLine(i); starsTell(i);
+  starsLine(i); starsTell(i); starsBoard(i);
 }
 /** The line under the game: the stars saved for each level. */
 function starsLine(i) {
   var line = document.getElementById("sl" + i);
   if (!line || (STARS[i] === undefined && line.textContent)) return;
   var list = starsList(answerOf(i));
-  line.textContent = list.length ? "Your best: " + list.map(function (s, k) { return "Level " + (k + 1) + " " + s + "★"; }).join("   ") :
+  var score = starsScore(answerOf(i));
+  line.textContent = list.length || score ? "Your best: " + list.map(function (s, k) { return "Level " + (k + 1) + " " + s + "★"; }).join("   ") +
+                     (score ? (list.length ? "   " : "") + "Best score " + score.toLocaleString("en-US") : "") :
                      "Play the game: your best stars on each level save here by themselves.";
 }
 /* ============================== (@@QUESTIONS-END) ============================== */
@@ -4380,7 +4407,7 @@ function render() {
 }
 
 /* ---------- light / dark mode ---------- */
-var PAGE_VERSION = "2026.12.18e";   // shown small at the bottom with the sheet's version, to spot an old page or deployment
+var PAGE_VERSION = "2026.12.19";   // shown small at the bottom with the sheet's version, to spot an old page or deployment
 var THEME_ICONS = { dark: '<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/>',
                     light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' };
 // The Help button opens the class website's Chromebook help page (read aloud, dictation, translate, ctrl + F) in the same mode as this page.

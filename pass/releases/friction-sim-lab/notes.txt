@@ -1,6 +1,19 @@
-friction-sim-lab v2026.12.18e
-Optional update: nothing changes in this assignment; it only keeps the version number in step with a Video Check update.
+friction-sim-lab v2026.12.19
+Optional update: a class leaderboard inside sim library games that play right in a question (Answer type stars), starting with Matter Drop.
 
+- NEW: Matter Drop (on the sim library, and on the class website at /sims/matter-drop) can now show a class leaderboard inside the
+  game. Each student's best game score saves with their levels in the answer, like "Level 1: 5 stars | ... | Best score: 1840",
+  and a save never lowers it. A game's score counts when the game ends; a cleared level still saves the moment it is cleared.
+- The trophy button in the game opens the board: the top 10 best scores in the student's own period and in all periods, with short
+  names (like Maya R.), medals for the top 3, and the student's own row marked (you). A student outside the top 10 sees their own
+  place under the list. Emails are never shown. It is the same leaderboard the review game uses, so it lists students on the Roster tab.
+- While a student plays, a small box shows where this game's score stands in their period and how many points pass the next
+  student ("411 to pass Ava A."). It flashes when they pass someone. The end screen shows where their best score stands, and
+  New best score! when they beat it.
+- The best score never changes the grade: only the levels' stars count, the same as before. The Atom Challenge sends no score,
+  so nothing changes there. The line under the game now lists the best score too.
+- No new Settings rows and no new permissions.
+- Also in this release, for a sheet that doesn't have 2026.12.18e yet (everything below):
 - Nothing new for this kind. 2026.12.18e opens Video Check's live lesson questions beside the paused video and fixes its full
   screen. No new Settings rows and no new permissions. Students see no change.
 - Also in this release, for a sheet that doesn't have 2026.12.18d yet (everything below):

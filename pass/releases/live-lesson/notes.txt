@@ -1,6 +1,9 @@
-live-lesson v2026.12.18e
-Optional update: nothing changes in this assignment; it only keeps the version number in step with a Video Check update.
+live-lesson v2026.12.19
+Optional update: nothing changes in this assignment; it only keeps the version number in step with a Self-Check update.
 
+- Nothing new for this kind. 2026.12.19 adds a class leaderboard to sim library games that play inside a Self-Check question
+  (Matter Drop). No new Settings rows and no new permissions. Students see no change.
+- Also in this release, for a sheet that doesn't have 2026.12.18e yet (everything below):
 - Nothing new for this kind. 2026.12.18e opens Video Check's live lesson questions beside the paused video and fixes its full
   screen. No new Settings rows and no new permissions. Students see no change.
 - Also in this release, for a sheet that doesn't have 2026.12.18d yet (everything below):

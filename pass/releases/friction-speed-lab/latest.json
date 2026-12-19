@@ -1,7 +1,7 @@
 {
   "kind": "friction-speed-lab",
-  "version": "2026.12.18e",
-  "optional": "nothing changes in this assignment; it only keeps the version number in step with a Video Check update.",
+  "version": "2026.12.19",
+  "optional": "a class leaderboard inside sim library games that play right in a question (Answer type stars), starting with Matter Drop.",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

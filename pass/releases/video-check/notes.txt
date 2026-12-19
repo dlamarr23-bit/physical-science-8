@@ -1,6 +1,9 @@
-video-check v2026.12.18e
-Optional update: nothing to paste for the class website's pages; the sheet's own page gets it after the update.
+video-check v2026.12.19
+Optional update: nothing changes in Video Check; it only keeps the version number in step with a Self-Check update.
 
+- Nothing new for this kind. 2026.12.19 adds a class leaderboard to sim library games that play inside a Self-Check question
+  (Matter Drop). No new Settings rows and no new permissions. Students see no change.
+- Also in this release, for a sheet that doesn't have 2026.12.18e yet (everything below):
 - NEW: on the live lesson screen a question now opens beside the paused video, like Edpuzzle Live: the video moves to the left
   (60% of the width) and the question fills the right side, with the answered count, Show results, Who hasn't answered and
   Continue. The class can still see the paused picture while they answer.
