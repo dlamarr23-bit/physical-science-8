@@ -557,6 +557,14 @@ async function api(request, env, url) {
     }
     return env.LIVE.get(env.LIVE.idFromName(b.toUpperCase())).fetch(new Request(request, { headers }));
   }
+  // A Video Check live lesson room (game-server/src/vcroom.js, 2026-12-18): the projector's live lesson screen
+  // (with its host key) and every student's page in that period hold a WebSocket to it, so a question reaches
+  // the whole class at once. The room name comes from the Video Check sheet; the room checks the host key itself.
+  if (a === 'vclive' && b && c === 'ws' && method === 'GET') {
+    if (!env.LIVE) return json({ error: 'Live games are not switched on yet.' }, 503);
+    if (!/^[0-9a-f]{40}$/.test(b) || request.headers.get('Upgrade') !== 'websocket') return json({ error: 'Not found.' }, 404);
+    return env.LIVE.get(env.LIVE.idFromName('vc:' + b)).fetch(request);
+  }
   // Class Pass and the class leaderboard (no teacher password needed for these).
   if (a === 'pass') return passApi(request, env, url, b);
   if (a === 'board' && !b && method === 'GET') return boardsApi(request, env, url);

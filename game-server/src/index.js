@@ -26,11 +26,14 @@
 //   wrong or slower answer. Last one standing wins.
 // - Mole Hunt ('molehunt', molehunt.js), a hidden-role game: Scientists
 //   answer questions for energy, scan classmates and vote out the secret Moles.
+// Video Check live lessons (vcroom.js, 2026-12-18) use the same Durable
+// Objects as rooms that pass the projector's questions to every student at once.
 import { DurableObject } from 'cloudflare:workers';
 import { cleanName, rudeName, aiSaysRude } from './names.js';
 import { royale } from './royale.js';
 import { molehunt } from './molehunt.js';
 import { SurgeRoom } from './surge.js';
+import { VideoRoom } from './vcroom.js';
 export { Leaderboard } from './board.js';
 
 const LIFETIME_MS = 3 * 60 * 60 * 1000;
@@ -188,6 +191,10 @@ function passStudent(request) {
   } catch { return null; }
 }
 const token = () => [...crypto.getRandomValues(new Uint8Array(12))].map((x) => x.toString(16).padStart(2, '0')).join('');
+// A Video Check live room connection's attachment ({ vc: 1, host }), or null for a game connection.
+function vcOf(ws) {
+  try { const a = ws.deserializeAttachment(); return a && a.vc ? a : null; } catch { return null; }
+}
 
 export class LiveGame extends DurableObject {
   constructor(ctx, env) {
@@ -223,6 +230,8 @@ export class LiveGame extends DurableObject {
     // needs no binding of its own for it: the site asks the LiveGame named
     // "_board", which only ever passes these requests on.
     if (url.pathname.startsWith('/board/')) return this.env.BOARD.get(this.env.BOARD.idFromName('main')).fetch(request);
+    // A Video Check live lesson room (vcroom.js): the site passes /api/vclive/<room>/ws straight through.
+    if (url.pathname.startsWith('/api/vclive/') && request.headers.get('Upgrade') === 'websocket') return this.vcRoom().connect(url, request);
     if (url.pathname === '/init' && request.method === 'POST') return this.init(await request.json());
     // The Teacher Remote (Mole Hunt, C): the site asks for the host key only
     // after checking the teacher password, so a phone can join as the host.
@@ -311,6 +320,7 @@ export class LiveGame extends DurableObject {
   }
 
   async alarm() {
+    if (await this.ctx.storage.get('vc')) return this.vcRoom().alarm();
     const g = await this.load();
     if (!g) return;
     const now = Date.now();
@@ -491,6 +501,8 @@ export class LiveGame extends DurableObject {
   }
 
   async webSocketMessage(ws, raw) {
+    const vc = vcOf(ws);
+    if (vc) return this.vcRoom().message(ws, raw, vc);
     const g = await this.load();
     // Surge Showdown has its own messages (a new question set can be long).
     if (g && g.kind === 'surge') return this.surgeRoom().message(ws, raw);
@@ -548,6 +560,8 @@ export class LiveGame extends DurableObject {
 
   async webSocketClose(ws) {
     try { ws.close(1000, 'Bye'); } catch { /* already closed */ }
+    const vc = vcOf(ws);
+    if (vc) return this.vcRoom().closed(ws, vc);
     const g = await this.load();
     if (!g) return;
     if (g.kind === 'surge') return this.surgeRoom().wsClosed(ws);
@@ -2053,6 +2067,13 @@ Object.assign(LiveGame.prototype, molehunt);
 LiveGame.prototype.surgeRoom = function () {
   if (!this.surge) this.surge = new SurgeRoom(this);
   return this.surge;
+};
+// A Video Check live lesson room (vcroom.js, Donny 2026-12-18) is the same kind of helper. Its Durable Object
+// (named 'vc:<room>') never holds a game, so it is told apart by the 'vc' attachment on its connections and
+// the 'vc' entry in its storage.
+LiveGame.prototype.vcRoom = function () {
+  if (!this.vc) this.vc = new VideoRoom(this);
+  return this.vc;
 };
 
 // This Worker has no pages of its own. The Pages site reaches the games
