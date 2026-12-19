@@ -1,6 +1,9 @@
-live-lesson v2026.12.18b
+live-lesson v2026.12.18c
 Optional update: nothing changes in this assignment; it only keeps the version number in step with a Video Check update.
 
+- Nothing new for this kind. 2026.12.18c opens Video Check's live lesson screen on the class website and adds a Live lesson button to the
+  Launchpad. No new Settings rows and no new permissions. Students see no change.
+- Also in this release, for a sheet that doesn't have 2026.12.18b yet (everything below):
 - Nothing new for this kind. 2026.12.18b adds a Style dropdown to Video Check (the same looks as Self-Check). No new Settings rows and no new
   permissions. Students see no change.
 - Also in this release, for a sheet that doesn't have 2026.12.18 yet (everything below):

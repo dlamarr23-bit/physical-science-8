@@ -1,6 +1,15 @@
-video-check v2026.12.18b
-Optional update: a Style dropdown on the video page and the live lesson screen, with the same looks students pick in Self-Checks.
+video-check v2026.12.18c
 
+- FIXED: the live lesson screen no longer shows Google's "Sorry, unable to open the file at this time". Google shows that page for this
+  sheet's own web app link when the browser's first Google account isn't your school one. The live lesson screen now opens on the class
+  website from a private link, so it works in any browser, signed in or not.
+- NEW: a Live lesson button on this video's row in the Launchpad. It opens the live lesson screen in a new tab (the first click takes a few
+  seconds while the Launchpad asks this sheet for the link).
+- Video Check > Live lesson > Open the live lesson screen gives the same private link. Anyone with that link can run the live lesson and see
+  students' answers, so don't share it. If it ever gets out, Video Check > Live lesson > Make a new private link for the live lesson screen
+  makes every old link stop working.
+- Students see no change. No new Settings rows and no new permissions.
+- Also in this release, for a sheet that doesn't have 2026.12.18b yet (everything below):
 - NEW: a Style dropdown at the top right of the video page, with the same looks students already pick in Self-Checks and review games
   (Classic, the page as it always was, stays the default). A student's pick follows them on that Chromebook: a style chosen in a
   Self-Check shows in Video Check too, and the other way around. Holiday and seasonal looks show only in their season, as in Self-Check.

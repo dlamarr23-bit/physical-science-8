@@ -109,7 +109,7 @@ var ITEMS = [];   // website releases carry no starter questions or answer keys:
 // Used by Video Check > Check for skill updates (same system as Self-Check). Claude bumps
 // SKILL_VERSION (YYYY.MM.DD, plus a letter for a second change the same day) every time this code changes.
 var SKILL_NAME = "video-check";
-var SKILL_VERSION = "2026.12.18b";
+var SKILL_VERSION = "2026.12.18c";
 var SKILL_UPDATES_FOLDER = "Claude Skill Updates";
 var SKILL_UPDATES_URL = "https://physical-science-8.pages.dev/pass/releases/";   // releases on the class website (<kind>/latest.json); "" = only the Drive folder
 
@@ -824,6 +824,11 @@ var VIA_POST_ = false;           // true while doPost runs: those requests count
 function whoIs_(token) {
   // PASTE SAFETY: code for another kind of sheet never reads or saves a student's work
   if (wrongKind_()) throw new Error("This assignment is being updated right now. Please tell your teacher, and try again later.");
+  if (TEACHER_KEY_OK_) {   // the live lesson screen's key call (teacherCall): the sheet's owner
+    var owner = "";
+    try { owner = String(Session.getEffectiveUser().getEmail() || "").toLowerCase(); } catch (e) { owner = ""; }
+    if (owner) return { email: owner, via: "key" };
+  }
   // A request to doPost is identified only by its token, never by the browser's Google sign-in, so another
   // website can't make a signed-in student's browser save answers for them.
   var email = VIA_POST_ ? "" : String(Session.getActiveUser().getEmail() || "").toLowerCase();
@@ -1137,8 +1142,9 @@ var API_ = { getStudentState: getStudentState, gradeAnswer: gradeAnswer, checkAn
              saveProgress: saveProgress, turnIn: turnIn, livePoll: livePoll, revealQuestion: revealQuestion,
              getVideoChunk: getVideoChunk, getPicture: getPicture, signOut: signOut, classPass: classPass,
              sendSignInCode: sendSignInCode, verifySignInCode: verifySignInCode, signInWithGoogle: signInWithGoogle,
-             launchpadAction: launchpadAction };
-var API_NO_TOKEN_ = { classPass: true, sendSignInCode: true, verifySignInCode: true, signInWithGoogle: true, launchpadAction: true };   // launchpadAction: see LAUNCHPAD CONTROLS
+             launchpadAction: launchpadAction, teacherCall: teacherCall };
+var API_NO_TOKEN_ = { classPass: true, sendSignInCode: true, verifySignInCode: true, signInWithGoogle: true, launchpadAction: true,
+                      teacherCall: true };   // launchpadAction: see LAUNCHPAD CONTROLS; teacherCall: the live screen's key (2026.12.18c)
 
 /**
  * The class website's requests: {fn, args, token} as text. The token goes in as the function's LAST argument
@@ -1250,7 +1256,7 @@ function getPicture(idx, token) {
   idx = Number(idx);
   var it = ITEMS[idx];
   if (!(idx >= 0 && idx < ITEMS.length) || !it.img) throw new Error("Unknown picture.");
-  if (!mayShowQuestion_(email, idx)) throw new Error("NOT YET: This question comes up later in the video.");
+  if (!TEACHER_KEY_OK_ && !mayShowQuestion_(email, idx)) throw new Error("NOT YET: This question comes up later in the video.");
   var m = /drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=|thumbnail\?id=)([\w-]{20,})/.exec(String(it.img));
   if (!m) throw new Error("Unknown picture.");   // other https pictures load on the page directly
   var blob;
@@ -1520,14 +1526,60 @@ function revealQuestion(idx, pos, dur, token) {
   return questionsForClient_(false)[idx];
 }
 
-/** The live lesson screen shows the right answers, so it needs Google's own sign-in: an emailed code never unlocks it. */
+/** The live lesson screen shows the right answers and every student's name: it needs the teacher's private key from its link
+ *  (teacherCall), or Google's own sign-in as the sheet's owner. An emailed code or Class Pass sign-in never unlocks it.
+ *  LIVE SCREEN ON THE CLASS WEBSITE (2026.12.18c, Donny: the live lesson link showed Google's "Sorry, unable to open the file at this
+ *  time", the page Google shows for /exec when the browser's first Google account isn't the school one; the same fix as Live Lesson's
+ *  2026.12.16d): the link goes to the class website's copy of this page with the key after #. */
+var TEACHER_KEY_OK_ = false;
 function teacherOnly_() {
+  if (TEACHER_KEY_OK_) { try { return String(Session.getEffectiveUser().getEmail() || "").toLowerCase(); } catch (e) { return ""; } }
   var email = String(Session.getActiveUser().getEmail() || "").toLowerCase();
   if (!isTeacher_(email)) {
-    throw new Error("Only the teacher who owns this video can open the live lesson screen." +
-      (email ? "" : " If that's you, open it from the spreadsheet (Video Check > Live lesson), or in a private window where you first sign in to only your school account at accounts.google.com."));
+    throw new Error("Only the teacher who owns this video can open the live lesson screen. If that's you, open it again from the Launchpad's " +
+      "Live lesson button, or from the spreadsheet: Video Check > Live lesson > Open the live lesson screen (its link carries your private key).");
   }
   return email;
+}
+
+/** The private key in the live lesson screen's link (made the first time a link is shown; Make a new private link replaces it). */
+function teacherKey_(make) {
+  var k = props_().getProperty("TEACHER_KEY") || "";
+  if (!k && make) { k = Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, ""); props_().setProperty("TEACHER_KEY", k); }
+  return k;
+}
+function sameText_(a, b) {   // every character compared, so timing says nothing
+  a = String(a || ""); b = String(b || "");
+  if (!a || a.length !== b.length) return false;
+  var d = 0;
+  for (var i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+/** What the live lesson screen may ask with its key: the teacher functions, plus the Drive video's pieces and question pictures
+ *  (whoIs_ is the teacher during a key call). */
+function teacherCalls_() {
+  return { getTeacherState: getTeacherState, liveStart: liveStart, liveOpen: liveOpen, liveClose: liveClose, liveNext: liveNext, liveEnd: liveEnd,
+           setPeriodOpen: setPeriodOpen, liveStatus: liveStatus, getVideoChunk: getVideoChunk, getPicture: getPicture };
+}
+/** Every call from the class website's live lesson screen: the key from its link, the function, its arguments (through doPost). */
+function teacherCall(key, fn, args) {
+  var calls = teacherCalls_();
+  if (typeof fn !== "string" || !Object.prototype.hasOwnProperty.call(calls, fn)) throw new Error("Unknown request.");
+  if (!sameText_(key, teacherKey_(false))) {
+    throw new Error("This live lesson link is old or not complete. Open the live lesson screen again from the Launchpad's Live lesson button, " +
+      "or from the spreadsheet: Video Check > Live lesson > Open the live lesson screen.");
+  }
+  TEACHER_KEY_OK_ = true;
+  try { return calls[fn].apply(null, Array.isArray(args) ? args.slice(0, 4) : []); }
+  finally { TEACHER_KEY_OK_ = false; }
+}
+/** The live lesson screen's private link: on the class website (any browser, signed in or not), else this sheet's /exec page.
+ *  The key goes after # so it never leaves the browser. "" with no web app yet. fromMenu: studentUrl_ may show its "deploy first" message. */
+function teacherLiveLink_(fromMenu) {
+  var url = studentUrl_(fromMenu === true);
+  if (!url) return "";
+  var m = /\/macros\/s\/([\w-]+)\/exec$/.exec(url);
+  return CLASS_PASS_URL && m ? CLASS_PASS_URL + "video/?app=" + m[1] + "&mode=live#k=" + teacherKey_(true) : url + "?mode=live";
 }
 
 /** Everything the live lesson screen needs, including the right answers (teacher only). */
@@ -2021,6 +2073,7 @@ function buildMenu_() {
     .addSeparator()
     .addSubMenu(ui.createMenu("Live lesson")
       .addItem("Open the live lesson screen", "openLiveScreen")
+      .addItem("Make a new private link for the live lesson screen", "newLiveLink")
       .addItem("Which periods can watch on their own", "showPeriodAccess")
       .addItem("Let a period watch on its own now", "openPeriodNow")
       .addItem("Make a period wait for the live lesson again", "closePeriodAgain"))
@@ -2591,7 +2644,7 @@ function showStudentLink() {
   SpreadsheetApp.getUi().alert("Class Pass student link (same for every period):\n\n" + link +
     (link !== url ? "\n\nIt opens the video right away wherever Google recognizes the student (school Chromebooks). Everyone else signs in with Class Pass (their school Google account) instead of seeing Google's \"Sorry, unable to open the file\" page." +
                     "\n\nDirect link (skips Class Pass; only for browsers signed in to a school account first):\n\n" + url : "") +
-    "\n\nLive lesson screen (only works for you):\n\n" + url + "?mode=live");
+    "\n\nLive lesson screen: use Video Check > Live lesson > Open the live lesson screen (its link is private), or the Launchpad's Live lesson button.");
 }
 
 // ---------- Step 2: the assignment, as a draft in the Classroom topic you pick ----------
@@ -3329,6 +3382,7 @@ function lpInfo_() {
   var ss = openSS_(), out = { kind: SKILL_NAME, version: SKILL_VERSION, title: ASSIGNMENT_TITLE, tz: tz_(), points: Number(MAX_POINTS),
     late: null, fullCreditAt: Number(FULL_CREDIT_AT), classroom: typeof Classroom !== "undefined", classes: [], toggles: [], link: "" };
   try { var u = studentUrl_(false); out.link = u ? classPassLink_(u) : ""; } catch (e) {}
+  try { var tl = teacherLiveLink_(false); if (tl) out.lesson = { live: tl }; } catch (e) {}   // the Launchpad's Live lesson button (2026.12.18c)
   try { applyClassesTab_(ss); } catch (e) {}
   var linked = courses_(), byId = {}, seen = {}, st = {};
   try { st = autoState_(); } catch (e) { st = {}; }
@@ -3570,15 +3624,25 @@ function lpGrades_(a) {
 // ---------- Live lesson menu ----------
 function openLiveScreen() {
   menuOnly_();
-  var url = studentUrl_(true);
-  if (!url) return;
-  var live = url + "?mode=live";
+  var live = teacherLiveLink_(true);
+  if (!live) return;
   var html = HtmlService.createHtmlOutput(
     '<div style="font-family:Poppins,Arial,sans-serif;font-size:14px">' +
-    '<p>Open this on the computer that\'s on the projector. It only works for you.</p>' +
+    '<p>Open this on the computer that\'s on the projector.</p>' +
     '<p><a href="' + live + '" target="_blank" style="display:inline-block;background:#1b4587;color:#fff;font-weight:700;padding:10px 18px;border-radius:6px;text-decoration:none">Open the live lesson screen</a></p>' +
-    '<p style="color:#555;font-size:12px;word-break:break-all">' + live + '</p></div>').setWidth(460).setHeight(210);
+    '<p style="color:#555;font-size:12px">This link is private: anyone with it can run this live lesson and see students\' answers, so don\'t share it. ' +
+    'It works in any browser, signed in or not. Bookmark it to skip this window next time, or use the Launchpad\'s Live lesson button.</p></div>').setWidth(460).setHeight(250);
   SpreadsheetApp.getUi().showModalDialog(html, "Live lesson");
+}
+
+/** A new private key: every live lesson link made before stops working (for a link that was shared by mistake). */
+function newLiveLink() {
+  menuOnly_();
+  var ui = SpreadsheetApp.getUi();
+  if (ui.alert("Make a new private link?", "The live lesson links you have now (bookmarks too) stop working, and the next Open the live lesson screen gives a new one.", ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  props_().deleteProperty("TEACHER_KEY");
+  teacherKey_(true);
+  ui.alert("Done. Use Video Check > Live lesson > Open the live lesson screen (or the Launchpad's Live lesson button) for the new link.");
 }
 
 function describeAccess_() {
