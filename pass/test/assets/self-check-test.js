@@ -1801,7 +1801,7 @@
       submitted = true;
       stopClock();
       leaveFull();
-      showDone({ review: r.review, submitted: r.submitted, timeUp: r.timeUp || auto, again: r.again, againLater: r.againLater, classroom: r.classroom, preview: r.preview, bands: r.bands });
+      showDone({ review: r.review, check: r.check, submitted: r.submitted, timeUp: r.timeUp || auto, again: r.again, againLater: r.againLater, classroom: r.classroom, preview: r.preview, bands: r.bands });
     }
 
     /* ---------------- done, paused, exit ---------------- */
@@ -1838,7 +1838,7 @@
       box.appendChild(el('p', 'sck-ts-who', A.title));
       if (d.timeUp) box.appendChild(el('p', 'sck-ts-msg', 'Time ran out, so your test was submitted with the answers you saved.'));
       if (d.submitted && !d.preview) box.appendChild(el('p', null, 'Submitted ' + api.stamp(d.submitted) + '.'));
-      if (d.preview) box.appendChild(el('p', null, 'Preview: nothing was saved. This is everything a student could see once scores show (' + whatWords(T.what) + ').'));
+      if (d.preview) box.appendChild(el('p', null, 'Preview: nothing was saved. This is what a student sees once scores show (' + whatWords(d.review && d.review.what || T.what) + ').'));
       var rv = d.review;
       if (rv) {
         var sc = el('div', 'sck-ts-score');
@@ -1846,32 +1846,25 @@
         sc.appendChild(el('b', null, api.num(rv.score) + ' / ' + rv.outOf));
         sc.appendChild(el('span', 'sck-ts-pct', rv.pct + '%'));
         box.appendChild(sc);
-        if (rv.items) {
-          var list = el('ol', 'sck-ts-rlist');
-          items.forEach(function (it, k) {
-            var o = rv.items[it.id];
-            if (!o || isNote(it)) return;
-            var li = el('li', 'sck-ts-ritem ' + (o.unscored ? 'unscored' : o.status));
-            var top = el('div', 'sck-ts-rtop');
-            top.appendChild(el('b', 'sck-ts-rnum', String(qNo(k))));
-            var mk = MARK[o.unscored ? 'blank' : o.status] || MARK.blank;
-            var m = el('span', 'sck-ts-rmark', o.unscored ? '' : mk[0]); m.setAttribute('aria-label', o.unscored ? 'Read by your teacher' : mk[1]); top.appendChild(m);
-            top.appendChild(el('span', 'sck-ts-rq', plainQ(it.q).replace(/_{3,}/g, '___')));
-            top.appendChild(el('span', 'sck-ts-rpts', o.unscored ? 'Read by your teacher' : api.num(o.pts) + ' / ' + api.num(o.of)));
-            li.appendChild(top);
-            li.appendChild(el('p', 'sck-ts-rans', 'Your answer: ' + answerWords(it, answers[it.id])));
-            if (o.message) li.appendChild(el('p', 'sck-ts-rfb', o.message));
-            var rw = rightWords(it, o.right);
-            if (rw && o.status !== 'correct') li.appendChild(el('p', 'sck-ts-rright', 'Correct answer: ' + rw));
-            if (o.example && o.status !== 'correct') li.appendChild(el('p', 'sck-ts-rright', 'A strong answer: ' + o.example));
-            if (o.explain) li.appendChild(el('p', 'sck-ts-rexp', o.explain));
-            // The teacher's comment on this answer (the Results tab's Students and Questions views)
-            if (o.note) li.appendChild(el('p', 'sck-ts-rnote', 'Your teacher: ' + o.note));
-            list.appendChild(li);
-          });
-          box.appendChild(list);
-        }
+        if (rv.items) box.appendChild(reviewList(rv));
       } else if (!d.preview) box.appendChild(el('p', 'sck-ts-wait', 'Your teacher will share your score later.'));
+      // The preview's answer check: every question with the right answers, for the teacher only (students never get it).
+      if (d.preview && d.check && d.check.items) {
+        var ck = el('div', 'sck-ts-check');
+        ck.appendChild(el('p', 'sck-ts-checknote', 'Only you see this: every question with its correct answer, to check your answer key.'));
+        var ckBtn = button('Show every answer', 'soft');
+        ckBtn.setAttribute('aria-expanded', 'false');
+        var ckList = null;
+        ckBtn.addEventListener('click', function () {
+          if (!ckList) { ckList = reviewList(d.check, true); ckList.hidden = true; ck.appendChild(ckList); }
+          var open = ckList.hidden;
+          ckList.hidden = !open;
+          ckBtn.textContent = open ? 'Hide the answers' : 'Show every answer';
+          ckBtn.setAttribute('aria-expanded', String(open));
+        });
+        ck.appendChild(ckBtn);
+        box.appendChild(ck);
+      }
       if (!d.preview && !d.again && (d.againLater || T.againLater)) box.appendChild(el('p', 'sck-ts-gc', 'Your teacher may open a retake later. You\'ll see it here when they do.'));
       if (!d.preview) {
         var gc = el('p', 'sck-ts-gc');
@@ -1905,6 +1898,33 @@
       box.appendChild(row);
       root.appendChild(box);
       var h = box.querySelector('h1'); h.tabIndex = -1; h.focus();
+    }
+    // The question by question review: rv = a review from the sheet (scTsReview). every: the preview's answer check, which
+    // names the correct answer under every question, right or not.
+    function reviewList(rv, every) {
+      var list = el('ol', 'sck-ts-rlist');
+      items.forEach(function (it, k) {
+        var o = rv.items[it.id];
+        if (!o || isNote(it)) return;
+        var li = el('li', 'sck-ts-ritem ' + (o.unscored ? 'unscored' : o.status));
+        var top = el('div', 'sck-ts-rtop');
+        top.appendChild(el('b', 'sck-ts-rnum', String(qNo(k))));
+        var mk = MARK[o.unscored ? 'blank' : o.status] || MARK.blank;
+        var m = el('span', 'sck-ts-rmark', o.unscored ? '' : mk[0]); m.setAttribute('aria-label', o.unscored ? 'Read by your teacher' : mk[1]); top.appendChild(m);
+        top.appendChild(el('span', 'sck-ts-rq', plainQ(it.q).replace(/_{3,}/g, '___')));
+        top.appendChild(el('span', 'sck-ts-rpts', o.unscored ? 'Read by your teacher' : api.num(o.pts) + ' / ' + api.num(o.of)));
+        li.appendChild(top);
+        li.appendChild(el('p', 'sck-ts-rans', 'Your answer: ' + answerWords(it, answers[it.id])));
+        if (o.message) li.appendChild(el('p', 'sck-ts-rfb', o.message));
+        var rw = rightWords(it, o.right);
+        if (rw && (every || o.status !== 'correct')) li.appendChild(el('p', 'sck-ts-rright', 'Correct answer: ' + rw));
+        if (o.example && o.status !== 'correct') li.appendChild(el('p', 'sck-ts-rright', 'A strong answer: ' + o.example));
+        if (o.explain) li.appendChild(el('p', 'sck-ts-rexp', o.explain));
+        // The teacher's comment on this answer (the Results tab's Students and Questions views)
+        if (o.note) li.appendChild(el('p', 'sck-ts-rnote', 'Your teacher: ' + o.note));
+        list.appendChild(li);
+      });
+      return list;
     }
     function whatWords(w) { return w === 'score' ? 'the score only' : w === 'all' ? 'the score, feedback and correct answers' : 'the score and which questions they got right and missed'; }
 

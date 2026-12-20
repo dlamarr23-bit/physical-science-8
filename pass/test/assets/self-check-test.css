@@ -323,6 +323,10 @@ html.night .sck-ts-done.paused .sck-ts-doneicon svg{ fill:#1b1f2a; }
 .sck-ts-ritem.partial{ border-left-color:#e0a326; }
 .sck-ts-ritem.incorrect, .sck-ts-ritem.blank{ border-left-color:#e0483f; }
 .sck-ts-ritem.unscored{ border-left-color:var(--ts-blue); }
+/* The preview's answer check (teacher only) */
+.sck-ts-check{ margin:14px 0 0; padding:10px 12px; border:1px dashed var(--ts-blue); border-radius:4px; background:var(--paper-soft); }
+.sck-ts-checknote{ margin:0 0 8px; font-size:.9rem; font-weight:700; color:var(--ink-soft); }
+.sck-ts-check .sck-ts-rlist{ margin-top:10px; }
 .sck-ts-rtop{ display:flex; gap:8px; align-items:baseline; }
 .sck-ts-rnum{ flex:none; }
 .sck-ts-rmark{ flex:none; font-weight:800; min-width:1em; }
