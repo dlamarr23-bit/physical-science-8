@@ -1,0 +1,11 @@
+/* The test pages on the class website (/pass/test/, /pass/tests/): the bits the kit's site file (book.js) used to
+   draw, and Class Pass for tests' sign-in card (assets/test-pass.js). */
+.kit-wrap { max-width: 1240px; margin: 0 auto; padding: 18px 16px 60px; }
+.kit-say { color: #5b6275; padding: 30px 0; }
+.tp-who { margin-left: auto; font-size: .85rem; color: var(--ink-soft); }
+.cp-msg { color: var(--ink-soft); font-size: .9rem; margin: 10px 0 0; }
+.cp-msg.bad { color: #b3261e; font-weight: 600; }
+.tp-google { display: inline-flex; align-items: center; gap: 8px; font-size: 1rem; padding: 10px 20px; }
+.tp-g { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #fff; color: #4285f4;
+  font-weight: 800; font-size: .85rem; }
+.tp-local { margin: 0 .4rem .4rem 0; }

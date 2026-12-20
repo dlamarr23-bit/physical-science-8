@@ -1,0 +1,163 @@
+/* Self-Check, /check/. See assets/self-check.js. Every result has a mark
+   and a word as well as a color (green Got it, yellow Almost, red Not yet), so it reads the same
+   for a student who can't tell red from green. Compact pills, as on the rest of the site. */
+.sck{ max-width:860px; margin:0 auto; padding:16px 16px 96px;
+  --sck-ok:#1f6b45; --sck-ok-bg:#e3f4ea; --sck-ok-line:#9fd3b5;
+  --sck-mid:#7a4d00; --sck-mid-bg:#fdf1dc; --sck-mid-line:#ecc27a;
+  --sck-no:#9b2c2c; --sck-no-bg:#fbe7e7; --sck-no-line:#eaa9a9; }
+html.night .sck{ --sck-ok:#9be3bb; --sck-ok-bg:rgba(42,157,111,.2); --sck-ok-line:rgba(155,227,187,.45);
+  --sck-mid:#f5cf7d; --sck-mid-bg:rgba(242,179,61,.16); --sck-mid-line:rgba(245,207,125,.45);
+  --sck-no:#f3a6a6; --sck-no-bg:rgba(220,80,80,.18); --sck-no-line:rgba(243,166,166,.45); }
+.sck h1{ margin:8px 0 4px; }
+.sck-lede{ margin:0 0 14px; color:var(--ink-soft); }
+.sck-say{ color:var(--ink-soft); }
+.sck-meta{ font-size:.88rem; color:var(--ink-soft); font-weight:600; }
+.sck-who{ margin:4px 0 10px; font-size:.92rem; }
+.sck-how{ margin:6px 0 14px; font-size:.92rem; color:var(--ink-soft); }
+.sck-card{ background:var(--paper); border:1px solid var(--line); border-radius:14px; padding:12px; }
+
+/* buttons */
+.sck-btn{ font:inherit; font-size:.9rem; font-weight:700; line-height:1.3; border:1.5px solid var(--ink); background:var(--ink); color:var(--paper); border-radius:99px; padding:6px 14px; cursor:pointer; text-decoration:none; display:inline-block; white-space:nowrap; }
+.sck-btn:hover{ filter:brightness(1.15); }
+.sck-btn:disabled{ opacity:.55; cursor:default; }
+.sck-btn.sck-soft{ background:var(--paper); color:var(--ink); border-color:var(--line); }
+.sck-btn.sck-soft:hover{ border-color:var(--ink); filter:none; }
+.sck-btn.sck-go{ background:#1f6b45; border-color:#1f6b45; color:#fff; }
+.sck-tools{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 12px; }
+.sck-note{ font-size:.86rem; color:var(--ink-soft); }
+
+/* lists */
+.sck-list{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
+.sck-entry{ display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:4px 12px; }
+.sck-entry-title{ font-weight:700; font-size:1.05rem; }
+.sck-tcard{ margin:0 0 10px; }
+.sck-trow{ display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:4px 12px; }
+.sck-ttitle{ margin:0; font-size:1.1rem; }
+.sck-facts{ margin:6px 0; font-size:.9rem; }
+.sck-status{ margin:0 0 8px; font-size:.84rem; color:var(--ink-soft); white-space:pre-line; }
+
+/* banners on the lists */
+.sck-banner{ border-radius:12px; padding:10px 12px; margin:0 0 12px; border:1px solid var(--line); background:var(--paper-soft); }
+
+/* ---- one assignment: the earlier app's student template. Colors,
+   sizes and borders are his (physical-science-8, pass/releases/auto-grading-activity/Index.html.txt,
+   2026.11.28b); his dark colors are on the site's night theme. ---- */
+.sck-lm{ --lm-green:#d9ead3; --lm-yellow:#fff2cc; --lm-red:#f4cccc; --lm-strip:#c9daf8; --lm-q:#d9d9d9;
+  --lm-ink:#111; --lm-item:#fff; --lm-box:#fff; --lm-line:#bbb; --lm-soft:#555; --lm-btn:#111; --lm-btn-ink:#fff; --lm-jump:#1b4587; color:var(--lm-ink); }
+html.night .sck-lm{ --lm-green:#1f4d2e; --lm-yellow:#5a4a12; --lm-red:#5c2626; --lm-strip:#1f3a66; --lm-q:#2a2f38;
+  --lm-ink:#e8eaed; --lm-item:#1d2128; --lm-box:#14171c; --lm-line:#3a4049; --lm-soft:#b6bcc6; --lm-btn:#e8eaed; --lm-btn-ink:#14171c; --lm-jump:#1b4587; }
+.sck-lm .sck-title{ font-size:24px; font-weight:700; margin:8px 0 4px; }
+.sck-who{ font-size:13px; color:var(--lm-soft); margin-bottom:8px; }
+.sck-intro{ font-weight:700; font-size:17px; line-height:1.5; margin:8px 0 12px; padding:10px 12px; background:var(--lm-strip); border-top:2px solid #111; border-bottom:2px solid #111; }
+html.night .sck-intro, html.night .sck-strip{ border-color:#8fb3ff; color:#eef3ff; }
+.sck-closedbar{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; background:#111; color:#fff; border-radius:6px; padding:10px 12px; font-size:14px; font-weight:600; margin:10px 0; }
+html.night .sck-closedbar{ background:#000; }
+.sck-tag{ background:#cc0000; border-radius:4px; padding:1px 8px; font-size:12px; letter-spacing:.06em; flex:none; }
+.sck-previewbar .sck-tag{ background:#1b4587; }
+.sck-grow{ flex:1 1 220px; }
+.sck-problems{ border:2px solid #bf9000; background:var(--lm-yellow); border-radius:6px; padding:8px 12px; margin:0 0 10px; font-size:14px; }
+.sck-problems ul{ margin:4px 0 0; padding-left:20px; }
+
+/* the progress box, which stays at the top */
+.sck-progress{ position:sticky; top:calc(var(--topbar-h, 65px) + 6px); z-index:5; background:var(--lm-item); border:2px solid #111; border-radius:8px; padding:10px 12px; margin:14px 0; display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; font-size:14px; font-weight:600; }
+html.night .sck-progress{ border-color:#5f6670; }
+.sck-bar{ flex:1 1 220px; height:14px; display:flex; border:1px solid #111; border-radius:7px; overflow:hidden; background:var(--lm-box); }
+html.night .sck-bar{ border-color:#5f6670; }
+.sck-bar span{ height:100%; width:0; transition:width .3s; }
+.sck-bar .g{ background:var(--lm-green); } .sck-bar .y{ background:var(--lm-yellow); } .sck-bar .r{ background:var(--lm-red); }
+.sck-chip{ display:inline-flex; align-items:center; gap:5px; }
+.sck-dot{ width:12px; height:12px; border:1px solid #111; border-radius:3px; display:inline-block; }
+html.night .sck-dot{ border-color:#8a9099; }
+.sck-dot.correct{ background:var(--lm-green); } .sck-dot.partial{ background:var(--lm-yellow); } .sck-dot.incorrect{ background:var(--lm-red); }
+.sck-grade{ margin-left:auto; font-size:16px; font-variant-numeric:tabular-nums; }
+.sck-jump{ flex-basis:100%; display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:13px; }
+.sck-jump a{ color:#fff; background:var(--lm-jump); border-radius:999px; padding:3px 12px; text-decoration:none; font-weight:700; }
+.sck-jump a:hover, .sck-jump a:focus-visible{ background:#133261; }
+
+/* sections and questions */
+.sck-strip{ background:var(--lm-strip); font-weight:700; font-size:17px; padding:10px 12px; margin:26px 0 12px; border-top:2px solid #111; border-bottom:2px solid #111; scroll-margin-top:calc(var(--topbar-h, 65px) + 120px); }
+.sck-item{ margin:0 0 18px; border:1px solid var(--lm-line); background:var(--lm-item); }
+.sck-qtext{ background:var(--lm-q); font-weight:700; font-size:15px; padding:10px 12px; line-height:1.45; }
+.sck-qnum{ display:inline-block; background:#111; color:#fff; border-radius:4px; padding:0 7px; margin-right:6px; font-size:13px; }
+html.night .sck-qnum{ background:#e8eaed; color:#14171c; }
+.sck-lm textarea.sck-answer{ display:block; width:100%; box-sizing:border-box; min-height:calc(1.5em + 26px); border:0; border-top:3px solid #111; border-bottom:3px solid #111; padding:10px 12px; font:inherit; font-size:15px; line-height:1.5; resize:none; overflow:hidden; background:var(--lm-box); color:var(--lm-ink); border-radius:0; }
+html.night .sck-lm textarea.sck-answer{ border-color:#5f6670; }
+.sck-lm .sck-answer:focus{ outline:none; box-shadow:inset 0 0 0 2px #3c78d8; }
+.sck-lm .sck-answer::placeholder{ color:#888; }
+.sck-lm .sck-answer.correct{ background:var(--lm-green); } .sck-lm .sck-answer.partial{ background:var(--lm-yellow); } .sck-lm .sck-answer.incorrect{ background:var(--lm-red); }
+.sck-lm .sck-answer:disabled{ opacity:.85; cursor:default; }
+
+/* the black bar: feedback on the left, Check on the right */
+.sck-fbbar{ display:flex; align-items:center; gap:10px; background:#000; color:#fff; padding:6px 8px 6px 12px; min-height:44px; }
+html.night .sck-fbbar{ color:#f1f3f5; border-top:1px solid #2a2f38; }
+.sck-fbtext{ flex:1 1 auto; min-width:0; }
+.sck-fb{ font-style:italic; font-size:14px; line-height:1.45; }
+.sck-fb:empty{ display:none; }
+.sck-mark{ font-style:normal; }
+.sck-meta{ font-size:13px; margin-top:2px; color:#a7adb7; }
+.sck-meta:empty{ display:none; }
+.sck-meta.tone-warn{ color:#f5b971; } .sck-meta.tone-ok{ color:#8fd19e; } .sck-meta.tone-bad{ color:#ff8a80; } .sck-meta.tone-muted{ color:#a7adb7; }
+.sck-old .sck-fb{ opacity:.5; }
+
+/* one-line answers sit beside their question */
+.sck-item.sck-side{ display:grid; grid-template-columns:minmax(0, 1fr) minmax(150px, 36%); margin-bottom:8px; background:var(--lm-q); }
+.sck-item.sck-side > *{ grid-column:1 / -1; }
+.sck-item.sck-side > .sck-qtext{ grid-column:1; grid-row:1; display:flex; align-items:center; gap:0 2px; padding:8px 12px; border-right:3px solid #111; }
+html.night .sck-item.sck-side > .sck-qtext{ border-color:#5f6670; }
+.sck-item.sck-side > .sck-qtext > .sck-qnum{ flex:none; }
+.sck-item.sck-side > .sck-answer{ grid-column:2; grid-row:1; align-self:center; width:auto; min-height:0; margin:6px 8px; padding:5px 8px; font:inherit; font-size:15px; line-height:1.4; border:2px solid #111; border-radius:4px; background:var(--lm-box); color:var(--lm-ink); min-width:0; }
+html.night .sck-item.sck-side > .sck-answer{ border-color:#5f6670; }
+.sck-item.sck-side > .sck-answer.correct{ background:var(--lm-green); border-color:#38761d; } .sck-item.sck-side > .sck-answer.partial{ background:var(--lm-yellow); border-color:#bf9000; } .sck-item.sck-side > .sck-answer.incorrect{ background:var(--lm-red); border-color:#cc0000; }
+.sck-item.sck-side > .sck-fbbar{ min-height:0; padding:4px 6px 4px 12px; }
+.sck-item.sck-side:not(.sck-said) > .sck-fbbar{ display:none; }
+
+/* his buttons: black with white words; white ones in the black bar */
+.sck-lm .sck-btn{ font:inherit; font-weight:700; font-size:14px; border:2px solid var(--lm-btn); border-radius:6px; background:var(--lm-btn); color:var(--lm-btn-ink); padding:6px 14px; cursor:pointer; }
+.sck-lm .sck-btn.sck-secondary, .sck-fbbar .sck-btn{ background:#fff; color:#111; border-color:#fff; padding:5px 14px; }
+html.night .sck-lm .sck-btn.sck-secondary{ background:#1d2128; color:#e8eaed; border-color:#8a9099; }
+.sck-lm .sck-btn:hover{ filter:none; }
+.sck-lm .sck-btn:disabled{ opacity:.5; cursor:default; }
+
+/* I'm finished */
+.sck-finish{ text-align:center; margin:30px 0; }
+.sck-lm .sck-btn.sck-finbtn{ font-size:16px; padding:12px 26px; }
+.sck-finmeta{ margin-top:8px; font-size:13px; color:var(--lm-soft); }
+.sck-modal{ position:fixed; inset:0; z-index:100; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; padding:16px; }
+.sck-modal[hidden]{ display:none; }
+.sck-modal-card{ background:#fff; color:#111; border:2px solid #111; border-radius:8px; padding:18px 20px; max-width:440px; font-size:15px; font-weight:600; }
+html.night .sck-modal-card{ background:#1d2128; color:#e8eaed; border-color:#5f6670; }
+.sck-modal-btns{ display:flex; justify-content:flex-end; gap:10px; margin-top:12px; }
+.sck-modal .sck-btn{ font:inherit; font-weight:700; font-size:14px; border:2px solid #111; border-radius:6px; background:#111; color:#fff; padding:6px 14px; cursor:pointer; }
+.sck-modal .sck-btn.sck-secondary{ background:#fff; color:#111; }
+.sck-done-card{ text-align:center; min-width:min(360px, 100%); }
+.sck-done-mark{ width:56px; height:56px; margin:2px auto 8px; border-radius:50%; background:#1e8e3e; color:#fff; font-size:32px; line-height:56px; font-weight:700; }
+.sck-done-head{ margin:0 0 4px; font-size:22px; color:#1e8e3e; }
+html.night .sck-done-head{ color:#81c995; }
+.sck-done-what{ margin:0 0 10px; font-weight:600; }
+.sck-done-note{ margin:0; font-weight:500; min-height:2.6em; }
+.sck-done .sck-modal-btns{ justify-content:center; }
+@media (max-width:600px){ .sck-item.sck-side{ grid-template-columns:minmax(0, 1fr) minmax(120px, 42%); } }
+/* I'm finished could not turn in: a question has not saved (2026-12-09) */
+.sck-fin-top{ margin:0 0 12px; padding:10px 14px; border-radius:10px; background:var(--sck-no-bg); color:var(--sck-no); border:1px solid var(--sck-no-line); font-weight:600; }
+
+/* An open assignment: no site top bar at all (check-focus.js). The teacher 2026-12-13 took away the menu; 2026-12-15:
+   "completely remove the navigation menu thing at the top. the assignments should be their own thing". The page's
+   own sign-in card still shows when a student isn't signed in. */
+html.sck-focus .topbar, html.sck-focus .drawer, html.sck-focus .drawer-backdrop, html.sck-focus main.sck > .crumbs{ display:none !important; }
+
+/* formatted question text (self-check-rich.js, 2026-12-15) */
+.sck-rich ul, .sck-rich ol{ margin:.35em 0 .35em 1.4em; padding:0; }
+.sck-rich li{ margin:.15em 0; }
+.sck-rich sup, .sck-rich sub{ font-size:.75em; line-height:0; }
+.sck-rich .sck-big{ font-size:1.25em; }
+.sck-rich .sck-huge{ font-size:1.6em; font-weight:700; }
+.sck-rich .sck-small{ font-size:.85em; }
+.sck-rich img.sck-rpic, .rich img.sck-rpic{ display:block; max-width:100%; max-height:420px; margin:.5em 0; border-radius:6px; }
+/* 2026-12-19: tables, highlights, links and centered lines from the question editor's full toolbar */
+.sck-rich table.sck-table, .rich table.sck-table, table.sck-table{ border-collapse:collapse; margin:.5em 0; max-width:100%; }
+.sck-table td, .sck-table th{ border:1px solid #b9c0cf; padding:4px 10px; text-align:left; vertical-align:top; min-width:40px; }
+.sck-table th{ background:#eef1f7; font-weight:700; }
+.sck-table tr:first-child td{ font-weight:600; background:#f6f7fb; }
+.sck-rich .sck-mark, .rich .sck-mark{ padding:0 2px; border-radius:2px; color:inherit; }
+.sck-rich a, .rich a{ color:#1f5fbf; text-decoration:underline; }
+.sck-rich .sck-al-center{ text-align:center; } .sck-rich .sck-al-right{ text-align:right; }

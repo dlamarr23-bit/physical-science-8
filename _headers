@@ -10,6 +10,13 @@
   Cache-Control: public, max-age=60
 /pass/video/*
   Cache-Control: public, max-age=60
+# The test pages (class-tools/assessments, 2026-12-19): the teacher page /pass/tests/ shows a student's test inside it (Preview as a
+# student, the live view), so /pass/test/ may be shown in a frame by this site only. Must stay below /pass/* (rules run in file order).
+/pass/test/*
+  ! X-Frame-Options
+  ! Content-Security-Policy
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'
 /video/*
   X-Frame-Options: DENY
   Content-Security-Policy: frame-ancestors 'none'
