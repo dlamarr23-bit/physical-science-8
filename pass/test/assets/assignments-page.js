@@ -2684,7 +2684,8 @@
         case 'toLaunchpad':
           // the Launchpad's Add form, filled in (physical-science-8 launchpad.html addFromLink)
           ui.menu = false; render();
-          var lp = window.open('/launchpad#' + new URLSearchParams({ add: a.link || location.origin + '/pass/test/?a=' + encodeURIComponent(a.id), title: a.title || '', kind: 'Test' }).toString(), '_blank');
+          var lpLink = String(a.link || location.origin + '/pass/test/?a=' + encodeURIComponent(a.id)).replace(/'/g, '%27').replace(/"/g, '%22');
+          var lp = window.open('/launchpad#' + new URLSearchParams({ add: lpLink, title: a.title || '', kind: 'Test' }).toString(), '_blank');
           if (lp) lp.opener = null;
           return;
         case 'menu': ui.menu = !ui.menu; render(); return;
