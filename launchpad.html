@@ -14,6 +14,7 @@
 <script src="/assets/icons.js" defer></script>
 <script src="/assets/app.js" defer></script>
 <script src="/assets/pass-menu.js" defer></script>
+<script src="/pass/test/assets/test-pass.js" defer></script><!-- the tests' sign-in (IS8ClassPass): test cards ask the Assessments web app for their numbers -->
 <style>
   /* the Launchpad's own colors: Donny's blue strips and buttons, lighter shades in dark mode */
   :root{ --lp-strip:#c9daf8; --lp-btn:#1b4587; --lp-btnh:#133261; --lp-warn:#fff2cc; --lp-warnline:#bf9000; --lp-need:#fce8e6; --lp-needline:#c5221f; --lp-ok:#2e7d32; --lp-opt:#eef0f2; --lp-optline:#8a9099; }
@@ -485,7 +486,7 @@
    still counts now (and saves what it counts). The topic bars use the book's unit colors (bookUnit). */
 document.addEventListener("DOMContentLoaded", function(){
   "use strict";
-  var KINDS = ["Self-Check", "Reading", "Lab", "Video Check", "Review Game", "Escape Room"];
+  var KINDS = ["Self-Check", "Reading", "Lab", "Video Check", "Review Game", "Escape Room", "Test"];
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   var ORDER_SINCE = Date.UTC(2026, 9, 30, 3, 50);   // saved from here on (when this went live) = saved in the page's order
   var items = [], base = 0, loaded = false, loading = false, pick = "All";
@@ -531,8 +532,8 @@ document.addEventListener("DOMContentLoaded", function(){
   }
   // the same assignment twice: the same student link (its app) or the same results sheet
   function sameKeys(a){
-    var k = [], id = appId(a.link);
-    if(id) k.push("a" + id); else if(a.link) k.push("l" + String(a.link).trim());
+    var k = [], id = appId(a.link), t = testId(a.link);
+    if(t) k.push("t" + t); else if(id) k.push("a" + id); else if(a.link) k.push("l" + String(a.link).trim());
     if(a.sheet) k.push("s" + a.sheet);
     return k;
   }
@@ -579,6 +580,8 @@ document.addEventListener("DOMContentLoaded", function(){
       draw();
       checkCodes(false);
       loadHelper();
+      refreshTests();
+      addFromLink();
     }, function(err){
       if(err.status === 401) return locked();
       status(err.message + " Reload the page to try again.", true);
@@ -602,6 +605,7 @@ document.addEventListener("DOMContentLoaded", function(){
       base = d.saved || base;
       draw();
       checkCodes(false);
+      if(next.some(function(o){ return isTest(o) && !metrics[o.id]; })) refreshTests();
     });
   }
 
@@ -822,6 +826,111 @@ document.addEventListener("DOMContentLoaded", function(){
      Google's "Sorry, unable to open the file"): a Video Check's row has one Live lesson button. Its link (lesson: {live}) is the class
      website's live screen with the sheet's private key after #, kept and asked for exactly like the Projector and Remote links. */
   var lessonLinks = {};
+  /* ---------- Tests (2026-12-19, Donny: "Assignments created using this should be able to be added to the launchpad") ----------
+     A test made in My tests (/pass/tests/) is a card whose student link is /pass/test/?a=<id>. Every test runs on one Assessments web app
+     (no sheet code to check or update), so its row has Edit / Live / Results buttons to the teacher page instead, and its numbers come
+     straight from that web app (checkLaunchpad: teacher only, with the sign-in this browser keeps for My tests), not from the Class List
+     sheet. They are in the Class List's shape (each period's done / started / scores, question colors, grades to send). */
+  var TESTS_PAGE = "/pass/tests/", testRun = 0;
+  function testId(link){ var m = /^https:\/\/[^\/\s]+\/pass\/test\/?\?(?:[^#\s]*&)?a=([a-z0-9]{4,20})(?:[&#]|$)/.exec(String(link || "")); return m ? m[1] : ""; }
+  function isTest(a){ return Boolean(a && testId(a.link)); }
+  function testPage(a, tab){ return TESTS_PAGE + "#assignments/" + encodeURIComponent(testId(a.link)) + "/" + tab; }
+  function testsAsk(action, data){
+    var CP = window.IS8ClassPass, st = CP && CP.who();
+    var fail = function(text){ var e = new Error(text); e.code = "TESTS"; return Promise.reject(e); };
+    if(!st) return fail("The tests' sign-in didn't load. Reload this page.");
+    if(!st.setUp) return fail("Tests aren't connected to their web app yet.");
+    if(!st.signedIn || !st.teacher) return fail("Open My tests once in this browser and sign in there with your school account, then click Refresh metrics.");
+    return CP.send(action, data || {}).then(function(r){
+      if(!r || r.error){
+        var e = new Error(r && r.error === "signin" ? "Your sign-in for My tests ran out. Open My tests, sign in again, then click Refresh metrics." :
+          (r && (r.message || (r.error !== "Not found." ? r.error : "")) || "The tests didn't answer. Try again in a minute."));
+        e.code = "TESTS"; throw e;
+      }
+      return r;
+    }, function(){ var e = new Error("The tests didn't answer. Check the internet connection and try again."); e.code = "TESTS"; throw e; });
+  }
+  // every test card's numbers in one request (only = one card: its Refresh, or after Send)
+  function refreshTests(only){
+    if(!loaded) return;
+    var cards = items.filter(function(a){ return isTest(a) && (!only || a === only); });
+    if(!cards.length) return;
+    var run = testRun, ids = [];
+    cards.forEach(function(a){
+      var was = metrics[a.id], t = testId(a.link);
+      metrics[a.id] = {state: "loading", last: was && (was.state === "done" ? was : was.last) || null};
+      if(ids.indexOf(t) === -1) ids.push(t);
+    });
+    drawSoon();
+    var settle = function(a, m){
+      var was = metrics[a.id];
+      if(m.state !== "done" && was && was.last) m.last = was.last;
+      metrics[a.id] = m;
+    };
+    testsAsk("checkLaunchpad", {ids: ids}).then(function(r){
+      if(run !== testRun) return;
+      cards.forEach(function(a){
+        var c = r.cards && r.cards[testId(a.link)];
+        var m = !c ? {state: "error", reason: "The tests didn't answer for this one."} : c.missing ? {state: "error", reason: "This test isn't in My tests any more (Edit card to change its link)."} : readMetrics(c);
+        if(m.state === "done"){ m.at = Number(r.at) || Date.now(); if(pastQuarter(a.date)) m.saved = ""; }
+        settle(a, m);
+      });
+    }, function(err){
+      if(run !== testRun) return;
+      cards.forEach(function(a){ settle(a, {state: "error", reason: err.message}); });
+    }).then(function(){ if(run === testRun){ drawSoon(); if(panelFor && cards.some(function(a){ return a.id === panelFor; })) drawPanel(false); } });
+  }
+  // Send: the test's grades go to Classroom now (only the ones that changed; a grade you changed in Classroom yourself stays)
+  function sendTest(a, t){
+    var c = ctl[a.id] || (ctl[a.id] = {state: "test"});
+    c.busy = "Sending " + plural(t.n, "grade") + " to Classroom..."; c.msg = null; c.msgAt = "grades";
+    if(panelFor === a.id) drawPanel(false);
+    return testsAsk("checkSync", {id: testId(a.link), how: "launchpad"}).then(function(r){
+      c.msg = {lines: [r.grades ? "Sent. " + cleanText(r.grades, 300) : "Sent."], errors: []};
+      var d = shown(a);
+      if(d && d.toSend === t){ t.n = 0; t.changed = 0; t.unsent = 0; t.by = {}; }   // the chip goes until the recount says otherwise
+    }, function(err){ c.msg = {lines: [], errors: [err.message]}; }).then(function(){
+      c.busy = "";
+      if(panelFor === a.id) drawPanel(false);
+      refreshTests(a);
+    });
+  }
+  // the row's buttons: the test on My tests
+  function testBtns(a){
+    var box = el("div", "lp-lesson-btns");
+    [["questions", "\u270E Edit", "Edit the questions of " + a.title + " (My tests)"],
+     ["results/live", "\u25B6 Live", "Watch " + a.title + " live: who is in it, time left, Add time, let a paused student back in"],
+     ["results", "\u2630 Results", "Scores, each student's answers, and question by question for " + a.title]].forEach(function(x){
+      var b = el("a", "lp-btn alt", x[1]); b.href = testPage(a, x[0]); b.target = "_blank"; b.rel = "noopener"; b.dataset.focus = "test-" + x[0] + ":" + a.id;
+      withTip(b, x[2]);
+      box.appendChild(b);
+    });
+    return box;
+  }
+  // the panel's Test part: the teacher page's tabs
+  function testSec(s, a){
+    s.appendChild(el("p", "lp-note-small", "Due dates, periods, posting to Google Classroom, rules and settings for this test are on My tests."));
+    var bt = el("div", "lp-btns");
+    [["questions", "Edit questions"], ["settings", "Settings"], ["assign", "Assign and Classroom"], ["results/live", "Live now"], ["results", "Results"]].forEach(function(x){
+      var b = el("a", "lp-btn alt", x[1]); b.href = testPage(a, x[0]); b.target = "_blank"; b.rel = "noopener"; bt.appendChild(b);
+    });
+    s.appendChild(bt);
+  }
+  function testGradesSec(s, a, c){
+    var d = shown(a), t = toSendOf(d);
+    if(t && t.state === "ok"){
+      var tb = el("div", "lp-tosend-box");
+      if(t.n){
+        tb.appendChild(el("p", null, plural(t.n, "grade") + " to send: " + toSendWords(t) + "."));
+        var go = function(){ sendTest(a, t); };
+        tb.appendChild(t.returns ? sureBtn("Send " + (t.n === 1 ? "it" : "these " + t.n), "Students will see their new grades in Classroom. Send " + (t.n === 1 ? "it" : "them") + "?", go) :
+          btn("Send " + (t.n === 1 ? "it" : "these " + t.n) + " as drafts", "", go));
+        tb.appendChild(el("p", "lp-note-small", "Only grades that changed go to Classroom. A grade you changed in Classroom yourself stays as you left it."));
+      } else tb.appendChild(el("p", "lp-note-small", "✓ Every grade is in Classroom (counted " + dayTime(d.at) + "). Grades go by themselves every 10 minutes while the test is open."));
+      s.appendChild(tb);
+    } else s.appendChild(el("p", "lp-note-small", d ? "Not in Google Classroom yet, or its grades are off (My tests > Assign)." : "The numbers aren't counted yet."));
+    if(c.busy) s.appendChild(el("div", "lp-up-msg wait", c.busy));
+  }
   function isLesson(a){ var id = appId(a.link), c = id && codes[id]; return Boolean(c && c.kind === "live-lesson") || /^live lesson\b/i.test(a.title || ""); }
   function isVideoCheck(a){ var id = appId(a.link), c = id && codes[id]; return Boolean(c && c.kind === "video-check") || (!(c && c.kind) && /^video check\b/i.test(a.title || "")); }
   function goodLessonLink(u){ return /^https:\/\/(physical-science-8\.pages\.dev\/|script\.google\.com\/)[^\s"'<>]+$/.test(String(u || "")) ? String(u) : ""; }
@@ -1163,7 +1272,7 @@ document.addEventListener("DOMContentLoaded", function(){
      totals add the sums, never average the averages. No grade yet = a dash, never 0%. */
   var metrics = {}, metQueue = [], metRunning = 0, metRun = 0, metAt = 0, metTotal = 0;
   var metKeep = {}, metSaved = {n: 0, at: 0}, metQuarters = [], metQuartersWhy = "", metGettingSaved = false;
-  function clearMetrics(){ lessonLinks = {}; metrics = {}; metQueue = []; metRun++; metAt = 0; metTotal = 0; metKeep = {}; metSaved = {n: 0, at: 0}; metQuarters = []; metQuartersWhy = ""; metGettingSaved = false; metHourlyAt = 0; metSavedTried = false; }
+  function clearMetrics(){ testRun++; lessonLinks = {}; metrics = {}; metQueue = []; metRun++; metAt = 0; metTotal = 0; metKeep = {}; metSaved = {n: 0, at: 0}; metQuarters = []; metQuartersWhy = ""; metGettingSaved = false; metHourlyAt = 0; metSavedTried = false; }
   function isCount(n){ return typeof n === "number" && isFinite(n) && Math.floor(n) === n && n >= 0; }
   function cleanText(s, max){ return String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").slice(0, max || 200); }
   function sortPeriod(a, b){ return ((Number(a) || 999) - (Number(b) || 999)) || String(a).localeCompare(String(b)); }
@@ -1243,12 +1352,13 @@ document.addEventListener("DOMContentLoaded", function(){
   // the row's chip: opens the panel at its Grades part
   function toSendChip(a, t){
     var x = el("button", "lp-tosend", "↻ " + t.n + " to send"); x.type = "button"; x.dataset.focus = "send:" + a.id;
-    withTip(x, plural(t.n, "grade") + " in Live Results " + (t.n === 1 ? "isn't" : "aren't") + " in Classroom yet: " + toSendWords(t) + ". Click to send " + (t.n === 1 ? "it" : "them") + ".");
+    withTip(x, plural(t.n, "grade") + (isTest(a) ? " in this test's Results " : " in Live Results ") + (t.n === 1 ? "isn't" : "aren't") + " in Classroom yet: " + toSendWords(t) + ". Click to send " + (t.n === 1 ? "it" : "them") + ".");
     x.addEventListener("click", function(){ openPanel(a, "grades"); });
     return x;
   }
   // Send: only the changed and never-sent grades (the sheet leaves the rest alone), returned when the sheet's Automatic upload returns grades box is checked
   function sendChanged(a, t){
+    if(isTest(a)) return sendTest(a, t);
     return runAction(a, "grades", {andReturn: t.returns, onlyChanged: true}, "Sending " + plural(t.n, "grade") + " to Classroom...").then(function(){
       var c = ctl[a.id], d = shown(a);
       if(c && c.msg && !c.msg.errors.length && d && d.toSend === t){ t.n = 0; t.changed = 0; t.unsent = 0; t.by = {}; }   // sent: the chip goes until the recount says otherwise
@@ -1325,7 +1435,7 @@ document.addEventListener("DOMContentLoaded", function(){
       metQuartersWhy = "";
       var saved = r.saved && typeof r.saved === "object" ? r.saved : {};
       items.forEach(function(a){
-        var s = a.sheet && saved[a.sheet];
+        var s = !isTest(a) && a.sheet && saved[a.sheet];
         if(!s) return;
         var m = readMetrics(s.result), cur = metrics[a.id];
         if(m.state !== "done") return;
@@ -1338,15 +1448,17 @@ document.addEventListener("DOMContentLoaded", function(){
       draw();
     });
   }
-  setInterval(function(){ if(document.visibilityState === "visible") loadSavedMetrics(); }, 15 * 60000);
+  setInterval(function(){ if(document.visibilityState === "visible"){ loadSavedMetrics(); if(!items.some(function(a){ return isTest(a) && metrics[a.id] && metrics[a.id].state === "loading"; })) refreshTests(); } }, 15 * 60000);
   // all = also count the cards from quarters that have ended (Recount past quarters)
   function refreshMetrics(all){
+    refreshTests();
     if(!helperReady() || !loaded) return;
     all = all === true;
     var run = ++metRun;
     metQueue = []; metTotal = 0; metAt = 0; metKeep = {}; metSaved = {n: 0, at: 0}; metGettingSaved = true;
     var cards = [];
     items.forEach(function(a){
+      if(isTest(a)) return;   // refreshTests
       var was = metrics[a.id], last = was && (was.state === "done" ? was : was.last) || null;
       if(!a.sheet){ metrics[a.id] = {state: "unsupported", reason: "This card has no results sheet (Edit to add it)."}; return; }
       metrics[a.id] = {state: "loading", last: last};
@@ -1412,6 +1524,7 @@ document.addEventListener("DOMContentLoaded", function(){
   /* Refresh one assignment (2026-12-12, Donny: "i want the option to just refresh one assignment at a time"): the ⋯ menu's Refresh
      numbers, the panel's Completion part and the question table each have it. Only that card is counted again. */
   function refreshOne(a){
+    if(isTest(a)){ if(!(metrics[a.id] && metrics[a.id].state === "loading")) refreshTests(a); return; }
     if(!helperReady() || !loaded || !a.sheet) return;
     var was = metrics[a.id];
     if(was && was.state === "loading") return;
@@ -1452,7 +1565,7 @@ document.addEventListener("DOMContentLoaded", function(){
   /* old numbers on screen: still being counted again, or the last count failed (2026-12-14, Donny: "every time I try to refresh numbers
      I get refresh failed": a card waiting its turn in Refresh metrics was labeled "refresh failed" until its count came back) */
   function counting(m){ return m.state === "loading"; }
-  function oldWhy(d, m){ return counting(m) ? "these are from " + dayTime(d.at) + ", counting again now" : "the last refresh failed: " + m.reason; }
+  function oldWhy(d, m){ return counting(m) ? "these are from " + dayTime(d.at) + ", counting again now" : "the last refresh failed: " + String(m.reason || "").replace(/\.$/, ""); }
   function dash(cls, text, tip){ var x = el("span", "lp-pct " + cls, "–"); withTip(x, tip || text); x.tabIndex = 0; return x; }
   // one period cell: completion, then average score, side by side (Donny, 2026-12-11: "there is more than enough room to have
   // completion and average score both in the same row"; the Completion / Average score switch is gone)
@@ -1560,12 +1673,14 @@ document.addEventListener("DOMContentLoaded", function(){
     if(!loaded) return;
     var go = el("button", "lp-btn alt", "Refresh metrics"); go.type = "button"; go.id = "lpMetricsGo"; go.dataset.focus = "refresh";
     var busy = metLoading();
-    go.disabled = !helperReady() || busy > 0;
+    go.disabled = (!helperReady() && !items.some(isTest)) || busy > 0;
     go.addEventListener("click", function(){ refreshMetrics(false); });
     box.appendChild(go);
     var say = el("span", null);
     say.setAttribute("role", "status");
-    if(!helperReady()) say.textContent = "Completion numbers come from your Class List sheet (see its box above).";
+    var tests = items.filter(isTest), testAt = tests.reduce(function(t, a){ var m = metrics[a.id]; return m && m.state === "done" ? Math.max(t, m.at || 0) : t; }, 0);
+    if(!helperReady() && tests.length) say.textContent = busy ? "Counting the tests..." : (testAt ? "Tests counted " + time(testAt) + ". " : "") + (tests.length === items.length ? "" : "The other assignments' numbers come from your Class List sheet (see its box above).");
+    else if(!helperReady()) say.textContent = "Completion numbers come from your Class List sheet (see its box above).";
     else if(helper.needsOk) say.textContent = "No numbers until your Class List sheet gets your OK (see its box above).";
     else if(metGettingSaved) say.textContent = "Getting the saved numbers for past quarters...";
     else if(busy && metTotal < busy) say.textContent = "Counting " + plural(busy, "assignment") + " again...";   // one card at a time (its own Refresh, or after Send): no "-1 of 0"
@@ -1586,14 +1701,14 @@ document.addEventListener("DOMContentLoaded", function(){
       withTip(al, dspCards.map(function(a){ return a.title + ": " + shown(a).disputes.open; }).join("; "));
       box.appendChild(al);
     }
-    var sendCards = items.filter(function(a){ var t = toSendOf(shown(a)); return a.sheet && t && t.n; });
+    var sendCards = items.filter(function(a){ var t = toSendOf(shown(a)); return (a.sheet || isTest(a)) && t && t.n; });
     if(sending) box.appendChild(el("span", "lp-tosend", "↻ Sending grades: " + sending.done + " of " + sending.total + " assignments..."));
     else if(sendCards.length){
       var sendN = sendCards.reduce(function(n, a){ return n + shown(a).toSend.n; }, 0), anyBack = sendCards.some(function(a){ return shown(a).toSend.returns; });
       var sl = el("span", "lp-tosend", "↻ " + plural(sendN, "grade") + " to send in " + plural(sendCards.length, "assignment"));
       withTip(sl, sendCards.map(function(a){ return a.title + ": " + shown(a).toSend.n; }).join("; "));
       box.appendChild(sl);
-      if(helperReady() && !helper.needsOk) box.appendChild(sureBtn("Send all", anyBack ? "Students will see their new grades in Classroom. Send all " + sendN + "?" : "Send all " + sendN + " as draft grades?",
+      if(sendCards.every(function(a){ return isTest(a) || (helperReady() && !helper.needsOk); })) box.appendChild(sureBtn("Send all", anyBack ? "Students will see their new grades in Classroom. Send all " + sendN + "?" : "Send all " + sendN + " as draft grades?",
         function(){ sendAllSaid = ""; sendAll(sendCards); }));
     }
     if(!sending && sendAllSaid) box.appendChild(el("span", "lp-note-small", sendAllSaid));
@@ -1613,13 +1728,14 @@ document.addEventListener("DOMContentLoaded", function(){
   // the side panel at its part; Edit card is the card's own window. No Details (the row itself opens the panel).
   var MENU_ITEMS = [["Refresh numbers", "refresh"], ["Question by question", "questions"], ["Post to Classroom", "classroom"], ["Due dates and topic", "classroom"], ["Points and late penalty", "points"],
     ["Upload grades", "grades"], ["Checklist settings", "settings"], ["Completion by period", "completion"], ["Code and updates", "code"]];
+  var TEST_MENU = [["Refresh numbers", "refresh"], ["Question by question", "questions"], ["My tests: settings and Classroom", "classroom"], ["Upload grades", "grades"], ["Completion by period", "completion"]];
   function openMenu(a, btn){
     closeMenu(false);
     menuFor = a.id;
     btn.setAttribute("aria-expanded", "true");
     var m = el("div", "lp-popmenu"); m.setAttribute("role", "menu"); m.setAttribute("aria-label", "More actions for " + a.title);
     var first = null;
-    MENU_ITEMS.forEach(function(it){
+    (isTest(a) ? TEST_MENU : MENU_ITEMS).forEach(function(it){
       var b = el("button", null, it[0]); b.type = "button"; b.setAttribute("role", "menuitem");
       b.addEventListener("click", function(){
         closeMenu(false);
@@ -1685,12 +1801,12 @@ document.addEventListener("DOMContentLoaded", function(){
   /* ---------- one row (2026-12-11: compact, A with B's Panel) ----------
      Type badge and title, date, the periods, overall, a code dot, then Open, Copy link, Results and ⋯ as small icons. Clicking the row
      (or its title) opens the side panel; the dot opens it at the code. */
-  var KIND_ICON = {"Self-Check": "SC", "Reading": "RD", "Lab": "LB", "Video Check": "VC", "Review Game": "RG", "Escape Room": "ER"};
+  var KIND_ICON = {"Self-Check": "SC", "Reading": "RD", "Lab": "LB", "Video Check": "VC", "Review Game": "RG", "Escape Room": "ER", "Test": "TS"};
   /* Each type's badge (2026-12-11, Donny: "I would like to be able to edit the buttons with the colors and abbreviations all the
      way to the left"): click one in the table to change that type's letters and color, for every card of that type. Saved with
      the list (kinds in KV launchpad, through the bridge), so every computer shows the same. */
   var KIND_COLORS = [["blue", "Blue"], ["purple", "Purple"], ["green", "Green"], ["orange", "Orange"], ["gold", "Gold"], ["pink", "Pink"], ["teal", "Teal"], ["red", "Red"], ["gray", "Gray"]];
-  var KIND_DEFAULT_COLOR = {SC: "blue", RD: "purple", LB: "green", VC: "orange", RG: "gold", ER: "pink"};
+  var KIND_DEFAULT_COLOR = {SC: "blue", RD: "purple", LB: "green", VC: "orange", RG: "gold", ER: "pink", TS: "red"};
   var kindLook = {};
   function kindDefault(kind){
     var k = String(kind || ""), ab = KIND_ICON[k] || ((k.match(/\b\w/g) || ["?"]).join("").slice(0, 2).toUpperCase());
@@ -1795,6 +1911,7 @@ document.addEventListener("DOMContentLoaded", function(){
   }
   // the code dot: its color and words (the whole note is in its tip and in the panel)
   function codeDot(a){
+    if(isTest(a)) return {cls: "ok", word: "Always the newest code (tests run on the class website)"};
     var note = codeNote(a), id = appId(a.link), code = id && codes[id];
     if(!id) return {cls: "none", word: "No student link"};
     if(!note) return {cls: "none", word: "Not checked yet (Check for updates)"};
@@ -1823,6 +1940,7 @@ document.addEventListener("DOMContentLoaded", function(){
     if(toSendOf(d0) && d0.toSend.n) wrap.appendChild(toSendChip(a, d0.toSend));
     title.appendChild(wrap);
     if((isLesson(a) || isVideoCheck(a)) && okLink(a.link)) title.appendChild(lessonBtns(a));
+    else if(isTest(a)) title.appendChild(testBtns(a));
     var flags = el("div", "lp-row-flags"), dup = twins(a, items);
     if(dup.length) flags.appendChild(el("span", "lp-flag", "Duplicate entry"));
     if(!okLink(a.link)) flags.appendChild(el("span", "lp-flag", "No student link"));
@@ -1967,6 +2085,7 @@ document.addEventListener("DOMContentLoaded", function(){
   }
   function loadCtl(a){
     var old = ctl[a.id] || {};
+    if(isTest(a)){ ctl[a.id] = {state: "test", msg: old.msg, msgAt: old.msgAt, busy: old.busy}; return; }
     if(!helperReady()){ ctl[a.id] = {state: "nohelper", sel: old.sel}; return; }
     if(!appId(a.link) || !a.sheet){ ctl[a.id] = {state: "nolink", sel: old.sel}; return; }
     var kept = !old.info && keptInfo(a.id);
@@ -2177,7 +2296,10 @@ document.addEventListener("DOMContentLoaded", function(){
     box.appendChild(msg);   // moved into the part the change was made in, once that part is drawn (below)
     var secs = {};
     function sec(key, title){ var s = el("section", "lp-p-sec"); s.dataset.sec = key; s.appendChild(el("h3", null, title)); box.appendChild(s); secs[key] = s; return s; }
-    if(!info){
+    if(isTest(a)){
+      testSec(sec("classroom", "Test"), a);
+      testGradesSec(sec("grades", "Grades"), a, c);
+    } else if(!info){
       var why = sec("classroom", "Controls");
       why.appendChild(el("p", c.state === "error" ? "lp-up-msg bad" : "lp-unavailable",
         c.state === "nohelper" ? "These controls need your Class List sheet (see its box above the table)." :
@@ -2214,6 +2336,7 @@ document.addEventListener("DOMContentLoaded", function(){
     while(comp.childNodes.length > 1) comp.removeChild(comp.lastChild);
     detailCompletion(comp, a, periodCols());
     while(code.childNodes.length > 1) code.removeChild(code.lastChild);
+    if(isTest(a)){ code.appendChild(el("p", "lp-unavailable", "Tests run on the class website, so every test always has the newest code. Nothing to update.")); return; }
     var original = card(a);
     Array.from(original.children).forEach(function(n){
       if(n.tagName !== "H2" && !n.classList.contains("lp-meta") && !n.classList.contains("lp-btns")) code.appendChild(n);
@@ -2706,10 +2829,10 @@ document.addEventListener("DOMContentLoaded", function(){
     i.autocomplete = "off";
     return i;
   }
-  function form(a){
+  function form(a, pre){
     if(!loaded) return;
     var editing = Boolean(a);
-    a = a || {};
+    a = a || pre || {};
     var old = document.querySelector(".cp-dlg-back");
     if(old) old.remove();
     var back = el("div", "cp-dlg-back");
@@ -2728,7 +2851,7 @@ document.addEventListener("DOMContentLoaded", function(){
       if(it.kind && kinds.indexOf(it.kind) === -1) kinds.push(it.kind);
       if(it.unit && units.indexOf(it.unit) === -1) units.push(it.unit);
     });
-    var fLink = field(box, "Student link", "In the sheet: Self-Check > Show student link, then copy it.", input("lpFLink", "url", a.link, "https://physical-science-8.pages.dev/pass/?app=..."));
+    var fLink = field(box, "Student link", "In the sheet: Self-Check > Show student link, then copy it. For a test: My tests > the test > Copy link.", input("lpFLink", "url", a.link, "https://physical-science-8.pages.dev/pass/?app=..."));
     var fSheet = field(box, "Results sheet", "Copy the sheet's address from the top of its browser tab.", input("lpFSheet", "url", a.sheet ? "https://docs.google.com/spreadsheets/d/" + a.sheet + "/edit" : "", "https://docs.google.com/spreadsheets/d/..."));
     var fTitle = field(box, "Title", null, input("lpFTitle", "text", a.title, "e.g. Newton's Third Law Self-Check"));
     fTitle.maxLength = 200;
@@ -2772,6 +2895,14 @@ document.addEventListener("DOMContentLoaded", function(){
 
     // the sheet's address pasted in the wrong box: move it over
     fLink.addEventListener("change", function(){
+      // a test's link: Type Test, and its name from My tests (no results sheet needed: its numbers come from the tests)
+      if(testId(fLink.value.trim()) && !editing){
+        if(fKind.value === "Self-Check" || !fKind.value) fKind.value = "Test";
+        if(!fTitle.value.trim()) testsAsk("checkLaunchpad", {ids: [testId(fLink.value.trim())]}).then(function(r){
+          var c = r.cards && r.cards[testId(fLink.value.trim())];
+          if(c && c.title && !fTitle.value.trim()) fTitle.value = cleanText(c.title, 200);
+        }, function(){ /* they type the title */ });
+      }
       if(sheetId(fLink.value) && /docs\.google\.com/.test(fLink.value) && !fSheet.value.trim()){ fSheet.value = fLink.value.trim(); fLink.value = ""; fLink.focus(); }
     });
     function close(){ back.remove(); document.removeEventListener("keydown", onKey); }
@@ -2822,6 +2953,16 @@ document.addEventListener("DOMContentLoaded", function(){
     });
   }
   $("lpAdd").addEventListener("click", function(){ form(null); });
+  // /launchpad#add=<student link>&title=<name>&kind=Test: the Add form, filled in (My tests' Add to Launchpad button)
+  window.addEventListener("hashchange", function(){ if(loaded && /^#add=/.test(location.hash)) addFromLink(); });
+  function addFromLink(){
+    var h = location.hash.length > 1 ? new URLSearchParams(location.hash.slice(1)) : null, link = h && okLink(h.get("add"));
+    if(!link) return;
+    try { history.replaceState(null, "", location.pathname + location.search); } catch(e){}
+    var same = items.filter(function(o){ return sameKeys({link: link}).some(function(k){ return sameKeys(o).indexOf(k) !== -1; }); })[0];
+    if(same){ status("This is already on the Launchpad as " + named(same) + "."); var b = $("lpList").querySelector('[data-focus="row:' + CSS.escape(same.id) + '"]'); if(b) b.focus(); return; }
+    form(null, {link: link, title: cleanText(h.get("title"), 200).trim(), kind: cleanText(h.get("kind"), 40).trim() || (testId(link) ? "Test" : "")});
+  }
 
   /* ---------- bringing in an older Launchpad file ---------- */
   // that file's dates are M/D in this school year (July to June)
