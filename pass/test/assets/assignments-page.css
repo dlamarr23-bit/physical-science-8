@@ -908,3 +908,11 @@ body:has(.asg-savebar) .asg-toasts{ bottom:92px; }
 .rsx .rs-arow .rs-cm{ margin-top:0; }
 .rsx .rs-aa{ min-width:0; } .rsx .rs-aa .rs-ans{ display:inline; }
 @media (max-width:900px){ .rsx .rs-two, .rsx .rs-two.q{ grid-template-columns:1fr; } .rsx .rs-side{ position:static; max-height:none; } .rsx .rs-arow{ grid-template-columns:1fr; } }
+
+/* Copy from Pear (2026-12-19): the set-up steps, the drag-me button and the list of questions that changed */
+.asg .dlg.pear-dlg { width: min(660px, 100%); }
+.asg .pear-steps { margin: 4px 0 12px; padding-left: 24px; line-height: 1.6; }
+.asg .pear-steps li { margin: 4px 0; }
+.asg .pear-mark { display: inline-block; margin-left: 6px; cursor: grab; text-decoration: none; }
+.asg .pear-changes { max-height: 190px; overflow: auto; margin: 4px 0 10px; padding: 8px 12px 8px 28px; border: 1px solid #d8dee9; border-radius: 10px; background: #f7f9fc; font-size: 14px; line-height: 1.45; }
+.asg .pear-changes li { margin: 3px 0; }

@@ -448,7 +448,7 @@
     }
     function listHtml() {
       var all = (S.list || []).slice(), f = ui.search.trim().toLowerCase();
-      var h = '<div class="pt-h1"><span class="pt-grow"></span><button class="b main big" type="button" data-act="new">+ New assessment</button></div>';
+      var h = '<div class="pt-h1"><span class="pt-grow"></span><button class="b big" type="button" data-act="pearHelp">Copy from Pear</button><button class="b main big" type="button" data-act="new">+ New assessment</button></div>';
       if (!S.list) return h + '<div class="empty">' + (S.listErr ? esc(S.listErr) + '<br><button class="b" type="button" data-act="reload">Try again</button>' : 'Loading your assignments...') + '</div>';
       var counts = {}; all.forEach(function (a) { var k = kindOf(a); counts[k] = (counts[k] || 0) + 1; });
       var shown = ui.arrange ? all : all.filter(function (a) { return (ui.kind === 'all' || kindOf(a) === ui.kind) && (!f || lc(a.title).indexOf(f) !== -1 || lc(a.group).indexOf(f) !== -1) && (ui.per === 'all' || givenTo(a, ui.per)) && statusOk(a, ui.status); });
@@ -2663,6 +2663,7 @@
           editMany(bids, { group: bu }, 'Moved ' + plural(bids.length, 'assignment') + ' to ' + (bu || 'No unit') + '.');
           setTimeout(saveOrder, 1500); return;
         case 'new': nw = null; newDlg(); return;
+        case 'pearHelp': pearHelpDlg(); return;
         case 'nwKind': nw.kind = v; newDlg(); return;
         case 'nwNext': nw.step = 2; newDlg(); return;
         case 'nwBack': nw.step = 1; newDlg(); return;
@@ -3305,11 +3306,188 @@
       if (la && !adHold(la.id)) openLayer('<h2>Save your Assign changes?</h2><p class="lede big">' + esc(la.title) + ': ' + esc(adLines(la).join(' · ')) + '</p><div class="dlg-foot"><button class="b" type="button" data-act="adLeaveDrop">Throw them away</button><button class="b main" type="button" data-act="adLeaveSave">Save them</button></div>', 'small');
     });
 
+    /* ================= Copy from Pear (Donny, 2026-12-19) =================
+       "I want the ability to easily transfer my current Pear assessments into the new testing program."
+       The "Copy from Pear" bookmark (web/tests/pear-copy.js) reads a test on Pear's page with Donny's own Pear sign-in,
+       opens this page at #pear and hands it the test (postMessage, only from Pear's page, only to this tab).
+       PEAR_IMPORT (web/tests/pear-import.js) turns it into Questions tab rows; pearMake makes the test, copies Pear's
+       pictures into Drive (checkPicturesFromLinks), adds every question in one save (checkQuestionAddMany) and sets
+       the test's points to Pear's total. Nothing here ever sees the Pear sign-in. */
+    var PEAR_ORIGIN = /^https:\/\/([a-z0-9-]+\.)*(peardeck|edulastic)\.com$/;
+    function pearLocal() { return /^(localhost|127\.0\.0\.1)$/.test(location.hostname); }
+    function pearListen() {
+      if (location.hash !== '#pear') return;
+      var from = window.opener, got = false;
+      var tidy = function () { try { history.replaceState(null, '', location.pathname + location.search + '#assignments'); } catch (e) { /* fine */ } };
+      if (!from) { tidy(); pearHelpDlg(true); return; }
+      window.addEventListener('message', function (e) {
+        var d = e.data;
+        if (got || e.source !== from || !d || typeof d !== 'object' || d.ps8Pear !== 'test' || !d.test) return;
+        if (!PEAR_ORIGIN.test(e.origin) && !(pearLocal() && e.origin === location.origin)) return;
+        got = true; tidy();
+        try { from.postMessage({ ps8Pear: 'got' }, e.origin); } catch (er) { /* the Pear tab closed */ }
+        pearDlg(d.test);
+      });
+      // "ready" carries nothing, so any page may hear it; the test itself is taken only from the tab that opened this one
+      try { from.postMessage({ ps8Pear: 'ready' }, '*'); } catch (e) { /* the Pear tab closed */ }
+      setTimeout(function () { if (!got) { tidy(); pearHelpDlg(true); } }, 20000);
+    }
+    // Pear's question HTML as a Question cell (richOut), read in a page that never runs or loads anything
+    function pearRich(html) {
+      var box = null;
+      try { box = new DOMParser().parseFromString('<div>' + String(html == null ? '' : html) + '</div>', 'text/html').body.firstChild; } catch (e) { box = null; }
+      if (!box) return String(html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      Array.prototype.forEach.call(box.querySelectorAll('[data-latex]'), function (m) {
+        var sp = box.ownerDocument.createElement('span'); sp.innerHTML = pearLatex(m.getAttribute('data-latex') || m.textContent);
+        m.parentNode.replaceChild(sp, m);
+      });
+      // Pear's black text and white backgrounds are just the page's own: left out, so a style or dark mode can color them
+      Array.prototype.forEach.call(box.querySelectorAll('[style]'), function (el) {
+        var c = hexColor(el.style.color), bg = hexColor(el.style.backgroundColor);
+        if (c && pearShade(c) < 90) el.style.color = '';
+        if (bg && pearShade(bg) > 235) el.style.backgroundColor = '';
+      });
+      var t = richValue(box), m = /^<b>([\s\S]*)<\/b>$/.exec(t);
+      if (m && !/<\/?b>/.test(m[1])) t = m[1];   // a whole question in bold reads better plain
+      return t;
+    }
+    function pearShade(hex) { var n = parseInt(hex.slice(1), 16); return Math.max(n >> 16, (n >> 8) & 255, n & 255) * 0.5 + Math.min(n >> 16, (n >> 8) & 255, n & 255) * 0.5; }
+    function pearLatex(s) {
+      var w = function (v) { return /^[\w.]+$/.test(v) ? v : '(' + v + ')'; };
+      s = esc(String(s || ''))
+        .replace(/\\left|\\right/g, '').replace(/\\d?frac\{([^{}]*)\}\{([^{}]*)\}/g, function (x, a, b) { return w(a) + '/' + w(b); })
+        .replace(/\\(text|mathrm|mathbf|operatorname)\{([^{}]*)\}/g, '$2').replace(/\^\{?\\circ\}?/g, '°').replace(/\\(degree|circ)/g, '°')
+        .replace(/\\(cdot|times)/g, ' × ').replace(/\\div/g, ' ÷ ').replace(/\\pm/g, '±').replace(/\\(leq?|le)\b/g, '≤').replace(/\\(geq?|ge)\b/g, '≥')
+        .replace(/\\approx/g, '≈').replace(/\\neq?/g, '≠').replace(/\\(rightarrow|to)\b/g, '→').replace(/\\Delta/g, 'Δ').replace(/\\pi/g, 'π')
+        .replace(/\\theta/g, 'θ').replace(/\\lambda/g, 'λ').replace(/\\mu/g, 'μ').replace(/\\sqrt\{([^{}]*)\}/g, '√$1').replace(/\\%/g, '%')
+        .replace(/\\[,;: !]/g, ' ').replace(/\^\{([^{}]*)\}/g, '<sup>$1</sup>').replace(/\^([\w-])/g, '<sup>$1</sup>')
+        .replace(/_\{([^{}]*)\}/g, '<sub>$1</sub>').replace(/_(\w)/g, '<sub>$1</sub>').replace(/[{}]/g, '').replace(/\\/g, '');
+      return s.replace(/\s+/g, ' ').trim();
+    }
+    // one line of plain words (answer choices, menu words, match table rows): raised and lowered numbers kept as ² and ₂
+    var PEAR_UP = { 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹', '-': '⁻', '+': '⁺' };
+    var PEAR_DOWN = { 0: '₀', 1: '₁', 2: '₂', 3: '₃', 4: '₄', 5: '₅', 6: '₆', 7: '₇', 8: '₈', 9: '₉', '-': '₋', '+': '₊' };
+    function pearPlain(html) {
+      var t = pearRich(html)
+        .replace(/<sup>([0-9+-]{1,4})<\/sup>/g, function (x, d) { return d.split('').map(function (c) { return PEAR_UP[c]; }).join(''); })
+        .replace(/<sub>([0-9+-]{1,4})<\/sub>/g, function (x, d) { return d.split('').map(function (c) { return PEAR_DOWN[c]; }).join(''); });
+      return (window.SCK_RICH ? SCK_RICH.plain(t) : t.replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
+    }
+
+    // How to set up the bookmark (once), and how to use it
+    function pearHelpDlg(lost) {
+      var src = location.origin + location.pathname.replace(/[^\/]*$/, '') + 'pear-copy.js';
+      var mark = "javascript:(function(){var s=document.createElement('script');s.src='" + src + "?v='+Date.now();document.head.appendChild(s);})()";
+      var h = '<h2>Copy a test from Pear</h2>';
+      if (lost) h += '<div class="warn">This page didn\'t get a test from Pear. Start from the <b>Copy from Pear</b> button on your bookmarks bar, with the test open in Pear.</div>';
+      h += '<p class="lede"><b>Set it up once</b></p><ol class="pear-steps">' +
+        '<li>Press <b>Ctrl + Shift + B</b> so your bookmarks bar shows (under the address bar).</li>' +
+        '<li>Drag this button up onto the bookmarks bar: <a class="b main pear-mark" href="' + esc(mark) + '" title="Drag me to your bookmarks bar" id="pearMark">Copy from Pear</a></li></ol>' +
+        '<p class="lede"><b>Then, for each test</b></p><ol class="pear-steps">' +
+        '<li>In Pear Assessment, open the test (Test library, then click the test).</li>' +
+        '<li>Click <b>Copy from Pear</b> on your bookmarks bar.</li>' +
+        '<li>In the box that shows up on Pear, click <b>Open in My tests</b>.</li>' +
+        '<li>Here, check the name, then click <b>Make the test</b>.</li></ol>' +
+        '<p class="faint">Your Pear sign-in stays on Pear\'s page. Only the questions, answer keys and pictures come over; the pictures are copied into your Google Drive.</p>' +
+        '<div class="dlg-foot"><button class="b main" type="button" data-act="close">Got it</button></div>';
+      openLayer(h, 'pear-dlg');
+      var pm = document.getElementById('pearMark');
+      if (pm) pm.addEventListener('click', function (e) { e.preventDefault(); toast('Drag this button up onto your bookmarks bar. Clicking it here does nothing.'); });
+    }
+
+    function pearDlg(test) {
+      if (!window.PEAR_IMPORT) { toast('The Pear part of this page didn\'t load. Reload the page, then click Open in My tests again.', null, true); return; }
+      var conv;
+      try { conv = PEAR_IMPORT.convert(test, { rich: pearRich, plain: pearPlain }); } catch (e) { conv = null; }
+      if (!conv || !conv.rows.some(function (r) { return r.kind !== 'note'; })) { toast('That Pear test had no questions this page could read.', null, true); return; }
+      var qs = conv.rows.filter(function (r) { return r.kind !== 'note'; }).length, by = conv.counts;
+      var kinds = Object.keys(by).filter(function (k) { return k !== 'note'; }).map(function (k) { return by[k] + ' ' + lc(GF_NAME[k] || k); }).join(', ');
+      var units = []; (S.list || []).forEach(function (a) { if (a.group && units.indexOf(a.group) === -1) units.push(a.group); });
+      var h = '<h2>Bring in a test from Pear</h2><p class="lede big"><b>' + esc(conv.title || 'Pear test') + '</b>: ' + plural(qs, 'question') + ' (' + esc(kinds) + ')' +
+        (by.note ? ', ' + plural(by.note, 'reading passage') : '') + ', worth ' + num(conv.points) + ' points.' +
+        (conv.pics.length ? ' ' + plural(conv.pics.length, 'picture') + ' will be copied into your Google Drive.' : '') + '</p>';
+      h += '<div class="form-row"><label for="pearTitle">Name</label><input id="pearTitle" type="text" value="' + esc(conv.title) + '" autofocus></div>';
+      h += '<div class="form-row"><label for="pearUnit">Unit <span class="faint">(optional)</span></label><input id="pearUnit" type="text" list="pearUnits" placeholder="Like: Forces and motion"><datalist id="pearUnits">' +
+        units.map(function (u) { return '<option value="' + esc(u) + '">'; }).join('') + '</datalist></div>';
+      if (conv.changes.length) {
+        h += '<p class="lede"><b>' + plural(uniqN(conv.changes), 'question') + ' change on the way in</b> (this program asks them a little differently):</p><ul class="pear-changes">' +
+          conv.changes.map(function (c) { return '<li>' + (c.n ? 'Question ' + c.n + ' ' : 'The test ') + esc(c.text) + '</li>'; }).join('') + '</ul>';
+      }
+      h += '<p id="pearSay" class="gf-tip" aria-live="polite"></p><div class="dlg-foot"><button class="b" type="button" data-act="close">Cancel</button><button class="b main" type="button" id="pearGo">Make the test</button></div>';
+      openLayer(h, 'pear-dlg');
+      var go0 = document.getElementById('pearGo'), say = function (t, bad) { var p = document.getElementById('pearSay'); if (p) { p.textContent = t; p.className = bad ? 'warn' : 'gf-tip'; } };
+      go0.addEventListener('click', function () {
+        var t = (document.getElementById('pearTitle').value || '').trim(), u = (document.getElementById('pearUnit').value || '').trim();
+        if (!t) { say('Type a name for it first.', true); document.getElementById('pearTitle').focus(); return; }
+        go0.disabled = true;
+        Array.prototype.forEach.call(layer.querySelectorAll('[data-act="close"], input'), function (x) { x.disabled = true; });
+        pearMake(conv, t, u, say).then(function (r) {
+          if (!r.id) { go0.disabled = false; Array.prototype.forEach.call(layer.querySelectorAll('[data-act="close"], input'), function (x) { x.disabled = false; }); say(r.err, true); return; }
+          loadList().then(function () {
+            if (conv.points > 0 && find(r.id)) editA(r.id, { points: conv.points });
+            goA(r.id, 'questions');
+            var lines = [];
+            if (r.err) lines.push('<div class="warn">Not every question came over: ' + esc(r.err) + ' The ones that did are on the Questions tab.</div>');
+            if (r.missedPics) lines.push('<p class="lede">' + plural(r.missedPics, 'picture') + ' couldn\'t be copied into Drive, so ' + (r.missedPics === 1 ? 'it still shows' : 'they still show') + ' from Pear\'s site. If Pear goes away, add ' + (r.missedPics === 1 ? 'it' : 'them') + ' again on the card.</p>');
+            if (!r.shared) lines.push('<p class="lede">Your district didn\'t let the pictures be shared with "anyone with the link", so students may not see them. In Drive, share the Question pictures folder with your students.</p>');
+            if (conv.changes.length) lines.push('<p class="lede">Look over the ones that changed:</p><ul class="pear-changes">' + conv.changes.map(function (c) { return '<li>' + (c.n ? 'Question ' + c.n + ' ' : 'The test ') + esc(c.text) + '</li>'; }).join('') + '</ul>');
+            openLayer('<h2>Brought in ' + plural(r.added, 'question') + '</h2><p class="lede big">' + esc(t) + ' is in My tests, worth ' + num(conv.points) + ' points. Nobody can see it until you assign it.</p>' + lines.join('') +
+              '<div class="dlg-foot"><button class="b main" type="button" data-act="close">Look at the questions</button></div>', 'pear-dlg');
+          });
+        });
+      });
+    }
+    function uniqN(list) { var seen = {}; list.forEach(function (c) { seen[c.n] = 1; }); return Object.keys(seen).length; }
+    // Makes the test, copies the pictures, adds the questions. Answers { id, added, err, missedPics, shared }.
+    function pearMake(conv, title, unit, say) {
+      var id = '', got = {}, shared = true, added = 0;
+      say('Making the test...');
+      return askNow('checkMake', { title: title, kind: 'Assessment', group: unit, periods: 'Test' }).then(function (x) {
+        if (!x || !x.ok || !x.id) throw x;
+        id = x.id;
+        var list = conv.pics.slice(), at = 0;
+        var next = function () {
+          if (at >= list.length) return null;
+          var part = list.slice(at, at + 8);
+          say('Copying pictures into your Google Drive: ' + (at + part.length) + ' of ' + list.length + '...');
+          return askNow('checkPicturesFromLinks', { id: id, urls: part }).then(function (y) {
+            if (y && y.ok) { Object.keys(y.got || {}).forEach(function (u) { got[u] = y.got[u]; }); if (y.shared === false) shared = false; }
+          }, function () { /* those keep Pear's link */ }).then(function () { at += part.length; return next(); });
+        };
+        return next();
+      }).then(function () {
+        var swap = Object.keys(got);
+        var rows = conv.rows.map(function (r) {
+          var c = {};
+          Object.keys(r.cells).forEach(function (k) { var v = String(r.cells[k]); swap.forEach(function (u) { if (v.indexOf(u) !== -1) v = v.split(u).join(got[u]); }); c[k] = v; });
+          return c;
+        });
+        var at = 0;
+        var next = function () {
+          if (at >= rows.length) return null;
+          var part = rows.slice(at, at + 60);
+          say('Adding the questions: ' + (at + part.length) + ' of ' + rows.length + '...');
+          return askNow('checkQuestionAddMany', { id: id, rows: part }).then(function (y) {
+            if (!y || !y.ok) throw y;
+            at += part.length; added += part.filter(function (c) { return lc(c['Answer type']) !== 'note'; }).length;
+            D(id).q = qFrom(y); keep();
+            return next();
+          });
+        };
+        return next();
+      }).then(function () {
+        return { id: id, added: added, missedPics: conv.pics.length - Object.keys(got).length, shared: shared };
+      }, function (x) {
+        return { id: id, added: added, err: problem(x), missedPics: conv.pics.length - Object.keys(got).length, shared: shared };
+      });
+    }
+
     /* ================= start ================= */
     readRoute();
     render(true);
     loadList();
     if (!S.classes) loadClasses();
+    pearListen();
     return {
       add: function () { if (route.view !== 'list') go(''); nw = null; newDlg(); },
       shown: function () { if (readRoute()) render(); loadList(); }
