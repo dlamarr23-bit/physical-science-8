@@ -493,7 +493,9 @@ document.addEventListener("DOMContentLoaded", function(){
   var $ = function(id){ return document.getElementById(id); };
 
   function el(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
-  function okLink(u){ return /^https:\/\/[^\s"'<>]+$/.test(String(u || "")) ? u : ""; }
+  // An apostrophe or quote in a link (a test's title, like Newton's, at the end of its link) is spelled %27 / %22:
+  // the same address, and safe inside the page (2026-12-19).
+  function okLink(u){ u = String(u || "").trim().replace(/'/g, "%27").replace(/"/g, "%22"); return /^https:\/\/[^\s<>]+$/.test(u) ? u : ""; }
   // a sheet's ID from its whole address, or the ID itself
   function sheetId(s){
     s = String(s || "").trim();
@@ -2923,6 +2925,7 @@ document.addEventListener("DOMContentLoaded", function(){
       e.preventDefault();
       var link = fLink.value.trim(), sheetText = fSheet.value.trim(), title = fTitle.value.trim();
       if(link && !okLink(link)) return bad("The student link should start with https://", fLink);
+      if(link) link = okLink(link);
       if(link && /docs\.google\.com\/spreadsheets/.test(link)) return bad("That is a sheet's address. Paste it under Results sheet, and the student link above.", fLink);
       var sheet = sheetText ? sheetId(sheetText) : "";
       if(sheet === null) return bad("That does not look like a Google Sheet's address. Open the sheet and copy the address from the top of the tab.", fSheet);
@@ -2956,9 +2959,10 @@ document.addEventListener("DOMContentLoaded", function(){
   // /launchpad#add=<student link>&title=<name>&kind=Test: the Add form, filled in (My tests' Add to Launchpad button)
   window.addEventListener("hashchange", function(){ if(loaded && /^#add=/.test(location.hash)) addFromLink(); });
   function addFromLink(){
-    var h = location.hash.length > 1 ? new URLSearchParams(location.hash.slice(1)) : null, link = h && okLink(h.get("add"));
-    if(!link) return;
+    var h = location.hash.length > 1 ? new URLSearchParams(location.hash.slice(1)) : null, raw = h && h.get("add"), link = okLink(raw);
+    if(!raw) return;
     try { history.replaceState(null, "", location.pathname + location.search); } catch(e){}
+    if(!link){ status("That link couldn't be added: a student link starts with https://", true); return; }
     var same = items.filter(function(o){ return sameKeys({link: link}).some(function(k){ return sameKeys(o).indexOf(k) !== -1; }); })[0];
     if(same){ status("This is already on the Launchpad as " + named(same) + "."); var b = $("lpList").querySelector('[data-focus="row:' + CSS.escape(same.id) + '"]'); if(b) b.focus(); return; }
     form(null, {link: link, title: cleanText(h.get("title"), 200).trim(), kind: cleanText(h.get("kind"), 40).trim() || (testId(link) ? "Test" : "")});
