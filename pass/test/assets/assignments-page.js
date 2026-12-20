@@ -397,7 +397,8 @@
     function givenTo(a, p) { var ps = periodsOf(a); return ps.indexOf('all') !== -1 || ps.indexOf(p) !== -1; }
     function needsFix(a) {
       var d = S.D[a.id];
-      if (d && d.q) return d.q.rows.reduce(function (n, r) { return n + (r.problems || []).length; }, 0) + (d.q.problems || []).length;
+      // the same list the question cards show (gfProblems), so the count never names something the page hides
+      if (d && d.q) return d.q.rows.reduce(function (n, r) { return n + gfProblems(d.q, r, gfKindOf(d.q, r)).length; }, 0) + (d.q.problems || []).length;
       var s = String(a.status || ''), i = s.indexOf(' Problems: ');
       return i === -1 ? (/problem|could not|no questions/i.test(s) && !/look good/i.test(s) ? 1 : 0) : s.slice(i + 11).split(' | ').filter(function (x) { return x.trim(); }).length;
     }
@@ -991,6 +992,15 @@
       var h = '<div class="gfout"><div class="gf' + (stu ? ' stu' : '') + '"><div class="gf-top"><span class="gf-count">' + plural(nq, 'question') + ' · ' + plural(Math.round(sum * 10) / 10, 'point') + (sum && Math.abs(sum - a.points) > 0.01 ? ' <span class="gf-scale">(scored out of ' + num(a.points) + ')</span>' : '') + '</span><span class="pt-grow"></span>';
       h += '<label class="gf-sw" title="See every question the way students get it"><input type="checkbox" data-act="gfstu"' + (stu ? ' checked' : '') + '><span class="gf-swk" aria-hidden="true"></span>Student view</label></div>';
       if (Q.problems && Q.problems.length && !stu) h += Q.problems.map(function (p) { return '<div class="gf-prob top"><b>!</b> ' + esc(p) + '</div>'; }).join('');
+      // What to fix, question by question, at the top: each opens its question (the ⚠ on the Questions tab counts these)
+      if (!stu) {
+        var fixes = [];
+        Q.rows.forEach(function (x) {
+          var kx = gfKindOf(Q, x);
+          gfProblems(Q, x, kx).forEach(function (p) { fixes.push('<button type="button" class="gf-fix" data-act="gfopen" data-q="' + esc(x.id || '') + '"><span class="gf-fixq">' + (kx === 'note' ? 'Title and text' : 'Question ' + esc(gfNum(Q, x))) + '</span> ' + esc(p) + '</button>'); });
+        });
+        if (fixes.length) h += '<div class="gf-fixes" role="status"><div class="gf-fixhead"><b>!</b> ' + plural(fixes.length, 'thing') + ' to fix (click one to open it)</div>' + fixes.join('') + '</div>';
+      }
       h += '<div class="gf-col">' + gfHeadCard(a, dir);
       var sec = '';
       Q.rows.forEach(function (x, i) {

@@ -101,6 +101,13 @@
 .asg .gf-prob{ display:flex; align-items:flex-start; gap:8px; color:var(--red); font-size:.84rem; font-weight:500; }
 .asg .gf-prob b{ flex:none; display:inline-grid; place-items:center; width:18px; height:18px; border-radius:50%; background:var(--red); color:#fff; font-size:.72rem; line-height:1; margin-top:1px; }
 .asg .gf-prob.top{ background:var(--rtint); border-radius:8px; padding:8px 12px; margin-bottom:10px; }
+/* The to-fix list at the top of the Questions tab (2026-12-19) */
+.asg .gf-fixes{ background:var(--rtint); border-radius:8px; padding:8px 12px; margin-bottom:10px; display:flex; flex-direction:column; gap:4px; }
+.asg .gf-fixhead{ display:flex; align-items:center; gap:8px; color:var(--red); font-size:.86rem; font-weight:700; }
+.asg .gf-fixhead b{ flex:none; display:inline-grid; place-items:center; width:18px; height:18px; border-radius:50%; background:var(--red); color:#fff; font-size:.72rem; line-height:1; }
+.asg .gf-fix{ text-align:left; background:none; border:0; padding:2px 0 2px 26px; font:inherit; font-size:.84rem; color:var(--red); cursor:pointer; text-decoration:underline; text-underline-offset:2px; }
+.asg .gf-fix:hover, .asg .gf-fix:focus-visible{ color:var(--ink); }
+.asg .gf-fixq{ font-weight:700; }
 
 /* an open card: editing */
 .asg .gf-qrow{ display:flex; align-items:flex-start; gap:10px; }
