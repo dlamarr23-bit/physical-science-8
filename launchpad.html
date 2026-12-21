@@ -862,6 +862,14 @@ document.addEventListener("DOMContentLoaded", function(){
       return r;
     }, function(){ var e = new Error("The tests didn't answer. Check the internet connection and try again."); e.code = "TESTS"; throw e; });
   }
+  // No numbers yet is not a failure (2026-12-21: 34 closed tests said "Couldn't load"): the tests' timer only counts open ones, and ones closed
+  // less than two weeks past their due date
+  function notCounted(c){
+    var n = c.assignment && c.assignment.completion;
+    if(!n || n.status !== "error" || !/^Not counted yet/.test(n.reason)) return null;
+    return c.open === false ? {state: "none", word: "Closed", reason: "Closed, with no numbers yet. They show here after you open it for students."} :
+      {state: "none", word: "Not counted yet", reason: "Not counted yet. Its numbers show here after the next automatic count."};
+  }
   // every test card's numbers in one request (only = one card: its Refresh, or after Send)
   function refreshTests(only){
     if(!loaded) return;
@@ -883,7 +891,7 @@ document.addEventListener("DOMContentLoaded", function(){
       if(run !== testRun) return;
       cards.forEach(function(a){
         var c = r.cards && r.cards[testId(a.link)];
-        var m = !c ? {state: "error", reason: "The tests didn't answer for this one."} : c.missing ? {state: "error", gone: true, reason: "This one isn't in My tests any more. Click \u22EF, then Delete, to take its card off."} : readMetrics(c);
+        var m = !c ? {state: "error", reason: "The tests didn't answer for this one."} : c.missing ? {state: "error", gone: true, reason: "This one isn't in My tests any more. Click \u22EF, then Delete, to take its card off."} : notCounted(c) || readMetrics(c);
         // its label in My tests (Test or Classwork, 2026-12-21) is its type here too; saved with the next change to the list
         if(c && !c.missing && (c.label === "Test" || c.label === "Classwork") && (a.kind === "Test" || a.kind === "Classwork")) a.kind = c.label;
         if(m.state === "done"){ m.at = Number(r.at) || Date.now(); if(pastQuarter(a.date)) m.saved = ""; }
@@ -1591,11 +1599,12 @@ document.addEventListener("DOMContentLoaded", function(){
     pair.appendChild(periodChip(a, period, "avg"));
     return pair;
   }
+  function whyNone(m){ return (m.state === "none" ? "" : m.state === "unsupported" ? "Completion not supported: " : "Couldn't load: ") + m.reason; }
   function periodChip(a, period, view){
     var m = metrics[a.id], d = shown(a);
     if(!m) return dash("unk", "", "Not loaded yet: click Refresh metrics.");
     if(m.state === "loading" && !d){ var sk = el("span", "lp-skel"); sk.setAttribute("role", "img"); sk.setAttribute("aria-label", "Loading"); return sk; }
-    if(!d) return dash("unk", "", (m.state === "unsupported" ? "Completion not supported: " : "Couldn't load: ") + m.reason);
+    if(!d) return dash("unk", "", whyNone(m));
     var p = d.periods.filter(function(x){ return x.period === period; })[0], who = periodWords(period);
     if(!p) return dash("unk", "", "No number for " + who + " from this sheet.");
     if(p.na) return dash("na", "", "Not assigned to " + who + ".");
@@ -1621,7 +1630,7 @@ document.addEventListener("DOMContentLoaded", function(){
     if(!m){ cell.appendChild(dash("unk", "", "Not loaded yet: click Refresh metrics.")); return; }
     if(m.state === "loading" && !d){ var sk = el("span", "lp-skel wide"); sk.setAttribute("role", "img"); sk.setAttribute("aria-label", "Loading"); cell.appendChild(sk); return; }
     if(!d){
-      var t = el("span", "lp-note-small", m.state === "unsupported" ? (/^Completion numbers are not set up for /.test(m.reason) ? "Update your Class List sheet" : "Completion not supported") : "Couldn't load");
+      var t = el("span", "lp-note-small", m.state === "none" ? m.word : m.state === "unsupported" ? (/^Completion numbers are not set up for /.test(m.reason) ? "Update your Class List sheet" : "Completion not supported") : "Couldn't load");
       withTip(t, m.reason); t.tabIndex = 0; cell.appendChild(t); return;
     }
     var s = sumOf([d]);
@@ -2540,7 +2549,7 @@ document.addEventListener("DOMContentLoaded", function(){
     if(d && d.disputes && d.disputes.open) box.appendChild(disputeLink(a, d.disputes, true));
     if(!m){ box.appendChild(el("p", "lp-unavailable", "Not loaded yet. Click Refresh this assignment, or Refresh metrics above the table.")); return; }
     if(m.state === "loading" && !d){ box.appendChild(el("p", "lp-unavailable", "Counting...")); return; }
-    if(!d){ box.appendChild(el("p", "lp-unavailable", (m.state === "unsupported" ? "Completion not supported: " : "Couldn't load: ") + m.reason)); return; }
+    if(!d){ box.appendChild(el("p", "lp-unavailable", whyNone(m))); return; }
     var dl = el("dl", "lp-per-list"), list = periods.slice();
     d.periods.forEach(function(p){ if(list.indexOf(p.period) === -1) list.push(p.period); });
     list.forEach(function(name){
