@@ -153,6 +153,16 @@
   .lp-popmenu{ position:fixed; z-index:40; min-width:150px; padding:5px; border:1px solid var(--line); border-radius:8px; background:var(--card); box-shadow:0 6px 22px rgba(0,0,0,.18); display:flex; flex-direction:column; gap:2px; }
   .lp-popmenu button{ text-align:left; border:0; background:transparent; color:var(--ink); font:inherit; font-size:14px; font-weight:600; padding:8px 10px; border-radius:5px; cursor:pointer; }
   .lp-popmenu button:hover, .lp-popmenu button:focus-visible{ background:var(--lp-strip); }
+  .lp-popmenu .lp-pop-del{ color:#b3261e; } html[data-theme="dark"] .lp-popmenu .lp-pop-del{ color:#ff9b93; }
+  /* Delete (2026-12-21): the box with its choices, and the bar with Undo */
+  .lp-del-pick{ border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-top:12px; }
+  .lp-del-pick p{ margin:0 0 10px; font-size:14px; color:var(--ink-soft); line-height:1.45; }
+  .lp-del-pick p b{ color:var(--ink); }
+  .lp-dlg .lp-del-pick label{ display:flex; gap:9px; align-items:flex-start; font-size:13.5px; font-weight:600; margin:0 0 12px; cursor:pointer; }
+  .lp-dlg .lp-del-pick label input{ width:18px; height:18px; margin:1px 0 0; padding:0; flex:none; accent-color:#b3261e; }
+  .lp-btn.red{ background:#b3261e; border-color:#b3261e; color:#fff; } .lp-btn.red:hover{ background:#8f1711; }
+  .lp-undo{ position:fixed; left:50%; bottom:20px; transform:translateX(-50%); z-index:60; display:flex; gap:14px; align-items:center; max-width:calc(100vw - 32px); padding:10px 16px; border-radius:12px; background:#1f2433; color:#fff; font-size:14px; box-shadow:0 6px 22px rgba(0,0,0,.3); }
+  .lp-undo button{ border:0; background:none; color:#9fc0ff; font:inherit; font-weight:700; cursor:pointer; padding:4px; }
   .lp-table .lp-tag{ margin:0; white-space:nowrap; }
   .lp-table .lp-detail-row > td{ padding:10px 14px 14px; background:var(--paper-soft, var(--card)); }
   .lp-detail-grid{ display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:12px; }
@@ -486,7 +496,7 @@
    still counts now (and saves what it counts). The topic bars use the book's unit colors (bookUnit). */
 document.addEventListener("DOMContentLoaded", function(){
   "use strict";
-  var KINDS = ["Self-Check", "Reading", "Lab", "Video Check", "Review Game", "Escape Room", "Test"];
+  var KINDS = ["Self-Check", "Reading", "Lab", "Video Check", "Review Game", "Escape Room", "Test", "Classwork"];
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   var ORDER_SINCE = Date.UTC(2026, 9, 30, 3, 50);   // saved from here on (when this went live) = saved in the page's order
   var items = [], base = 0, loaded = false, loading = false, pick = "All";
@@ -873,7 +883,9 @@ document.addEventListener("DOMContentLoaded", function(){
       if(run !== testRun) return;
       cards.forEach(function(a){
         var c = r.cards && r.cards[testId(a.link)];
-        var m = !c ? {state: "error", reason: "The tests didn't answer for this one."} : c.missing ? {state: "error", reason: "This test isn't in My tests any more (Edit card to change its link)."} : readMetrics(c);
+        var m = !c ? {state: "error", reason: "The tests didn't answer for this one."} : c.missing ? {state: "error", gone: true, reason: "This one isn't in My tests any more. Click \u22EF, then Delete, to take its card off."} : readMetrics(c);
+        // its label in My tests (Test or Classwork, 2026-12-21) is its type here too; saved with the next change to the list
+        if(c && !c.missing && (c.label === "Test" || c.label === "Classwork") && (a.kind === "Test" || a.kind === "Classwork")) a.kind = c.label;
         if(m.state === "done"){ m.at = Number(r.at) || Date.now(); if(pastQuarter(a.date)) m.saved = ""; }
         settle(a, m);
       });
@@ -1198,7 +1210,7 @@ document.addEventListener("DOMContentLoaded", function(){
     if(sets) c.appendChild(sets);
     var dup = twins(a, items);
     if(dup.length) c.appendChild(el("div", "lp-nolink lp-dup", "Duplicate entry: same " + (dup.some(function(o){ return o.sheet && o.sheet === a.sheet; }) ? "results sheet" : "student link") +
-      " as " + dup.map(named).join(", ") + ". Use Edit > Remove on one of them."));
+      " as " + dup.map(named).join(", ") + ". Use \u22EF > Delete on one of them."));
     var note = codeNote(a);
     if(note) c.appendChild(el("div", "lp-code" + (note.cls ? " " + note.cls : ""), note.text));
     var up = updateLine(a, note);
@@ -1752,6 +1764,9 @@ document.addEventListener("DOMContentLoaded", function(){
     ed.addEventListener("click", function(){ closeMenu(false); form(a); });
     ed.style.borderTop = "1px solid var(--line)";
     m.appendChild(ed);
+    var dl = el("button", "lp-pop-del", "Delete"); dl.type = "button"; dl.setAttribute("role", "menuitem");
+    dl.addEventListener("click", function(){ closeMenu(false); deleteBox(a); });
+    m.appendChild(dl);
     ed = first;
     m.addEventListener("keydown", function(e){
       var list = Array.prototype.slice.call(m.querySelectorAll("button")), i = list.indexOf(document.activeElement);
@@ -1803,12 +1818,12 @@ document.addEventListener("DOMContentLoaded", function(){
   /* ---------- one row (2026-12-11: compact, A with B's Panel) ----------
      Type badge and title, date, the periods, overall, a code dot, then Open, Copy link, Results and ⋯ as small icons. Clicking the row
      (or its title) opens the side panel; the dot opens it at the code. */
-  var KIND_ICON = {"Self-Check": "SC", "Reading": "RD", "Lab": "LB", "Video Check": "VC", "Review Game": "RG", "Escape Room": "ER", "Test": "TS"};
+  var KIND_ICON = {"Self-Check": "SC", "Reading": "RD", "Lab": "LB", "Video Check": "VC", "Review Game": "RG", "Escape Room": "ER", "Test": "TS", "Classwork": "CW"};
   /* Each type's badge (2026-12-11, Donny: "I would like to be able to edit the buttons with the colors and abbreviations all the
      way to the left"): click one in the table to change that type's letters and color, for every card of that type. Saved with
      the list (kinds in KV launchpad, through the bridge), so every computer shows the same. */
   var KIND_COLORS = [["blue", "Blue"], ["purple", "Purple"], ["green", "Green"], ["orange", "Orange"], ["gold", "Gold"], ["pink", "Pink"], ["teal", "Teal"], ["red", "Red"], ["gray", "Gray"]];
-  var KIND_DEFAULT_COLOR = {SC: "blue", RD: "purple", LB: "green", VC: "orange", RG: "gold", ER: "pink", TS: "red"};
+  var KIND_DEFAULT_COLOR = {SC: "blue", RD: "purple", LB: "green", VC: "orange", RG: "gold", ER: "pink", TS: "red", CW: "teal"};
   var kindLook = {};
   function kindDefault(kind){
     var k = String(kind || ""), ab = KIND_ICON[k] || ((k.match(/\b\w/g) || ["?"]).join("").slice(0, 2).toUpperCase());
@@ -2889,7 +2904,7 @@ document.addEventListener("DOMContentLoaded", function(){
     var go = el("button", "lp-btn big", editing ? "Save changes" : "Add to Launchpad"); go.type = "submit";
     bt.appendChild(go);
     var del = null;
-    if(editing){ del = el("button", "lp-btn danger", "Remove"); del.type = "button"; bt.appendChild(del); }
+    if(editing){ del = el("button", "lp-btn danger", "Delete"); del.type = "button"; bt.appendChild(del); }
     box.appendChild(bt);
     back.appendChild(box);
     document.body.appendChild(back);
@@ -2900,8 +2915,9 @@ document.addEventListener("DOMContentLoaded", function(){
       // a test's link: Type Test, and its name from My tests (no results sheet needed: its numbers come from the tests)
       if(testId(fLink.value.trim()) && !editing){
         if(fKind.value === "Self-Check" || !fKind.value) fKind.value = "Test";
-        if(!fTitle.value.trim()) testsAsk("checkLaunchpad", {ids: [testId(fLink.value.trim())]}).then(function(r){
+        testsAsk("checkLaunchpad", {ids: [testId(fLink.value.trim())]}).then(function(r){
           var c = r.cards && r.cards[testId(fLink.value.trim())];
+          if(c && c.label === "Classwork" && fKind.value === "Test") fKind.value = "Classwork";
           if(c && c.title && !fTitle.value.trim()) fTitle.value = cleanText(c.title, 200);
         }, function(){ /* they type the title */ });
       }
@@ -2950,10 +2966,101 @@ document.addEventListener("DOMContentLoaded", function(){
         : place(items.filter(function(o){ return o.id !== a.id; }), it);
       send(next, "Saving...");
     });
-    if(del) del.addEventListener("click", function(){
-      if(!window.confirm('Remove "' + a.title + '" from the Launchpad? The sheet and its student link are not changed.')) return;
-      send(items.filter(function(o){ return o.id !== a.id; }), "Removing...");
+    if(del) del.addEventListener("click", function(){ close(); deleteBox(a); });
+  }
+
+  /* ---------- Delete (2026-12-21, Donny: "I need the option to delete assignments/tests on both") ----------
+     From a row's ... menu or Edit card. Any card can come off the Launchpad (its Sheet, link and Classroom assignment stay). A test can also be
+     deleted itself: My tests takes it off its list and puts its Google Sheet in Drive's trash (checkDelete on the tests' web app), where it
+     can be put back for 30 days. Undo, on a bar at the bottom, puts back whatever was done. */
+  function deleteBox(a){
+    if(!loaded) return;
+    var old = document.querySelector(".cp-dlg-back"); if(old) old.remove();
+    var back = el("div", "cp-dlg-back"), box = el("div", "cp-dlg lp-dlg");
+    box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-labelledby", "lpDelTitle");
+    var x = el("button", "cp-dlg-x", "×"); x.type = "button"; x.setAttribute("aria-label", "Close");
+    box.appendChild(x);
+    var h = el("h2", "cp-dlg-title", 'Delete "' + a.title + '"?'); h.id = "lpDelTitle";
+    box.appendChild(h);
+    var test = isTest(a), m = metrics[a.id], gone = Boolean(test && m && m.gone), word = a.kind === "Classwork" ? "classwork" : "test";
+    var one = el("div", "lp-del-pick"), p1 = el("p"), cardOff = btn("Take it off the Launchpad", test && !gone ? "alt" : "red", function(){ run(false); });
+    p1.appendChild(el("b", null, gone ? "It was already deleted in My tests. " : "Only this card goes. "));
+    p1.appendChild(document.createTextNode(gone ? "This takes its card off the Launchpad." : test ? "It stays in My tests, and students can still open it." :
+      "Its Google Sheet, student link and Google Classroom assignment stay, so students can still open it. To delete the Sheet as well, open it and choose File > Move to trash."));
+    one.appendChild(p1); one.appendChild(cardOff);
+    box.appendChild(one);
+    var all = null, cr = null;
+    if(test && !gone){
+      var two = el("div", "lp-del-pick"), p2 = el("p"), d = shown(a), n = d ? d.periods.reduce(function(t, p){ return t + Math.max(p.started || 0, p.completed || 0); }, 0) : 0;
+      p2.appendChild(el("b", null, "The whole " + word + " goes. " + (n ? plural(n, "student") + (n === 1 ? " has" : " have") + " answers in it, and they go too. " : "")));
+      p2.appendChild(document.createTextNode("Students can't open it any more. You can put it back for 30 days: My tests > Recently deleted."));
+      two.appendChild(p2);
+      var lb = el("label"); cr = el("input"); cr.type = "checkbox"; lb.appendChild(cr);
+      lb.appendChild(el("span", null, "Also delete it from Google Classroom. Its grades there are deleted too, and that part can't be undone."));
+      two.appendChild(lb);
+      all = btn("Delete the " + word, "red", function(){ run(true); });
+      two.appendChild(all);
+      box.appendChild(two);
+    }
+    var msg = el("p", "cp-msg"); msg.setAttribute("role", "status"); box.appendChild(msg);
+    var bt = el("div", "lp-btns"), no = btn("Cancel", "alt", close); bt.appendChild(no); box.appendChild(bt);
+    back.appendChild(box);
+    document.body.appendChild(back);
+    no.focus();
+    var busy = false;
+    function close(){ if(busy) return; back.remove(); document.removeEventListener("keydown", onKey); }
+    function onKey(e){ if(e.key === "Escape") close(); }
+    document.addEventListener("keydown", onKey);
+    x.addEventListener("click", close);
+    back.addEventListener("click", function(e){ if(e.target === back) close(); });
+    function hold(on){ busy = on; [cardOff, all, cr, no].forEach(function(b){ if(b) b.disabled = on; }); }
+    function run(everywhere){
+      hold(true);
+      msg.className = "cp-msg"; msg.textContent = "Deleting...";
+      var t = testId(a.link), before = items.slice(), kept = false, note = "";
+      // deleted everywhere: every card of that test goes
+      var out = items.filter(function(o){ return o.id === a.id || (everywhere && testId(o.link) === t); }).map(function(o){ return o.id; });
+      (everywhere ? testsAsk("checkDelete", {ids: [t], classroom: cr.checked}).then(function(r){
+        kept = Boolean(r.kept && r.kept.length); note = (r.problems || []).map(function(p){ return cleanText(p, 300); }).join(" ");
+      }) : Promise.resolve()).then(function(){
+        return save(items.filter(function(o){ return out.indexOf(o.id) === -1; })).catch(function(err){
+          throw new Error((everywhere ? "The " + word + " is deleted, but its card is still here. " : "") + err.message);
+        });
+      }).then(function(){
+        hold(false); close();
+        if(out.indexOf(panelFor) !== -1) closePanel();
+        out.forEach(function(id){ delete metrics[id]; });
+        status(note, true);
+        undoBar((everywhere ? 'Deleted "' : 'Took "') + a.title + (everywhere ? '".' : '" off the Launchpad.') + (kept ? " It is still in Google Classroom." : ""), function(){
+          return (everywhere ? testsAsk("checkUndelete", {id: t}) : Promise.resolve()).then(function(){
+            // each card back where it was: after the card that stood before it
+            var next = items.slice();
+            before.forEach(function(o, i){
+              if(out.indexOf(o.id) === -1 || next.some(function(y){ return y.id === o.id; })) return;
+              var at = -1;
+              for(var k = i - 1; k >= 0 && at === -1; k--) at = next.map(function(y){ return y.id; }).indexOf(before[k].id);
+              next.splice(at + 1, 0, o);
+            });
+            return save(next);
+          });
+        });
+      }, function(err){ hold(false); msg.className = "cp-msg bad"; msg.textContent = err.message; });
+    }
+  }
+  var undoNow = null;
+  function undoBar(text, undo){
+    if(undoNow) undoNow.remove();
+    var bar = undoNow = el("div", "lp-undo"), said = el("span", null, text);
+    bar.setAttribute("role", "status");
+    var u = el("button", null, "Undo"), x = el("button", null, "×"), t = setTimeout(function(){ bar.remove(); }, 15000);
+    u.type = x.type = "button"; x.setAttribute("aria-label", "Close");
+    x.addEventListener("click", function(){ clearTimeout(t); bar.remove(); });
+    u.addEventListener("click", function(){
+      clearTimeout(t); u.remove(); said.textContent = "Putting it back...";
+      undo().then(function(){ said.textContent = "It's back."; setTimeout(function(){ bar.remove(); }, 4000); }, function(err){ said.textContent = "Not put back: " + err.message; });
     });
+    bar.appendChild(said); bar.appendChild(u); bar.appendChild(x);
+    document.body.appendChild(bar);
   }
   $("lpAdd").addEventListener("click", function(){ form(null); });
   // /launchpad#add=<student link>&title=<name>&kind=Test: the Add form, filled in (My tests' Add to Launchpad button)
