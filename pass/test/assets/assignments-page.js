@@ -30,6 +30,11 @@
   // What each kind is called on the page. The Sheets keep "Self-Check"; it is called a Quick Check everywhere it shows
   //.
   function kname(k) { return k === 'Self-Check' ? 'Quick Check' : k; }
+  // The label beside a title (Donny, 2026-12-21: "I want to be able to use the label Classwork instead of tests for some
+  // assignments"): the list's Type column, '' = Test. scLabel in apps-script/SelfCheckBoard.gs reads it the same way.
+  var LABELS = [['Test', 'k-ts', '📋', 'Students see the word test on every screen.'], ['Classwork', 'k-cw', '📝', 'Students see the word classwork instead. Everything else works the same.']];
+  function labelOf(a) { return /^classwork$/i.test(String(a && a.type || '').trim()) ? 'Classwork' : 'Test'; }
+  function labelTag(l) { return l === 'Classwork' ? 'k-cw' : 'k-ts'; }
   // The Answer type cell for each kind of question, and how it reads here
   var QTYPES = [
     ['typed', 'written', '✍️', 'Written answer', 'a sentence or two, checked by key words'],
@@ -450,12 +455,13 @@
       var all = (S.list || []).slice(), f = ui.search.trim().toLowerCase();
       var h = '<div class="pt-h1"><span class="pt-grow"></span><button class="b big" type="button" data-act="pearHelp">Copy from Pear</button><button class="b main big" type="button" data-act="new">+ New assessment</button></div>';
       if (!S.list) return h + '<div class="empty">' + (S.listErr ? esc(S.listErr) + '<br><button class="b" type="button" data-act="reload">Try again</button>' : 'Loading your assignments...') + '</div>';
-      var counts = {}; all.forEach(function (a) { var k = kindOf(a); counts[k] = (counts[k] || 0) + 1; });
-      var shown = ui.arrange ? all : all.filter(function (a) { return (ui.kind === 'all' || kindOf(a) === ui.kind) && (!f || lc(a.title).indexOf(f) !== -1 || lc(a.group).indexOf(f) !== -1) && (ui.per === 'all' || givenTo(a, ui.per)) && statusOk(a, ui.status); });
+      var counts = {}; all.forEach(function (a) { var k = labelOf(a); counts[k] = (counts[k] || 0) + 1; });
+      if (ui.kind !== 'all' && !counts[ui.kind]) ui.kind = 'all';
+      var shown = ui.arrange ? all : all.filter(function (a) { return (ui.kind === 'all' || labelOf(a) === ui.kind) && (!f || lc(a.title).indexOf(f) !== -1 || lc(a.group).indexOf(f) !== -1) && (ui.per === 'all' || givenTo(a, ui.per)) && statusOk(a, ui.status); });
       Object.keys(ui.sel).forEach(function (k) { if (!find(k)) delete ui.sel[k]; });
       h += '<div class="pt-tools"><input class="pt-search" type="search" placeholder="Find an assessment" value="' + esc(ui.search) + '" data-fk="search" data-in="search" aria-label="Find an assessment">';
       h += '<button type="button" class="chip' + (ui.kind === 'all' ? ' on' : '') + '" data-act="kindf" data-v="all">All <em>' + all.length + '</em></button>';
-      KIND_ORDER.forEach(function (k) { if (counts[k]) h += '<button type="button" class="chip' + (ui.kind === k ? ' on' : '') + '" data-act="kindf" data-v="' + esc(k) + '">' + esc(kname(k)) + ' <em>' + counts[k] + '</em></button>'; });
+      LABELS.forEach(function (l) { var k = l[0]; if (counts[k]) h += '<button type="button" class="chip' + (ui.kind === k ? ' on' : '') + '" data-act="kindf" data-v="' + esc(k) + '">' + esc(k === 'Test' ? 'Tests' : k) + ' <em>' + counts[k] + '</em></button>'; });
       if (!ui.arrange) {
         h += '<select class="field fsel' + (ui.per !== 'all' ? ' on' : '') + '" data-ch="perf" aria-label="Show one class"><option value="all">All classes</option>' + allPeriods().map(function (p) { return '<option value="' + esc(p) + '"' + (ui.per === p ? ' selected' : '') + '>' + esc(className(p)) + '</option>'; }).join('') + '</select>';
         h += '<select class="field fsel' + (ui.status !== 'all' ? ' on' : '') + '" data-ch="statusf" aria-label="Show by status">' + STATUS_F.map(function (o) { return '<option value="' + o[0] + '"' + (ui.status === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>';
@@ -465,7 +471,7 @@
       h += '<span class="pt-grow"></span>' + (ui.sort && !ui.arrange ? '<button class="b sm" type="button" data-act="sortby" data-v="">Back to my order</button>' : '') + (ui.arrange ? '' : '<button class="b" type="button" data-act="arrange" title="Move assignments, make unit headings">↕ Arrange</button>');
       h += '</div>';
       if (S.listErr) h += '<div class="warn">' + esc(S.listErr) + ' This is what it showed last time.</div>';
-      if (!shown.length) return h + '<div class="empty">' + (all.length ? 'No assessments match.' : 'No assessments yet. Press <b>+ New assessment</b> to make your first one.') + '</div>';
+      if (!shown.length) return h + '<div class="empty">' + (all.length ? 'No assessments match.' : 'No assessments yet. Press <b>+ New assessment</b> to make your first one.') + '</div>' + delLink();
       var pers = allPeriods().slice(0, 7), arr = ui.arrange, srt = arr ? null : ui.sort, span = 6 + pers.length + (arr ? 0 : 1);
       var nSel = shown.filter(function (a) { return ui.sel[a.id]; }).length;
       // A column heading sorts: a click sorts,
@@ -479,10 +485,10 @@
       pers.forEach(function (p) { h += th('p:' + p, esc(/^\d+$/.test(p) ? 'P' + p : className(p)), 'pcol', className(p) + (ui.metric === 'avg' ? ': average score of those who started' : ': how many turned it in')); });
       h += th('turned', 'Turned in') + th('avg', 'Average', '', 'Average score of the students who started') + th('classroom', 'Google Classroom') + '</tr></thead><tbody>';
       var rowHtml = function (a, i, n) {
-        var k = kindOf(a), fix = needsFix(a), sm = a.summary || {}, bp = sm.byPeriod || {};
+        var fix = needsFix(a), sm = a.summary || {}, bp = sm.byPeriod || {};
         var r = '<tr class="row' + (ui.sel[a.id] ? ' picked' : '') + '"' + (arr ? '' : ' data-act="open" data-id="' + esc(a.id) + '" tabindex="0"') + '>' + (arr ? '' : '<td class="ck" data-act="sel" data-id="' + esc(a.id) + '"><input type="checkbox" data-act="sel" data-id="' + esc(a.id) + '" aria-label="Pick ' + esc(a.title) + '"' + (ui.sel[a.id] ? ' checked' : '') + '></td>') + '<td class="ttl">';
         if (arr) r += '<span class="mv"><button type="button" class="b icon sm" data-act="mvA" data-id="' + esc(a.id) + '" data-v="-1"' + (i === 0 ? ' disabled' : '') + ' aria-label="Move ' + esc(a.title) + ' up">▲</button><button type="button" class="b icon sm" data-act="mvA" data-id="' + esc(a.id) + '" data-v="1"' + (i === n - 1 ? ' disabled' : '') + ' aria-label="Move ' + esc(a.title) + ' down">▼</button></span>';
-        r += '<span class="kind ' + (KINDS[k] || KINDS['Self-Check']).tag + '">' + esc(kname(k)) + '</span>' + esc(a.title || '(no title yet)');
+        r += (arr ? '<span class="kind ' + labelTag(labelOf(a)) + '">' + labelOf(a) + '</span>' : '<button type="button" class="kind ' + labelTag(labelOf(a)) + '" data-act="label" data-id="' + esc(a.id) + '" title="Click to change its label or unit" aria-label="' + labelOf(a) + ': change the label or unit of ' + esc(a.title) + '">' + labelOf(a) + '</button>') + esc(a.title || '(no title yet)');
         if (arr) r += '<label class="tounit">Unit <select class="field" data-ch="toUnit" data-id="' + esc(a.id) + '">' + unitNames().map(function (u) { return '<option value="' + esc(u) + '"' + ((a.group || '') === u ? ' selected' : '') + '>' + esc(u || 'No unit') + '</option>'; }).join('') + '</select></label>';
         else r += fix ? '<small class="redw">' + plural(fix, 'question') + ' need' + (fix === 1 ? 's' : '') + ' a fix</small>' : '';
         r += '</td><td><button type="button" class="pill ' + (a.open ? 'open' : 'shut') + '" data-act="toggleOpen" data-id="' + esc(a.id) + '" title="Click to ' + (a.open ? 'close' : 'open') + ' it">' + (a.open ? 'Open' : 'Closed') + '</button></td>';
@@ -533,9 +539,11 @@
       }
       h += '</tbody></table></div>';
       if (!arr && nSel) h += bulkBar(nSel);
-      h += (arr ? '' : '<p class="why">Click an assignment to open it. Click a column heading to sort by it. The Open / Closed button opens or closes it right here.</p>');
+      h += (arr ? '' : '<p class="why">Click an assignment to open it. Click a column heading to sort by it. The Open / Closed button opens or closes it right here, and its label (Test or Classwork) changes with a click too.</p>' + delLink());
       return h;
     }
+
+    function delLink() { return '<p class="why"><button class="b link sm" type="button" data-act="delList">🗑 Recently deleted</button></p>'; }
 
     // The bar for the ticked assignments, pinned to the bottom of the screen so nothing moves
     function bulkBar(n) {
@@ -543,6 +551,8 @@
       h += '<span class="bgrp"><button class="b sm" type="button" data-act="bulkOpen" data-v="1">Open</button><button class="b sm" type="button" data-act="bulkOpen" data-v="0">Close</button></span>';
       h += '<span class="bgrp"><span class="why">Due</span><input class="field" type="date" id="bulkDay" aria-label="Due day for the picked"><input class="field" type="time" id="bulkTime" value="23:59" aria-label="Due time for the picked"><button class="b sm" type="button" data-act="bulkDue">Set</button></span>';
       h += '<span class="bgrp"><span class="why">Unit</span><select class="field" id="bulkUnit" aria-label="Move the picked to this unit">' + unitNames().map(function (u) { return '<option value="' + esc(u) + '">' + esc(u || 'No unit') + '</option>'; }).join('') + '</select><button class="b sm" type="button" data-act="bulkUnit">Move</button></span>';
+      h += '<span class="bgrp"><span class="why">Label</span>' + LABELS.map(function (l) { return '<button class="b sm" type="button" data-act="bulkLabel" data-v="' + l[0] + '">' + l[0] + '</button>'; }).join('') + '</span>';
+      h += '<span class="bgrp"><button class="b sm danger" type="button" data-act="bulkDelete">Delete</button></span>';
       return h + '<button class="b link sm" type="button" data-act="selNone">Clear</button></div>';
     }
     // One change to every picked assignment, with one Undo for all of them
@@ -556,15 +566,15 @@
       };
     }
     function pageHtml(a) {
-      var k = kindOf(a), tc = tabCount(a), d = D(a.id);
-      var h = '<div class="ap-crumb"><button type="button" data-act="toList">‹ All assessments</button>' + (a.group ? ' · ' + esc(a.group) : '') + '</div>';
+      var tc = tabCount(a), d = D(a.id);
+      var h = '<div class="ap-crumb"><button type="button" data-act="toList">‹ All assessments</button> · <button type="button" data-act="label" data-id="' + esc(a.id) + '" title="Click to change its unit or label">' + (a.group ? esc(a.group) + ' ✎' : 'Pick a unit ✎') + '</button></div>';
       h += '<div class="ap-head"><div class="ap-title"><textarea class="h1in auto" rows="1" data-fk="title" data-in="title" aria-label="The assignment\'s name" spellcheck="false">' + esc(a.title) + '</textarea>';
       h += '<button type="button" class="pill ' + (a.open ? 'open' : 'shut') + '" data-act="toggleOpen" data-id="' + esc(a.id) + '" title="Click to ' + (a.open ? 'close' : 'open') + ' it">' + (a.open ? 'Open: students can answer' : 'Closed') + '</button>';
-      h += '<span class="ap-meta"><span class="kind ' + (KINDS[k] || KINDS['Self-Check']).tag + '">' + esc(kname(k)) + '</span>' + (d.q ? '<span class="ap-count">' + plural(d.q.rows.length, 'question') + ' · </span>' : '') + '<span class="ap-count">' + plural(a.points, 'point') + '</span></span>';
+      h += '<span class="ap-meta"><button type="button" class="kind ' + labelTag(labelOf(a)) + '" data-act="label" data-id="' + esc(a.id) + '" title="Click to change its label or unit">' + labelOf(a) + ' ✎</button>' + (d.q ? '<span class="ap-count">' + plural(d.q.rows.length, 'question') + ' · </span>' : '') + '<span class="ap-count">' + plural(a.points, 'point') + '</span></span>';
       h += '<span class="pt-grow"></span><span class="saved" role="status">✓ Saved</span>';
       h += '<a class="b" href="/pass/test/?a=' + encodeURIComponent(a.id) + '" target="_blank" rel="noopener">👁 <span>Preview<span class="long"> as a student</span></span></a>';
       h += '<button class="b" type="button" data-act="copyLink">Copy link</button>';
-      h += '<span class="menu"><button class="b icon" type="button" data-act="menu" aria-label="More" aria-expanded="' + !!ui.menu + '">⋯</button>' + (ui.menu ? '<div class="menu-items"><button type="button" data-act="toLaunchpad" title="Put this test on the class website\'s Launchpad (Edit, Live and Results buttons, completion and grades to send)">Add to Launchpad</button><button type="button" data-act="dup">Make a copy</button><button type="button" data-act="share1" title="A link that opens only this assignment, for one person on your class list">Link for one person</button><button type="button" data-act="toggleOpen" data-id="' + esc(a.id) + '">' + (a.open ? 'Close it' : 'Open it') + '</button>' + (a.sheetUrl ? '<button type="button" data-act="openSheet">Open its Google Sheet</button>' : '') + '</div>' : '') + '</span>';
+      h += '<span class="menu"><button class="b icon" type="button" data-act="menu" aria-label="More" aria-expanded="' + !!ui.menu + '">⋯</button>' + (ui.menu ? '<div class="menu-items"><button type="button" data-act="label" data-id="' + esc(a.id) + '">Change label or unit</button><button type="button" data-act="toLaunchpad" title="Put this test on the class website\'s Launchpad (Edit, Live and Results buttons, completion and grades to send)">Add to Launchpad</button><button type="button" data-act="dup">Make a copy</button><button type="button" data-act="share1" title="A link that opens only this assignment, for one person on your class list">Link for one person</button><button type="button" data-act="toggleOpen" data-id="' + esc(a.id) + '">' + (a.open ? 'Close it' : 'Open it') + '</button>' + (a.sheetUrl ? '<button type="button" data-act="openSheet">Open its Google Sheet</button>' : '') + '<hr><button type="button" class="danger" data-act="del" data-id="' + esc(a.id) + '">Delete</button></div>' : '') + '</span>';
       h += '</div><div class="ap-tabs" role="tablist">';
       [['questions', 'Questions'], ['settings', 'Settings'], ['assign', 'Assign'], ['results', 'Results']].forEach(function (t) {
         h += '<button type="button" role="tab" aria-selected="' + (route.tab === t[0]) + '" class="ap-tab' + (route.tab === t[0] ? ' on' : '') + '" data-act="tab" data-v="' + t[0] + '">' + t[1] + ' ' + tc[t[0]] + '</button>';
@@ -1870,6 +1880,11 @@
       if (two) b += '<div class="mt">' + textIn(id, 'articleDoc', 'Reading (a Google Doc link)', 'https://docs.google.com/document/d/...', '') + textIn(id, 'articleButton', 'Its button says', 'Article', '') + textIn(id, 'simLink', 'Simulation link', 'https://...', '') + textIn(id, 'simButton', 'Its button says', 'Simulation', '') + textIn(id, 'sim2Link', 'A second simulation link', '', '') + textIn(id, 'sim2Button', 'Its button says', 'Simulation 2', '') + '</div>';
       return card('📰', 'What sits beside the questions?', '', b);
     }
+    function labelCard(a) {
+      var b = '<div class="presets two">' + LABELS.map(function (l) { var on = labelOf(a) === l[0]; return '<button type="button" class="preset' + (on ? ' on' : '') + '" data-act="setLabel" data-v="' + l[0] + '" aria-pressed="' + on + '"><b>' + l[0] + '</b>' + esc(l[3]) + '</button>'; }).join('') + '</div>';
+      b += '<p class="why">Unit: <b>' + esc(a.group || 'No unit') + '</b> <button class="b sm" type="button" data-act="label" data-id="' + esc(a.id) + '">Change the unit</button></p>';
+      return card('🏷️', 'Label and unit', 'The label is the word beside its title. The unit is the heading it sits under on your list.', b);
+    }
     function kindCard(a, k) {
       var id = a.id, b = '';
       if (k === 'Review game') {
@@ -1897,7 +1912,7 @@
         return preset('tsType', t[0], type === t[0], t[0], mine ? 'Uses your saved ' + t[0] + ' defaults.' : t[1]);
       }).join('') + '</div>';
       used.tsType = 1;
-      b0 += '<p class="why">Picking one puts in your saved defaults for it. Students see Test or Practice on the start screen.</p>';
+      b0 += '<p class="why">Picking one puts in your saved defaults for it. ' + (labelOf(a) === 'Classwork' ? 'Students see Classwork on the start screen either way.' : 'Students see Test or Practice on the start screen.') + '</p>';
       b0 += '<div class="inl mt"><span class="tagnote">Save this test\'s settings as my defaults for</span>' + ['Test', 'Practice'].map(function (t) {
         var st = ui.usualSay && ui.usualSay.id === id && ui.usualSay.v === t ? ui.usualSay.state : '';
         return '<button class="b sm" type="button" data-act="saveUsual" data-v="' + t + '"' + (st === 'saving' ? ' disabled' : '') + '>' + (st === 'saving' ? 'Saving ' + t + '...' : t) + '</button>';
@@ -1950,7 +1965,7 @@
       if (tsWhen !== 'Immediately') c2 += '<p class="why">"Show students their scores" is on the Results tab.</p>';
       used.tsReleased = used.tsRetakesOpen = 1;
       c2 += textIn(id, 'tsBands', 'Score bands', 'Proficient 70%, Basic 50%, Below basic 0%', 'Names and the lowest score for each. They color scores in the Live class view.');
-      return card('📋', 'What kind of test?', '', b0) + card('⏱️', 'Time and tries', '', b1) + card('🔒', 'While they take it', '', b2) + card('🧰', 'Student tools', 'What students get in the test\'s toolbar. A student with the read aloud accommodation always gets Read aloud.', b3) + card('📊', 'When do students see their score?', '', c2);
+      return card('📋', labelOf(a) === 'Classwork' ? 'What kind of classwork?' : 'What kind of test?', '', b0) + card('⏱️', 'Time and tries', '', b1) + card('🔒', 'While they take it', '', b2) + card('🧰', 'Student tools', 'What students get in the test\'s toolbar. A student with the read aloud accommodation always gets Read aloud.', b3) + card('📊', 'When do students see their score?', '', c2);
     }
     // A test uses only these of the general settings: tries, credit by color, full credit at, rounding, hints, small wins and
     // the rest are Quick Check only (a test grades every question right or wrong, with partial credit per its own rule).
@@ -1982,6 +1997,7 @@
       if (!st || !st.byKey) { if (st) indexSettings(st); else return '<div class="empty">' + (d.settingsErr ? esc(d.settingsErr) + '<br><button class="b" type="button" data-act="reloadS">Try again</button>' : 'Loading the settings...') + '</div>'; }
       used = {};
       var k = kindOf(a), h = '<div class="cols"><div>';
+      h += labelCard(a);
       h += kindCard(a, k);
       if (k !== 'Assessment') h += gradingCard(a);
       if (k !== 'Assessment') h += triesCard(a);
@@ -2475,8 +2491,9 @@
       if ('grades' in set) a.grades = set.grades;
       if ('classroom' in set) a.classroom = set.classroom;
       if ('group' in set) a.group = String(set.group || '').trim();
+      if ('type' in set) a.type = String(set.type || '').trim() || a.kind;
     }
-    function snap(a) { return { title: a.title, due: a.due, periods: (a.periods || []).slice(), points: a.points, open: a.open, grades: a.grades, classroom: a.classroom, group: a.group }; }
+    function snap(a) { return { title: a.title, due: a.due, periods: (a.periods || []).slice(), points: a.points, open: a.open, grades: a.grades, classroom: a.classroom, group: a.group, type: a.type === a.kind ? '' : a.type || '' }; }
     // Several assignments at once (a unit renamed): one request
     function editMany(ids, set, words) {
       var was = {};
@@ -2545,10 +2562,10 @@
       layer.innerHTML = '<div class="veil" data-act="veil"><div class="dlg ' + (cls || '') + '" role="dialog" aria-modal="true">' + html + '</div></div>';
       var f = layer.querySelector('[autofocus], input, button.pick, .b.main'); if (f) f.focus();
     }
-    function closeLayer() { layer.innerHTML = ''; nw = null; pendingYes = null; }
+    function closeLayer() { layer.innerHTML = ''; nw = null; lb = null; pendingYes = null; }
     var nw = null, pendingYes = null;
     function newDlg() {
-      if (!nw) nw = { step: KIND_ORDER.length > 1 ? 1 : 2, kind: KIND_ORDER.length > 1 ? null : KIND_ORDER[0], title: '', unit: '', classes: [] };
+      if (!nw) nw = { step: KIND_ORDER.length > 1 ? 1 : 2, kind: KIND_ORDER.length > 1 ? null : KIND_ORDER[0], title: '', unit: '', label: 'Test', classes: [] };
       var h = KIND_ORDER.length < 2 ? '' : '<div class="steps"><span class="' + (nw.step === 1 ? 'on' : '') + '">1. What are you making?</span><span>›</span><span class="' + (nw.step === 2 ? 'on' : '') + '">2. Name it</span></div>';
       if (nw.step === 1) {
         h += '<h2>What are you making?</h2><p class="lede">Pick one. You can change it later on its Settings tab.</p><div class="picks">';
@@ -2556,8 +2573,9 @@
         h += '</div><div class="dlg-foot"><button class="b" type="button" data-act="close">Cancel</button><button class="b main" type="button" data-act="nwNext"' + (nw.kind ? '' : ' disabled') + '>Next</button></div>';
       } else {
         var units = []; (S.list || []).forEach(function (a) { if (a.group && units.indexOf(a.group) === -1) units.push(a.group); });
-        h += '<h2>' + KINDS[nw.kind].icon + ' New ' + esc(kname(nw.kind)) + '</h2><p class="lede">It starts with your usual settings. You can change everything after.</p>';
+        h += '<h2>' + KINDS[nw.kind].icon + ' New ' + esc(lc(kname(nw.kind))) + '</h2><p class="lede">It starts with your usual settings. You can change everything after.</p>';
         h += '<div class="form-row"><label for="nwTitle">Name</label><input id="nwTitle" type="text" value="' + esc(nw.title) + '" placeholder="Like: Newton\'s Third Law" data-nw="title" autofocus></div>';
+        h += '<div class="form-row"><label>Label <span class="faint">(what it is called)</span></label><div class="cchips">' + LABELS.map(function (l) { var on = nw.label === l[0]; return '<button type="button" class="cchip' + (on ? ' on' : '') + '" data-act="nwLabel" data-v="' + l[0] + '" aria-pressed="' + on + '">' + l[0] + '</button>'; }).join('') + '</div></div>';
         h += '<div class="form-row"><label for="nwUnit">Unit <span class="faint">(optional)</span></label><input id="nwUnit" type="text" list="asgUnits" value="' + esc(nw.unit) + '" placeholder="Like: Forces and motion" data-nw="unit"><datalist id="asgUnits">' + units.map(function (u) { return '<option value="' + esc(u) + '">'; }).join('') + '</datalist></div>';
         h += '<div class="form-row"><label>Classes <span class="faint">(you can change these later on Assign)</span></label><div class="cchips">' + allPeriods().map(function (c) { var on = nw.classes.indexOf(c) !== -1; return '<button type="button" class="cchip' + (on ? ' on' : '') + '" data-act="nwCls" data-v="' + esc(c) + '" aria-pressed="' + on + '">' + esc(className(c)) + '</button>'; }).join('') + '</div><small class="why">None picked = only the test class (' + esc(className('Test')) + ') for now.</small></div>';
         h += '<div class="dlg-foot">' + (KIND_ORDER.length < 2 ? '<button class="b" type="button" data-act="close">Cancel</button>' : '<button class="b" type="button" data-act="nwBack">Back</button>') + '<button class="b main" type="button" data-act="nwMake"' + (nw.busy ? ' disabled' : '') + '>' + (nw.busy ? 'Making it... (a few seconds)' : 'Make it') + '</button></div>';
@@ -2568,6 +2586,104 @@
     function confirmDlg(title, text, yes, go) {
       openLayer('<h2>' + esc(title) + '</h2><p class="lede big">' + text + '</p><div class="dlg-foot"><button class="b" type="button" data-act="close">Cancel</button><button class="b main" type="button" data-act="yes">' + esc(yes) + '</button></div>', 'small');
       pendingYes = go;
+    }
+
+    /* ---------------- label and unit (2026-12-21) ----------------
+       "there is no way to edit the assignment category after creation": one box for both, from the label beside the title,
+       the unit above it, the ... menu and Settings. */
+    var lb = null;
+    function labelDlg(id) {
+      var a = find(id || (lb && lb.id));
+      if (!a) return;
+      if (!lb || lb.id !== a.id) lb = { id: a.id, label: labelOf(a), unit: a.group || '', fresh: '' };
+      var h = '<h2>Label and unit</h2><p class="lede">' + esc(a.title) + '</p>';
+      h += '<div class="picks">' + LABELS.map(function (l) { var on = lb.label === l[0]; return '<button type="button" class="pick' + (on ? ' on' : '') + '" data-act="lbPick" data-v="' + l[0] + '" aria-pressed="' + on + '"><b>' + l[2] + ' ' + l[0] + '</b>' + esc(l[3]) + '</button>'; }).join('') + '</div>';
+      h += '<div class="form-row lb-unit"><label>Unit</label><div class="cchips">' + unitNames().map(function (u) { var on = !lb.fresh.trim() && lb.unit === u; return '<button type="button" class="cchip' + (on ? ' on' : '') + '" data-act="lbUnit" data-v="' + esc(u) + '" aria-pressed="' + on + '">' + esc(u || 'No unit') + '</button>'; }).join('') + '</div></div>';
+      h += '<div class="form-row"><label for="lbNew">Or a new unit</label><input id="lbNew" type="text" maxlength="80" value="' + esc(lb.fresh) + '" placeholder="Like: Forces and motion"></div>';
+      openLayer(h + '<div class="dlg-foot"><button class="b" type="button" data-act="close">Cancel</button><button class="b main" type="button" data-act="lbSave" autofocus>Save</button></div>', 'small');
+    }
+    function labelSave() {
+      var a = lb && find(lb.id);
+      if (!a) { closeLayer(); return; }
+      var set = {}, unit = lb.fresh.trim() || lb.unit, words = [];
+      if (lb.label !== labelOf(a)) { set.type = lb.label === 'Test' ? '' : lb.label; words.push('is labeled ' + lb.label); }
+      if (unit !== (a.group || '')) { set.group = unit; words.push('is in ' + (unit || 'No unit')); toUnitEnd(a, unit); }
+      closeLayer();
+      if (!words.length) return;
+      editMany([a.id], set, a.title + ' ' + words.join(' and ') + '.').then(function () { if ('group' in set) saveOrder(); });
+    }
+    function setLabels(ids, label) {
+      editMany(ids, { type: label === 'Test' ? '' : label }, (ids.length === 1 ? find(ids[0]).title + ' is' : plural(ids.length, 'assignment') + ' are') + ' labeled ' + label + '.');
+    }
+
+    /* ---------------- Delete, and putting one back (2026-12-21; apps-script/SelfCheckDelete.gs) ---------------- */
+    var delIds = [];
+    function dropTest(id) {
+      S.list = (S.list || []).filter(function (x) { return x.id !== id; });
+      delete S.D[id]; delete ui.sel[id]; delete pendEdit[id];
+      if (AD && AD.id === id) AD = null;
+      if (ui.post && ui.post.id === id) ui.post = null;
+    }
+    function deleteDlg(ids) {
+      var as = ids.map(find).filter(Boolean), n = as.length, one = n === 1;
+      if (!n) return;
+      delIds = as.map(function (a) { return a.id; });
+      // students with answers in it (counted like the Launchpad does)
+      var kids = function (a) { var bp = (a.summary || {}).byPeriod || {}; return Object.keys(bp).reduce(function (t, p) { return t + Math.max(Number(bp[p].started) || 0, Number(bp[p].turnedIn) || 0); }, 0); };
+      var names = function (xs) { return xs.length > 3 ? plural(xs.length, 'assignment') : list(xs.map(function (a) { return '"' + esc(a.title) + '"'; })); };
+      var began = as.filter(kids);
+      var out = as.filter(function (a) { return (a.posted || []).some(function (p) { return p.state !== 'DRAFT'; }); });
+      var h = '<h2>Delete ' + (one ? '"' + esc(as[0].title) + '"' : plural(n, 'assignment')) + '?</h2>';
+      if (!one) h += '<ul class="pear-changes">' + as.map(function (a) { return '<li>' + esc(a.title) + '</li>'; }).join('') + '</ul>';
+      if (began.length) h += '<div class="warn"><b>' + (one ? plural(kids(as[0]), 'student') + (kids(as[0]) === 1 ? ' has' : ' have') + ' answers in it.' : 'Students have answers in ' + names(began) + '.') + '</b> Their answers and scores go too.</div>';
+      h += '<p class="lede big">Students can\'t open ' + (one ? 'it' : 'them') + ' any more. ' + (one ? 'Its Google Sheet goes' : 'Their Google Sheets go') + ' to your Google Drive trash. You can put ' + (one ? 'it' : 'them') + ' back for 30 days with <b>Recently deleted</b>, at the bottom of your list.</p>';
+      if (out.length) h += '<label class="del-cr"><input type="checkbox" id="delCr"><span><b>Also delete ' + (one ? 'it' : names(out)) + ' from Google Classroom</b><small>Its grades in Classroom are deleted too, and that part can\'t be undone. Leave this unticked to keep the Classroom assignment and its grades.</small></span></label>';
+      h += '<div class="dlg-foot"><button class="b" type="button" data-act="close" autofocus>Cancel</button><button class="b main red" type="button" data-act="delYes">Delete</button></div>';
+      openLayer(h, 'small');
+    }
+    function deleteThem() {
+      var ids = delIds.slice(), cr = !!(document.getElementById('delCr') || {}).checked, btn = layer.querySelector('[data-act="delYes"]');
+      if (btn) { btn.disabled = true; btn.textContent = 'Deleting...'; }
+      var fail = function (x) { closeLayer(); toast('Not deleted: ' + problem(x), null, true); loadList(); };
+      var p = editChain.then(function () { return askNow('checkDelete', { ids: ids, classroom: cr }); });
+      editChain = p.then(function () {}, function () {});
+      p.then(function (x) {
+        if (!x || !x.ok) { fail(x); return; }
+        closeLayer();
+        var gone = x.deleted || [];
+        gone.forEach(function (d) { dropTest(d.id); });
+        keep();
+        if (route.view === 'a' && !find(route.id)) go(''); else render();
+        toast('Deleted ' + (gone.length === 1 ? '"' + gone[0].title.replace(/^'/, '') + '"' : plural(gone.length, 'assignment')) + '.' + (x.kept && x.kept.length ? ' Still in Google Classroom.' : ''), function () {
+          toast('Putting ' + (gone.length === 1 ? 'it' : 'them') + ' back...');
+          gone.reduce(function (c, d) { return c.then(function (bad) { return askNow('checkUndelete', { id: d.id }).then(function (y) { return y && y.ok ? bad : y || {}; }); }); }, Promise.resolve(null)).then(function (bad) {
+            toast(bad ? 'Not put back: ' + problem(bad) : 'Put back.', null, !!bad); loadList();
+          }, function () { toast('Not put back: ' + problem(null), null, true); loadList(); });
+        });
+        if (x.problems && x.problems.length) toast(x.problems.join(' '), null, true);
+        if (x.left) toast(plural(x.left, 'assignment') + ' did not fit in one go. Press Delete again for the rest.', null, true);
+        loadList();
+      }, function () { fail(null); });
+    }
+    function deletedDlg() {
+      var shell = function (body) { return '<h2>Recently deleted</h2><p class="lede">Google Drive keeps a deleted Sheet for 30 days. After that it is gone for good.</p>' + body + '<div class="dlg-foot"><button class="b" type="button" data-act="close">Close</button></div>'; };
+      openLayer(shell('<p id="delWait">Looking...</p>'), 'small');
+      askNow('checkDeleted', {}).then(function (x) {
+        if (!document.getElementById('delWait')) return;   // closed, or another box is open
+        if (!x || !x.ok) { openLayer(shell('<div class="warn">' + esc(problem(x)) + '</div>'), 'small'); return; }
+        openLayer(shell(x.list.length ? '<div class="del-list">' + x.list.map(function (d) {
+          var left = Math.max(1, Math.ceil((d.at + x.days * DAY - Date.now()) / DAY));
+          return '<div class="del-row"><div><b>' + esc(d.title.replace(/^'/, '')) + '</b><small>' + (d.group ? esc(d.group) + ' · ' : '') + 'Deleted ' + esc(when(d.at)) + ' · ' + plural(left, 'day') + ' left</small></div><button class="b sm" type="button" data-act="delBack" data-id="' + esc(d.id) + '">Put back</button></div>';
+        }).join('') + '</div>' : '<p>Nothing deleted in the last 30 days.</p>'), 'small');
+      }, function () { if (document.getElementById('delWait')) openLayer(shell('<div class="warn">' + esc(problem(null)) + '</div>'), 'small'); });
+    }
+    function putBack(id, btn) {
+      btn.disabled = true; btn.textContent = 'Putting back...';
+      var bad = function (x) { btn.disabled = false; btn.textContent = 'Put back'; toast('Not put back: ' + problem(x), null, true); };
+      askNow('checkUndelete', { id: id }).then(function (x) {
+        if (!x || !x.ok) { bad(x); return; }
+        btn.textContent = '✓ Back on the list'; toast('Put back.'); loadList();
+      }, function () { bad(null); });
     }
     function askName(title, text, value, yes, go) {
       openLayer('<h2>' + esc(title) + '</h2><p class="lede big">' + text + '</p><input id="asgName" class="field big" type="text" value="' + esc(value || '') + '" autofocus><div class="dlg-foot"><button class="b" type="button" data-act="close">Cancel</button><button class="b main" type="button" data-act="nameYes">' + esc(yes) + '</button></div>', 'small');
@@ -2662,16 +2778,28 @@
           bids.forEach(function (k) { var x = find(k); if (x) toUnitEnd(x, bu); });
           editMany(bids, { group: bu }, 'Moved ' + plural(bids.length, 'assignment') + ' to ' + (bu || 'No unit') + '.');
           setTimeout(saveOrder, 1500); return;
+        case 'label': if (e) e.stopPropagation(); ui.menu = false; labelDlg(el.dataset.id); return;
+        case 'lbPick': lb.label = v; labelDlg(); return;
+        case 'lbUnit': lb.unit = v; lb.fresh = ''; labelDlg(); return;
+        case 'lbSave': labelSave(); return;
+        case 'setLabel': if (a && labelOf(a) !== v) setLabels([id], v); return;
+        case 'bulkLabel': setLabels(Object.keys(ui.sel), v); return;
+        case 'del': ui.menu = false; render(); deleteDlg([el.dataset.id]); return;
+        case 'bulkDelete': deleteDlg(Object.keys(ui.sel)); return;
+        case 'delYes': deleteThem(); return;
+        case 'delList': deletedDlg(); return;
+        case 'delBack': putBack(el.dataset.id, el); return;
         case 'new': nw = null; newDlg(); return;
         case 'pearHelp': pearHelpDlg(); return;
         case 'nwKind': nw.kind = v; newDlg(); return;
         case 'nwNext': nw.step = 2; newDlg(); return;
         case 'nwBack': nw.step = 1; newDlg(); return;
+        case 'nwLabel': nw.label = v; newDlg(); return;
         case 'nwCls': var ci = nw.classes.indexOf(v); if (ci === -1) nw.classes.push(v); else nw.classes.splice(ci, 1); newDlg(); return;
         case 'nwMake':
           if (!nw.title.trim()) { nw.err = 'Type a name for it first.'; newDlg(); var t0 = document.getElementById('nwTitle'); if (t0) t0.focus(); return; }
           nw.busy = true; nw.err = ''; newDlg();
-          askNow('checkMake', { title: nw.title.trim(), kind: nw.kind, group: nw.unit.trim(), periods: nw.classes.length ? nw.classes.join(', ') : 'Test' }).then(function (x) {
+          askNow('checkMake', { title: nw.title.trim(), kind: nw.kind, type: nw.label === 'Test' ? '' : nw.label, group: nw.unit.trim(), periods: nw.classes.length ? nw.classes.join(', ') : 'Test' }).then(function (x) {
             if (!x || !x.ok) { if (nw) { nw.busy = false; nw.err = problem(x); newDlg(); } return; }
             closeLayer(); toast('Made "' + x.title + '".');
             loadList().then(function () { if (x.id) goA(x.id, 'questions'); });
@@ -2686,7 +2814,7 @@
           // the Launchpad's Add form, filled in (physical-science-8 launchpad.html addFromLink)
           ui.menu = false; render();
           var lpLink = String(a.link || location.origin + '/pass/test/?a=' + encodeURIComponent(a.id)).replace(/'/g, '%27').replace(/"/g, '%22');
-          var lp = window.open('/launchpad#' + new URLSearchParams({ add: lpLink, title: a.title || '', kind: 'Test' }).toString(), '_blank');
+          var lp = window.open('/launchpad#' + new URLSearchParams({ add: lpLink, title: a.title || '', kind: labelOf(a) }).toString(), '_blank');
           if (lp) lp.opener = null;
           return;
         case 'menu': ui.menu = !ui.menu; render(); return;
@@ -3028,6 +3156,7 @@
       if (t.dataset && t.dataset.rich) { richSave(t); return; }
       if (t.dataset.in === 'try') { ui.tryText[(curRow(a) || {}).id] = t.value; paintTry(); tryCheck(); return; }
       if (t.dataset.nw && nw) { nw[t.dataset.nw] = t.value; return; }
+      if (t.id === 'lbNew' && lb) { lb.fresh = t.value; Array.prototype.forEach.call(layer.querySelectorAll('[data-act="lbUnit"]'), function (x) { var on = !t.value.trim() && x.dataset.v === lb.unit; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); return; }
       if (t.dataset.credit && a) {
         var boxes = [].slice.call(document.querySelectorAll('[data-credit]')), vals = boxes.map(function (x) { return x.value.trim(); });
         if (vals.some(function (x) { return x === '' || !isFinite(Number(x)) || Number(x) < 0 || Number(x) > 100; })) return;
@@ -3409,6 +3538,7 @@
       h += '<div class="form-row"><label for="pearTitle">Name</label><input id="pearTitle" type="text" value="' + esc(conv.title) + '" autofocus></div>';
       h += '<div class="form-row"><label for="pearUnit">Unit <span class="faint">(optional)</span></label><input id="pearUnit" type="text" list="pearUnits" placeholder="Like: Forces and motion"><datalist id="pearUnits">' +
         units.map(function (u) { return '<option value="' + esc(u) + '">'; }).join('') + '</datalist></div>';
+      h += '<div class="form-row"><label>Label</label><div class="cchips" id="pearLabel">' + LABELS.map(function (l, i) { return '<button type="button" class="cchip' + (i ? '' : ' on') + '" data-v="' + l[0] + '" aria-pressed="' + !i + '">' + l[0] + '</button>'; }).join('') + '</div></div>';
       if (conv.changes.length) {
         h += '<p class="lede"><b>' + plural(uniqN(conv.changes), 'question') + ' change on the way in</b> (this program asks them a little differently):</p><ul class="pear-changes">' +
           conv.changes.map(function (c) { return '<li>' + (c.n ? 'Question ' + c.n + ' ' : 'The test ') + esc(c.text) + '</li>'; }).join('') + '</ul>';
@@ -3416,12 +3546,18 @@
       h += '<p id="pearSay" class="gf-tip" aria-live="polite"></p><div class="dlg-foot"><button class="b" type="button" data-act="close">Cancel</button><button class="b main" type="button" id="pearGo">Make the test</button></div>';
       openLayer(h, 'pear-dlg');
       var go0 = document.getElementById('pearGo'), say = function (t, bad) { var p = document.getElementById('pearSay'); if (p) { p.textContent = t; p.className = bad ? 'warn' : 'gf-tip'; } };
+      var pl = document.getElementById('pearLabel'), label = 'Test';
+      pl.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-v]'); if (!b || go0.disabled) return;
+        label = b.dataset.v;
+        Array.prototype.forEach.call(pl.children, function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+      });
       go0.addEventListener('click', function () {
         var t = (document.getElementById('pearTitle').value || '').trim(), u = (document.getElementById('pearUnit').value || '').trim();
         if (!t) { say('Type a name for it first.', true); document.getElementById('pearTitle').focus(); return; }
         go0.disabled = true;
         Array.prototype.forEach.call(layer.querySelectorAll('[data-act="close"], input'), function (x) { x.disabled = true; });
-        pearMake(conv, t, u, say).then(function (r) {
+        pearMake(conv, t, u, say, label).then(function (r) {
           if (!r.id) { go0.disabled = false; Array.prototype.forEach.call(layer.querySelectorAll('[data-act="close"], input'), function (x) { x.disabled = false; }); say(r.err, true); return; }
           loadList().then(function () {
             if (conv.points > 0 && find(r.id)) editA(r.id, { points: conv.points });
@@ -3439,10 +3575,10 @@
     }
     function uniqN(list) { var seen = {}; list.forEach(function (c) { seen[c.n] = 1; }); return Object.keys(seen).length; }
     // Makes the test, copies the pictures, adds the questions. Answers { id, added, err, missedPics, shared }.
-    function pearMake(conv, title, unit, say) {
+    function pearMake(conv, title, unit, say, label) {
       var id = '', got = {}, shared = true, added = 0;
       say('Making the test...');
-      return askNow('checkMake', { title: title, kind: 'Assessment', group: unit, periods: 'Test' }).then(function (x) {
+      return askNow('checkMake', { title: title, kind: 'Assessment', type: label === 'Classwork' ? label : '', group: unit, periods: 'Test' }).then(function (x) {
         if (!x || !x.ok || !x.id) throw x;
         id = x.id;
         var list = conv.pics.slice(), at = 0;
