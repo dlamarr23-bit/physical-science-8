@@ -539,7 +539,7 @@
 .asg .gctitle{ flex:1; min-width:0; }
 
 /* The list: tick boxes, the bar for the picked ones, filters, folding units (2026-12-15) */
-.asg .tbl th.ck, .asg .tbl td.ck{ width:34px; padding-left:12px; padding-right:2px; cursor:pointer; }
+.asg .tbl th.ck, .asg .tbl td.ck{ display:table-cell; border-radius:0; vertical-align:middle; width:34px; padding-left:12px; padding-right:2px; cursor:pointer; }
 .asg .tbl td.ck input, .asg .tbl th.ck input{ width:17px; height:17px; cursor:pointer; vertical-align:middle; accent-color:var(--navy); }
 .asg .tbl tr.row.picked td{ background:#eef4ff; }
 .asg .tbl tr.unit .fold{ border:0; background:none; font-size:.85rem; color:var(--navy); width:24px; height:24px; margin:0 6px 0 -4px; border-radius:6px; cursor:pointer; }
