@@ -133,9 +133,12 @@
     // The question on the screen: the box its answer goes in and what question-kinds.js gave back for it
     var area = null, view = null, checkEls = null;
     // The video beside the questions: its pane, the questions' pane, and the width the student dragged it to
-    var qpane = null, middle = null, vidW = 0;
+    var qpane = null, middle = null, vidW = 0, leftSide = null;
     // Draw questions (2026-12-19): one drawing per question, kept here and saved to the teacher's Drive (checkUpload)
     var upflight = false;
+    var submitting = false;   // Submit was pressed and the sheet hasn't answered yet: closing the page asks first
+    // View my work (closed Classwork: the questions as the student left them, nothing to change), and what the sheet has saved already
+    var viewing = false, savedA = {}, keptBack = false, keptDue = false;
     // A title and text card (kind note) is read, not answered: no number, not counted
     function isNote(it) { return !!it && it.kind === 'note'; }
     function qCount() { return items.filter(function (x) { return !isNote(x); }).length; }
@@ -164,6 +167,7 @@
     function now() { return Date.now() + skew; }
 
     function load(payload) {
+      if (window.QTABLES) QTABLES.reset();
       A = payload; T = A.test || {}; st = T.state || {}; settings = A.settings || settings;
       items = A.items || []; byId = {};
       items.forEach(function (it) { byId[it.id] = it; });
@@ -180,16 +184,62 @@
       cks = {}; checkNote = {};
       Object.keys(st.ck || {}).forEach(function (k) {
         var c = st.ck[k] || {};
-        cks[k] = { status: c.status, marks: c.marks || null, message: c.message || '', left: c.left, locked: !!c.locked, a: c.same || c.locked ? String(answers[k] || '') : null };
+        cks[k] = { status: c.status, marks: c.marks || null, message: c.message || '', left: c.left, credit: c.credit, locked: !!c.locked, rubric: c.rubric, tips: c.tips, a: c.same || c.locked ? String(answers[k] || '') : null };
       });
       if (T.now) skew = T.now - Date.now();
+      savedA = Object.assign({}, answers); viewing = false; keptDue = true;
       cur = 0;
       if (st.pos) items.forEach(function (it, k) { if (it.id === st.pos) cur = k; });
       if (HELP) HELP.load(st.wc);
+      if (LEVELS) { LEVELS.load(T.levels, fixing); if (LEVELS.locked(items[cur])) cur = Math.max(0, LEVELS.first()); }
+      if (PROG) PROG.load();
       if (DISP) { DISP.load(T.dq); if (!st.sub || fixing) DISP.apply(items); }
       if (window.PAGE_STYLES) PAGE_STYLES.use(T.label === 'Classwork' && T.styles !== false && !embed);   // page-styles.js: a Test never has a style
     }
     /* ---- Help me write and Dispute it (Classwork's writing help, disputes; test-help.js, test-dispute.js) ---- */
+    /* ---- progress, wins, levels, Say it, signing out (2026-12-23): test-progress.js, test-levels.js, test-say.js, test-session.js ---- */
+    // The page sends one request at a time (ask in self-check.js). Turning in does its own waiting (send0), so it never stands behind a stuck save.
+    var lineAsk = api.ask;
+    api = Object.assign({}, api, { ask: function (action, data) { var CP = window.IS8ClassPass; return action === 'checkTestSubmit' && CP && CP.send ? CP.send(action, data) : lineAsk(action, data); } });
+    var SESSION = window.SCK_SESSION ? SCK_SESSION({
+      el: el, modal: modal, ask: api.ask, preview: preview, id: function () { return A.id; }, seed: function () { return T.seed; }, W: W,
+      before: function () {
+        keepAnswers();
+        try { sessionStorage.setItem('sck-ts-again', JSON.stringify({ a: A.id, v: visit, at: Date.now() + 480000 })); } catch (e) { /* a new visit id then */ }
+        return !!app && !preview && (drawWaiting() || !!QX && QX.waiting());
+      }
+    }) : null;
+    if (SESSION) api = Object.assign({}, api, { ask: SESSION.ask });   // every request below waits for a new sign-in when the pass runs out
+    var LEVELS = window.SCK_LEVELS ? SCK_LEVELS({
+      el: el, modal: modal, items: function () { return items; }, answered: answered, ck: ckOf, left: ckLeft, cur: function () { return cur; }, qNo: qNo, say: function (t) { say(t); },
+      go: function (k) { if (k === cur && area) return; cur = -1; go(k); }, inside: function () { return !!app && !submitted; }, oneWay: function () { return !!T.noBack; }
+    }) : null;
+    var PROG = window.SCK_PROGRESS ? SCK_PROGRESS({
+      el: el, modal: modal, T: function () { return T; }, points: function () { return A.points; }, title: function () { return A.title; }, items: function () { return items; }, answered: answered, ck: ckOf, same: ckSame,
+      cur: function () { return cur; }, fixing: function () { return fixing; }, preview: preview, levels: LEVELS, openList: questionList, num: api.num, order: function (list, seed) { return shuffled(list, (T.seed || '') + '|' + seed); }
+    }) : null;
+    var SAY = window.SCK_SAY ? SCK_SAY({ el: el, button: button, on: function () { return T.say && !submitted; }, locked: isLocked, area: function () { return area; } }) : null;
+    // Answers that have not reached the sheet, kept in this browser until they do (signed out, or no internet)
+    function keptKey() { return T.seed ? T.seed + (fixing ? '-fix' : '') : ''; }
+    function keepAnswers() {
+      if (preview || !keptKey() || !app || viewing) return;   // (while turning it in too: the newest words may not be on the sheet yet)
+      var out = {};
+      items.forEach(function (it) { var v = String(answers[it.id] || ''), w = String(savedA[it.id] || ''); if (!/^(draw|upload|note)$/.test(it.kind) && v !== w) out[it.id] = { v: v, w: w }; });
+      SESSION.keep(keptKey(), out);
+    }
+    function keepNow() { if (T.label === 'Classwork' && SESSION) keepAnswers(); }
+    // Put back when the sheet still has what it had then (or nothing): newer work from another device wins.
+    function keptAnswers() {
+      if (!keptDue) return;
+      keptDue = false;   // once for each time the answers came from the sheet
+      if (preview || !SESSION || !st.started || (st.sub && !fixing) || !A.open) return;
+      var k = SESSION.take(keptKey());
+      items.forEach(function (it) {
+        var x = k && k[it.id], now = String(answers[it.id] || '');
+        if (!x || isLocked(it) || x.v === now || (now && now !== x.w)) return;
+        answers[it.id] = x.v; keptBack = true;
+      });
+    }
     var HELP = window.SCK_HELP ? SCK_HELP({
       el: el, button: button, say: function (t) { say(t); }, help: function () { return T.help; }, area: function () { return area; }, fit: function () { fitPics(); },
       locked: function (it) { return isLocked(it); }, fixing: function () { return fixing; }, changed: function () { if (!preview) changed(); },
@@ -210,6 +260,16 @@
       },
       result: ckOf,
       notFull: function (it, was) { if (was) cks[it.id] = was; else delete cks[it.id]; if (items[cur] === it && area) redraw(); }
+    }) : null;
+    /* ---- star games, photos, one or two words, timers, rubric rows, hint steps (question-extras.js) ---- */
+    var QX = window.QEXTRAS ? QEXTRAS({
+      el: el, button: button, say: function (t) { say(t); }, ask: api.ask, problem: api.problem, clock: function () { return api.clock(Date.now()); }, preview: preview,
+      id: function () { return A.id; }, att: function () { return st.att || 1; }, name: function (it) { return qName(items.indexOf(it)).toLowerCase(); },
+      get: function (it) { return String(answers[it.id] || ''); }, set: function (it, v) { setAnswer(it, v); },
+      put: function (it, v) { answers[it.id] = v; if (items[cur] === it && area) paintCheck(it); setStatus(preview ? 'Preview: answers are not saved.' : 'All answers saved ' + api.clock(Date.now()), preview ? '' : 'ok'); },
+      locked: function (it) { return isLocked(it); }, gone: function () { return !app || submitted; }, busy: function () { return inflight || upflight; }, sending: function (on) { upflight = on; },
+      paused: function () { showPaused(); }, big: function (src, alt) { bigPicture(src, alt); }, next: function () { nextPressed(); }, fit: function () { fitPics(); },
+      rich: function (n, t) { if (window.SCK_RICH) SCK_RICH.into(n, t); else n.textContent = t; }, boxes: function (it, box) { return RENDER.boxes(it, box); }
     }) : null;
     load(A);
 
@@ -277,10 +337,18 @@
     }
     function whoLine() {
       if (preview) return '';
-      var n = ((s.first || '') + (s.lastInitial ? ' ' + s.lastInitial + '.' : '')).trim();
+      var u = s.user || s, n = ((u.first || '') + (u.lastInitial ? ' ' + u.lastInitial + '.' : '')).trim();   // s is IS8ClassPass's { user }
       return n ? 'Signed in as ' + n : 'Signed in with Class Pass';
     }
 
+    // The name, with Not you? Sign out (not in a preview or from a one-person link), and Help on Classwork
+    function whoBox() {
+      var b = el('span', 'sck-ts-whoend'), w = el('span', 'sck-ts-who', whoLine()), o = SESSION && SESSION.outLink();
+      if (o) w.appendChild(o);
+      b.appendChild(w);
+      if (SESSION && T.label === 'Classwork') b.appendChild(SESSION.helpLink('sck-ts-btn soft small help'));
+      return b;
+    }
     /* ---------------- the start screen ---------------- */
     function showStart(note) {
       focusMode(false);
@@ -289,7 +357,7 @@
       var card = el('section', 'sck-ts-start');
       var top = el('div', 'sck-ts-starttop');
       top.appendChild(el('span', 'sck-ts-type', T.label === 'Classwork' ? 'Classwork' : T.type || 'Test'));
-      top.appendChild(el('span', 'sck-ts-who', whoLine()));
+      top.appendChild(whoBox());
       card.appendChild(top);
       card.appendChild(el('h1', 'sck-ts-title', A.title));
       if (A.due) card.appendChild(el('p', 'sck-ts-due', api.dueText(A.due)));
@@ -340,7 +408,9 @@
       if (preview) notNow.addEventListener('click', function (e) { if (window.opener && !window.opener.closed) { e.preventDefault(); window.close(); } });
       var go = button(started ? W('Continue test') : W('Start test'), 'go');
       if (!A.open && !preview) { go.disabled = true; msg.textContent = A.closedNote || W('This test is closed.'); }
-      row.appendChild(notNow); row.appendChild(go);
+      row.appendChild(notNow);
+      if (T.view && !preview && items.length) row.appendChild(viewButton());
+      row.appendChild(go);
       card.appendChild(row);
       root.appendChild(card);
       if (window.PAGE_STYLES) PAGE_STYLES.pick(top);
@@ -355,7 +425,7 @@
         }
         go.disabled = true; msg.textContent = W('Opening your test...');
         startFull();
-        sitChecked = true;
+        sitChecked = pressed = true;
         api.ask('checkTestStart', { id: A.id, v: visit, password: pwIn ? pwIn.value : '' }).then(function (r) {
           go.disabled = false;
           if (r && r.error === 'password') { msg.textContent = r.message; if (pwIn) { pwIn.focus(); pwIn.select(); } leaveFull(); return; }
@@ -373,8 +443,10 @@
       if (preview) return showStart();
       if (fixing && items.length) return showPlayer();   // a round of fixing goes on after a reload
       if (st.sub) return showDone({ review: T.review, submitted: st.sub, timeUp: st.timeUp, again: T.again, fix: T.fix });
+      if (T.view && !A.open) return showStart();   // closed before it was turned in: the start screen, with View my work
       if (st.paused) return showPaused();
-      if (st.started && items.length) {
+      // Classwork that closed before this page opened: the start screen says so (its answers could not be saved)
+      if (st.started && items.length && (A.open || pressed || T.label !== 'Classwork')) {
         // One sitting: a page opened again (a reload, a second tab) asks the sheet first, which pauses the test when this isn't
         // the page that started it. The page's own reload for new code keeps its visit id (verTry), so that one goes on.
         if (T.oneSitting && !sitChecked) {
@@ -386,7 +458,7 @@
       }
       showStart();
     }
-    var sitChecked = false;
+    var sitChecked = false, pressed = false;   // pressed: Start was pressed on this page (one open since before it closed may finish)
 
     /* ---------------- full screen and leaving the page ---------------- */
     // FULL SCREEN LOCK (2026-12-19, Donny: "Keeping students in full screen"). No page can stop Esc or the browser's own way out,
@@ -458,7 +530,7 @@
     // "Video not showing? Open it in a new tab" is the teacher's own way out, so it doesn't count as leaving for 20 minutes, or
     // until they come back.
     var OUT_MS = 20 * 60000, outUntil = 0, outGone = false;
-    document.addEventListener('qk-video-open', function () { outUntil = Date.now() + OUT_MS; outGone = false; });
+    document.addEventListener('qk-video-open', function (e) { outUntil = Date.now() + (e.detail && e.detail.ms || OUT_MS); outGone = false; });
     function videoHere() { return !!app && !!app.querySelector('.qk-video'); }
     function inTest() { return !!app && app.parentNode && !submitted && !preview; }
     function inPreview() { return preview && !embed && !!app && app.parentNode && !submitted; }
@@ -531,7 +603,7 @@
         if (v !== verMine) { verWant = true; verTry(); }
       }, function () { /* no internet right now: asked again later */ });
     }
-    function verQuiet() { return !dirty && !checking && !videoHere() && !inflight && !upflight && !drawWaiting() && !speaking && !document.querySelector('.sck-ts-modal') && Date.now() - lastTouch >= VER_QUIET; }
+    function verQuiet() { return !dirty && !submitting && !checking && !(window.QTABLES && QTABLES.busy()) && !videoHere() && !(QX && (QX.playing() || QX.waiting())) && !inflight && !upflight && !drawWaiting() && !speaking && !(SAY && SAY.on()) && !(SESSION && SESSION.out()) && !document.querySelector('.sck-ts-modal') && Date.now() - lastTouch >= VER_QUIET; }
     function verTry() {
       clearTimeout(verTimer);
       if (!verWant) return;
@@ -541,7 +613,7 @@
     }
     verAsk();
     setInterval(function () { verLastAsk = 0; verAsk(); }, VER_EVERY);
-    window.addEventListener('beforeunload', function (e) { if (inTest() && (dirty || inflight || upflight || drawWaiting())) { drawSaveAll(); saveNow(); e.preventDefault(); e.returnValue = ''; } });
+    window.addEventListener('beforeunload', function (e) { if (SESSION && SESSION.out()) return; if (submitting && !preview) { keepNow(); e.preventDefault(); e.returnValue = ''; } else if (inTest() && (dirty || inflight || upflight || drawWaiting() || QX && QX.waiting())) { drawSaveAll(); saveNow(); e.preventDefault(); e.returnValue = ''; } });
 
     /* ---------------- saving ---------------- */
     function payload() {
@@ -555,7 +627,7 @@
     }
     // quiet: only the student's place changed (a new question), so the status line stays as it is.
     var notIn = false;   // "Not submitted yet" is on the status line: a save by itself doesn't cover it
-    function changed(quiet) { dirty = true; if (!quiet) { notIn = false; setStatus('Saving...', ''); } clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 1200); }
+    function changed(quiet) { if (viewing) return; dirty = true; if (!quiet) { notIn = false; setStatus('Saving...', ''); } clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 1200); }
     function setStatus(text, tone) { if (!statusEl) return; statusEl.textContent = text; statusEl.className = 'sck-ts-status' + (tone ? ' ' + tone : ''); }
     function saveNow() {
       clearTimeout(saveTimer);
@@ -567,20 +639,24 @@
       api.ask('checkTestSave', data).then(function (r) {
         inflight = false;
         if (r && r.ok) {
-          saveOk(r);
+          if (app) saveOk(r, data);
           return;
         }
+        if (submitting || !app) { dirty = !!app; return; }   // the turn-in has these answers too, and its own reply says what comes next
         if (saveOver(r)) return;
         retry();
-      }, function () { inflight = false; retry(); });
+      }, function () { inflight = false; if (submitting || !app) { dirty = !!app; return; } retry(); });
     }
     // A save (or a check, which saves too) reached the sheet. true = it also ended the test.
-    function saveOk(r) {
+    function saveOk(r, sent) {
+      savedA = Object.assign({}, sent.answers);
+      if (SESSION && !dirty) SESSION.clear(keptKey());
       saveFails = 0; savedAt = r.saved || Date.now();
       showOffline(false);
       if (r.end && !fixing) endAt = r.end;
       if (r.submitted && !fixing) { finished(r); return true; }
       if (DISP) DISP.got(r.dq, items);
+      if (QX) QX.saved();
       if (!dirty && !notIn) setStatus('All answers saved ' + api.clock(savedAt), 'ok');
       return false;
     }
@@ -600,7 +676,7 @@
     function ckOf(it) { return it && cks[it.id] || null; }
     function ckLeft(it) { var c = ckOf(it); return c && c.left != null ? c.left : T.checks ? T.checks : -1; }
     function ckSame(it) { var c = ckOf(it); return !!c && c.a != null && trimmed(c.a) === trimmed(answers[it.id]); }
-    function isLocked(it) { var c = ckOf(it); return !!(c && c.locked); }
+    function isLocked(it) { if (viewing) return true; var c = ckOf(it); return !!(c && c.locked); }
     var CK_WORDS = { correct: ['\u2713', 'Right!'], partial: ['\u00bd', 'Partly right.'], incorrect: ['\u2715', 'Not right yet.'] };
     // the server's plain "That's right!" says no more than the line already does
     function ckMessage(c) { return /^\s*(that's right|partly right|not quite)[.!]?\s*$/i.test(c.message || '') ? '' : c.status === 'correct' ? c.message || '' : saidOnce(c.message); }
@@ -608,7 +684,7 @@
     function saidOnce(t) { var had = {}; return (String(t || '').match(/[^]*?[.!?](?=\s|$)\s*|[^]+$/g) || []).filter(function (s) { var k = s.trim().toLowerCase(); if (!k || had[k]) return false; had[k] = 1; return true; }).join('').trim(); }
     function checkRow(it) {
       checkEls = null;
-      if (!it.check && !it.hint && !(HELP && HELP.has(it))) return null;
+      if (!it.check && !it.hint && !(HELP && HELP.has(it)) && !(SAY && SAY.has(it)) || viewing && !ckOf(it) && !it.hint) return null;
       var box = el('div', 'sck-ts-checks'), row = el('div', 'sck-ts-checkrow'), E = { it: it };
       if (it.check) {
         E.btn = button('Check answer', 'go', 'check');
@@ -623,6 +699,7 @@
       if (it.check) { E.left = el('span', 'sck-ts-checkleft'); row.appendChild(E.left); }
       box.appendChild(row);
       if (HELP) HELP.add(it, row, box);
+      if (SAY) SAY.add(it, row, box);
       var says = el('div', 'sck-ts-checksay');   // the hint and the result, side by side when there is room
       box.appendChild(says);
       if (it.hint) {
@@ -631,6 +708,7 @@
         var ht = el('span');
         if (window.SCK_RICH) SCK_RICH.into(ht, it.hint); else ht.textContent = it.hint;
         E.hint.appendChild(ht);
+        if (QX) QX.steps(it, E.hint, function (n) { showCheck(it, n); });
         says.appendChild(E.hint);
         paintHint(E);
       }
@@ -651,19 +729,21 @@
       var c = ckOf(it), same = ckSame(it), locked = isLocked(it), left = ckLeft(it), E = checkEls && checkEls.it === it ? checkEls : null;
       paintMarks(it, same || locked ? c : null, locked);
       if (HELP) HELP.paint(it);
+      if (SAY) SAY.paint(it);
       if (DISP) DISP.paint(it);
+      if (PROG) PROG.paint();
       if (!E || !E.btn) return;
       var busy = checking === it.id, lbl = E.btn.querySelector('.sck-ts-lbl');
       E.btn.hidden = locked;
       E.btn.disabled = busy || !!checking || same || left === 0 || !answered(it);
       lbl.textContent = busy ? 'Checking...' : same ? 'Checked' : 'Check answer';
-      E.left.textContent = locked || left < 0 ? '' : left === 0 ? (same ? 'No checks left.' : 'No checks left. You can still change your answer.') : plural(left, 'check') + ' left';
+      E.left.textContent = viewing ? '' : locked || left < 0 ? '' : left === 0 ? (same ? 'No checks left.' : 'No checks left. You can still change your answer.') : plural(left, 'check') + ' left';
       var tone = '', head = '', body = checkNote[it.id] || '';
-      if (!body && c && (same || locked)) { tone = c.status; head = (CK_WORDS[c.status] || ['', ''])[1]; body = ckMessage(c); if (locked) body += (body ? '\n' : '') + 'This one is done, so it is locked.'; }
-      else if (!body && c && c.status) body = ('Last check: ' + (CK_WORDS[c.status] || ['', ''])[1] + ' ' + ckMessage(c)).trim() + '\nYou changed your answer after that.' + (left === 0 ? '' : ' Check it again when you are ready.');
+      if (!body && c && (same || locked)) { tone = c.status; head = (CK_WORDS[c.status] || ['', ''])[1]; body = ckMessage(c); if (locked && !viewing) body += (body ? '\n' : '') + 'This one is done, so it is locked.'; }
+      else if (!body && c && c.status) body = ('Last check: ' + (CK_WORDS[c.status] || ['', ''])[1] + ' ' + ckMessage(c)).trim() + '\nYou changed your answer after that.' + (left === 0 || viewing ? '' : ' Check it again when you are ready.');
       // the message may already start with the same words
       if (head && body && body.toLowerCase().replace(/[^a-z]/g, '').indexOf(head.toLowerCase().replace(/[^a-z]/g, '')) === 0) head = '';
-      var key = tone + '|' + head + '|' + body;
+      var key = tone + '|' + head + '|' + body + (tone ? JSON.stringify([c.rubric, c.tips]) : '');
       if (E.key === key) return;
       E.key = key;
       E.res.textContent = '';
@@ -672,6 +752,7 @@
       var tx = el('span');
       if (head) tx.appendChild(el('b', null, head + ' '));
       tx.appendChild(document.createTextNode(body));
+      if (QX && tone) QX.told(tx, c);
       E.res.appendChild(tx);
     }
     // c = the result to show on the answer now, or null for none
@@ -736,8 +817,8 @@
         if (r && r.check) {
           checking = '';
           if (preview) setStatus('Preview: answers are not saved.', '');
-          gotCheck(it, sent, r.check);
-          if (!preview && saveOk(r)) return;
+          gotCheck(it, sent, r.check, r.wins);
+          if (!preview && saveOk(r, data)) return;
           if (dirty) changed();
           return;
         }
@@ -749,8 +830,9 @@
         if (!preview) { dirty = true; saveNow(); }
       }, function () { inflight = false; if (submitted || !app) { checking = ''; return; } again(); });
     }
-    function gotCheck(it, sent, r) {
-      var c = cks[it.id] = { status: r.status, marks: r.marks || null, message: r.message || '', left: r.left == null ? ckLeft(it) : r.left, locked: !!r.locked, a: sent };
+    function gotCheck(it, sent, r, wins) {
+      var was = cks[it.id] ? cks[it.id].status : fixing ? 'incorrect' : '';
+      var c = cks[it.id] = { status: r.status, marks: r.marks || null, credit: r.credit, message: r.message || '', left: r.left == null ? ckLeft(it) : r.left, locked: !!r.locked, rubric: r.rubric, tips: r.tips, a: sent };
       if (preview) {
         // nothing is saved in a preview, so the page keeps count itself
         previewN[it.id] = (previewN[it.id] || 0) + 1;
@@ -762,10 +844,13 @@
       if (items[cur]) paintCheck(items[cur]);
       if (c.locked || ckSame(it)) showCheck(it);
       if (items[cur] === it) say(((CK_WORDS[c.status] || ['', ''])[1] + ' ' + c.message).trim());
+      if (PROG) PROG.checked(it, wins, was, r.status, checkEls && checkEls.it === it && checkEls.btn ? checkEls.btn.parentNode : null);
+      if (LEVELS) LEVELS.news();
     }
     function retry() {
       dirty = true; saveFails++; notIn = false;
       setStatus('Not saved yet. Trying again...', 'warn');
+      keepNow();
       if (saveFails >= 3) showOffline(true);
       clearTimeout(saveTimer);
       saveTimer = setTimeout(saveNow, 5000);
@@ -783,7 +868,7 @@
     }
     // After the server says the test is done or closed: open it again and show what it says.
     function reopen(note) {
-      submitted = true;
+      submitted = true; submitting = false;
       stopClock();
       api.ask('checkOpen', { id: A.id }).then(function (r) {
         if (!r || !r.test) { api.say(note || api.problem(r)); return; }
@@ -886,6 +971,7 @@
 
     /* ---------------- the player ---------------- */
     function showPlayer() {
+      if (!viewing) keptAnswers();
       focusMode(true);
       root.innerHTML = '';
       teacherBar();
@@ -950,12 +1036,16 @@
         ob.addEventListener('click', optionsDialog);
         ends.appendChild(ob);
       }
-      var ex = button(preview ? 'Leave preview' : 'Exit', 'exit', 'exit');
+      if (SESSION && T.label === 'Classwork' && !embed) ends.appendChild(SESSION.helpLink('sck-ts-btn tool help'));
+      var ex = button(viewing ? 'Close' : preview ? 'Leave preview' : 'Exit', 'exit', 'exit');
       ex.addEventListener('click', exitPressed);
       ends.appendChild(ex);
       bar.appendChild(ends);
       app.appendChild(bar);
       help = el('div', 'sck-ts-help'); help.hidden = true; app.appendChild(help);
+      if (viewing) app.appendChild(el('div', 'sck-ts-viewbar', 'This is your work. The assignment is closed, so nothing can be changed.'));
+      var strip = PROG && !embed && !viewing ? PROG.bar() : null;
+      if (strip) app.appendChild(strip);
       if (fixing) {
         var fb = el('div', 'sck-ts-fixbar');
         fb.appendChild(el('b', null, 'Fixing ' + plural(items.filter(function (x) { return !isNote(x); }).length, 'missed question') + '.'));
@@ -964,7 +1054,9 @@
       }
       stage = el('div', 'sck-ts-stage');
       middle = stage; qpane = null;
-      var vid = !embed && T.video && window.QKINDS ? QKINDS.embed(T.video) : null;
+      // an article or simulations too: the video becomes one of the tabs on the left (test-side.js)
+      leftSide = !embed && T.side && window.SCK_SIDE ? SCK_SIDE.make({ id: A.id, side: T.side, video: T.video, ask: api.ask, big: bigPicture }) : null;
+      var vid = leftSide || (!embed && T.video && window.QKINDS ? QKINDS.embed(T.video) : null);
       if (vid) middle = videoBeside(vid);
       root.classList.toggle('vid', !!vid);
       app.classList.toggle('has-video', !!vid);
@@ -987,10 +1079,12 @@
       app.appendChild(foot);
       root.appendChild(app);
       if (window.PAGE_STYLES) PAGE_STYLES.pick(ends, ex);
-      setStatus(preview ? 'Preview: answers are not saved.' : fixing ? 'Your fixes save as you go.' : savedAt ? 'All answers saved ' + api.clock(savedAt) : 'Your answers save as you go.', preview ? '' : 'ok');
+      setStatus(viewing ? 'Closed. You can look at everything.' : preview ? 'Preview: answers are not saved.' : fixing ? 'Your fixes save as you go.' : savedAt ? 'All answers saved ' + api.clock(savedAt) : 'Your answers save as you go.', preview ? '' : 'ok');
       blockCopyPaste();
       render();
       stopClock();
+      if (keptBack) { keptBack = false; dirty = true; setStatus('The answers you typed before are back. Saving...', ''); saveTimer = setTimeout(saveNow, 500); }
+      if (viewing) return;
       if (endAt) { clockTimer = setInterval(tick, 1000); tick(); }
       if (st.brk && !preview) { onBreak = false; takeBreak(true); }
       else if (preview && T.minutes) { endAt = now() + T.minutes * 60000; clockTimer = setInterval(tick, 1000); tick(); }
@@ -1002,17 +1096,17 @@
       var split = el('div', 'sck-ts-split'), vp = el('div', 'sck-ts-vpane'), grip = el('div', 'sck-ts-vgrip');
       qpane = el('div', 'sck-ts-qpane');
       vp.appendChild(vid);
-      vp.setAttribute('role', 'region'); vp.setAttribute('aria-label', 'Video');
+      vp.setAttribute('role', 'region'); vp.setAttribute('aria-label', leftSide ? 'Beside the questions' : 'Video');
       qpane.appendChild(stage);
       grip.tabIndex = 0;
       grip.setAttribute('role', 'separator'); grip.setAttribute('aria-orientation', 'vertical');
-      grip.setAttribute('aria-label', 'Drag to make the video bigger or smaller');
-      grip.title = 'Drag to make the video bigger or smaller';
+      grip.title = leftSide ? 'Drag to make the left side bigger or smaller' : 'Drag to make the video bigger or smaller';
+      grip.setAttribute('aria-label', grip.title);
       grip.setAttribute('aria-valuemin', '25'); grip.setAttribute('aria-valuemax', '75');
       split.appendChild(vp); split.appendChild(grip); split.appendChild(qpane);
       var start = Number(T.videoW) >= 30 && Number(T.videoW) <= 70 ? Number(T.videoW) : 50;
-      var set = function (w) { vidW = Math.max(25, Math.min(75, Math.round(w * 10) / 10)); split.style.setProperty('--ts-vw', vidW + '%'); grip.setAttribute('aria-valuenow', String(Math.round(vidW))); fitPics(); };
-      set(vidW || start);
+      var set = function (w) { vidW = Math.max(25, Math.min(75, Math.round(w * 10) / 10)); split.style.setProperty('--ts-vw', vidW + '%'); grip.setAttribute('aria-valuenow', String(Math.round(vidW))); if (leftSide && split.isConnected) SCK_SIDE.width(A.id, vidW); fitPics(); };
+      set(vidW || (leftSide && SCK_SIDE.width(A.id)) || start);
       var on = false;
       grip.addEventListener('pointerdown', function (e) { if (e.button > 0) return; e.preventDefault(); on = true; split.classList.add('moving'); try { grip.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } });
       grip.addEventListener('pointermove', function (e) { if (!on) return; var r = split.getBoundingClientRect(); if (r.width) set((e.clientX - r.left) / r.width * 100); });
@@ -1033,6 +1127,8 @@
 
     function nextPressed() {
       var it = items[cur];
+      if (viewing) { if (cur < items.length - 1) go(cur + 1); else questionList(); return; }
+      if (LEVELS && items[cur + 1] && LEVELS.stop(items[cur + 1])) return;
       var goOn = function () { if (cur >= items.length - 1) endReached(); else go(cur + 1); };
       if (T.skipAlert && it && !answered(it)) {
         modal('Skip this question?', 'You haven\'t answered question ' + qNo(cur) + '.' + (T.noBack ? ' You can\'t come back to it later.' : ' You can come back to it before you submit.'),
@@ -1049,6 +1145,8 @@
     function go(k) {
       if (k < 0 || k >= items.length || k === cur) return;
       if (T.noBack && k < cur) return;
+      if (LEVELS && !viewing && LEVELS.stop(items[k])) { if (cur < 0) { cur = k; while (cur > 0 && LEVELS.locked(items[cur])) cur--; bar.classList.remove('reviewing'); render(); } return; }
+      if (SAY) SAY.stop();
       if (items[cur] && items[cur].kind === 'draw') DP.leave(items[cur]);
       setTool(tool === 'cross' || tool === 'hl' || tool === 'pad' ? tool : '');
       cur = k;
@@ -1057,6 +1155,8 @@
       render();
       changed(true);
       if (qpane) qpane.scrollTop = 0;
+      if (PROG) PROG.paint();
+      if (LEVELS) LEVELS.news();
       var h = stage.querySelector('.sck-ts-qtext');
       if (h) h.focus();
     }
@@ -1068,7 +1168,7 @@
       backBtns.forEach(function (b) { b.disabled = cur === 0 || T.noBack; b.hidden = !!T.noBack; });
       nextBtns.forEach(function (b) {
         var l = b.querySelector('.sck-ts-lbl');
-        l.textContent = cur === items.length - 1 ? (T.noBack ? 'Submit' : 'Review answers') : 'Next';
+        l.textContent = viewing && cur === items.length - 1 ? 'All questions' : cur === items.length - 1 ? (T.noBack ? 'Submit' : 'Review answers') : 'Next';
       });
       if (bmBtn) { bmBtn.setAttribute('aria-pressed', bm[it.id] ? 'true' : 'false'); bmBtn.querySelector('.sck-ts-lbl').textContent = bm[it.id] ? 'Bookmarked' : 'Bookmark'; }
       var head = stage && stage.querySelector('.sck-ts-qhead'), fm = head && head.querySelector('.sck-ts-flagmark');
@@ -1099,9 +1199,11 @@
       // The side column (a picture, the teacher's words, a video) sits beside the answers, so a question fits a Chromebook screen
       // without scrolling; with no room for two columns they stack (question-kinds.js layout). Picture place: Left, Right, Above, Below.
       area = el('div', 'sck-ts-answer');
-      var sideEl = window.QKINDS ? QKINDS.side(it, { big: bigPicture, alt: 'Picture for ' + qName(cur).toLowerCase() }) : null;
+      var sideEl = window.QKINDS ? QKINDS.side(it, tableCtx({ big: bigPicture, alt: 'Picture for ' + qName(cur).toLowerCase() })) : null;
       if (sideEl) art.classList.add('has-fig');
-      stage.classList.toggle('wide', !!(it.side || it.sideVideo) || (QK(it) && it.kind !== 'dropdown'));
+      // Donny's rule: a one or two word answer sits beside its question (test-progress.css)
+      else if (it.kind === 'short' && T.label === 'Classwork') art.classList.add('sidebox');
+      stage.classList.toggle('wide', !!(it.side || it.sideVideo || it.show || it.graph) || (QK(it) && it.kind !== 'dropdown') || it.kind === 'stars');
       if (sideEl && isNote(it)) { art.appendChild(sideEl); art.appendChild(area); } else art.appendChild(sideEl ? QKINDS.layout(it, area, sideEl) : area);
       stage.appendChild(art);
       fillArea(it);
@@ -1113,6 +1215,7 @@
     function fillArea(it) {
       area.innerHTML = '';
       view = (RENDER[it.kind] || RENDER.typed)(it, area) || null;
+      if (QX) { QX.left(); QX.add(it, area); }
       var row = checkRow(it);
       if (row) area.appendChild(row);
       paintCheck(it);
@@ -1123,28 +1226,29 @@
       var it = items[cur], art = stage && stage.querySelector('.sck-ts-q');
       if (!it) return;
       if (!area || !art || !art.contains(area)) { render(); return; }
+      if (view && view.keep) return;   // a game would start over
       fillArea(it);
       if (hl[it.id + '@']) hlPaintArea(art, it);
       if (mag) magRefresh();
     }
     // PICTURE CHOICES that fit: the pictures take the room between the question and the bottom bar, in the number of columns that
     // makes them biggest (or the teacher's Choice layout).
-    function fitPics() { fitChoices(); fitBig(); if (view && view.fit && items[cur].kind === 'draw') view.fit(); }
+    function fitPics() { fitChoices(); fitBig(); if (view && view.fit && (items[cur].kind === 'draw' || items[cur].graph || items[cur].table)) view.fit(); }
     // One big picture (labels, or beside the answers) gets smaller until the question fits the screen, with room for a check's result.
     function fitBig() {
       var it = items[cur], art = area && area.isConnected && area.closest('.sck-ts-q'), im = art && art.querySelector('.qk-limg, .sck-ts-lpic img, .qk-fig img');
       if (!it || !im || !im.naturalWidth) return;
       var pl = im.closest('.pl-wrap'), most = function (h) { if (pl && pl.plMost) pl.plMost(h); else im.style.maxHeight = h ? h + 'px' : ''; };   // label boxes move with their picture
       most(0);
-      var zoom = Number(opt.zoom) || 1, foot = app && app.querySelector('.sck-ts-foot'), was = im.getBoundingClientRect().height;
+      var work = T.label === 'Classwork', zoom = Number(opt.zoom) || 1, foot = app && app.querySelector('.sck-ts-foot'), was = im.getBoundingClientRect().height;
       var over = function () {
-        var end = art.getBoundingClientRect().bottom + 6 * zoom + (checkEls && checkEls.res && !checkEls.res.textContent && !isLocked(it) ? 48 * zoom : 0);
+        var end = art.getBoundingClientRect().bottom + (work ? 13 : 6) * zoom + (checkEls && checkEls.res && !checkEls.res.textContent && !isLocked(it) ? 48 * zoom : 0);
         return qpane ? end + qpane.scrollTop - qpane.getBoundingClientRect().bottom : end + window.scrollY - (window.innerHeight - (foot ? foot.offsetHeight : 0));
       };
       var much = over();
       if (much <= 0) return;
       most(Math.max(150, Math.floor((was - much) / zoom)));
-      if (over() > much - 8) most(0);   // something else is what makes it long
+      if (over() > (work ? Math.max(1, much - 8) : much - 8)) most(0);   // something else is what makes it long
     }
     function fitChoices() {
       var it = items[cur], list = area && area.isConnected && area.querySelector('.sck-ts-choices');
@@ -1225,7 +1329,7 @@
     }
     // Highlights outside the question's words (table heads and rows, captions, section names): kept as
     // character spans over the card's other text, under the key id + '@'.
-    var HL_SKIP = '.sck-sp-mirror, .sck-ts-qtext, .sck-ts-outtag, .sck-ts-sr, .sck-ts-flagmark, button, select, textarea, input, canvas, .qk-tip, .qk-bankname, .qk-empty, .qk-video, .qk-gap, .sck-ts-checks, .drawpad, .sck-ts-count';
+    var HL_SKIP = '.sck-sp-mirror, .sck-ts-qtext, .sck-ts-outtag, .sck-ts-sr, .sck-ts-flagmark, button, select, textarea, input, canvas, .qk-tip, .qk-bankname, .qk-empty, .qk-video, .qk-gap, .sck-ts-checks, .drawpad, .sck-ts-count, .qt svg, .qt-watch, .qt-copy .val, .qt td.avg, .qx';
     function hlNodes(art) {
       var walk = document.createTreeWalker(art, NodeFilter.SHOW_TEXT, { acceptNode: function (n) { return n.parentNode.closest(HL_SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; } }), out = [], n;
       while ((n = walk.nextNode())) out.push(n);
@@ -1305,7 +1409,7 @@
       var flush = function () { out = out.concat(shuffled(run, T.seed + '|' + (run[0] ? run[0].id : ''))); run = []; };
       items.forEach(function (it, i) { var sct = it.section || curS; if (i && sct !== curS) flush(); curS = sct; run.push(it); });
       flush();
-      items = out; cur = 0;
+      items = window.QTABLES ? QTABLES.after(out) : out; cur = 0;
     }
     function choiceOrder(it) {
       // Choices taken away for this student (fewer answer choices) never show; their numbers stay.
@@ -1453,11 +1557,11 @@
     // Matching, sort into groups, drag words, drag labels, put in order, mixed and dropdowns (question-kinds.js)
     if (window.QKINDS) QKINDS.kinds.forEach(function (k) {
       RENDER[k] = function (it, box) {
-        return QKINDS.draw[k](it, box, {
+        return QKINDS.draw[k](it, box, tableCtx({
           get: function () { return String(answers[it.id] || ''); },
           set: function (v) { setAnswer(it, v); if (mag) setTimeout(magRefresh, 0); },
           readOnly: isLocked(it), marks: ckSame(it) && ckOf(it).marks || null, seed: seedOf(it), spell: spellHelp, say: say, big: bigPicture
-        });
+        }));
       };
     });
     // SPELLING HELP (test-spell.js; Settings "Spelling help", on unless the teacher turns it off): the red line and
@@ -1791,18 +1895,40 @@
       modal('Display options', body, [{ label: 'Undo changes', go: function () { opt = before; applyOpt(); redraw(); } }, { label: 'Done', cls: 'go', focus: true, go: function () { changed(); } }], { wide: true });
     }
 
+    // Their own typing can be copied, cut, and pasted back; the questions can't (self-check/nocopy.js noCopyOwnTyping).
+    var ownWords = '';
+    function ownTyping(e) {
+      var t = e.target, mine = /^(INPUT|TEXTAREA)$/.test(t.tagName || '') && (e.type === 'contextmenu' || t === document.activeElement);
+      if (mine && /^(copy|cut)$/.test(e.type)) try { ownWords = t.value.slice(t.selectionStart, t.selectionEnd); } catch (x) { /* not a text box */ }
+      return mine;
+    }
     function blockCopyPaste() {
       if (embed) return;
       // Hide questions from Google Lens (Stop copying), as on the other assignment pages (self-check-rules.js)
-      if (window.SCK_LENS && settings.hideFromLens === true) window.SCK_LENS({ el: el, root: app }, [app]);
-      if (settings.blockCopy !== false) ['copy', 'cut', 'contextmenu', 'dragstart'].forEach(function (n) { app.addEventListener(n, function (e) { if (!/^(INPUT|TEXTAREA)$/.test(e.target.tagName) || n !== 'contextmenu') e.preventDefault(); }); });
+      if (window.SCK_LENS && settings.hideFromLens === true && !preview) window.SCK_LENS({ el: el, root: app }, [app]);
+      if (settings.blockCopy !== false) ['copy', 'cut', 'contextmenu', 'dragstart'].forEach(function (n) { app.addEventListener(n, function (e) { if (ownTyping(e) && n !== 'dragstart') return; e.preventDefault(); }); });
       if (settings.blockPaste !== false) ['paste', 'drop'].forEach(function (n) {
-        app.addEventListener(n, function (e) { if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) { e.preventDefault(); setStatus(W('Pasting is turned off for this test.'), 'warn'); } });
+        app.addEventListener(n, function (e) { if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) { if (n === 'paste' && ownWords && e.clipboardData && e.clipboardData.getData('text/plain').replace(/\r/g, '') === ownWords) return; e.preventDefault(); setStatus(W('Pasting is turned off for this test.'), 'warn'); } });
       });
     }
 
     /* ---------------- title and text, label a picture, draw (2026-12-19) ---------------- */
-    RENDER.note = function () { /* nothing to answer: the words above are the card */ };
+    // the words above are the card, and a graph students only look at (question-tables.js)
+    RENDER.note = function (it, area) { return it.graph && window.QTABLES ? QTABLES.only(it, area, tableCtx({})) : null; };
+    // Tables and graphs draw from other questions' answers (question-tables.js)
+    function overFoot(box) {
+      var z = Number(opt.zoom) || 1, foot = app && app.querySelector('.sck-ts-foot'), end = (box.closest('.sck-ts-q') || box).getBoundingClientRect().bottom + 12 * z;
+      return qpane ? end + qpane.scrollTop - qpane.getBoundingClientRect().bottom : end + window.scrollY - (window.innerHeight - (foot ? foot.offsetHeight : 0));
+    }
+    function tableCtx(c) {
+      c.answer = function (id) { return String(answers[id] || ''); };
+      c.no = function (id) { for (var k = 0; k < items.length; k++) if (items[k].id === id) return qNo(k); return 0; };
+      c.tint = function (id) { return QTABLES.tint(items, id); };
+      c.over = function (box) { var it = items[cur]; return overFoot(box) + (checkEls && checkEls.res && !checkEls.res.textContent && !isLocked(it) ? 62 * (Number(opt.zoom) || 1) : 0); };
+      c.zoom = function () { return Number(opt.zoom) || 1; };
+      c.fits = true;
+      return c;
+    }
     // Label a picture: a box to type in on each spot of the picture (box 1, box 2 ...). Answer = "a | b | c".
     RENDER.boxes = function (it, area) {
       var bx = it.boxes || [], parts = String(answers[it.id] || '').split('|').map(function (x) { return x.trim(); });
@@ -1836,6 +1962,7 @@
         area.appendChild(list);
       }
     };
+    if (QX) Object.keys(QX.render).forEach(function (k) { RENDER[k] = QX.render[k]; });
     // DRAW (2026-12-22: the Self-Check drawing pad). assets/pad.js is made by the build from self-check/pad.js and assessments/pad-adapter.js:
     // the pad, its look and how it saves are there. Here: what it needs from this page.
     var drawEnding = false;   // submitting: the drawings are saved first
@@ -1846,10 +1973,7 @@
       closed: function () { var it = items[cur]; return submitted && !drawEnding || !!it && it.kind === 'draw' && isLocked(it); },
       saved: function (qid, link) { answers[qid] = link; },
       paused: function () { showPaused(); },
-      over: function (box) {
-        var end = (box.closest('.sck-ts-q') || box).getBoundingClientRect().bottom + 12 * (Number(opt.zoom) || 1), foot = app && app.querySelector('.sck-ts-foot');
-        return qpane ? end + qpane.scrollTop - qpane.getBoundingClientRect().bottom : end + window.scrollY - (window.innerHeight - (foot ? foot.offsetHeight : 0));
-      },
+      over: overFoot,
       zoom: function () { return Number(opt.zoom) || 1; }, help: function () { return help; },
       // on a Test with copying blocked, a download would be a copy of the question's picture
       canDownload: function () { return T.label === 'Classwork' || settings.blockCopy === false; }
@@ -1866,9 +1990,11 @@
       t.disabled = lockedBack;
       t.appendChild(el('b', null, isNote(it) ? 'i' : String(qNo(k))));
       if (big) t.appendChild(el('span', 'sck-ts-tq', plainQ(it.q).replace(/_{3,}/g, '___').slice(0, 90)));
-      t.appendChild(el('span', 'sck-ts-tstate', isNote(it) ? 'Reading' : isLocked(it) ? 'Right, locked' : answered(it) ? 'Answered' : 'Not answered'));
+      t.appendChild(el('span', 'sck-ts-tstate', isNote(it) ? 'Reading' : isLocked(it) && !viewing ? 'Right, locked' : answered(it) ? 'Answered' : 'Not answered'));
       if (bm[it.id]) { var f = el('i', 'sck-ts-tflag'); f.innerHTML = ICON.flag; t.appendChild(f); }
-      t.setAttribute('aria-label', qName(k) + (isNote(it) ? '' : ', ' + (isLocked(it) ? 'right and locked' : answered(it) ? 'answered' : 'not answered')) + (bm[it.id] ? ', bookmarked' : '') + (k === cur ? ', you are here' : ''));
+      t.setAttribute('aria-label', qName(k) + (isNote(it) ? '' : ', ' + (isLocked(it) && !viewing ? 'right and locked' : answered(it) ? 'answered' : 'not answered')) + (bm[it.id] ? ', bookmarked' : '') + (k === cur ? ', you are here' : ''));
+      if (PROG && !viewing) PROG.tile(it, t);
+      if (LEVELS && !viewing && LEVELS.locked(it)) { t.classList.add('open'); t.querySelector('.sck-ts-tstate').textContent = 'Locked'; t.setAttribute('aria-label', qName(k) + ', locked level'); }
       t.addEventListener('click', function () { onPick(k); });
       return t;
     }
@@ -1877,6 +2003,7 @@
       var n = answeredCount();
       l.appendChild(el('span', 'done', plural(n, 'answered', 'answered')));
       l.appendChild(el('span', 'open', (qCount() - n) + ' not answered'));
+      if (PROG && !viewing) PROG.counts(l);
       var b = items.filter(function (it) { return bm[it.id]; }).length;
       if (b) l.appendChild(el('span', 'flag', plural(b, 'bookmarked', 'bookmarked')));
       return l;
@@ -1887,9 +2014,10 @@
       var g = el('div', 'sck-ts-tiles');
       var m = null;
       items.forEach(function (it, k) { g.appendChild(tile(it, k, function (j) { m.close(); go(j); })); });
+      if (PROG) PROG.heads(g);
       body.appendChild(g);
       var btns = [{ label: 'Close' }];
-      if (!T.noBack) btns.push({ label: 'Review all answers', cls: 'go', go: showReview });
+      if (!T.noBack && !viewing) btns.push({ label: 'Review all answers', cls: 'go', go: showReview });
       m = modal(fixing ? 'Questions to fix' : 'Questions', body, btns, { wide: true, focus: g.querySelector('.here') });
     }
     function showReview() {
@@ -1910,6 +2038,7 @@
       box.appendChild(legend());
       var g = el('div', 'sck-ts-tiles big');
       items.forEach(function (it, k) { g.appendChild(tile(it, k, function (j) { backBtns.concat(nextBtns).forEach(function (b) { b.hidden = false; }); cur = -1; go(j); }, true)); });
+      if (PROG) PROG.heads(g);
       box.appendChild(g);
       var row = el('div', 'sck-ts-revbtns');
       var back = button('Back to the questions', 'soft', 'back'), sub = button(preview ? 'Submit (preview)' : fixing ? 'Submit my fixes' : W('Submit test'), 'go');
@@ -1932,48 +2061,69 @@
     }
     function submit(auto) {
       if (submitted) return;
-      submitted = true; notIn = false;
+      submitted = submitting = true; notIn = false;
+      if (SAY) SAY.stop();
       stopClock();
       clearTimeout(saveTimer);
       clearTimeout(checkTimer); checking = '';
       setStatus(fixing ? 'Submitting your fixes...' : W(auto ? 'Time is up. Submitting your test...' : 'Submitting your test...'), '');
       // every drawing first. When one can't be saved, a student who pressed Submit keeps the page; when time is up it goes in without it.
+      // Pictures and drawings share one wait. Under a time limit it stops when the time runs out, then starts once more by itself (tick):
+      // 40 seconds more at most, so the turn-in is there inside the minute the sheet still takes it.
       drawEnding = true;
-      DP.flush(auto ? 40000 : 60000, function (ok) {
+      var until = Date.now() + (auto ? 40000 : endAt && !fixing ? Math.min(60000, Math.max(0, endAt - now()) + 200) : 60000);
+      (QX ? QX.flush : function (ms, then) { then(true); })(until - Date.now(), function (picOk) {
+      DP.flush(Math.max(0, until - Date.now()), function (ok) {
         drawEnding = false;
-        if (!app) return;   // paused meanwhile
+        ok = ok && picOk;
+        if (!app || !submitting) return;   // paused or closed meanwhile
         if (ok || auto) { send0(); return; }
-        submitted = false;
+        submitted = submitting = false;
         if (endAt) { clockTimer = setInterval(tick, 1000); tick(); }
         if (submitted) return;   // time ran out meanwhile
         notIn = true;
-        setStatus('Not submitted yet: your drawing hasn\'t saved. Keep this page open and press Submit again in a minute.', 'warn');
+        setStatus('Not submitted yet: your ' + (picOk ? 'drawing' : 'picture') + ' hasn\'t saved. Keep this page open and press Submit again in a minute.', 'warn');
         saveNow();   // submitting stopped the save of an answer picked just before
       });
+      });
+      // A save or a check on its way goes first, for 30 seconds at most, and never more than 5 past the end of a time limit (the sheet
+      // keeps the turn-in even when that older save lands after it: scTsWrite).
       function send0() {
-      var data = payload();
-      (function send(tries) {
-        api.ask('checkTestSubmit', data).then(function (r) {
-          if (r && r.ok) { finished(r, auto); return; }
-          if (r && (r.error === 'done' || r.error === 'closed')) { submitted = false; reopen(r.message); return; }
-          if (r && r.error === 'paused') { submitted = false; showPaused(); return; }
-          again(tries);
-        }, function () { again(tries); });
-      })(0);
-      function again(tries) {
-        setStatus('Couldn\'t submit yet. Your answers are still here. Trying again...', 'warn');
-        showOffline(true);
-        setTimeout(function () { var r0 = submitted; submitted = false; if (r0) { submitted = true; api.ask('checkTestSubmit', data).then(function (r) { if (r && r.ok) finished(r, auto); else again(tries + 1); }, function () { again(tries + 1); }); } }, 6000);
-      }
+        var t0 = Date.now(), data = null, words = statusEl ? statusEl.textContent : '';
+        (function turn() {
+          if (!submitting) return;   // that save said the work is in, paused or closed: another screen is up
+          if ((inflight || upflight) && Date.now() - t0 < 30000 && !(endAt && !fixing && now() > endAt + 5000)) { setTimeout(turn, 100); return; }
+          if (Date.now() - t0 > 90) setStatus(words, '');
+          send();
+        })();
+        function send() {
+          if (!submitting) return;
+          if (!data || !auto) data = payload();   // words typed while it was trying again go along
+          api.ask('checkTestSubmit', data).then(function (r) {
+            if (!submitting) return;
+            if (r && r.ok) finished(r, auto);
+            else if (r && (r.error === 'done' || r.error === 'closed')) reopen(r.message);
+            else if (r && r.error === 'paused') showPaused();
+            else again();
+          }, again);
+        }
+        function again() {
+          if (!submitting) return;
+          setStatus('Couldn\'t submit yet. Your answers are still here. Trying again...', 'warn');
+          showOffline(true);
+          keepNow();
+          setTimeout(send, 6000);
+        }
       }
     }
     function finished(r, auto) {
-      submitted = true;
+      submitted = true; submitting = false;
       stopClock();
       leaveFull();
       if (DISP) DISP.got(r.dq);
+      if (SESSION && !preview) SESSION.clear(keptKey());
       if (fixing) { fixesIn(r); return; }
-      showDone({ fix: r.fix, review: r.review, check: r.check, submitted: r.submitted, timeUp: r.timeUp || auto, again: r.again, againLater: r.againLater, classroom: r.classroom, preview: r.preview, bands: r.bands });
+      showDone({ fresh: true, fix: r.fix, review: r.review, check: r.check, submitted: r.submitted, timeUp: r.timeUp || auto, again: r.again, againLater: r.againLater, classroom: r.classroom, preview: r.preview, bands: r.bands });
     }
 
     // FIXING MISSED QUESTIONS (Classwork, 2026-12-22): under the teacher's percent, the done screen offers the missed questions again.
@@ -1981,7 +2131,7 @@
     function fixesIn(r) {
       var was = T.review ? T.review.pct : T.fix && T.fix.pct;   // the percent their score showed
       setStatus('Getting your new score...', '');
-      var show = function (d) { d.fixed = true; d.was = was; showDone(d); };
+      var show = function (d) { d.fixed = d.fresh = true; d.was = was; showDone(d); };
       // the whole assignment again, for the review of every question
       api.ask('checkOpen', { id: A.id }).then(function (o) {
         if (!o || !o.test) { fixing = false; T.fix = r.fix || null; show({ review: r.review, submitted: r.submitted, fix: r.fix, classroom: r.classroom }); return; }
@@ -2005,6 +2155,7 @@
       a = String(a || '').trim();
       if (!a) return 'No answer';
       if (it.kind === 'draw') return 'a drawing';
+      var xw = QX && QX.words(it, a); if (xw) return xw;
       if (QK(it)) { var qw = QKINDS.words(it, a); return qw.indexOf('\n') === -1 ? qw : '\n' + qw; }
       if (it.kind === 'boxes') return a.split('|').map(function (x, k) { return (k + 1) + '. ' + (x.trim() || '(blank)'); }).join('  ');
       if (it.kind === 'choice') { var order = choiceOrder(it); return a.split(',').map(function (n) { var c = it.choices[Number(n) - 1]; var pos = order.indexOf(Number(n)); return c ? (LETTERS[pos] || '') + '. ' + (c.t || 'a picture') : ''; }).filter(Boolean).join('; '); }
@@ -2022,6 +2173,7 @@
     }
     var MARK = { correct: ['✓', 'Correct'], partial: ['½', 'Partly right'], incorrect: ['✕', 'Not right'], blank: ['', 'Not answered'] };
     function showDone(d) {
+      if (window.QTABLES) QTABLES.reset();
       focusMode(false);
       if (line) toggleLine();
       app = null; area = null; stopClock();
@@ -2032,6 +2184,7 @@
       if (d.preview) leaveFull();
       box.appendChild(el('h1', null, d.preview ? 'Preview submitted' : d.fixed ? 'Your fixes are submitted' : W('Your test is submitted')));
       box.appendChild(el('p', 'sck-ts-who', A.title));
+      if (!d.preview && SESSION && SESSION.outLink()) { var wl = el('p', 'sck-ts-who', whoLine()); wl.appendChild(SESSION.outLink()); box.appendChild(wl); }
       if (d.note) box.appendChild(el('p', 'sck-ts-msg', d.note));
       if (d.timeUp && !d.fixed) box.appendChild(el('p', 'sck-ts-msg', W('Time ran out, so your test was submitted with the answers you saved.')));
       if (d.submitted && !d.preview) box.appendChild(el('p', null, 'Submitted ' + api.stamp(d.submitted) + '.'));
@@ -2043,9 +2196,12 @@
         sc.appendChild(el('b', null, api.num(rv.score) + ' / ' + rv.outOf));
         sc.appendChild(el('span', 'sck-ts-pct', rv.pct + '%'));
         box.appendChild(sc);
+        if (rv.late) box.appendChild(el('p', 'sck-ts-was', ('You had ' + api.num(rv.late.onTime) + ' / ' + rv.outOf + ' at the due date and ' + api.num(rv.late.now) + ' / ' + rv.outOf + ' now. Points earned late lose ' + rv.late.off + '%, so your score is ' + api.num(rv.late.grade) + ' / ' + rv.outOf + '.').replace(/ \/ /g, '\u00a0/\u00a0')));
+        else if (rv.way) box.appendChild(el('p', 'sck-ts-was', '85% right is full points on this one.'));
         if (d.fixed && d.was != null) box.appendChild(el('p', 'sck-ts-was', rv.pct > d.was ? 'It was ' + d.was + '% before.' : 'It stayed the same. Your better answers were kept.'));
         if (rv.waiting) box.appendChild(el('p', 'sck-ts-was', (rv.waiting === 1 ? '1 question is' : rv.waiting + ' questions are') + ' waiting for your teacher, so your score can go up.'));
         if (fix) box.appendChild(fixBox(fix));
+        if (PROG) PROG.done(box, rv, d.fresh);
         if (rv.items) box.appendChild(reviewList(rv));
       } else if (fix) {
         var sc2 = el('div', 'sck-ts-score');
@@ -2053,7 +2209,7 @@
         sc2.appendChild(el('b', null, fix.pct + '%'));
         box.appendChild(sc2);
         box.appendChild(fixBox(fix));
-      } else if (!d.preview) box.appendChild(el('p', 'sck-ts-wait', 'Your teacher will share your score later.'));
+      } else if (!d.preview) { box.appendChild(el('p', 'sck-ts-wait', 'Your teacher will share your score later.')); if (PROG) PROG.done(box, null); }
       // The preview's answer check: every question with the right answers, for the teacher only (students never get it).
       if (d.preview && d.check && d.check.items) {
         var ck = el('div', 'sck-ts-check');
@@ -2084,10 +2240,11 @@
       var row = el('div', 'sck-ts-startbtns');
       if (d.preview) {
         var again0 = button('Try the preview again', 'go');
-        again0.addEventListener('click', function () { answers = {}; bm = {}; cross = {}; hl = {}; pads = {}; DP.reset(); cks = {}; checkNote = {}; previewN = {}; hintOn = {}; cur = 0; submitted = false; endAt = 0; showStart(); });
+        again0.addEventListener('click', function () { answers = {}; bm = {}; cross = {}; hl = {}; pads = {}; DP.reset(); if (QX) QX.reset(); cks = {}; checkNote = {}; previewN = {}; hintOn = {}; cur = 0; submitted = false; endAt = 0; if (PROG) { PROG.calm(); PROG.load(); } if (LEVELS) LEVELS.load(T.levels, false); showStart(); });
         row.appendChild(again0);
       } else {
         var list2 = el('a', 'sck-ts-btn soft', 'Back to Google Classroom'); list2.href = d.classroom || A.classroom || 'https://classroom.google.com/h'; row.appendChild(list2);
+        if (T.view && items.length) row.appendChild(viewButton());
         if (d.again) {
           var re = button(W('Retake the test'), 'soft');
           re.addEventListener('click', function () {
@@ -2095,7 +2252,7 @@
             modal(W('Retake the test?'), 'This starts attempt ' + nextAtt + ofAll(T.attempts || nextAtt) + ' with blank answers' + (T.minutes ? ' and a fresh clock of ' + plural(T.minutes, 'minute') : '') + '. Your new attempt becomes your grade.',
               [{ label: 'Not now' }, { label: 'Start attempt ' + nextAtt, cls: 'go', go: function () {
                 re.disabled = true;
-                api.ask('checkTestStart', { id: A.id, v: visit, again: true }).then(function (r) { if (r && r.test) { submitted = false; pads = {}; DP.reset(); load(r); startFull(); route(); } else { re.disabled = false; api.say(api.problem(r)); } }, function () { re.disabled = false; });
+                api.ask('checkTestStart', { id: A.id, v: visit, again: true }).then(function (r) { if (r && r.test) { submitted = false; pads = {}; DP.reset(); if (QX) QX.reset(); load(r); startFull(); route(); } else { re.disabled = false; api.say(api.problem(r)); } }, function () { re.disabled = false; });
               } }]);
           });
           row.appendChild(re);
@@ -2104,6 +2261,12 @@
       box.appendChild(row);
       root.appendChild(box);
       var h = box.querySelector('h1'); h.tabIndex = -1; h.focus();
+    }
+    // VIEW MY WORK (Classwork, once it closed): every question as the student left it. Everything is locked and nothing is sent.
+    function viewButton() {
+      var b = button('View my work', 'go');
+      b.addEventListener('click', function () { if (PROG) PROG.calm(); viewing = true; submitted = true; cur = 0; hintOn = {}; showPlayer(); });
+      return b;
     }
     // How many to fix, and the button that opens them (a round already started goes on where it was)
     function fixBox(fix) {
@@ -2135,9 +2298,12 @@
         top.appendChild(el('span', 'sck-ts-rq', plainQ(it.q).replace(/_{3,}/g, '___')));
         top.appendChild(el('span', 'sck-ts-rpts', his || api.num(o.pts) + ' / ' + api.num(o.of)));
         li.appendChild(top);
-        li.appendChild(el('p', 'sck-ts-rans', 'Your answer: ' + answerWords(it, answers[it.id])));
+        var table = window.QTABLES && QTABLES.is(it) && String(answers[it.id] || '').trim();
+        li.appendChild(el('p', 'sck-ts-rans', 'Your answer: ' + (table ? '' : answerWords(it, answers[it.id]))));
+        if (table) li.appendChild(QTABLES.show(it, answers[it.id], o.marks, function (id) { return answers[id] || ''; }));
         if (o.message) li.appendChild(el('p', 'sck-ts-rfb', o.message));
-        var rw = rightWords(it, o.right);
+        if (QX) QX.told(li, o);
+        var rw = rightWords(it, o.right) || every && o.rightText || '';
         if (rw && (every || o.status !== 'correct')) li.appendChild(el('p', 'sck-ts-rright', 'Correct answer: ' + rw));
         if (o.example && o.status !== 'correct') li.appendChild(el('p', 'sck-ts-rright', 'A strong answer: ' + o.example));
         if (o.explain) li.appendChild(el('p', 'sck-ts-rexp', o.explain));
@@ -2153,6 +2319,7 @@
     function showPaused(why) {
       focusMode(false);
       stopClock();
+      submitted = submitting = false;
       clearTimeout(saveTimer);
       if (line) toggleLine();
       app = null; area = null; checking = ''; clearTimeout(checkTimer);
@@ -2182,13 +2349,14 @@
     }
 
     function exitPressed() {
+      if (viewing) { viewing = false; submitted = false; if (st.sub) showDone({ review: T.review, submitted: st.sub, timeUp: st.timeUp, again: T.again }); else showStart(); return; }
       if (preview) { submitted = false; stopClock(); leaveFull(); showStart(); return; }
       var body = fixing ? 'Your fixes are saved, but your score changes only after you submit them. You can come back and finish later.' : T.oneSitting ? W('This test has to be finished in one sitting. If you leave now, your test pauses, and your teacher has to let you back in.') :
         endAt ? 'Your answers are saved, but the clock keeps running while you are away. You have ' + mmss((endAt - now()) / 1000) + ' left.' :
         'Your answers are saved. You can come back and finish it later.';
       modal(W('Leave the test?'), body, [{ label: W('Stay in the test'), cls: 'go', focus: true }, { label: 'Exit', cls: 'soft', go: function () {
         saveNow(); drawSaveAll();
-        var t0 = Date.now(), leaving = function () { if (inflight || dirty || checking || Date.now() - t0 < 20000 && (upflight || drawWaiting())) { setTimeout(leaving, 300); return; } leaveFull(); location.href = A.classroom || 'https://classroom.google.com/h'; };
+        var t0 = Date.now(), leaving = function () { if (inflight || dirty || checking || Date.now() - t0 < 20000 && (upflight || drawWaiting() || QX && QX.waiting())) { setTimeout(leaving, 300); return; } leaveFull(); location.href = A.classroom || 'https://classroom.google.com/h'; };
         leaving();
       } }]);
     }

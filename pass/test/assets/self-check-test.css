@@ -447,7 +447,7 @@ body.sck-ts-liveonly .sck-ts-live{ border:1px solid var(--line); border-radius:8
 
 /* ---------- title and text cards, label a picture, draw (2026-12-19) ---------- */
 .sck-ts-readchip{ display:inline-flex; align-items:center; padding:3px 10px; border-radius:999px; background:#e8eefc; color:#1f3f8a; font-size:.8rem; font-weight:700; margin-right:10px; align-self:flex-start; }
-.sck-ts-k-note .sck-ts-answer{ display:none; }
+.sck-ts-k-note .sck-ts-answer:empty{ display:none; }   /* a reading card with a timer or a graph to look at shows it here */
 .sck-ts-lpic{ position:relative; display:inline-block; max-width:100%; line-height:0; }
 .sck-ts-lpic img{ display:block; max-width:100%; max-height:calc(100vh - 300px); border-radius:8px; border:1px solid #d6dbe6; }
 .sck-ts-lbox{ position:absolute; box-sizing:border-box; min-height:26px; min-width:56px; padding:2px 6px; font:inherit; font-size:.92rem; line-height:1.2;

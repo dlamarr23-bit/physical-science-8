@@ -1,0 +1,15 @@
+/* assignments-grades.js: the grades side of My tests. */
+.asg .gr-closes{ display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 10px; }
+.asg .gr-close{ background:#eef2fb; border-radius:8px; padding:4px 10px; font-size:.8rem; } .asg .gr-closes .warn{ margin-top:0; }
+.asg .dlg.gr-wide{ width:min(1060px, 100%); } .asg .dlg.gr-hist{ width:min(720px, 100%); }
+.asg .gr-scroll{ overflow-x:auto; } .asg .gr-q{ border-collapse:collapse; width:100%; font-size:.82rem; }
+.asg .gr-q th{ text-align:left; font-weight:600; padding:3px 8px 3px 0; white-space:nowrap; } .asg .gr-q td{ padding:3px 6px 3px 0; } .asg .gr-q .field{ width:auto; padding:4px 6px; font-size:.8rem; }
+.asg .gr-q .gr-gap td{ padding-top:14px; color:var(--soft); font-weight:600; }
+.asg .gr-send{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; margin-top:10px; padding-top:10px; border-top:1px solid var(--line); font-size:.84rem; }
+.asg .gr-send .why{ flex:1; min-width:260px; margin:0; } .asg .gr-ok{ color:#17663a; font-weight:600; } .asg .gr-bad{ color:#a1261d; font-weight:600; }
+.asg .gr-line{ border:1px solid var(--line); border-radius:10px; padding:8px 12px; margin:0 0 8px; } .asg .gr-line summary{ cursor:pointer; }
+.asg .gr-a{ display:grid; grid-template-columns:40px minmax(0,1fr) auto; gap:8px; align-items:start; padding:7px 0; border-top:1px solid var(--line); margin-top:6px; font-size:.84rem; }
+.asg .gr-n{ font-weight:700; color:var(--soft); } .asg .gr-t{ white-space:pre-wrap; overflow-wrap:anywhere; max-height:120px; overflow:auto; }
+.asg .gr-year{ margin:8px 0 14px; padding-left:20px; font-size:.9rem; line-height:1.6; }
+.asg .gr-tries{ font-size:.74rem; color:#59607a; white-space:nowrap; } .asg .gr-late{ background:#fff8e6; border-radius:10px; padding:8px 12px; margin:0 0 10px; font-size:.84rem; color:#5f4300; }
+.rsx .rs-st.live{ color:#8a5a00; } .rsx .rs-card.live{ border-style:dashed; }

@@ -16,7 +16,7 @@
 (function () {
   'use strict';
   var KIND = { choice: 'Multiple choice', truefalse: 'True or false', dropdown: 'Dropdown', short: 'Short answer', typed: 'Written', grid: 'Match table', boxes: 'Label a picture', draw: 'Drawing',
-    match: 'Matching', sort: 'Sort into groups', order: 'Put in order', dragwords: 'Drag words', labeldrag: 'Drag labels', mixed: 'Mixed answers', note: 'Title and text' };
+    match: 'Matching', sort: 'Sort into groups', order: 'Put in order', dragwords: 'Drag words', labeldrag: 'Drag labels', mixed: 'Mixed answers', stars: 'Star game', upload: 'Photo or screenshot', exact: 'Exact answer', elements: 'List the elements', elementword: 'Element word', note: 'Title and text', table: 'Data table', trials: 'Trials table', graph: 'Graph' };
   var PART = { number: 'Number', text: 'Typed words', drop: 'Dropdown', choice: 'Multiple choice', long: 'Written' };
   var STATE = { r: ['Right', 'ok'], p: ['Part credit', 'half'], w: ['Wrong', 'no'], b: ['Not answered', 'blank'], g: ['To grade', 'wait'], u: ['Read only', 'read'] };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -59,7 +59,9 @@
       if (RS.sort === 'grade') l = l.slice().sort(function (x, y) { return (y.wait || 0) - (x.wait || 0) || String(x.name).localeCompare(String(y.name)); });
       return l;
     }
-    function done() { return shownKids().filter(function (k) { return k.cells; }); }
+    function done() { return shownKids().filter(function (k) { return k.cells && !k.live; }); }
+    function seen() { return shownKids().filter(function (k) { return k.cells; }); }   // Classwork: also the ones still working (k.live), who are never in the averages
+    var GR = window.ASG_GRADES;
     // How the shown class did on one question
     function qStats(it) {
       var s = { r: 0, p: 0, w: 0, b: 0, g: 0, u: 0, n: 0, earned: 0, graded: 0 };
@@ -111,7 +113,7 @@
           if (x && x.ok && x.data) {
             RS.pics[key] = 'data:' + x.mime + ';base64,' + x.data;
             Array.prototype.forEach.call(node.querySelectorAll('img[data-drawing="' + key.replace(/"/g, '') + '"]'), function (m) { m.src = RS.pics[key]; });
-          } else { delete RS.picAsk[key]; im.alt = 'The drawing couldn\'t be loaded here. Use Open in Drive.'; }
+          } else { delete RS.picAsk[key]; im.alt = 'The picture couldn\'t be loaded here. Use Open in Drive.'; }
           next(i + 1);
         }, function () { delete RS.picAsk[key]; next(i + 1); });
       })(0);
@@ -146,8 +148,8 @@
       h += '<div class="rs-cardsbar"><span class="faint">' + kids.length + ' students</span><label class="faint">Sort <select class="field" data-rch="sort"><option value="az"' + (RS.sort === 'az' ? ' selected' : '') + '>A to Z</option><option value="low"' + (RS.sort === 'low' ? ' selected' : '') + '>Lowest first</option><option value="grade"' + (RS.sort === 'grade' ? ' selected' : '') + '>Needs grading first</option></select></label></div>';
       h += '<div class="rs-cards">';
       kids.forEach(function (k) {
-        var st = k.cells ? (Object.keys(k.again || {}).length ? '<span class="rs-st wait">Changed after you scored it</span>' : k.wait ? '<span class="rs-st wait">Needs grading</span>' : '<span class="rs-st ok">' + esc(k.status) + '</span>') : '<span class="rs-st">' + esc(k.status) + '</span>';
-        h += '<button type="button" class="rs-card' + (k.cells ? '' : ' off') + '" data-r="stu" data-code="' + esc(k.code) + '"><span class="rs-ct"><span class="rs-av">' + esc(initials(k.name)) + '</span><span class="rs-nm"><b>' + esc(k.name) + '</b>' + st + '</span></span>';
+        var st = k.live ? '<span class="rs-st live">Working on it now</span>' : k.cells ? (Object.keys(k.again || {}).length ? '<span class="rs-st wait">Changed after you scored it</span>' : k.wait ? '<span class="rs-st wait">Needs grading</span>' : '<span class="rs-st ok">' + esc(k.status) + '</span>') : '<span class="rs-st">' + esc(k.status) + '</span>';
+        h += '<button type="button" class="rs-card' + (k.cells ? k.live ? ' live' : '' : ' off') + '" data-r="stu" data-code="' + esc(k.code) + '"><span class="rs-ct"><span class="rs-av">' + esc(initials(k.name)) + '</span><span class="rs-nm"><b>' + esc(k.name) + '</b>' + st + '</span></span>';
         if (k.cells) {
           h += '<span class="rs-cs"><b data-sc="' + esc(k.code) + '">' + num(k.score) + ' / ' + RS.data.outOf + '</b><b class="' + pctColor(k.pct) + '" data-sp="' + esc(k.code) + '">' + k.pct + '%</b></span><span class="rs-sq">';
           items.forEach(function (it) { var c = k.cells[it.id]; h += '<i class="' + (STATE[c ? c[0] : 'b'] || STATE.b)[1] + '" data-cell="' + esc(k.code + '|' + it.id) + '"></i>'; });
@@ -164,14 +166,15 @@
       if (k && !k.cells) k = null;
       var h = '<div class="rs-two"><aside class="rs-side card" data-scroll="stuList"><div class="faint rs-sidehd">' + done().length + ' submitted</div>';
       kids.forEach(function (x) {
-        h += '<button type="button" class="rs-srow' + (k && x.code === k.code ? ' on' : '') + (x.cells ? '' : ' off') + '" data-r="stu" data-code="' + esc(x.code) + '"' + (x.cells ? '' : ' disabled') + '><span>' + esc(x.name) + (x.wait ? ' <span class="rs-badge wait" data-sw="' + esc(x.code) + '">' + x.wait + '</span>' : '') + '</span><b class="' + pctColor(x.pct) + '" data-sp="' + esc(x.code) + '">' + (x.cells ? x.pct + '%' : '-') + '</b></button>';
+        h += '<button type="button" class="rs-srow' + (k && x.code === k.code ? ' on' : '') + (x.cells ? '' : ' off') + '" data-r="stu" data-code="' + esc(x.code) + '"' + (x.cells ? '' : ' disabled') + '><span>' + esc(x.name) + (x.live ? ' <small class="faint">working</small>' : x.wait ? ' <span class="rs-badge wait" data-sw="' + esc(x.code) + '">' + x.wait + '</span>' : '') + '</span><b class="' + pctColor(x.pct) + '" data-sp="' + esc(x.code) + '">' + (x.cells ? x.pct + '%' : '-') + '</b></button>';
       });
       h += '</aside><section class="rs-main">';
       if (!k) return h + '<div class="rs-empty">Nobody has submitted yet.</div></section></div>';
-      var list = done(), at = list.indexOf(k), prev = at > 0 ? list[at - 1] : null, next = at >= 0 && at < list.length - 1 ? list[at + 1] : null;
-      h += '<div class="card rs-shd"><div><b class="rs-big">' + esc(k.name) + '</b> <span class="faint">' + esc(/^\d+$/.test(k.period) ? 'Period ' + k.period : k.period) + ' · submitted ' + esc(clock(k.sub)) + (k.mins ? ' · ' + k.mins + ' min' : '') + (k.left ? ' · left the page ' + k.left + (k.left === 1 ? ' time' : ' times') : '') + (k.att ? ' · try ' + k.att : '') + '</span></div>' +
-        '<div class="rs-shr"><span><b class="rs-big" data-sc="' + esc(k.code) + '">' + num(k.score) + ' / ' + RS.data.outOf + '</b> <span class="faint" data-sp="' + esc(k.code) + '">' + k.pct + '%</span></span>' +
-        '<button type="button" class="b sm" data-r="stu" data-code="' + esc(prev ? prev.code : '') + '"' + (prev ? '' : ' disabled') + ' aria-label="Previous student">‹</button><button type="button" class="b sm" data-r="stu" data-code="' + esc(next ? next.code : '') + '"' + (next ? '' : ' disabled') + ' aria-label="Next student">›</button></div></div>';
+      var list = seen(), at = list.indexOf(k), prev = at > 0 ? list[at - 1] : null, next = at >= 0 && at < list.length - 1 ? list[at + 1] : null;
+      h += '<div class="card rs-shd"><div><b class="rs-big">' + esc(k.name) + '</b> <span class="faint">' + esc(/^\d+$/.test(k.period) ? 'Period ' + k.period : k.period) + (k.live ? ' · working on it now' : ' · submitted ' + esc(clock(k.sub))) + (k.mins ? ' · ' + k.mins + ' min' : '') + (k.left ? ' · left the page ' + k.left + (k.left === 1 ? ' time' : ' times') : '') + (k.att ? ' · try ' + k.att : '') + '</span></div>' +
+        '<div class="rs-shr"><span><b class="rs-big" data-sc="' + esc(k.code) + '">' + num(k.score) + ' / ' + RS.data.outOf + '</b> <span class="faint" data-sp="' + esc(k.code) + '">' + k.pct + '%</span>' + (k.way ? ' <small class="faint" title="85% right is full points">Self-Check way</small>' : '') + '</span>' +
+        '<button type="button" class="b sm" data-r="hist">Answer history</button><button type="button" class="b sm" data-r="stu" data-code="' + esc(prev ? prev.code : '') + '"' + (prev ? '' : ' disabled') + ' aria-label="Previous student">‹</button><button type="button" class="b sm" data-r="stu" data-code="' + esc(next ? next.code : '') + '"' + (next ? '' : ' disabled') + ' aria-label="Next student">›</button></div></div>';
+      h += GR.late(k, RS.data.outOf);
       var cnt = { all: 0, miss: 0, grade: 0 };
       RS.data.items.forEach(function (it) { var c = k.cells[it.id] || ['b']; cnt.all++; if (/[pwb]/.test(c[0])) cnt.miss++; if (c[0] === 'g' || again(k, it)) cnt.grade++; });
       h += '<div class="rs-pills">' + [['all', 'All ' + cnt.all], ['miss', 'Wrong or part (' + cnt.miss + ')'], ['grade', 'To grade (' + cnt.grade + ')']].map(function (p) { return '<button type="button" class="rs-pill' + (RS.sFilter === p[0] ? ' on' : '') + '" data-r="sf" data-v="' + p[0] + '">' + p[1] + '</button>'; }).join('') + '</div>';
@@ -191,12 +194,13 @@
     function badge(c, k, it) { var s = STATE[c[0]] || STATE.b; return '<span class="rs-badge ' + s[1] + '">' + s[0] + '</span>' + (k && again(k, it) ? ' <span class="rs-badge again" title="The student corrected this answer after you scored it">Changed after you scored it</span>' + (c[0] === 'g' ? '' : ' <button type="button" class="rs-link" data-r="keep" data-key="' + esc(k.code + '|' + it.id) + '">Keep ' + num(c[1]) + (Number(c[1]) === 1 ? ' point' : ' points') + '</button>') : ''); }
     function ptsBox(k, it, c) {
       if (it.unscored) return '<span class="faint">No points</span>';
+      if (k.live) return '<span class="faint">' + (c[0] === 'b' ? '-' : num(c[1])) + ' / ' + num(it.of) + '</span>';   // points are given once it is turned in
       var v = c[3] != null ? c[3] : c[0] === 'g' || c[0] === 'b' ? '' : c[1];
       return '<span class="rs-pts"><input type="number" min="0" max="' + it.of + '" step="0.5" value="' + esc(v) + '" placeholder="-" data-pts="' + esc(k.code + '|' + it.id) + '" data-key="' + esc(k.keys && k.keys[it.id] || '') + '" aria-label="Points for ' + esc(k.name) + ' on question ' + it.n + '"' + (c[0] === 'b' ? ' disabled title="No answer"' : '') + '> / ' + num(it.of) + '</span>';
     }
     function answerBlock(k, it, c) {
       var key = k.code + '|' + it.id;
-      var h = '<div class="rs-q ' + (STATE[c[0]] || STATE.b)[1] + '" data-block="' + esc(key) + '"><div class="rs-qh"><span><b>Q' + it.n + '</b> · ' + esc(kindWord(it)) + ' · ' + esc(it.q) + '</span><span class="rs-qr"><span data-bd="' + esc(key) + '">' + badge(c, k, it) + '</span>' + ptsBox(k, it, c) + '</span></div><div class="rs-qb">';
+      var h = '<div class="rs-q ' + (STATE[c[0]] || STATE.b)[1] + '" data-block="' + esc(key) + '"><div class="rs-qh"><span><b>Q' + it.n + '</b> · ' + esc(kindWord(it)) + ' · ' + esc(it.q) + '</span><span class="rs-qr">' + GR.tries(k, it) + '<span data-bd="' + esc(key) + '">' + badge(c, k, it) + '</span>' + ptsBox(k, it, c) + '</span></div><div class="rs-qb">';
       h += answerHtml(it, c[2], true, k);
       h += commentHtml(k, it, c[4] || '');
       return h + '</div></div>';
@@ -205,11 +209,19 @@
     function answerHtml(it, raw, full, k) {
       if (!String(raw || '').trim()) return '<p class="faint rs-ans">No answer.</p>';
       // a drawing: the picture itself (loaded after the page is drawn, drawLoadPics), and its Drive link
-      if (it.kind === 'draw') {
+      if (it.kind === 'draw' || it.kind === 'upload') {
         var dk = (k ? k.code : '') + '|' + it.id + '|' + raw, got = RS.pics && RS.pics[dk];
-        return '<div class="rs-draw' + (full ? ' full' : '') + '">' + (k ? '<img data-drawing="' + esc(dk) + '" alt="' + esc((k.name || 'The student') + '\'s drawing') + '"' + (got ? ' src="' + esc(got) + '"' : '') + '>' : '') +
+        return '<div class="rs-draw' + (full ? ' full' : '') + '">' + (k ? '<img data-drawing="' + esc(dk) + '" alt="' + esc((k.name || 'The student') + '\'s ' + (it.kind === 'draw' ? 'drawing' : 'picture')) + '"' + (got ? ' src="' + esc(got) + '"' : '') + '>' : '') +
           '<a class="rs-link" href="' + esc(raw) + '" target="_blank" rel="noopener">Open in Drive</a></div>';
       }
+      // lab tables and graphs: the table with their numbers, and the graph
+      if (window.QTABLES && QTABLES.is(it)) {
+        var tm = (k && k.marks && k.marks[it.id]) || null;
+        if (!full) return '<span class="rs-ans">' + (tm ? tm.map(function (x) { return x === true || x === 1 ? '✓' : x === 'partial' || x === 2 ? '½' : '✗'; }).join(' ') : esc(QKINDS.words(it, raw)).replace(/\n/g, '; ')) + '</span>';
+        return QTABLES.show(it, raw, tm, function (id) { var sc = k && k.cells[id]; return sc ? sc[2] || '' : ''; }).outerHTML + (it.rightText ? '<p class="faint rs-key">What it checks: ' + esc(it.rightText) + '</p>' : '');
+      }
+      if (it.kind === 'stars') return '<p class="rs-ans rs-text">' + esc(window.QEXTRAS ? QEXTRAS.starsWords(raw) || raw : raw) + '</p>';
+      if (it.kind === 'elementword') { var ew = String(raw).split('|'); return '<p class="rs-ans rs-text">' + (esc((ew[0] || '').trim()) || '<span class="faint">blank</span>') + ' = ' + (esc((ew[1] || '').trim()) || '<span class="faint">blank</span>') + '</p>'; }
       if (it.kind === 'boxes') {
         var t0 = '<p class="rs-ans rs-text">' + String(raw).split('|').map(function (x, j) { return '<b>' + (j + 1) + '.</b> ' + (esc(x.trim()) || '<span class="faint">blank</span>'); }).join('&nbsp;&nbsp; ') + '</p>';
         return t0 + (full && it.rightText ? '<p class="faint rs-key">Right answers: ' + esc(it.rightText) + '</p>' : '');
@@ -238,7 +250,8 @@
         if (!full) return '<span class="rs-ans">' + picks.map(function (n, j) { return n >= 0 && it.right && n === it.right[j] ? '✓' : '✗'; }).join(' ') + '</span>';
         return '<table class="rs-mt">' + cells.join('') + '</table>';
       }
-      var t = '<p class="rs-ans rs-text">' + esc(raw) + '</p>';
+      var t = '<p class="rs-ans rs-text">' + esc(raw) + '</p>', rub = k && k.rubric && k.rubric[it.id];
+      if (rub) t += '<p class="rs-ans qx-rub">' + rub.map(function (x) { return '<span class="qx-chip ' + (x.got >= x.of ? 'ok' : x.got ? 'part' : 'no') + '"><b>' + esc(x.t) + '</b> ' + x.got + '/' + x.of + '</span>'; }).join(' ') + '</p>';
       if (full && it.rightText) t += '<p class="faint rs-key">' + (it.kind === 'typed' ? 'A strong answer: ' : 'Right answer: ') + esc(it.rightText) + '</p>';
       return t;
     }
@@ -268,6 +281,7 @@
     // Two answers in the bank with the same words are the same answer
     function sameWord(it, a, b) { return a === b || !!it.choices[a] && it.choices[a] !== '(picture)' && String(it.choices[a]).toLowerCase() === String(it.choices[b]).toLowerCase(); }
     function commentHtml(k, it, text) {
+      if (k.live) return '';
       var key = k.code + '|' + it.id;
       if (RS.open[key] || text) return '<textarea class="rs-cm" rows="' + (text ? 2 : 1) + '" data-cm="' + esc(key) + '" placeholder="A comment ' + esc(k.name.split(' ')[0]) + ' sees with their results" maxlength="1000">' + esc(text) + '</textarea>';
       return '<button type="button" class="rs-link" data-r="cm" data-key="' + esc(key) + '">+ Comment</button>';
@@ -286,11 +300,13 @@
       var s = qStats(it);
       h += '<div class="rs-two q"><aside class="rs-side card wide"><div class="faint">Q' + it.n + ' · ' + esc(kindWord(it)) + ' · ' + num(it.of) + ' pt' + (it.of === 1 ? '' : 's') + (it.section ? ' · ' + esc(it.section) : '') + '</div><h3 class="rs-qt">' + esc(it.q) + '</h3>';
       h += '<div class="rs-nums"><div><b>' + (s.pct == null ? '-' : s.pct + '%') + '</b><span>of the points</span></div><div><b>' + (s.graded ? num(s.earned / s.graded) : '-') + ' / ' + num(it.of) + '</b><span>average</span></div><div><b>' + s.n + '</b><span>answered' + (s.b ? ' (' + s.b + ' blank)' : '') + '</span></div></div>';
+      var f = GR.first(done(), it);
+      if (f) h += '<div class="rs-nums"><div><b>' + (f.pct == null ? '-' : f.pct + '%') + '</b><span>right on the first try</span></div><div><b>' + num(f.checks) + '</b><span>checks used each</span></div></div>';
       h += distHtml(it);
       if (it.rightText && it.kind !== 'choice' && it.kind !== 'truefalse') h += '<p class="faint rs-key">' + (it.kind === 'typed' ? 'A strong answer: ' : 'Right answer: ') + esc(it.rightText) + '</p>';
       if (!it.unscored) h += '<button type="button" class="b sm rs-full" data-r="full" data-q="' + esc(it.id) + '">' + (it.full ? '✓ Everyone has full points · take it back' : 'Give everyone full points') + '</button>';
       h += '</aside><section class="rs-main">';
-      var rows = done(), cnt = { all: rows.length, miss: 0, right: 0, grade: 0 };
+      var rows = seen(), cnt = { all: rows.length, miss: 0, right: 0, grade: 0 };
       rows.forEach(function (k) { var c = k.cells[it.id] || ['b']; if (/[pwb]/.test(c[0])) cnt.miss++; if (c[0] === 'r') cnt.right++; if (c[0] === 'g' || again(k, it)) cnt.grade++; });
       h += '<div class="rs-pills">' + [['all', 'All ' + cnt.all], ['miss', 'Wrong or part (' + cnt.miss + ')'], ['right', 'Right (' + cnt.right + ')']].concat(it.kind === 'typed' || cnt.grade ? [['grade', 'To grade (' + cnt.grade + ')']] : []).map(function (p) { return '<button type="button" class="rs-pill' + (RS.qFilter === p[0] ? ' on' : '') + '" data-r="qf" data-v="' + p[0] + '">' + p[1] + '</button>'; }).join('') + '</div>';
       h += '<div class="card rs-tbl">';
@@ -308,7 +324,7 @@
     }
     function answerRow(k, it, c) {
       var key = k.code + '|' + it.id, wide = it.kind === 'typed' || it.kind === 'short';
-      return '<div class="rs-arow' + (wide ? ' wide' : '') + '" data-block="' + esc(key) + '"><span class="rs-an"><button type="button" class="rs-link plain" data-r="stuGo" data-code="' + esc(k.code) + '">' + esc(k.name) + '</button></span><span class="rs-aa"><span data-bd="' + esc(key) + '">' + badge(c, k, it) + '</span> ' + answerHtml(it, c[2], false, k) + '</span><span class="rs-ap">' + ptsBox(k, it, c) + '</span><span class="rs-ac">' + commentHtml(k, it, c[4] || '') + '</span></div>';
+      return '<div class="rs-arow' + (wide ? ' wide' : '') + '" data-block="' + esc(key) + '"><span class="rs-an"><button type="button" class="rs-link plain" data-r="stuGo" data-code="' + esc(k.code) + '">' + esc(k.name) + '</button></span><span class="rs-aa"><span data-bd="' + esc(key) + '">' + badge(c, k, it) + '</span> ' + (k.live ? '<span class="rs-badge read">Working</span> ' : '') + answerHtml(it, c[2], false, k) + ' ' + GR.tries(k, it) + '</span><span class="rs-ap">' + ptsBox(k, it, c) + '</span><span class="rs-ac">' + commentHtml(k, it, c[4] || '') + '</span></div>';
     }
     // How the answers spread: picks per choice, right per row or blank, or the points written answers got
     function distHtml(it) {
@@ -356,6 +372,7 @@
       if (r === 'reload') { load(false); return; }
       if (r === 'stu' || r === 'stuGo') { if (!t.dataset.code) return; RS.stu = t.dataset.code; if (RS.tab !== 'students') go('students'); else { paintKeep(); intoView(); } return; }
       if (r === 'q') { RS.qid = t.dataset.q; if (RS.tab !== 'questions') go('questions'); else { paintKeep(); } return; }
+      if (r === 'hist') { if (ctx.history && kid(RS.stu)) ctx.history(RS.id, kid(RS.stu)); return; }
       if (r === 'toGrade') { var w = done().filter(function (k) { return k.wait; })[0]; if (w) { RS.stu = w.code; RS.sFilter = 'grade'; go('students'); } return; }
       if (r === 'sf') { RS.sFilter = t.dataset.v; paintKeep(); return; }
       if (r === 'qf') { RS.qFilter = t.dataset.v; paintKeep(); return; }

@@ -1,0 +1,27 @@
+/* ARTICLE AND SIMULATIONS BESIDE THE QUESTIONS (2026-12-23): the Settings card and boxes of side-pick.js, on the teacher page only */
+.spk-box{ margin:0 0 12px; padding:10px 14px; background:var(--paper-soft, #f3f5fa); border:1px solid var(--line, #cfd5e1); border-radius:10px; }
+.spk-box p, .spk-sim > .spk-bad{ margin:0 0 8px; font-size:.88rem; line-height:1.4; }
+.spk-bad{ color:#b91c1c; font-weight:600; }
+.spk-row{ display:flex; flex-wrap:wrap; gap:8px; }
+.spk-row a.b{ text-decoration:none; }
+.spk-sim{ margin-top:14px; padding-top:12px; border-top:1px solid var(--line, #dfe3ec); }
+.spk-sim .form-row{ margin-bottom:8px; }
+.spk-sim .spk-row{ margin-bottom:10px; }
+.spk{ width:min(560px, calc(100vw - 32px)); height:min(600px, calc(100vh - 40px)); padding:0; border:0; border-radius:12px; color:var(--ink, #1b1f2a); background:var(--paper, #fff); box-shadow:0 18px 60px rgba(0,0,0,.35); overflow:hidden; }
+.spk.art{ width:min(760px, calc(100vw - 32px)); height:calc(100vh - 40px); }
+.spk[open]{ display:flex; flex-direction:column; }
+.spk::backdrop{ background:rgba(15,20,35,.5); }
+.spk-head{ flex:none; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 18px; border-bottom:1px solid var(--line, #dfe3ec); }
+.spk-head h2{ margin:0; font-size:1.2rem; }
+.spk-body{ flex:1; min-height:0; overflow:auto; padding:12px 18px; }
+.spk .b{ min-height:36px; padding:6px 14px; font:inherit; font-size:.9rem; font-weight:600; color:inherit; background:var(--paper, #fff); border:1.5px solid var(--line, #cfd5e1); border-radius:8px; cursor:pointer; }
+.spk .b:hover{ border-color:currentColor; }
+.spk input{ width:100%; min-height:42px; padding:8px 12px; font:inherit; color:inherit; background:var(--paper, #fff); border:1.5px solid var(--line, #cfd5e1); border-radius:8px; }
+.spk :is(.b, input, .spk-v):focus-visible{ outline:3px solid #1d4ed8; outline-offset:1px; }
+.spk-say:empty{ display:none; }
+.spk-unit h3{ margin:14px 0 4px; font-size:.86rem; color:var(--soft, #4a5162); }
+.spk-v{ display:flex; justify-content:space-between; gap:12px; width:100%; min-height:40px; padding:8px 12px; font:inherit; font-weight:600; text-align:left; color:inherit; background:none; border:0; border-top:1px solid var(--line, #e3e7ef); cursor:pointer; }
+.spk-v[hidden], .spk-unit[hidden]{ display:none; }
+.spk-v:hover{ background:var(--paper-soft, #f3f5fa); }
+.spk-v.on{ background:#e7efff; color:#1b1f2a; }
+.spk-v span{ font-weight:400; font-size:.86rem; }

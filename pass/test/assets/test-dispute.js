@@ -19,7 +19,7 @@
 
     function load(dq) { on = !!(dq && dq.on); sent = dq && dq.sent || {}; gave = {}; }
     function find(it, answer) { return (sent[it.id] || []).filter(function (d) { return tidy(it, d.a) === tidy(it, answer); })[0] || null; }
-    function can(it) { return on && it.kind !== 'draw' && it.kind !== 'note' && it.points !== 0; }
+    function can(it) { return on && !/^(draw|note|upload|stars)$/.test(it.kind) && it.points !== 0; }
 
     // The page's own copy of that answer when only spaces are different
     function asHere(it, a) { var here = ctx.answer(it); return tidy(it, here) === tidy(it, a) ? here : a; }

@@ -19,11 +19,17 @@
     ['order', 'Put in order', 'put in order'], ['dragwords', 'Drag words into a sentence', 'drag words'], ['label', 'Label a picture', 'label'],
     ['mixed', 'Mixed answers', 'mixed'], ['draw', 'Drawing', 'draw'], ['note', 'Title and text', 'note']
   ];
+  if (window.QE_TABLE) KINDS.splice.apply(KINDS, [KINDS.length - 2, 0].concat(QE_TABLE.KINDS));   // lab tables and graphs: question-table-editor.js
+  if (window.QE_EXTRAS) KINDS = KINDS.slice(0, -1).concat(QE_EXTRAS.KINDS, KINDS.slice(-1));   // star games, photos, exact answers ... (question-editor-extras.js)
+  // How the list of kinds shows them (every kind is in one group), and a few words where two sound alike
+  var KIND_GROUPS = [['Pick an answer', 'choice select tf drop grid'], ['Type an answer', 'written short exact elements elementword'], ['Drag, match and label', 'match sort order dragwords label'],
+    ['Tables and graphs', 'table trials graph'], ['Pictures, games and more', 'draw upload stars mixed note']];
+  var KIND_MORE = { exact: 'capitals count', elementword: 'like BaCoN' };
   var CELL = { labeldrag: 'drag labels' };
   KINDS.forEach(function (k) { CELL[k[0]] = k[2]; });
-  function kindName(k) { k = k === 'drop2' ? 'drop' : k === 'labeldrag' ? 'label' : k; var hit = KINDS.filter(function (x) { return x[0] === k; })[0]; return hit ? hit[1] : 'question'; }
+  function kindName(k) { k = k === 'drop2' ? 'drop' : k === 'labeldrag' ? 'label' : k === 'look' ? 'graph' : k; var hit = KINDS.filter(function (x) { return x[0] === k; })[0]; return hit ? hit[1] : 'question'; }
   // The kind's name in question-kinds.js and in what students get
-  var PUB = { drop: 'dropdown', drop2: 'mixed', match: 'match', sort: 'sort', order: 'order', dragwords: 'dragwords', labeldrag: 'labeldrag', mixed: 'mixed', choice: 'choice', select: 'choice', tf: 'truefalse', grid: 'grid', label: 'boxes', written: 'typed', short: 'short', draw: 'draw', note: 'note' };
+  var PUB = { drop: 'dropdown', drop2: 'mixed', match: 'match', sort: 'sort', order: 'order', dragwords: 'dragwords', labeldrag: 'labeldrag', mixed: 'mixed', choice: 'choice', select: 'choice', tf: 'truefalse', grid: 'grid', label: 'boxes', written: 'typed', short: 'short', draw: 'draw', note: 'note', table: 'table', trials: 'trials', graph: 'graph', look: 'note', stars: 'stars', upload: 'upload', exact: 'exact', elements: 'elements', elementword: 'elementword' };
   var PARTS = [['number', 'Number box'], ['text', 'Typed words'], ['drop', 'Dropdown'], ['choice', 'Multiple choice'], ['long', 'Written answer']];
   var MAX_WORDS = 20, MAX_CHOICES = 12;
   var UP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '+': '⁺', '-': '⁻', '=': '⁼', '(': '⁽', ')': '⁾', n: 'ⁿ' };
@@ -80,11 +86,15 @@
     // The kind of a row. 'drop2' = a dropdown question with its own words in every box (kept as mixed, every part a dropdown).
     function kindOf(r) {
       var k = C.kindOf(Q(), r);
+      if (k === 'note' && window.QE_TABLE && QE_TABLE.only(get(r, 'Answer type'), get(r, QE_TABLE.CFG))) return 'look';   // a graph students only look at
       if (k === 'mixed' && !E.asMixed[r.id]) { var ps = C.blanks(Q(), r); if (ps.length ? ps.every(function (x) { return x && x.k === 'drop'; }) : E.drop2[r.id]) { E.drop2[r.id] = true; return 'drop2'; } }
       return k;
     }
     function hasGaps(k) { return k === 'drop' || k === 'drop2' || k === 'dragwords' || k === 'mixed'; }
-    function canCheck(r, k) { return k !== 'note' && k !== 'draw' && k !== 'other' && !(k === 'written' && C.byHand(Q(), r)); }
+    function canCheck(r, k) { return !/^(note|look|draw|upload|stars|other)$/.test(k) && !(k === 'written' && C.byHand(Q(), r)); }
+
+    // The kinds and extras of question-editor-extras.js
+    var XT = QE_EXTRAS({ esc: esc, get: get, put: put, sub: sub, plus: plus, xBtn: xBtn, keysHtml: keysHtml, gaps: gaps, work: work, hand: function (r) { return C.byHand(Q(), r); }, pan: function () { return E.pan; } });
 
     /* ---------- answer choices ---------- */
     function choices(r) {
@@ -289,6 +299,7 @@
       if (st.length > 30) st.splice(0, st.length - 30);
       while (back.length < need) back.push(k === 'drop' ? -1 : k === 'dragwords' ? { l: '', s: mixIn(m, { t: '' }) } : part ? part : newPart(k === 'drop2' ? 'drop' : 'text'));
       E.part = null;
+      if (k !== 'dragwords') XT.gapsMoved(r, was, now, start, end);
       out = list.slice(0, start).concat(back, list.slice(was - end));
       if (k === 'drop') saveDrops(r, out);
       else if (k === 'dragwords') { m.rows = out; saveBank(r, k, m); }
@@ -412,6 +423,42 @@
       var h = function (s) { var x = 5381; for (var i = 0; i < s.length; i++) x = ((x * 33) ^ s.charCodeAt(i)) >>> 0; return x; };
       return list.slice().sort(function (a, b) { return h(seed + a.id) - h(seed + b.id); });
     }
+    /* ---------- lab tables and graphs (question-table-editor.js) ---------- */
+    function isTb(k) { return k === 'table' || k === 'trials' || k === 'graph' || k === 'look'; }
+    // What another question has that a graph or a copy of a table can use, or null
+    function shapeOf(r) {
+      var k = kindOf(r), t = k === 'table' || k === 'trials' ? QE_TABLE.item(get(r, QE_TABLE.CFG)).table : null;
+      if (t) return { kind: k, cols: t.cols, rows: t.rows, lab: t.lab };
+      if (k === 'label') return { kind: 'boxes', n: C.boxes(Q(), r).length };
+      if (k === 'mixed' || k === 'drop2') return { kind: 'mixed', n: parts(r).ps.length };
+      return k === 'short' ? { kind: 'one', n: 1 } : null;
+    }
+    function rowFrom(v) { v = String(v || '').trim(); return rows().filter(function (x) { return x.id && x.id === v; })[0] || (/^\d{1,3}$/.test(v) ? rows()[v - 1] : null) || null; }
+    function ties(r, it) {   // the questions this one draws from: it.show and it.srcs
+      var add = function (v) { var s = rowFrom(v), sh = s && s !== r ? shapeOf(s) : null; if (!sh) return ''; (it.srcs = it.srcs || {})[s.id] = sh; return s.id; };
+      if (!window.QE_TABLE) return it;
+      if (it.graph) it.graph.lines.forEach(function (L) { L.from = add(L.from) || L.from; });
+      if (get(r, QE_TABLE.SHOW).trim()) { var v = add(get(r, QE_TABLE.SHOW)); if (v && it.srcs[v].rows) it.show = v; }
+      return it;
+    }
+    function tbCtx(key, c) {
+      c.answer = function (id) { var s = rowK(id); if (!key || !s) return E.tries[id] || ''; return itemOf(s, kindOf(s)).key || ''; };
+      c.no = function (id) { var s = rowK(id); return s && C.kindOf(Q(), s) !== 'note' ? C.num1(Q(), s) : 0; };
+      return c;
+    }
+    // A try in Student view shows in the graphs and copies that use it
+    function tied(id) { var hit = false; rows().forEach(function (r) { var it = ties(r, r2it(r)), n = E.nodes['q|' + keyOf(r)]; if (it.srcs && it.srcs[id] && n && r.id !== id) { n._sig = null; hit = true; } }); if (hit) sync(); }
+    function r2it(r) { return isTb(kindOf(r)) ? QE_TABLE.item(get(r, QE_TABLE.CFG)) : {}; }
+    // What question-table-editor.js works with
+    function TB(r, k) {
+      var i = rows().indexOf(r), id = r.id, now = function () { return C.rowOf(E.id, id) || r; };
+      var say = function (x) { return C.plain(get(x, 'Question')).replace(/\s+/g, ' ').trim().slice(0, 60) || 'No question typed yet'; };
+      return { r: r, id: id, nth: i + 1, kind: k, cfg: get(r, QE_TABLE.CFG), get: function (n) { return get(now(), n); }, put: function (n, v) { put(now(), n, v, 300); }, now: function () { return get(now(), QE_TABLE.CFG); }, again: function () { return TB(now(), k); },
+        others: function () { return rows().slice(0, i).map(function (x, j) { return { id: x.id, nth: j + 1, num: C.num1(Q(), x), q: say(x), shape: x.id ? shapeOf(x) : null }; }).filter(function (x) { return x.shape; }); },
+        graphs: function () { return rows().filter(function (x) { return kindOf(x) === 'graph' || kindOf(x) === 'look'; }).map(function (x) { return { cfg: get(x, QE_TABLE.CFG), put: function (v) { put(x, QE_TABLE.CFG, v, 300); } }; }); },
+        esc: esc, keys: keysHtml, x: xBtn, plus: plus, sub: sub, change: change, sure: sure, focus: focusF };
+    }
+
     // What the student page gets (the pub fields), and .key, the right answer as an answer
     function itemOf(r, k) {
       var it = { id: r.id, q: get(r, 'Question'), kind: PUB[k] || 'typed' }, i, v, map = {}, m;
@@ -436,6 +483,11 @@
           it.key = kv.join(',');
         }
       }
+      if (isTb(k)) {
+        m = QE_TABLE.item(get(r, QE_TABLE.CFG)); it.table = m.table; it.graph = m.graph;
+        if (k !== 'look' && !m.error) { v = {}; QTABLES.labels(it).forEach(function (x, j) { v[x[0]] = get(r, 'Idea ' + (j + 1) + ' key words').trim(); }); it.key = Object.keys(v).some(function (x) { return v[x]; }) ? JSON.stringify(v) : ''; }
+      }
+      ties(r, it);
       if (k === 'label') it.boxes = C.boxes(Q(), r);
       if (k === 'order') { m = steps(r); var its = m.items.filter(function (x) { return x.t.trim(); }); it.key = its.map(function (x) { return x.id; }).join(','); it.items = mix(its, r.id); }
       if (k === 'mixed' || k === 'drop2') {
@@ -450,12 +502,13 @@
     function letter(i) { return 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.charAt(i); }
     // The answers part of a card. key: the right answer shows in green (Edit); otherwise it can be tried (Student view).
     function answers(r, k, it, key) {
-      var area = el('div', 'qe-ans'), mine = E.tries[r.id] || '', i, h = '';
+      var area = el('div', 'qe-ans'), mine = E.tries[r.id] || '', i, h = '', xl = XT.look(r, k, key, mine);
+      if (xl != null) { area.innerHTML = xl; return area; }
       if (window.QKINDS && QKINDS.draw[it.kind]) {
-        var ready = it.kind === 'mixed' ? it.parts.length : it.kind === 'order' ? it.items.length : it.kind === 'match' || it.kind === 'sort' ? it.grid.length && it.choices.length : it.kind === 'labeldrag' ? it.img && it.boxes.length : it.blanks;
+        var ready = it.kind === 'mixed' ? it.parts.length : it.kind === 'order' ? it.items.length : it.kind === 'match' || it.kind === 'sort' ? it.grid.length && it.choices.length : it.kind === 'labeldrag' ? it.img && it.boxes.length : isTb(k) ? it.table || it.graph && it.srcs : it.blanks;
         if (!ready) { area.innerHTML = '<div class="qe-soft">' + kindName(k) + ': nothing to show yet' + (key ? '. Click to finish it.' : '.') + '</div>'; return area; }
         try {
-          QKINDS.draw[it.kind](it, area, { get: function () { return key ? it.key : E.tries[r.id] || ''; }, set: function (s) { if (!key) E.tries[r.id] = s; }, readOnly: !!key, marks: null, seed: r.id, spell: function () {}, say: function () {}, big: function () {} });
+          QKINDS.draw[it.kind](it, area, tbCtx(key, { get: function () { return key ? it.key : E.tries[r.id] || ''; }, set: function (s) { if (!key) { E.tries[r.id] = s; tied(r.id); } }, readOnly: !!key, marks: null, seed: r.id, spell: function () {}, say: function () {}, big: function () {} }));
           if (key) area.classList.add('qe-keyed');
           return area;
         } catch (e) { area.innerHTML = ''; }
@@ -506,7 +559,7 @@
       var use = {}; Object.keys(it).forEach(function (x) { use[x] = it[x]; });
       if (key) delete use.sideVideo;
       var s = null;
-      if (window.QKINDS && QKINDS.side) { try { s = QKINDS.side(use, {}); } catch (e) { s = null; } }
+      if (window.QKINDS && QKINDS.side) { try { s = QKINDS.side(use, tbCtx(key, {})); } catch (e) { s = null; } }
       else if (it.img || it.side) { s = el('div', 'qk-side', it.img && !/^(boxes|draw|labeldrag)$/.test(it.kind) ? '<figure class="qe-fig"><img src="' + esc(it.img) + '" alt=""><figcaption>' + esc(it.imgCaption || '') + '</figcaption></figure>' : ''); if (it.side) s.appendChild(el('div', 'qk-panel sck-rich', C.richHtml(it.side))); }
       if (key && it.sideVideo) { s = s || el('div', 'qk-side'); s.appendChild(el('div', 'qe-vid', I.vid + '<span>Video: ' + esc(it.sideVideo) + '</span>')); }
       if (s) each(s.querySelectorAll('.qk-panel'), function (x) { x.dataset.f = 'Side panel'; });
@@ -526,14 +579,15 @@
       n.className = 'qe-card k-' + k + (stu ? ' stu' : '') + (probs.length ? ' bad' : '');
       if (!stu) n.insertAdjacentHTML('beforeend', '<button type="button" class="qe-grip" draggable="true" data-drag="' + esc(keyOf(r)) + '" title="Drag to move it (or press the up and down arrow keys)" aria-label="Move ' + (num ? 'question ' + num : 'this card') + '">' + I.grip + '</button>');
       h = el('div', 'qe-head');
-      if (k !== 'note') h.appendChild(el('b', 'qe-n', String(num)));
+      if (num) h.appendChild(el('b', 'qe-n', String(num)));
       q = el('div', 'qe-qt sck-rich'); q.dataset.f = 'Question';
       if (hasGaps(k) && window.QKINDS && QKINDS.lead) { try { q.appendChild(QKINDS.lead(it)); } catch (e) { q.innerHTML = C.richHtml(it.q); } if (!q.textContent.trim() && !q.querySelector('img')) q.innerHTML = k === 'drop' || k === 'drop2' ? '<span class="qe-say">Pick the right word for each box.</span>' : k === 'dragwords' ? '<span class="qe-say">Put the right word in each blank.</span>' : '<span class="qe-say">Fill in each blank.</span>'; }
       else q.innerHTML = C.richHtml(it.q) || '<span class="qe-ph">' + (k === 'note' ? 'Title and text' : 'Type the question') + '</span>';
       h.appendChild(q);
-      if (k !== 'note') h.appendChild(el('span', 'qe-pts', pts(r)));
+      if (num) h.appendChild(el('span', 'qe-pts', pts(r)));
       n.appendChild(h);
       var area = k === 'note' ? el('div') : answers(r, k, it, !stu), side = sideOf(it, !stu);
+      if (k === 'look') { area = el('div', 'qe-ans'); if (it.srcs) QTABLES.only(it, area, tbCtx(!stu, {})); else area.innerHTML = '<div class="qe-soft">Graph: nothing to show yet. Click to finish it.</div>'; }
       n.appendChild(k === 'note' ? side || area : layout(it, area, side));
       if (stu) return;
       var ex = get(r, 'Explanation').trim(), ms = get(r, 'Feedback if missed').trim(), hi = get(r, 'Hint').trim(), line = '';
@@ -542,6 +596,7 @@
       if (hi && work()) line += '<div class="qe-fbl hi"><b>' + I.hint + 'Hint</b><span data-f="Hint">' + esc(hi) + '</span></div>';
       var sts = helpFits(r, k) && work() ? get(r, QE_HELP.ST).trim() : '';
       if (sts) line += '<div class="qe-fbl hi"><b>' + I.hint + 'Writing help</b><span data-f="' + QE_HELP.ST + '">' + esc(sts) + '</span></div>';
+      line += XT.foot(r, k);
       if (work() && canCheck(r, k) && isX(get(r, 'Students can check'))) line += '<div class="qe-fbl can"><b>' + I.ok + 'Students can check this one</b></div>';
       if (line) n.insertAdjacentHTML('beforeend', '<div class="qe-fbls">' + line + '</div>');
       n.insertAdjacentHTML('beforeend', probHtml(probs));
@@ -550,7 +605,7 @@
 
     /* ================= the list ================= */
     var SIG = ['Question', PIC, 'Picture caption', 'Picture place', 'Points'];
-    function sigOf(r, num, stu, probs) { var c = {}; Object.keys(r.cells).forEach(function (h) { if (r.cells[h] !== '' && r.cells[h] != null) c[h] = r.cells[h]; }); return JSON.stringify([stu, num, kindOf(r), c, probs, work(), !!window.QKINDS]); }
+    function sigOf(r, num, stu, probs) { var c = {}; Object.keys(r.cells).forEach(function (h) { if (r.cells[h] !== '' && r.cells[h] != null) c[h] = r.cells[h]; }); var tie = ties(r, r2it(r)).srcs; if (tie) tie = Object.keys(tie).map(function (id) { var s = rowK(id); return [id, tie[id], C.num1(Q(), s), kindOf(s) === 'label' || kindOf(s) === 'mixed' ? get(s, 'Blanks') : '']; }); return JSON.stringify([stu, num, kindOf(r), c, probs, work(), !!window.QKINDS, tie || 0]); }
     function partOf(i) { return C.secOf(Q(), i); }
     // The rows of the part row i is in, from i down
     function runFrom(i) { var name = partOf(i), out = []; for (var k = i; k < rows().length && partOf(k) === name; k++) out.push(rows()[k]); return out; }
@@ -590,7 +645,7 @@
       });
       if (E.pend && !rows().some(function (r) { return keyOf(r) === E.pend.after; })) { if (rows().length) E.pend = null; else if (!stu) list.push(['pend', stripHtml('pend', E.pend.name, 0)]); }
       if (!rows().length) list.push(['none', '<div class="qe-none">' + (stu ? 'No questions yet.' : 'No questions yet.<button type="button" class="b main" data-qe="add">+ Add a question</button>') + '</div>']);
-      if (!stu) list.push(['end', '<div class="qe-end">' + (rows().length ? '<button type="button" class="b" data-qe="add" data-v="end">+ Add a question at the end</button>' : '') + '<button type="button" class="b link" data-qe="paste">Paste questions in</button></div>']);
+      if (!stu) list.push(['end', '<div class="qe-end">' + (rows().length ? '<button type="button" class="b" data-qe="add" data-v="end">+ Add a question at the end</button>' : '') + '<button type="button" class="b link" data-qe="paste">Paste questions in</button><button type="button" class="b link" data-qe="csv">Bring in a Questions.csv</button></div>']);
       var keep = {}, openN = null;
       list.forEach(function (x) {
         var k = x[0], n = E.nodes[k];
@@ -655,9 +710,9 @@
     /* ================= the open card ================= */
     function panels(r) {
       if (!r) return {};
-      var fb = !!(get(r, 'Explanation').trim() || get(r, 'Feedback if missed').trim()), each1 = false;
+      var fb = !!(get(r, 'Explanation').trim() || get(r, 'Feedback if missed').trim() || get(r, 'Box hints').trim()), each1 = false;
       for (var i = 1; i <= MAX_CHOICES; i++) if (get(r, 'Choice ' + i + ' feedback').trim()) each1 = true;
-      return { fb: fb || each1, each: each1, hint: !!get(r, 'Hint').trim(), help: helpHas(r), lay: false, side: !!get(r, 'Side panel').trim(), vid: !!get(r, 'Side video').trim() };
+      return { fb: fb || each1, each: each1, hint: !!(get(r, 'Hint') + get(r, 'Hint 2') + get(r, 'Hint 3')).trim(), xt: XT.timerOn(r), help: helpHas(r), lay: false, side: !!get(r, 'Side panel').trim(), vid: !!get(r, 'Side video').trim() };
     }
     // Writing help: sentence starters and a word bank (assignments-help.js draws it)
     function helpFits(r, k) { return QE_HELP.fits(k, k === 'mixed' ? parts(r).ps : null); }
@@ -670,14 +725,14 @@
         n.innerHTML = '<button type="button" class="qe-grip" draggable="true" data-drag="' + esc(id) + '" title="Drag to move it (or press the up and down arrow keys)" aria-label="Move this question">' + I.grip + '</button>' +
           '<div class="qe-head"><b class="qe-n"></b><div class="qe-qcol"><div data-r="q"></div><div data-r="ins"></div></div><div data-r="pts"></div></div>' +
           '<div class="qe-mid"><div class="qe-sidecol"><div data-r="pic"></div><div data-r="side"></div></div><div class="qe-anscol"><div data-r="prev"></div><div data-r="ans"></div></div></div>' +
-          '<div data-r="fb"></div><div data-r="hint"></div><div data-r="help"></div><div data-r="lay"></div><div data-r="probs"></div><div data-r="bar" class="qe-foot"></div>';
+          '<div data-r="fb"></div><div data-r="hint"></div><div data-r="xt"></div><div data-r="help"></div><div data-r="lay"></div><div data-r="probs"></div><div data-r="bar" class="qe-foot"></div>';
       }
       var R = function (name) { return n.querySelector('[data-r="' + name + '"]'); };
       n.className = 'qe-card open k-' + k + (probs.length ? ' bad' : '');
       n.querySelector('.qe-n').textContent = num || ''; n.querySelector('.qe-n').hidden = !num;
       reg(R('q'), '<div class="qe-rich sck-rich" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="' + (k === 'note' ? 'Title and text' : 'The question') + '" data-f="Question" data-ph="' + (k === 'note' ? 'Title and text' : 'Type the question') + '">' + C.richHtml(get(r, 'Question')) + '</div>');
       reg(R('ins'), insHtml(k));
-      reg(R('pts'), k === 'note' ? '' : '<label class="qe-ptsin"><input type="number" min="0" max="100" step="any" value="' + esc(get(r, 'Points').trim() || '1') + '" data-f="Points" aria-label="Points"><span>points</span></label>');
+      reg(R('pts'), k === 'note' || k === 'look' ? '' : '<label class="qe-ptsin"><input type="number" min="0" max="100" step="any" value="' + esc(get(r, 'Points').trim() || '1') + '" data-f="Points" aria-label="Points"><span>points</span></label>');
       var own = k === 'label' || k === 'labeldrag', pic = get(r, PIC).trim(), hasPic = pic && !own;
       reg(R('pic'), hasPic ? '<div class="qe-pic"><img src="' + esc(picUrl(pic)) + '" alt="Picture for this question"><div class="qe-pict"><button type="button" class="b sm" data-qe="pic">Replace</button><button type="button" class="b sm" data-qe="picdel">Remove</button></div></div><textarea class="qe-in cap" rows="1" data-f="Picture caption" placeholder="Words under the picture (optional)" aria-label="Words under the picture">' + esc(get(r, 'Picture caption')) + '</textarea>' : '');
       reg(R('side'), (P.side ? '<div class="qe-sub">Side text<button type="button" class="qe-x" data-qe="sidedel" data-v="Side panel" title="Take the side text off" aria-label="Take the side text off">×</button></div><div class="qe-rich side sck-rich" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Side text" data-f="Side panel" data-ph="Words, a list or a table beside the answers">' + C.richHtml(get(r, 'Side panel')) + '</div>' : '') +
@@ -688,8 +743,9 @@
       mid.style.setProperty('--s', wd + 'fr'); mid.style.setProperty('--a', (100 - wd) + 'fr');
       prevReg(R('prev'), r, k);
       reg(R('ans'), ansHtml(r, k));
-      reg(R('fb'), P.fb && k !== 'note' && k !== 'other' ? fbHtml(r, k) : '');
-      reg(R('hint'), P.hint && k !== 'note' ? '<div class="qe-sub line">Hint<span>' + (w ? 'students can open it while they work' : 'only Classwork shows hints') + '</span></div><textarea class="qe-in box" rows="1" data-f="Hint" placeholder="A hint that helps without giving the answer" aria-label="Hint">' + esc(get(r, 'Hint')) + '</textarea>' : '');
+      reg(R('fb'), P.fb && k !== 'note' && k !== 'look' && k !== 'other' ? fbHtml(r, k) : '');
+      reg(R('hint'), P.hint && k !== 'note' ? '<div class="qe-sub line">Hint<span>' + (w ? 'students can open it while they work' : 'only Classwork shows hints') + '</span></div><textarea class="qe-in box" rows="1" data-f="Hint" placeholder="A hint that helps without giving the answer" aria-label="Hint">' + esc(get(r, 'Hint')) + '</textarea>' + XT.steps(r) : '');
+      reg(R('xt'), P.xt ? XT.timer(r, k) : '');
       reg(R('help'), P.help && (helpFits(r, k) || helpHas(r)) ? helpHtml(r, k) : '');
       reg(R('lay'), P.lay ? layHtml(r, k) : '');
       reg(R('probs'), probHtml(probs));
@@ -705,6 +761,16 @@
     }
     // The sentence with its menus (dropdowns), or the whole question with its answers in green (mixed answers)
     function prevReg(n, r, k) {
+      if (k === 'table') { reg(n, QE_TABLE.grid(TB(r, k))); return; }
+      if (k === 'trials' || k === 'graph' || k === 'look') {
+        var tb = itemOf(r, k), ts = JSON.stringify([tb.table, tb.graph, tb.srcs, tb.key]);
+        if (n._h === ts) return;
+        n._h = ts; n.innerHTML = '';
+        if (!tb.table && !tb.srcs) return;
+        n.innerHTML = '<div class="qe-sub line">What students see<span>' + (k === 'trials' ? 'the times and the graph fill in as they work' : 'the points come from their own numbers') + '</span></div>';
+        if (k === 'look') { var lk = el('div', 'qe-ans'); QTABLES.only(tb, lk, tbCtx(true, {})); n.appendChild(lk); } else n.appendChild(answers(r, k, tb, true));
+        return;
+      }
       if (k === 'mixed') {
         var it = itemOf(r, k), sg = JSON.stringify([it.q, it.parts, it.key]);
         if (n._h === sg) return;
@@ -770,7 +836,8 @@
     }
 
     function ansHtml(r, k) {
-      var h = '', i, m, a, n;
+      var h = XT.ans(r, k), i, m, a, n;
+      if (h) return h;
       if (k === 'choice' || k === 'select') {
         a = choices(r);
         a.forEach(function (c, j) {
@@ -787,6 +854,7 @@
       }
       if (k === 'short') return sub('Right answers', 'any one of these is right') + keysHtml('Idea 1 key words', '+ answer, then Enter') + '<p class="qe-tip">Capitals don\'t matter. For a number, type just the number.</p>';
       if (k === 'written') return writtenHtml(r);
+      if (isTb(k)) return QE_TABLE.html(TB(r, k), k === 'look' ? 'graph' : k);
       if (k === 'drop') {
         a = drops(r).words;
         a.forEach(function (t, j) { h += line({ list: 'dw', i: j, f: 'd:' + (j + 1), v: t, ph: 'A word or phrase', say: 'Word ' + (j + 1), pre: '<span class="qe-num">' + (j + 1) + '</span>', post: a.length > 2 ? xBtn('dwdel', j, 'Take out word ' + (j + 1)) : '' }); });
@@ -866,10 +934,11 @@
       var q = Q(), hand = C.byHand(q, r), h = '<div class="qe-row"><label class="qe-chk"><input type="checkbox" data-auto' + (hand ? '' : ' checked') + '> <b>Auto Grade by key words</b></label><span class="qe-tip">' + (hand ? 'Off: you read the answers and give the points (Results).' : 'You can still change any score in Results.') + '</span></div>';
       var len = C.lenOf(q, r);
       h += sub('Answer length') + '<div class="qe-seg">' + [['short', 'A few words'], ['sentence', '1 sentence'], ['two', '2 sentences'], ['three', '3 sentences']].map(function (o) { return '<button type="button" class="' + (len === o[0] ? 'on' : '') + '" data-qe="len" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
+      h += XT.rubTop(r);
       if (hand) return h;
       var n = C.ideaCount(q, r, 'Idea', 1), i;
       h += sub('Key points', 'a point counts when the answer uses one of its key words');
-      for (i = 1; i <= n; i++) h += '<div class="qe-kp"><b>' + i + '</b>' + keysHtml('Idea ' + i + ' key words', '+ key word, then Enter') + (n > 1 ? xBtn('idel', i, 'Take out point ' + i, ' data-w="Idea"') : '') + '</div>';
+      for (i = 1; i <= n; i++) h += '<div class="qe-kp"><b>' + i + '</b>' + XT.rubIn(r, i) + keysHtml('Idea ' + i + ' key words', '+ key word, then Enter') + (n > 1 ? xBtn('idel', i, 'Take out point ' + i, ' data-w="Idea"') : '') + '</div>';
       h += (n < 20 ? plus('iadd', 'Add a point', ' data-w="Idea"') : '');
       var w = C.ideaCount(q, r, 'Misconception', 0);
       if (w) { h += sub('Wrong ideas to catch', 'an answer with one of these can\'t earn full points'); for (i = 1; i <= w; i++) h += '<div class="qe-kp bad"><b>✕</b>' + keysHtml('Misconception ' + i + ' key words', '+ word, then Enter') + xBtn('idel', i, 'Take it out', ' data-w="Misconception"') + '</div>'; }
@@ -897,7 +966,7 @@
         if (!E.pan.each) h += plus('eachfb', 'Feedback for each choice');
         else h += sub('For each choice', 'shown when a student picks it') + '<div class="qe-lns">' + choices(r).map(function (c, j) { return line({ f: 'fb:' + (j + 1), v: c.fb, ph: c.t ? 'What to say if they pick "' + c.t.slice(0, 40) + '"' : 'What to say if they pick it', say: 'Feedback for choice ' + letter(j), pre: '<span class="qe-lt">' + letter(j) + '</span>' }); }).join('') + '</div>';
       }
-      return h;
+      return h + XT.boxes(r, k);
     }
     function layHtml(r, k) {
       var cols = get(r, 'Choice layout').trim(), place = lc(get(r, 'Picture place')).trim() || 'left', w = Number(get(r, 'Side width')) || 50, h = sub('Layout');
@@ -907,22 +976,29 @@
       h += '<div><b>Picture and side column</b>' + seg('place', place, [['left', 'Left'], ['right', 'Right'], ['above', 'Above'], ['below', 'Below']]) + '</div>';
       if (place === 'left' || place === 'right') h += '<div><b>How wide it is</b><span class="qe-rng"><input type="range" min="30" max="70" step="5" value="' + (w >= 30 && w <= 70 ? w : 50) + '" data-width aria-label="Width of the side column"><output>' + (w >= 30 && w <= 70 ? w : 50) + '%</output></span></div>';
       h += '<div><b>Beside the answers</b><span class="qe-row">' + (E.pan.side ? '' : '<button type="button" class="b sm" data-qe="sideadd" data-v="Side panel">+ Side text</button>') + (E.pan.vid ? '' : '<button type="button" class="b sm" data-qe="sideadd" data-v="Side video">+ Side video</button>') + (E.pan.side && E.pan.vid ? '<small>Side text and a video are on.</small>' : '') + '</span></div>';
+      if (window.QE_TABLE && !isTb(k)) h += QE_TABLE.lay(TB(r, k));
       return h + '</div>';
     }
     function footHtml(r, k) {
-      var P = E.pan, own = k === 'label' || k === 'labeldrag', sel = k === 'drop2' ? 'drop' : k === 'labeldrag' ? 'label' : k, i = rows().indexOf(r), now = partOf(i), ps = partsList();
+      var P = E.pan, own = k === 'label' || k === 'labeldrag', sel = k === 'drop2' ? 'drop' : k === 'labeldrag' ? 'label' : k === 'look' ? 'graph' : k, i = rows().indexOf(r), now = partOf(i), ps = partsList();
       var tb = function (act, icon, name, on, say) { return '<button type="button" class="qe-tb' + (on ? ' on' : '') + '" data-qe="' + act + '" aria-pressed="' + !!on + '" title="' + esc(say || name) + '">' + icon + '<span>' + name + '</span></button>'; };
-      var h = '<select class="qe-kind" data-kind aria-label="Kind of question">' + (k === 'other' ? '<option value="other" selected>Pick a kind</option>' : '') + KINDS.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === sel ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>';
-      if (k !== 'note' && k !== 'other') h += tb('fb', I.msg, 'Feedback', P.fb);
-      if (!own) h += tb('pic', I.pic, get(r, PIC).trim() ? 'Change picture' : 'Add a picture');
-      if (k !== 'note' && k !== 'other') h += tb('hint', I.hint, 'Hint', P.hint);
-      if (helpFits(r, k) || helpHas(r)) h += tb('help', I.hint, 'Writing help', P.help, 'Sentence starters and a word bank');
-      h += tb('lay', I.lay, 'Layout', P.lay);
+      // Two rows on purpose: what kind of question it is and where it goes, then what can be added to it
+      var opt = function (x) { return '<option value="' + x[0] + '"' + (x[0] === sel ? ' selected' : '') + '>' + x[1] + (KIND_MORE[x[0]] ? ' (' + KIND_MORE[x[0]] + ')' : '') + '</option>'; };
+      var h = '<select class="qe-kind" data-kind aria-label="Kind of question">' + (k === 'other' ? '<option value="other" selected>Pick a kind</option>' : '') + KIND_GROUPS.map(function (g) {
+        return '<optgroup label="' + g[0] + '">' + g[1].split(' ').map(function (id) { return KINDS.filter(function (x) { return x[0] === id; }).map(opt).join(''); }).join('') + '</optgroup>'; }).join('') + '</select>';
       if (work() && canCheck(r, k)) h += '<label class="qe-chk"><input type="checkbox" data-can' + (isX(get(r, 'Students can check')) ? ' checked' : '') + '> Can check</label>';
       h += '<i></i><select data-part aria-label="The part it is in" title="The part it is in">';
       ps.forEach(function (x, j) { var mine = i >= x.first && i < x.first + x.n; h += '<option value="' + j + '"' + (mine ? ' selected' : '') + '>' + esc(x.name || (ps.length > 1 ? 'Before the first part' : 'No part')) + '</option>'; });
       h += '<option value="new">+ New part</option></select>';
-      return h + '<button type="button" class="qe-ib" data-qe="copy" title="Make a copy" aria-label="Make a copy">' + I.copy + '</button><button type="button" class="qe-ib del" data-qe="del" title="Delete" aria-label="Delete this question">' + I.del + '</button>';
+      h += '<button type="button" class="qe-ib" data-qe="copy" title="Make a copy" aria-label="Make a copy">' + I.copy + '</button><button type="button" class="qe-ib del" data-qe="del" title="Delete" aria-label="Delete this question">' + I.del + '</button>';
+      h += '<u></u>';
+      if (k !== 'note' && k !== 'look' && k !== 'other') h += tb('fb', I.msg, 'Feedback', P.fb);
+      if (!own) h += tb('pic', I.pic, get(r, PIC).trim() ? 'Change picture' : 'Add a picture');
+      if (k !== 'note' && k !== 'look' && k !== 'other') h += tb('hint', I.hint, 'Hint', P.hint);
+      if (helpFits(r, k) || helpHas(r)) h += tb('help', I.hint, 'Writing help', P.help, 'Sentence starters and a word bank');
+      if (k !== 'stars' && k !== 'other') h += tb('xt', QE_EXTRAS.CLOCK, 'Timer', P.xt, 'A countdown timer on this question');
+      h += tb('lay', I.lay, 'Layout', P.lay);
+      return h;
     }
 
     /* ================= opening and closing ================= */
@@ -956,6 +1032,7 @@
     function newCells(type) {
       var c = { 'Question': 'New question', 'Answer type': CELL[type] || '', 'Points': type === 'note' ? '0' : '1' };
       if (type === 'note') c.Question = 'Title';
+      if (isTb(type)) c[QE_TABLE.CFG] = QE_TABLE.blank(type);
       if (type === 'written') c['Grade by hand'] = 'x';
       return c;
     }
@@ -1077,6 +1154,7 @@
         m.ps.forEach(function (x) { if (x.o) { words(x.o.map(function (y) { return y.t || ''; })); var g = x.o.filter(function (y) { return (Array.isArray(x.r) ? x.r : [x.r]).indexOf(y.id) !== -1; })[0]; o.right.push(g ? g.t : ''); } else o.right.push(x.k === 'number' ? String(x.a || '') : x.k === 'text' ? String(x.keys || '').split(/[|,;]/)[0].trim() : ''); });
         words(o.right);
       }
+      else { m = XT.words(r, k); if (m) { o.right = m; words(m); } }
       return o;
     }
     function wordPart(kind, words, right) {
@@ -1087,20 +1165,23 @@
     }
     function setKind(to, really) {
       var r = openRow(), was = r && kindOf(r), list, m, i, n, made = false;
-      if (!r || to === was || (to === 'drop' && was === 'drop2') || (to === 'label' && was === 'labeldrag' && !really)) { sync(); return; }
+      if (!r || to === was || (to === 'drop' && was === 'drop2') || (to === 'label' && was === 'labeldrag' && !really) || (to === 'graph' && was === 'look')) { sync(); return; }
       var h = holds(r, was), put3 = function (name, v) { put(r, name, v, 200); };
       before('');
+      XT.from(r, was, to);
       delete E.M[r.id]; delete E.stash[r.id]; delete E.asMixed[r.id]; delete E.drop2[r.id];
       E.fresh[r.id] = true; delete E.ready[r.id];   // its answers are made again for the new kind
       if (to === 'mixed') E.asMixed[r.id] = true;
       put3('Answer type', CELL[to]);
-      if (was === 'note' && get(r, 'Points').trim() === '0') put3('Points', '1');
+      if ((was === 'note' || was === 'look') && get(r, 'Points').trim() === '0') put3('Points', '1');
       if (to === 'note') put3('Points', '0');
       if (to === 'draw' && !get(r, 'Points').trim()) put3('Points', '1');
       if (to !== 'written') put3('Grade by hand', '');
       var wantRight = /^(choice|select|tf|drop|grid|match|sort|dragwords|labeldrag)$/.test(to);
       if (!wantRight) put3('Right choice', '');
       if (to !== 'mixed' && to !== 'order') put3('Blanks', '');
+      if (isTb(was) && !isTb(to)) put3(QE_TABLE.CFG, '');
+      if (isTb(to)) { put3(QE_TABLE.CFG, QE_TABLE.blank(to)); for (i = 1; i <= 20; i++) { put3('Idea ' + i + ' key words', ''); put3('Idea ' + i + ' hint', ''); } }
       n = gaps(r);
       if (to === 'choice' || to === 'select') {
         list = h.list || h.words.slice(0, MAX_CHOICES).map(function (w) { return { t: w, pic: '', fb: '', right: h.right.indexOf(w) !== -1 }; });
@@ -1149,6 +1230,7 @@
         while (list.length < n) list.push(newPart('text'));
         saveParts(r, { ps: list.slice(0, n) });
       } else if (to === 'written') { var any = false; for (i = 1; i <= 20; i++) if (get(r, 'Idea ' + i + ' key words').trim()) any = true; if (was === 'short' || !any) { if (was !== 'short' || !any) put3('Grade by hand', 'x'); } }
+      XT.to(r, was, to, h);
       E.pan = panels(r);
       sync(); headSoon();
       // the new ___ went on a line of its own at the end: the typing spot stays with the words before it
@@ -1171,6 +1253,7 @@
       var f = x.dataset.f, v = x.isContentEditable ? C.richValue(x) : x.value, r, m, a, p2;
       if (f === '@intro') { if (C.sv(E.id, 'intro') !== undefined) C.setS(E.id, { intro: v }); return; }
       r = openRow(); if (!r) return;
+      if (XT.write(r, f, v)) return;
       var k = kindOf(r);
       if (f === 'Question') {
         var was = gaps(r);
@@ -1186,6 +1269,7 @@
       if (f === 'Side video') { put(r, f, v.trim()); return; }
       if (/^(Side panel|Explanation|Feedback if missed|Hint|Picture caption|Sentence starters \(one per line\)|Word bank \(commas between\))$/.test(f)) { put(r, f, v); return; }
       if (/^raw:/.test(f)) { chipSet(f.slice(4), v); return; }
+      if (/^tb:/.test(f)) { QE_TABLE.write(TB(r, k), f, v); return; }
       p2 = f.split(':');
       if (p2[0] === 'ch') { a = choices(r); if (a[+p2[1] - 1]) { a[+p2[1] - 1].t = v; saveChoices(r, a); } }
       else if (p2[0] === 'fb') put(r, 'Choice ' + p2[1] + ' feedback', v);
@@ -1203,7 +1287,7 @@
     function onInput(e) {
       var x = e.target, f = x.dataset && x.dataset.f;
       if (x.dataset && x.dataset.width !== undefined) { x.parentNode.querySelector('output').textContent = x.value + '%'; var mid = x.closest('.qe-card').querySelector('.qe-mid'); mid.style.setProperty('--s', x.value + 'fr'); mid.style.setProperty('--a', (100 - x.value) + 'fr'); return; }
-      if (x.dataset && x.dataset.tryt) { E.tries[x.closest('[data-k]').dataset.k.slice(2)] = x.value; return; }
+      if (x.dataset && x.dataset.tryt) { var tk = x.closest('[data-k]').dataset.k.slice(2); E.tries[tk] = x.value; tied(tk); return; }
       if (!f || /^(chip|sec):|^pend$/.test(f)) return;
       if (x.nodeName === 'TEXTAREA') C.fit(x);
       if (x.isContentEditable && !x.textContent.trim() && !x.querySelector('img,table,li')) { if (x.innerHTML && !/\n|<div|<br>.*<br>/.test(x.innerHTML)) x.innerHTML = ''; }
@@ -1281,6 +1365,7 @@
         return;
       }
       if (/^sec:|^pend$/.test(f)) { if (key === 'enter') { e.preventDefault(); x.blur(); } return; }
+      if (/^tb:/.test(f)) { if (key === 'enter') { e.preventDefault(); QE_TABLE.next(f).some(function (y) { return focusF(y); }); } return; }
       if (/^(ch|d|o|m|s|g|p):/.test(f) && x.nodeName === 'TEXTAREA') {
         if (key === 'enter' && !(e.shiftKey && /^ch:/.test(f))) { e.preventDefault(); enter(x); }
         else if (key === 'backspace' && !x.value && !e.repeat && emptyLine(x)) e.preventDefault();
@@ -1297,6 +1382,7 @@
         document.execCommand('insertText', false, text.replace(/\r/g, ''));
         return;
       }
+      if (/^tb:/.test(f) && openRow()) { if (QE_TABLE.paste(TB(openRow(), kindOf(openRow())), f, text)) e.preventDefault(); return; }
       var L = lineAt(f), ls = text.split(/\r?\n/).map(function (t) { return t.trim(); }).filter(String), r = openRow();
       if (ls.length < 2 || !r || !LINES[L.kind]) return;
       // several lines pasted in a list: one line each
@@ -1620,12 +1706,15 @@
         case 'add': if (E.stu) E.stu = false; add(d.v); return;
         case 'section': if (E.stu) { E.stu = false; sync(); } addPart(); return;
         case 'paste': C.act('gfimport', { dataset: {} }, {}); return;
+        case 'csv': C.act('csvHere', { dataset: {} }, {}); return;
         case 'secdel': partDel(d.k); return;
         case 'goto': open(d.k, { show: true, f: 'Question' }); return;
         case 'ckall': change(function () { rows().forEach(function (x) { if (canCheck(x, kindOf(x))) put(x, 'Students can check', d.v ? 'x' : '', 200); }); }); return;
       }
       if (!r) return;
+      if (/^tb/.test(act2)) { QE_TABLE.run(TB(r, k), act2, d); return; }
       switch (act2) {
+        case 'xgame': case 'xexadd': case 'xexdel': case 'xhadd': case 'xhdel': case 'xbh': case 'xt': case 'xtoff': n = XT.run(act2, d, r, k, change); if (n && n.f) focusF(n.f); return;
         case 'copy': copy(); return;
         case 'del': del(); return;
         case 'fb': case 'hint': case 'lay':
@@ -1672,7 +1761,7 @@
         case 'poright': change(function () { m = parts(r); a = m.ps[j]; n = a.o[i].id; if (a.k === 'drop') a.r = n; else if (a.multi) a.r = a.r.indexOf(n) !== -1 ? a.r.filter(function (x) { return x !== n; }) : a.r.concat([n]); else a.r = [n]; saveParts(r, m); }); return;
         case 'popic': C.pickFile(function (file) { picAt('p:' + j + ':o:' + i, file); }); return;
         case 'popicdel': change(function () { m = parts(r); delete m.ps[j].o[i].img; saveParts(r, m); }); return;
-        case 'pdel': change(function () { m = parts(r); n = -1; put(r, 'Question', get(r, 'Question').replace(/ ?_{3,}/g, function (t) { n++; return n === i ? '' : t; }), 200); m.ps.splice(i, 1); saveParts(C.rowOf(E.id, r.id), m); }); return;
+        case 'pdel': change(function () { m = parts(r); n = -1; put(r, 'Question', get(r, 'Question').replace(/ ?_{3,}/g, function (t) { n++; return n === i ? '' : t; }), 200); m.ps.splice(i, 1); saveParts(C.rowOf(E.id, r.id), m); XT.lineOut(C.rowOf(E.id, r.id), 'box', i); }); return;
         case 'pkadd': change(function () { m = parts(r); m.ps[j].keys.push(''); saveParts(r, m); }); focusF('chip:p:' + j + ':k:' + (m.ps[j].keys.length - 1)); return;
         case 'pkdel': change(function () { m = parts(r); m.ps[j].keys.splice(i, 1); saveParts(r, m); }); return;
         case 'len': change(function () { lenSet(r, d.v); }); return;
@@ -1696,7 +1785,7 @@
     function shown(r, word) { return C.ideaCount(Q(), r, word, word === 'Idea' ? 1 : 0); }
     // n lines of key words show, filled in or not
     function show(r, word, n) { r = C.rowOf(E.id, r.id) || r; r.addIdeas = r.addIdeas || {}; r.addIdeas[word] = 0; r.addIdeas[word] = Math.max(0, n - C.ideaCount(Q(), r, word, 0)); }
-    function ideaDel(r, word, i) { var n = shown(r, word); shiftIdeas(r, word, i, n); show(r, word, n - 1); }
+    function ideaDel(r, word, i) { var n = shown(r, word); shiftIdeas(r, word, i, n); if (word === 'Idea') XT.lineOut(r, 'rubric', i - 1); show(r, word, n - 1); }
     // An answer (or a blank) put in the question where the cursor is
     function ins(r, k, v) {
       var x = boxF('Question'), t, c, s; if (!x) return;
@@ -1766,6 +1855,7 @@
       if (d.f && /^sec:|^pend$/.test(d.f)) { partName(x); return; }
       if (!r) return;
       if (d.kind !== undefined) { var to = x.value, now = kindOf(r); if (to === 'other') return; x.value = now === 'drop2' ? 'drop' : now === 'labeldrag' ? 'label' : now; askKind(to); }
+      else if (d.tb !== undefined) QE_TABLE.pick(TB(r, kindOf(r)), d.tb, x);
       else if (d.part !== undefined) toPart(x.value);
       else if (d.pick !== undefined) change(function () { var k = kindOf(r); if (k === 'drop') { var m = drops(r); m.right[+d.pick] = x.value === '' ? -1 : +x.value; saveDrops(r, m.right); } else { var p3 = parts(r); p3.ps[+d.pick].r = x.value; saveParts(r, p3); } });
       else if (d.pk !== undefined) { var pk = +d.pk, pt = x.value; x.value = (parts(r).ps[pk] || {}).k || pt; if (pt !== x.value) sure('Change this kind of answer?', NEW_KIND, 'Change it', function () { change(function () {
@@ -1778,6 +1868,7 @@
       }); }); }
       else if (d.qeSame !== undefined) { var on = x.checked; x.checked = !on; sure(on ? 'Use the same words in every box?' : 'Give each box its own words?', NEW_KIND, 'Change it', function () { sameWords(on); }); }
       else if (d.auto !== undefined) change(function () { put(r, 'Grade by hand', x.checked ? '' : 'x', 200); });
+      else if (d.xrub !== undefined) change(function () { XT.rubric(r, x.checked); });
       else if (d.can !== undefined) change(function () { put(r, 'Students can check', x.checked ? 'x' : '', 200); });
       else if (d.multi !== undefined) change(function () { var m = parts(r), a = m.ps[+d.multi]; a.multi = x.checked; if (!a.multi) a.r = a.r.slice(0, 1); saveParts(r, m); });
       else if (d.width !== undefined) change(function () { put(r, 'Side width', x.value === '50' ? '' : x.value, 200); });

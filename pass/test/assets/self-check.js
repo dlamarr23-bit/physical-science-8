@@ -55,7 +55,7 @@
     root.innerHTML = '';
     root.appendChild(el('h1', null, 'Assignments'));
     var box = el('div', 'sck-card sck-signin');
-    box.appendChild(el('p', null, s.guest ? 'Guest passes cannot open assignments. Students sign in with their school Google account.' : 'Sign in with Class Pass so your answers save and go to your teacher.'));
+    box.appendChild(el('p', null, s.guest ? 'Guest passes cannot open assignments. Students sign in with their school Google account.' : s.again ? 'Your sign-in ran out. Sign in again to open your assignment.' : 'Sign in with Class Pass so your answers save and go to your teacher.'));
     root.appendChild(box);
     if (s.guest) return;
     var spot = el('div'), msg = el('p', 'cp-msg');
@@ -93,6 +93,7 @@
   function openOne(s) {
     say('Loading your assignment...');
     ask('checkOpen', { id: id }).then(function (r) {
+      if (r && r.error === 'signin') return signInCard({ again: true });   // the pass ran out: the sign-in card, not a dead end
       if (!r || !r.items) return say(problem(r));
       var kind = r.settings && r.settings.kind;
       if (kind && kind !== 'Self-Check' && MODES[kind]) return MODES[kind].draw(s, r, baseApi(r));

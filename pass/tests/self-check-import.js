@@ -5,20 +5,23 @@
      choice, truefalse, short, dropdown   -> the same kinds (their tries become the checks students get here)
      boxes on a picture                   -> Label a picture; boxes with no picture -> Several answers in one question
      draw                                 -> Draw, worth 0 as before
-     exact, elements                      -> One word or number; element word -> Written, graded by hand
-     data tables, graphs, photo uploads, star games -> not copied: they stay in Self-Check for now
-     hints -> Hint, blue section strips -> Section, sentence starters and word banks -> Writing help
+     exact, elements, element word        -> the same kinds
+     data and trials tables, graphs       -> the same kinds; the question numbers in them become question IDs
+     photo uploads, star games, timers    -> the same (question-extras.js)
+     clue, example, video -> Hint, Hint 2, Hint 3; each box's hint -> Box hints; [Row] in an Idea hint -> Rubric rows
+     the article, two simulations and the video beside the questions -> Settings (make() then reads the article's Google Doc)
+     blue section strips -> Section, sentence starters and word banks -> Writing help
    SC_IMPORT.convert(data) is plain work on the data (no page, no Google), so dev/import-check.mjs runs the same file in Node.
-     data: what checkSelfCheckRead answers { title, link, head, rows, settings, temp }
+     data: what checkSelfCheckRead answers { title, link, head, rows, settings, temp }; file: true for a Questions.csv (csv-import.js)
      -> { title, rows: [{ cells, kind, n, row }], settings, points, pics, temp, counts,
           changed: [{ n, now, row, text }]   what is different, question by question (n = its number in the Self-Check, now = here)
           left:    [{ n, row, q, text }]     questions that can't come over, and why
-          notes:   [text]                    what is different about the whole assignment }
+          notes:   [text]                    what is different about the whole assignment
+          article: the Google Doc make() has to read, or '' }
    SC_IMPORT.open(ctx) is the box on My tests. ctx: { askNow (or ask), problem?, toast?, openAssignment(id, tab), reload(), units? } */
 (function (root) {
   'use strict';
   var PIC = 'Picture (Drive or https link)', CAP = 'Picture caption', SHORT_OK = 'Allow short answer (x = skip the minimum length)';
-  var KEEP = 'keep this one in Self-Check for now.';
   // The same tags self-check-rich.js draws
   var TAG = /<(\/?)(b|strong|i|em|u|s|sup|sub|ul|ol|li|br|color|size|img|mark|a|center|right|table|tr|td|th)(?:\s+([#\w.:\/?=&%~+\-@,;!*()$]{1,400}))?\s*\/?>/gi;
   var FILLER = /^(and|or|the|a|an|of|is|are|it|its|has|have|in|with|contains?|made|atoms?|elements?|plus|also|then|amount|amounts)$/i;
@@ -45,18 +48,31 @@
   // A link as something to click in rich text (only when the tag can hold it), else its address in words
   function linkTag(u, label) { return /^https:\/\/[#\w.:\/?=&%~+\-@,;!*()$]{1,390}$/.test(u) ? '<a ' + u + '>' + words(str(label).replace(/[<>]/g, '')) + '</a>' : words(label) + ': ' + words(u); }
   function isVideo(u) { return /^https:\/\/([\w-]+\.)*(youtube\.com\/(watch|embed|shorts|live)|youtu\.be\/|youtube-nocookie\.com\/embed|vimeo\.com\/\d)/i.test(u) || /^https:\/\/\S+\.(mp4|webm)([?#]\S*)?$/i.test(u); }
-  function timerSecs(u) { var m = /^timer\s*:\s*(\d+)$/i.exec(str(u).trim()); return m ? Number(m[1]) : 0; }
-  function timeWords(s) { return s % 60 === 0 ? plural(s / 60, 'minute') : s < 60 ? plural(s, 'second') : plural(Math.floor(s / 60), 'minute') + ' ' + plural(s % 60, 'second'); }
+  function timerSecs(u) { var m = /^timer\s*:\s*(\d+)$/i.exec(str(u).trim()); return m ? Math.min(86400, Number(m[1])) : 0; }
+  function dash(list) { list = list.map(function (x) { return str(x).replace(/\s*\n\s*/g, ' ').trim(); }); while (list.length && !list[list.length - 1]) list.pop(); return list.map(function (x) { return x || '(none)'; }).join('\n'); }
+  // An ID for a question others draw from (a copy can go into an assignment that has its own IDs)
+  function newId() { var t = 'c'; while (t.length < 9) t += 'abcdefghjkmnpqrstuvwxyz23456789'.charAt(Math.floor(Math.random() * 31)); return t; }
+  function json(t) { try { var o = JSON.parse(str(t).replace(/[\u201c\u201d]/g, '"')); return o && typeof o === 'object' ? o : null; } catch (e) { return null; } }
+
+  // Key words with nothing in them to look for (a lone comma or +) were skipped by the old grader, so the next idea took their place
+  function hasKeys(t) { return str(t).split('+').some(function (g) { return /@\s*(\d+\s*sentences?|clear)|#\s*num/i.test(g) || /[^\s,;]/.test(g.replace(/^\s*NOT\s+/, '').replace(/[\^#]/g, '')); }); }
+  // A data or trials table the old page could draw: 2 columns or more with a box to fill in, or things and distances to try
+  function tableOk(t) {
+    if (t && t.lab && typeof t.lab === 'object') return Array.isArray(t.lab.surfaces) && t.lab.surfaces.some(function (x) { return str(x).trim(); }) && Array.isArray(t.lab.distances) && t.lab.distances.some(function (x) { return Number(x) > 0; });
+    return !!t && Array.isArray(t.cols) && t.cols.length > 1 && Array.isArray(t.rows) && t.rows.some(function (row) { return !Array.isArray(row) || t.cols.some(function (c, j) { return row[j] == null || row[j] === ''; }); });
+  }
 
   /* ---------------- reading the old Questions tab (as the old parseQuestions_ does) ---------------- */
 
-  function kindOf(ty, hasBoxes) {
+  function kindOf(ty, hasBoxes, file) {
     ty = lc(ty);
+    if (file && ty === 'note') return 'note';
+    if (file && /^(select all|multiple select)$/.test(ty)) return 'choice';
     if (/^(choice|choices|multiple choice|multiple-choice|mc|mcq)$/.test(ty)) return 'choice';
     if (/^(truefalse|true\/false|true-false|true false|true or false|tf|t\/f)$/.test(ty)) return 'truefalse';
     if (/^(short|short answer)$/.test(ty)) return 'short';
     if (/^(dropdown|dropdowns|drop down|drop downs|drop-down|drop-downs)$/.test(ty)) return 'dropdown';
-    if (/^stars?$/.test(ty)) return 'stars';
+    if (/^(stars?|star game)$/.test(ty)) return 'stars';
     if (/^(draw|drawing|sketch)/.test(ty)) return 'draw';
     if (/^(upload|picture|photo|image)/.test(ty)) return 'upload';
     if (/^(table|data)/.test(ty)) return 'table';
@@ -79,9 +95,16 @@
     return out;
   }
   // The right choices, 0 based among the filled choices (place: column number -> place)
-  function readRight(text, list, place, kind) {
+  function readRight(text, list, place, kind, game) {
     var s = str(text).trim(), out = [];
     if (!s) return out;
+    if (game) {   // a review game took any numbers or letters in it, like "1 3"; one named by its words was left out there, and comes over
+      s.toUpperCase().split(/[\s,;&+]+|\bAND\b/).forEach(function (p) {
+        var k = /^\d+$/.test(p) ? Number(p) : /^[A-F]$/.test(p) ? p.charCodeAt(0) - 64 : 0;
+        if (k in place && out.indexOf(place[k]) === -1) out.push(place[k]);
+      });
+      if (out.length) return out;
+    }
     if (kind === 'truefalse') return /^(true|t|1)$/i.test(s) ? [0] : /^(false|f|2)$/i.test(s) ? [1] : [];
     if (/^([1-9]|[a-f])(\s*([,;&+]|\band\b)\s*([1-9]|[a-f]))*$/i.test(s)) {
       s.toUpperCase().split(/[\s,;&+]+|\bAND\b/).forEach(function (p) {
@@ -116,17 +139,9 @@
     for (var k = 0; k < list.length; k++) if (out[k] == null) out[k] = rest.shift();
     return out;
   }
-  // An exact answer as key words for One word or number, or '' when its signs carry the meaning (2+, a < b, 3, 4)
-  function wordKey(a) {
-    var t = str(a).replace(/[\u2080-\u2089]/g, function (c) { return String(c.charCodeAt(0) - 0x2080); }).replace(/[\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079]/g, function (c) { return String('\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079'.indexOf(c)); })
-      .replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').trim().replace(/[.!?]+$/, '');
-    if (!/[A-Za-z0-9]/.test(t) || /[^A-Za-z0-9\s.%'()=\u00b0\/+\-]/.test(t)) return '';
-    if (/\.(?!\d)/.test(t) || /[A-Za-z0-9][+\-](?![A-Za-z0-9])/.test(t) || /^\+/.test(t)) return '';
-    return t.replace(/\+/g, ' ').replace(/^NOT\b/, 'not').replace(/\s+/g, ' ').trim();
-  }
-
   function convert(data) {
     data = data || {};
+    var file = !!data.file, there = file ? 'in the file' : 'in the Sheet';
     var heads = (data.head || []).map(lc), rowsIn = data.rows || [], set = data.settings || {};
     var at = function (re) { for (var i = 0; i < heads.length; i++) if (re.test(heads[i])) return i; return -1; };
     var C = { section: at(/^section title/), secLabel: at(/^section button text/), secUrl: at(/^section button link/), secImg: at(/^section picture(?! caption)/), secCap: at(/^section picture caption/),
@@ -138,7 +153,7 @@
     var choiceCols = [], ideaCols = [], misCols = [], k;
     for (k = 1; k <= 12; k++) {
       var cc = at(new RegExp('^(choice|option) ' + k + '\\b(?!\\s*feedback)'));
-      if (cc !== -1) choiceCols.push({ n: k, at: cc, fb: at(new RegExp('^(choice|option) ' + k + '\\s+feedback')) });
+      if (cc !== -1) choiceCols.push({ n: choiceCols.length + 1, at: cc, fb: at(new RegExp('^(choice|option) ' + k + '\\s+feedback')) });
     }
     for (k = 1; k <= 20; k++) {
       var ih = at(new RegExp('^idea ' + k + ' hint$')), ik = at(new RegExp('^idea ' + k + ' key words$')), mh = at(new RegExp('^misconception ' + k + ' hint$')), mk = at(new RegExp('^misconception ' + k + ' key words$'));
@@ -149,7 +164,7 @@
     var game = C.type === -1 && choiceCols.length > 0 && C.right !== -1;
 
     var out = [], changed = [], left = [], pics = [], counts = {}, n = 0, here = 0, section = '', total = 0;
-    var saw = { tries: false, bank: 0, starters: 0, hints: 0, stay: 0, timer: false, draw: 0 };
+    var saw = { tries: false, bank: 0, starters: 0, draw: 0, photo: 0, stars: 0, words: 0 }, refs = [];
     var temp = {}; (data.temp || []).forEach(function (u) { temp[u] = 1; });
     var pic = function (u) { u = str(u).trim(); if (pics.indexOf(u) === -1) pics.push(u); return u; };
     var push = function (cells, kind, num, rowNo) {
@@ -166,11 +181,11 @@
       if (newSection) section = noTags(newSection).slice(0, 200);
       // A section's picture, link and timer sat under its blue strip: a Title and text card before its first question
       if (newSection) {
-        var sl = cell(C.secUrl), si = cell(C.secImg), card = [], simple = {};
-        if (sl && timerSecs(sl)) { saw.timer = true; card.push('Time for this part: ' + timeWords(timerSecs(sl)) + '.'); }
+        var sl = cell(C.secUrl), si = cell(C.secImg), card = [], simple = {}, st0 = timerSecs(sl);
+        if (st0) { simple['Question button link'] = 'timer:' + st0; simple['Question button text'] = cell(C.secLabel).slice(0, 60); }
         else if (linkOk(sl)) card.push(linkTag(sl, cell(C.secLabel) || 'Open the simulation'));
         if (si && picOk(si)) { simple[PIC] = pic(si); simple[CAP] = cell(C.secCap); }
-        if (card.length || simple[PIC]) {
+        if (card.length || simple[PIC] || st0) {
           simple.Question = '<b>' + words(newSection) + '</b>' + (card.length ? '\n' + card.join('\n') : '');
           simple['Answer type'] = 'note';
           push(simple, 'note', 0, rowNo);
@@ -178,7 +193,7 @@
       }
       var q = cell(C.q);
       if (!q) return;
-      var boxes = readBoxes(cell(C.boxes)), kind = game ? 'choice' : kindOf(cell(C.type), boxes.length > 0);
+      var boxes = readBoxes(cell(C.boxes)), kind = game ? 'choice' : kindOf(cell(C.type), boxes.length > 0, file), all = file && /^(select all|multiple select)$/.test(lc(cell(C.type)));
       var leave = function (text, hidden) { left.push({ n: hidden ? 0 : n, row: rowNo, q: q.replace(/\s+/g, ' ').slice(0, 140), text: text }); };
 
       // what the old page hid from students: no number there, and nothing to copy
@@ -196,21 +211,22 @@
       }
       if (/^(choice|truefalse|dropdown)$/.test(kind)) {
         var blanks = (q.match(/_{3,}/g) || []).length;
-        right = kind === 'dropdown' ? (blanks ? readDrops(cell(C.right), list, place, blanks) || [] : []) : readRight(cell(C.right), list, place, kind);
-        if (list.length < 2 || !right.length) { leave('students never saw this one: its choices or its right answer are not finished in the Sheet.', true); return; }
+        right = kind === 'dropdown' ? (blanks ? readDrops(cell(C.right), list, place, blanks) || [] : []) : readRight(cell(C.right), list, place, kind, game);
+        if (list.length < 2 || !right.length) { leave((file ? 'its' : 'students never saw this one: its') + ' choices or its right answer are not finished ' + there + '.', true); return; }
       }
       n++;
       var say = function (text) { changed.push({ n: n, now: here + 1, row: rowNo, text: text }); };
 
-      // ---- the kinds that stay in Self-Check ----
+      // a table or graph whose settings can't be read was a typed answer in Self-Check too
+      var cfg = json(cell(C.table));
       if (kind === 'table') {
-        saw.stay++;
-        var cfg = null; try { cfg = JSON.parse(cell(C.table).replace(/[\u201c\u201d]/g, '"')); } catch (e) { cfg = null; }
-        leave((cfg && cfg.graph ? 'it is a graph; ' : cfg && cfg.lab ? 'it is a trials table that works out averages; ' : 'it is a data table; ') + KEEP);
-        return;
+        if (cfg && cfg.graph && typeof cfg.graph === 'object' && Array.isArray(cfg.graph.lines) && cfg.graph.lines.length) kind = 'graph';
+        else if (cfg && cfg.lab && tableOk(cfg)) { kind = 'trials'; delete cfg.noGraph; }   // (the old trials table always had its graph)
+        else if (!tableOk(cfg)) {
+          kind = boxes.length ? 'boxes' : 'typed';
+          say('is called a table, but its table settings can\'t be read, so it came over with ' + (boxes.length ? 'its boxes' : 'a Written answer') + ', as students saw it. Change its kind on its card and make the table there.');
+        }
       }
-      if (kind === 'upload') { saw.stay++; leave('students add a photo; ' + KEEP); return; }
-      if (kind === 'stars') { saw.stay++; leave('it is a game that sends stars; ' + KEEP); return; }
 
       // ---- the parts every question has ----
       var cells = { Question: words(q) }, p = cell(C.points), pts = 1;
@@ -223,38 +239,50 @@
         else say('has a picture cell that isn\'t a link this program can use, so it came over with no picture.');
       }
       var btn = cell(C.btnUrl), extra = '';
-      if (btn && timerSecs(btn)) { saw.timer = true; extra = 'Time: ' + timeWords(timerSecs(btn)) + '.'; say('had a ' + timeWords(timerSecs(btn)) + ' timer button. There are no timer buttons here, so the time is written under the question.'); }
+      if (kind === 'stars') { if (linkOk(btn)) cells['Question button link'] = btn; }
+      else if (timerSecs(btn)) { cells['Question button link'] = 'timer:' + timerSecs(btn); cells['Question button text'] = cell(C.btnLabel).slice(0, 60); }
       else if (btn && isVideo(btn)) { cells['Side video'] = btn; say('had a video button; now the video plays beside the answers.'); }
       else if (linkOk(btn)) extra = linkTag(btn, cell(C.btnLabel) || 'Open link');
 
-      var showT = null;
-      if (cell(C.table)) { try { showT = JSON.parse(cell(C.table).replace(/[\u201c\u201d]/g, '"')); } catch (e2) { showT = null; } }
-      if (showT && showT.showTable && kind !== 'dropdown') say('showed each student\'s own table from question ' + showT.showTable + '. That table stays in Self-Check, so check that this question still makes sense.');
+      // {"showTable": 3} = the student's own table from question 3 (a dropdown's Table config is a table of its own)
+      if (cfg && cfg.showTable && !/^(dropdown|table|trials|graph)$/.test(kind)) refs.push({ cells: cells, n: Math.round(Number(cfg.showTable)), say: say });
 
-      var hint = [], tried = /^(choice|truefalse|short|dropdown)$/.test(kind) && !game;
-      if (tried) {
-        if (cell(C.clue)) hint.push(words(cell(C.clue)));
-        if (cell(C.example)) hint.push('Example: ' + words(cell(C.example)));
-        if (linkOk(cell(C.video))) hint.push(linkTag(cell(C.video), 'Watch a video'));
-        if (hint.length) saw.hints++;
-        if (hint.length > 1) say('had ' + hint.length + ' hints to open one at a time; they are together in one Hint now.');
-        saw.tries = true;
-      }
+      var tried = /^(choice|truefalse|short|dropdown)$/.test(kind) && !game;
+      var hint = [cell(C.clue) && words(cell(C.clue)), cell(C.example) && 'Example: ' + words(cell(C.example)), linkOk(cell(C.video)) && cell(C.video)].filter(Boolean);
+      hint.forEach(function (t, j) { cells[j ? 'Hint ' + (j + 1) : 'Hint'] = t.slice(0, 1000); });
+      if (hint.length && !tried && !file) say('has ' + plural(hint.length, 'hint') + ' that Self-Check never showed on this kind of question. Students can open ' + (hint.length === 1 ? 'it' : 'them') + ' here.');
+      if (tried) saw.tries = true;
       var explain = tried || game ? cell(C.explain).slice(0, 1000) : '';
       if (explain) cells.Explanation = words(explain);
 
       // the ideas with key words, numbered 1, 2, 3 ... again (box 1 = the first of them, as in the old grader)
       var ideas = [], mis = [];
-      ideaCols.forEach(function (x) { var key = cell(x.keys); if (key) ideas.push({ keys: key, hint: cell(x.hint) }); });
-      misCols.forEach(function (x) { var key = cell(x.keys); if (key) mis.push({ keys: key, hint: cell(x.hint) }); });
+      // "[Claim] Say what happened" = this idea belongs to the rubric row Claim
+      ideaCols.forEach(function (x) {
+        var key = cell(x.keys), h = cell(x.hint), tag = /^\[([^\]]{1,40})\]\s*/.exec(h);
+        if (tag && kind !== 'dropdown') h = h.slice(tag[0].length);
+        if (hasKeys(key)) ideas.push({ keys: key, hint: h, row: tag ? tag[1].trim() : '' });
+      });
+      misCols.forEach(function (x) { var key = cell(x.keys); if (hasKeys(key)) mis.push({ keys: key, hint: cell(x.hint) }); });
       var putIdeas = function (l) {
         l.forEach(function (x, j) { cells['Idea ' + (j + 1) + ' key words'] = x.keys; cells['Idea ' + (j + 1) + ' hint'] = x.hint || 'Reread the question and add the missing idea.'; });
       };
       var putMis = function () { mis.forEach(function (x, j) { cells['Misconception ' + (j + 1) + ' key words'] = x.keys; cells['Misconception ' + (j + 1) + ' hint'] = x.hint || 'Part of your answer isn\'t right. Reread it and rethink that part.'; }); };
-      var byHand = function () { cells['Grade by hand'] = 'x'; cells[SHORT_OK] = 'x'; delete cells['Students can check']; };
       var auto = true, name = kind;
+      // One line for each box. Only a wrong box shows its line, so an empty one says nothing.
+      var putBoxHints = function (list) {
+        list = list.map(function (t) { return str(t).replace(/\s*\n\s*/g, ' ').trim(); });
+        if (list.some(function (t) { return t.length > 300; })) say('has a hint for a box that is longer than 300 letters, so its end is cut off. Shorten it on its card.');
+        if (list.some(String)) cells['Box hints'] = dash(list);
+      };
+      if (ideas.some(function (x) { return x.row; })) {
+        if (kind === 'typed') cells['Rubric rows'] = dash(ideas.map(function (x) { return x.row; }));
+        else if (/^(short|boxes)$/.test(kind)) say('named rubric rows. Only Written answers have those here, so it is scored the same but without the names.');
+      }
 
-      if (kind === 'typed') {
+      if (kind === 'note') {
+        cells['Answer type'] = 'note'; auto = false; delete cells.Points;
+      } else if (kind === 'typed') {
         putIdeas(ideas); putMis();
         var ms = parseInt(cell(C.sentences), 10);
         if (ms > 0) cells['Minimum sentences'] = String(Math.min(ms, 20));
@@ -262,10 +290,10 @@
       } else if (kind === 'short') {
         cells['Answer type'] = 'short';
         putIdeas(ideas); putMis();
-        if (!ideas.length) { cells['Answer type'] = ''; cells[SHORT_OK] = 'x'; name = 'typed'; say('has no right answer in the Sheet, so any answer counts, as before. It is a Written answer now.'); }
+        if (!ideas.length) { cells['Answer type'] = ''; cells[SHORT_OK] = 'x'; name = 'typed'; say('has no right answer ' + there + ', so any answer counts, as before. It is a Written answer now.'); }
       } else if (kind === 'choice' || kind === 'truefalse') {
-        if (kind === 'choice' && !game && right.length > 1) { say('named more than one right choice; only the first one counted, so only that one came over.'); right = right.slice(0, 1); }
-        var many = right.length > 1;
+        if (kind === 'choice' && !game && !all && right.length > 1) { say('named more than one right choice; only the first one counted, so only that one came over.'); right = right.slice(0, 1); }
+        var many = right.length > 1 || all;
         if (kind === 'choice') {
           list.forEach(function (c, j) { cells['Choice ' + (j + 1)] = c.pic ? pic(c.t) : c.t; });
           cells['Answer type'] = many ? 'multiple select' : 'multiple choice';
@@ -287,13 +315,13 @@
         var boxHints = [];
         for (var b = 0; b < right.length; b++) {
           var hc = ideaCols.filter(function (x) { return x.n === b + 1; })[0], hw = hc ? cell(hc.hint) : '';
-          if (hw) boxHints.push((right.length > 1 ? 'Box ' + (b + 1) + ': ' : '') + hw);
+          boxHints.push(hw);
         }
-        if (boxHints.length) cells['Feedback if missed'] = words(boxHints.join('\n')).slice(0, 1000);
-        if (showT && Array.isArray(showT.cols) && Array.isArray(showT.rows)) {
+        putBoxHints(boxHints);
+        if (cfg && Array.isArray(cfg.cols) && Array.isArray(cfg.rows)) {
           var td = function (tag, v) { return '<' + tag + '>' + words(noBlanks(v)) + '</' + tag + '>'; };
-          cells['Side panel'] = '<table><tr>' + showT.cols.map(function (v) { return td('th', v); }).join('') + '</tr>' +
-            showT.rows.slice(0, 40).map(function (row) { row = Array.isArray(row) ? row : [row]; return '\n<tr>' + showT.cols.map(function (v, j) { return td('td', row[j]); }).join('') + '</tr>'; }).join('') + '</table>';
+          cells['Side panel'] = '<table><tr>' + cfg.cols.map(function (v) { return td('th', v); }).join('') + '</tr>' +
+            cfg.rows.slice(0, 40).map(function (row) { row = Array.isArray(row) ? row : [row]; return '\n<tr>' + cfg.cols.map(function (v, j) { return td('td', row[j]); }).join('') + '</tr>'; }).join('') + '</table>';
           say('had a small table above it; the table is beside the answers now.');
         }
       } else if (kind === 'boxes') {
@@ -304,8 +332,7 @@
           cells['Answer type'] = 'mixed';
           cells.Question = noBlanks(cells.Question) + '\n' + boxes.map(function (x, j) { return (x.label ? words(noBlanks(x.label)) : 'Box ' + (j + 1)) + ': ___'; }).join('\n');
           cells.Blanks = JSON.stringify(boxes.map(function (x, j) { return { k: 'text', keys: ideas[j].keys }; }));
-          var bh = boxes.map(function (x, j) { return ideas[j].hint ? (x.label || 'Box ' + (j + 1)) + ': ' + ideas[j].hint : ''; }).filter(String);
-          if (bh.length) cells['Feedback if missed'] = words(bh.join('\n')).slice(0, 1000);
+          putBoxHints(boxes.map(function (x, j) { return ideas[j].hint; }));
           say('was a list of boxes to type in; it is one question with ' + plural(boxes.length, 'blank') + ' now.');
         } else {
           name = 'label';
@@ -321,41 +348,32 @@
       } else if (kind === 'draw') {
         cells['Answer type'] = 'draw'; auto = false; cells.Points = '0'; saw.draw++;
         say('is a drawing. Self-Check never graded drawings, so it is worth 0 points. Give it points on its card if you want to score the drawings yourself.');
-      } else if (kind === 'exact') {
-        name = 'short';
-        var ans = [];
-        ideaCols.forEach(function (x) { cell(x.keys).split(/\r?\n|;/).forEach(function (a) { a = a.replace(/\s+/g, ' ').trim(); if (a && ans.indexOf(a) === -1) ans.push(a); }); });
-        var keys = ans.map(wordKey);
-        if (!ans.length || keys.some(function (x) { return !x; })) {
-          name = 'typed'; auto = false; byHand();
-          if (ans.length) cells['Example answer'] = words(ans[0]);
-          say(ans.length ? 'needs an answer typed exactly (' + ans[0] + '), and this program doesn\'t read those signs, so you grade it by hand.' : 'has no right answer in the Sheet yet, so you grade it by hand.');
-        } else {
-          cells['Answer type'] = 'short';
-          putIdeas([{ keys: keys.join(', '), hint: ideaCols.length ? cell(ideaCols[0].hint) : '' }]);
-          if (!cells['Idea 1 hint'] || !ideaCols.length || !cell(ideaCols[0].hint)) cells['Idea 1 hint'] = 'Check each part of your answer and try again.';
-          say('was an exact answer; it is One word or number now' + (ans.some(function (a) { return /[a-z][A-Z]|[A-Z]{2}|[A-Z]\d|^[A-Z][a-z]?$/.test(a); }) ? '. Capital letters don\'t count here, so ' + keys[0].toLowerCase() + ' is right too. If the capitals matter, turn on Grade by hand.' : ', so capital letters don\'t matter.'));
-        }
-      } else if (kind === 'elements') {
-        name = 'short';
-        var els = [];
-        ideaCols.forEach(function (x) { cell(x.keys).split(/[^A-Za-z]+/).forEach(function (w) { w = w.toLowerCase(); if (w && !FILLER.test(w) && els.indexOf(w) === -1) els.push(w); }); });
-        if (!els.length) { name = 'typed'; auto = false; byHand(); say('has no elements in the Sheet yet, so you grade it by hand.'); }
-        else {
-          var two = { aluminum: 'aluminum, aluminium', aluminium: 'aluminum, aluminium', sulfur: 'sulfur, sulphur', sulphur: 'sulfur, sulphur', cesium: 'cesium, caesium', caesium: 'cesium, caesium' };
-          var eh = ideaCols.length ? cell(ideaCols[0].hint) : '';
-          cells['Answer type'] = 'short';
-          putIdeas(els.slice(0, 20).map(function (w) { return { keys: two[w] || w, hint: eh || 'Name every element. Look at each capital letter in the formula.' }; }));
-          say('was a list of elements; it is One word or number now and looks for ' + (els.length === 1 ? 'that name' : 'all ' + els.length + ' names') + '. An extra element that doesn\'t belong no longer makes it wrong.');
-        }
-      } else if (kind === 'elementword') {
-        name = 'typed'; auto = false; byHand();
-        cells.Question += '\nType your word, then the same word spelled with element symbols.';
-        say('asked for a word spelled with element symbols. This program can\'t check that by itself, so it is a Written answer you grade by hand.');
+      } else if (kind === 'upload') {
+        cells['Answer type'] = 'photo'; auto = false; saw.photo++;
+        if (!file) say('asks for a photo. Self-Check never graded photos. Here you score it, and it is worth ' + plural(pts, 'point') + ' (type 0 on its card if it shouldn\'t count).');
+      } else if (kind === 'stars') {
+        cells['Answer type'] = 'stars'; auto = false; saw.stars++;
+      } else if (kind === 'table' || kind === 'trials') {
+        cells['Answer type'] = kind === 'table' ? 'data table' : 'trials table';
+        cells['Table config'] = JSON.stringify(cfg);
+        putIdeas(ideas.slice(0, 3));
+      } else if (kind === 'graph') {
+        cells['Answer type'] = 'graph';
+        var look = cfg.graph.labels === false;
+        if (look) { name = 'note'; auto = false; delete cells.Points; } else putIdeas(ideas.slice(0, 4));
+        refs.push({ cells: cells, graph: cfg, say: look ? function (t) { changed.push({ n: n, now: 0, row: rowNo, text: t }); } : say });
+      } else {   // exact, elements, element word: the hint for a wrong answer is Idea 1's
+        cells['Answer type'] = kind === 'elementword' ? 'element word' : kind;
+        var ans = [], help = ideaCols.length ? cell(ideaCols[0].hint) : '';
+        ideaCols.forEach(function (x) { cell(x.keys).split(kind === 'exact' ? /\r?\n|;/ : /\r?\n/).forEach(function (a) { a = a.trim(); if (a && ans.indexOf(a) === -1) ans.push(a); }); });
+        if (kind === 'elements') { var els = []; ans.join(' ').split(/[^A-Za-z]+/).forEach(function (w) { if (w && !FILLER.test(w) && els.indexOf(w.toLowerCase()) === -1) els.push(w.toLowerCase()); }); ans = [els.join(', ')].filter(String); }
+        if (kind === 'elementword') ans = parseInt(ans[0], 10) >= 1 ? [String(parseInt(ans[0], 10))] : [];
+        else if (!ans.length) say('has no right answer ' + there + ' yet, so every answer is wrong. Add it on its card.');
+        if (ans.length) cells['Idea 1 key words'] = ans.join('\n');
+        if (help) cells['Feedback if missed'] = words(help).slice(0, 1000);
       }
       if (extra) cells.Question += '\n' + extra;
       if (cells.Question.length > 3000) say('has a very long question; students see the first 3,000 letters. Move the reading part to its own card.');
-      if (hint.length) cells.Hint = hint.join('\n');
       // sentence starters and the word bank: the same two columns here (Writing help)
       if ((kind === 'typed' || kind === 'short') && /^(short)?$/.test(cells['Answer type'] || '')) {
         var st = cell(C.starters).split(/\r?\n/).map(function (x) { return x.trim(); }).filter(String);
@@ -366,59 +384,111 @@
       push(cells, name, n, rowNo);
     });
 
+    // Questions that draw from another one: its number in the Self-Check becomes its ID here
+    var byN = {}; out.forEach(function (x, j) { if (x.n) byN[x.n] = { cells: x.cells, at: j }; });
+    var place = function (cells) { for (var j = 0; j < out.length; j++) if (out[j].cells === cells) return j; return -1; };
+    refs.forEach(function (r) {
+      var from = function (v) { var s = byN[Math.round(Number(v))]; return s && s.cells !== r.cells ? s : null; }, s;
+      var id = function (s) { if (!s.cells.ID) s.cells.ID = newId(); return s.cells.ID; };
+      if (r.graph) {
+        r.graph.graph.lines.forEach(function (L) {
+          if (!L || typeof L !== 'object') return;
+          s = from(L.from);
+          if (!s) { r.say('is a graph of question ' + str(L.from) + ', which isn\'t here. Pick another question on its card.'); return; }
+          if (s.at > place(r.cells)) r.say('is a graph of numbers students type in a later question. Move that question above it.');
+          if (L.xcol != null ? s.cells['Answer type'] !== 'data table' : !/^(data table|label|mixed)$/.test(s.cells['Answer type'])) r.say('is a graph of question ' + str(L.from) + ', which has no numbers to graph. Pick another question on its card.');
+          L.from = id(s);
+        });
+        r.cells['Table config'] = JSON.stringify(r.graph);
+        return;
+      }
+      s = from(r.n);
+      if (!s || !/^(data|trials) table$/.test(s.cells['Answer type'])) { r.say('showed each student\'s table from question ' + r.n + ', but that one ' + (s ? 'is not a table' : 'isn\'t here') + ', so no table shows.'); return; }
+      if (s.at > place(r.cells)) r.say('shows the table of a later question. Move that question above it.');
+      r.cells['Show table from'] = id(s);
+    });
+
     /* ---- the whole assignment ---- */
-    var notes = [], settings = {}, num = function (key, d) { var v = str(set[key]).trim(), x = parseFloat(v); return isNaN(x) ? d : /%$/.test(v) || (x > 1 && /credit/.test(key)) ? x / 100 : x; };
-    var yes = function (key) { return /^(true|yes|y|x|on)$/i.test(str(set[key]).trim()); };
+    var notes = [], settings = {}, num = function (key, d) { var v = str(set[key]).trim(), x = parseFloat(v); return isNaN(x) ? d : /%$/.test(v) || (x > 1 && /credit|penalty/.test(key)) ? x / 100 : x; };
+    var yes = function (key) { return /^(true|yes|y|1|x|on)$/i.test(str(set[key]).trim()); };
     var pc = function (x) { return Math.round(x * 100) + '%'; };
     settings.tsWhen = 'Immediately';   // a Self-Check always showed the grade
     settings.tsLeave = 'Allowed';      // and never watched for other tabs
-    if (yes('shuffle question order')) settings.shuffleQuestions = true;
-    if (str(set['shuffle answer choices']).trim() && !yes('shuffle answer choices')) settings.trShuffle = false;
+    // Only what the old Sheet has a row for: everything else keeps what a new Classwork starts with
+    var has = function (key) { return str(set[key]).trim() !== ''; };
+    [['shuffle question order', 'shuffleQuestions'], ['shuffle answer choices', 'trShuffle'], ['lock answers after i\'m finished', 'lockAfterTurnIn'], ['give 0 to students who never started', 'zeroForMissing'],
+      ['email students about late penalties', 'tsLateMail'], ['block pasting into answers', 'blockPaste'], ['block copying from the page', 'blockCopy'], ['hide questions from google lens', 'hideFromLens'],
+      ['show points on each question', 'showPoints'], ['show running grade to students', 'tsProgress'], ['small wins', 'tsWins'], ['say it button', 'tsSay'], ['students can dispute yellow or red answers', 'disputes'],
+      ['email me when a student disputes an answer', 'disputeEmail'], ['email the student when i give a disputed answer full credit', 'disputeAccepted'],
+      ['levels with stars', 'tsLevels']].forEach(function (x) { if (has(x[0])) settings[x[1]] = yes(x[0]); });
+    if (has('late penalty')) settings.latePenalty = num('late penalty', 0.2);
+    if (has('close assignments when the quarter ends')) settings.autoClose = yes('close assignments when the quarter ends') ? 'End of the quarter' : 'Never';
+    if (has('sign that email as')) settings.disputeSign = /^none$/i.test(str(set['sign that email as']).trim()) ? '' : str(set['sign that email as']).trim();
+    var cls = str(set['classroom instructions']).trim();
+    if (cls && !/turns? green|mostly green|start over|game/i.test(cls)) settings.classroomText = cls;
     var min = num('minimum characters for green', 25);
-    if (min !== 25 && min >= 0) settings.minLength = Math.round(min);
-    var intro = str(set.instructions).trim(), oldIntro = /press check|check answer|green|yellow|colors? itself|i'm finished|tries|on the left|light bulb/i.test(intro);
+    if (has('minimum characters for green') && min >= 0) settings.minLength = Math.round(min);
+    var intro = str(set.instructions).trim(), oldIntro = /press check|check answer|green|yellow|colors? itself|i'm finished|tries|on the left|light bulb|one try|full credit|your game/i.test(intro);
     if (intro && !oldIntro) settings.intro = words(intro);
 
-    notes.push('Grading: in Self-Check, green earned full credit, yellow ' + pc(num('credit for yellow', 0.6)) + ' and red ' + pc(num('credit for red', 0.1)) + ', and ' + pc(num('full credit at', game ? 0.7 : 0.85)) +
-      ' right was already full points. Here each question earns the share that is right, and only 100% is full points. A student who turns it in under 95% can fix the ones they missed for full credit.');
+    var fullAt = num('full credit at', game ? 0.7 : 0.85);
+    notes.push('Grading: in Self-Check, green earned full credit, yellow ' + pc(num('credit for yellow', 0.6)) + ' and red ' + pc(num('credit for red', 0.1)) + (fullAt < 1 ? ', and ' + pc(fullAt) + ' right was already full points' : '') +
+      '. Here each question earns the share that is right, and only 100% is full points. A student who turns it in under 95% can fix the ones they missed for full credit. For a grade more like the old one, pick Self-Check way under How grades are worked out in Settings (yellow earns 60%, and 85% is full points).');
     notes.push('Checking: students get the number of checks in Settings (2 unless you change it) on each question, and they are never shown the right answer.' +
-      (saw.tries ? ' In Self-Check, some questions had tries that earned less each time.' : ' In Self-Check, they could check as often as they wanted.'));
-    if (intro && oldIntro) notes.push('Directions: yours told students how the Self-Check page works, so this one has the usual directions. You can change them in Settings.');
-    if (saw.starters) notes.push('Sentence starters came over on ' + plural(saw.starters, 'question') + '. Students open them with Help me write after a wrong answer (you can change when in Settings).');
+      (game ? ' In the game, each question had one try.' : saw.tries ? ' In Self-Check, some questions had tries that earned less each time.' : ' In Self-Check, they could check as often as they wanted.'));
+    if (intro && oldIntro) notes.push('Directions: yours told students how the old page works, so this one has the usual directions. You can change them in Settings.');
+    if (saw.starters || saw.bank) { if (has('starters only after a wrong answer')) settings.tsHelp = yes('starters only after a wrong answer') ? 'After a wrong answer' : 'Any time'; }
+    if (saw.starters) notes.push('Sentence starters came over on ' + plural(saw.starters, 'question') + '. Students open them with Help me write ' + (settings.tsHelp === 'Any time' ? 'any time, as before' : 'after a wrong answer') + ' (you can change when in Settings).');
     if (saw.bank) {
-      if (yes('word bank (checked = on)')) settings.wordBank = true;
+      if (has('word bank (checked = on)')) settings.wordBank = yes('word bank (checked = on)');
       var clicks = num('word bank clicks per question', 4);
       if (settings.wordBank && clicks !== 4 && clicks >= 0) settings.wordClicks = Math.round(clicks);
       notes.push('Word banks came over on ' + plural(saw.bank, 'question') + (settings.wordBank ? ' and are on.' : '. They are off, as they were. You can turn them on in Settings.'));
     }
-    if (yes('levels with stars')) notes.push('Levels with stars did not come over. The sections are the parts of the assignment here.');
+    if (settings.tsLevels) { if (has('unlock levels in order')) settings.tsLevelsLock = yes('unlock levels in order'); notes.push('Levels with stars are on, as they were: each section is a level.'); }
+    var mp = str(set['mystery picture']).trim();
+    if (/^none$/i.test(mp) || /^https:\/\/[^\s"'<>\\]+$/i.test(mp)) settings.tsWinsPic = mp;
 
-    var sims = [['simulation link', 'simulation button name'], ['simulation 2 link', 'simulation 2 button name']].map(function (s) { return { url: str(set[s[0]]).trim(), name: str(set[s[1]]).trim() }; }).filter(function (s) { return /^https:\/\/[^\s"'<>\\]+$/i.test(s.url); });
-    // a video first, else the simulation: it shows in the pane beside the questions
-    sims.sort(function (a, b) { return (isVideo(b.url) ? 1 : 0) - (isVideo(a.url) ? 1 : 0); });
-    if (sims.length) {
-      settings.tsVideo = sims[0].url;
-      notes.push('Beside the questions: ' + (isVideo(sims[0].url) ? 'the video' : 'the simulation' + (sims[0].name ? ' (' + sims[0].name + ')' : '')) + ' is on the left, the questions are on the right. Open the preview once to see that it shows.');
-      if (sims[1]) notes.push('The second one did not come over: ' + (sims[1].name ? sims[1].name + ', ' : '') + sims[1].url);
-    }
-    var doc = str(set['article google doc link']).trim(), dm = /^https:\/\/docs\.google\.com\/document\/(?:u\/\d+\/)?d\/([\w-]{20,})/.exec(doc);
-    if (doc) notes.push('The article did not come over. ' + (dm ? (sims.length
-      ? 'Its Google Doc: https://docs.google.com/document/d/' + dm[1] + '/preview (share it with your students, and put the link in the directions).'
-      : 'To show it beside the questions: share the Google Doc with your students, then in Settings paste this in Video beside the questions: https://docs.google.com/document/d/' + dm[1] + '/preview')
-      : 'Its link was: ' + doc));
-    if (saw.timer) notes.push('Timers did not come over; the time is written in words.');
-    if (saw.stay) notes.push('Some of the questions that came over may talk about a table, a graph or a game that stays in Self-Check. Read them once before you assign it.');
+    // beside the questions: the article, two simulations and a video. A one-column Self-Check can keep links it never showed.
+    var two = 'two columns (article beside the questions)', hidden = has(two) && !yes(two), side = [], unseen = [], article = '';
+    var tab = function (name) { return name.replace(/\s+/g, ' ').slice(0, 24); };
+    var doc = str(set['article google doc link']).trim(), docName = tab(str(set['article button name']).trim());
+    if (doc && !/^https:\/\/docs\.google\.com\/document\/(?:u\/\d+\/)?d\/(?!e\/)[\w-]{20,}/.test(doc)) notes.push('The article did not come over, because its link isn\'t the link of a Google Doc: ' + doc + ' Open the Doc, copy the address at the top, and paste it in Settings, Article beside the questions.');
+    else if (doc && hidden) unseen.push((docName || 'the article') + ', ' + doc);
+    else if (doc) { settings.tsArticle = article = doc; if (docName) settings.tsArticleName = docName; side.push('the article' + (docName ? ' (' + docName + ')' : '')); }
+    var simKeys = [['tsSim', 'tsSimName'], ['tsSim2', 'tsSim2Name']];
+    [['simulation link', 'simulation button name'], ['simulation 2 link', 'simulation 2 button name']].forEach(function (k) {
+      var url = str(set[k[0]]).trim(), name = tab(str(set[k[1]]).trim()), video = isVideo(url);
+      if (!url) return;
+      if (!/^https:\/\/[^\s"'<>\\]+$/i.test(url)) { notes.push('A simulation did not come over, because its link doesn\'t start with https://: ' + url); return; }
+      if (hidden) { unseen.push((name || (video ? 'a video' : 'a simulation')) + ', ' + url); return; }
+      if (video && settings.tsVideo) { notes.push('The second video did not come over (there is room for one): ' + url); return; }
+      var to = video ? ['tsVideo', 'tsVideoName'] : simKeys.shift();
+      settings[to[0]] = url; if (name) settings[to[1]] = name;
+      side.push((video ? 'the video' : 'the simulation') + (name ? ' (' + name + ')' : ''));
+    });
+    if (side.length) notes.push('Beside the questions, on the left: ' + side.join(', ') + '. Open the preview once to see that ' + (side.length === 1 ? 'it shows.' : 'they show.'));
+    if (unseen.length) notes.push('This Self-Check was set to one column, so students never saw these and they are not on the copy: ' + unseen.join('; ') + '. To show one, paste its link in Settings.');
+    if (!game && !doc && set.instructions != null && !(two in set)) notes.push('If its page had an article or a handout built in (like the Friction ones), that part is not in the Sheet, so it did not come over. Put it in a Google Doc and paste the link in Settings, Article beside the questions.');
+
+    if (saw.photo) notes.push('Photo questions wait for you to score them, so a grade is not final until you do.');
+    var noHome = [];
+    if (has('question number style') && !/^1$/.test(str(set['question number style']).trim())) noHome.push('the question number style (' + str(set['question number style']).trim() + ')');
+    if (has('picture box hint text')) noHome.push('the hint words in picture boxes (' + str(set['picture box hint text']).trim() + ')');
+    if (num('questions per try', 0) > 0) noHome.push('Questions per try (' + num('questions per try', 0) + '), so students get every question');
+    if (game) noHome.push('the game itself: its points, streaks, power-ups and class leaderboard');
+    if (noHome.length) notes.push('These have no place here, so they stay in Self-Check: ' + noHome.join('; ') + '.');
     if (data.more) notes.push('That Sheet has more than 400 rows; the first 400 were read.');
 
     var points = num('points possible', 10);
-    out.forEach(function (r) { Object.keys(r.cells).forEach(function (h) { if (h !== 'Right choice') r.cells[h] = cellSafe(r.cells[h]); }); });
+    out.forEach(function (r) { Object.keys(r.cells).forEach(function (h) { if (!/^(Right choice|ID|Show table from|Table config|Question button link|Blanks)$/.test(h)) r.cells[h] = cellSafe(r.cells[h]); }); });
     return { title: str(data.title).replace(/\s+/g, ' ').trim().slice(0, 150), link: str(data.link), rows: out, settings: settings, points: points > 0 && points <= 1000 ? points : 10,
-      total: Math.round(total * 100) / 100, pics: pics, temp: temp, counts: counts, changed: changed, left: left, notes: notes };
+      total: Math.round(total * 100) / 100, pics: pics, temp: temp, counts: counts, changed: changed, left: left, notes: notes, article: article };
   }
   function noTags(t) { return str(t).replace(/[<>]/g, '').replace(/\s+/g, ' ').trim(); }
 
   /* ================= the box on My tests ================= */
-  var NAMES = { typed: 'written', choice: 'multiple choice', select: 'select all', truefalse: 'true/false', short: 'one word or number', dropdown: 'dropdown', label: 'label a picture', mixed: 'several answers', draw: 'draw' };
+  var NAMES = { typed: 'written', choice: 'multiple choice', select: 'select all', truefalse: 'true/false', short: 'one word or number', dropdown: 'dropdown', label: 'label a picture', mixed: 'several answers', draw: 'draw', table: 'data table', trials: 'trials table', graph: 'graph', upload: 'photo', stars: 'star game', exact: 'exact answer', elements: 'list the elements', elementword: 'element word' };
   function esc(s) { return str(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   // Web addresses in our notes, made clickable (after esc)
   function withLinks(t) { return esc(t).replace(/https:\/\/[^\s<>()]+[^\s<>().,]/g, function (u) { return '<a href="' + u + '" target="_blank" rel="noopener">' + u + '</a>'; }); }
@@ -495,12 +565,12 @@
 
     /* ---- step 2: what comes over ---- */
     var conv = null;
-    var changedHtml = function () { return ul(conv.changed.map(function (c) { return '<b>Question ' + c.now + '</b>' + (c.now !== c.n ? ' (was ' + c.n + ')' : '') + ' ' + withLinks(c.text); })); };
+    var changedHtml = function () { return ul(conv.changed.map(function (c) { return '<b>' + (c.now ? 'Question ' + c.now : 'Graph card') + '</b>' + (c.now !== c.n ? ' (was ' + c.n + ')' : '') + ' ' + withLinks(c.text); })); };
     var leftHtml = function () { return ul(conv.left.map(function (c) { return '<b>' + (c.n ? 'Question ' + c.n : 'Row ' + c.row) + '</b> "' + esc(c.q) + '": ' + esc(c.text); })); };
     var review = function (c) {
       conv = c;
       var qs = c.rows.filter(function (r) { return r.kind !== 'note'; }).length;
-      var kinds = Object.keys(c.counts).filter(function (k) { return k !== 'note'; }).map(function (k) { return c.counts[k] + ' ' + NAMES[k]; }).join(', ');
+      var kinds = Object.keys(c.counts).filter(function (k) { return k !== 'note'; }).map(function (k) { return c.counts[k] + ' ' + (NAMES[k] || k); }).join(', ');
       if (!qs) {
         show('<h2 id="siHead">' + esc(c.title || 'Self-Check') + '</h2><p class="lede big">None of its questions can be copied yet.</p>' + (c.left.length ? leftHtml() : '') +
           '<div class="dlg-foot"><button class="b" type="button" data-si="back">Pick another one</button><button class="b main" type="button" data-si="close">Close</button></div>');
@@ -535,6 +605,8 @@
       var h = '<h2 id="siHead">Copied ' + plural(r.added, 'question') + '</h2><p class="lede big">' + esc(t) + ' is in My tests, ' + (r.closed ? 'closed' : 'not assigned yet') + '. Students can\'t see it until you assign it' + (r.closed ? ' and open it' : '') + '.</p>';
       if (r.err) h += '<div class="warn">Not everything came over: ' + esc(r.err) + ' The questions that did are on the Questions tab. To try again, delete this one and copy it again.</div>';
       if (r.setErr) h += '<div class="warn">Its settings didn\'t save: ' + esc(r.setErr) + ' Look at the Settings tab before you assign it.</div>';
+      if (r.artErr) h += '<div class="warn">The article is not showing yet: ' + esc(r.artErr) + ' You can try again in Settings, with Refresh the article.</div>';
+      if (r.artNotes.length) h += '<p class="lede"><b>About the article</b></p>' + ul(r.artNotes.map(esc));
       if (r.lost) h += '<p class="lede">' + plural(r.lost, 'picture') + ' had to be left out because Google wouldn\'t send ' + (r.lost === 1 ? 'it' : 'them') + '. Add ' + (r.lost === 1 ? 'it' : 'them') + ' again on the question\'s card.</p>';
       if (r.old) h += '<p class="lede">' + plural(r.old, 'picture') + ' couldn\'t be copied, so ' + (r.old === 1 ? 'it still shows' : 'they still show') + ' from the old place. Check that ' + (r.old === 1 ? 'it shows' : 'they show') + ' in the preview.</p>';
       if (!r.shared) h += '<p class="lede">Your district didn\'t let the pictures be shared with "anyone with the link", so students may not see them. In Drive, share the Question pictures folder with your students.</p>';
@@ -564,9 +636,10 @@
   }
 
   // Makes the Classwork: closed first, then its settings, pictures and questions. Never fails: answers
-  // { id, added, closed, shared, err (questions), setErr, lost (pictures left out), old (pictures still at their old link) }.
+  // { id, added, closed, shared, err (questions), setErr, lost (pictures left out), old (pictures still at their old link),
+  //   artErr (why the article doesn't show yet), artNotes (what the article left out) }. Its article is read last: students see it only after that.
   function make(ask, conv, title, unit, say, problem) {
-    var r = { id: '', added: 0, closed: false, shared: true, err: '', setErr: '', lost: 0, old: 0 }, got = {};
+    var r = { id: '', added: 0, closed: false, shared: true, err: '', setErr: '', lost: 0, old: 0, artErr: '', artNotes: [] }, got = {};
     // one request: its answer, or a failure for anything but ok
     var send = function (action, data) { return Promise.resolve(ask(action, data)).then(function (x) { if (!x || !x.ok) throw x; return x; }); };
     var chunks = function (list, size, one) { var at = 0, next = function () { if (at >= list.length) return null; var part = list.slice(at, at + size); at += part.length; return one(part, at).then(next); }; return Promise.resolve().then(next); };
@@ -607,8 +680,12 @@
         say('Adding the questions: ' + at + ' of ' + rows.length + '...');
         return send('checkQuestionAddMany', { id: r.id, rows: part }).then(function () { r.added += part.filter(function (c) { return c['Answer type'] !== 'note'; }).length; });
       });
-    }).then(function () { return r; }, function (x) { r.err = problem(x); return r; });
+    }).then(null, function (x) { r.err = problem(x); }).then(function () {
+      if (!r.id || !conv.article) return;
+      say('Getting the article from Google Docs...');
+      return send('checkArticleRefresh', { id: r.id, link: conv.article }).then(function (y) { r.artNotes = y.article && y.article.notes || []; }, function (e) { r.artErr = problem(e); });
+    }).then(function () { return r; });
   }
 
-  root.SC_IMPORT = { convert: convert, open: open, make: make };
+  root.SC_IMPORT = { convert: convert, open: open, make: make, names: NAMES, newId: newId, json: json };
 })(typeof window !== 'undefined' ? window : globalThis);

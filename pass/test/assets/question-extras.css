@@ -1,0 +1,48 @@
+/* question-extras.js: star games, photos, one or two words, the timer, rubric rows, box hints and hint steps. */
+.qx *, .qx{ box-sizing:border-box; }
+.qx-btn{ min-height:36px; padding:5px 16px; }
+
+.qx-timer{ display:inline-flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin:0 0 10px; padding:6px 12px; border:2px solid var(--line); border-radius:10px; background:var(--paper); color:var(--ink); }
+.qx-ttitle{ font-weight:700; }
+.qx-tnum{ min-width:3.2em; text-align:center; font-size:1.7rem; font-weight:800; font-variant-numeric:tabular-nums; line-height:1.15; }
+.qx-timer.running{ border-color:var(--ts-blue, #1d4ed8); } .qx-timer.done{ border-color:var(--ck-no, #b3261e); } .qx-timer.done .qx-tnum{ color:var(--ck-no, #b3261e); }
+
+.qx-drop{ display:flex; gap:16px; align-items:center; min-height:190px; padding:14px; border:2.5px dashed var(--ts-blue, #1d4ed8); border-radius:10px; background:var(--ts-blue-bg, #e7efff); color:var(--ink); }
+.qx-drop.over{ border-style:solid; } .qx-drop:focus-visible{ outline:3px solid var(--ts-blue, #1d4ed8); outline-offset:2px; }
+.qx-dz{ flex:1 1 240px; display:flex; flex-direction:column; align-items:center; gap:8px; text-align:center; } .qx-dz > b{ font-size:1.1rem; }
+.qx-prev{ flex:0 1 auto; max-width:min(60%, 640px); max-height:min(360px, calc(100vh - 330px)); border:1px solid var(--line); border-radius:6px; background:#fff; object-fit:contain; cursor:zoom-in; } .qx-prev[hidden]{ display:none; }
+.qx-meta{ min-height:1.4em; margin:0; font-weight:700; font-size:.95rem; }
+.qx-meta:is(.ok, .bad){ padding:3px 12px; border:1.5px solid var(--ck-ok); border-radius:6px; background:var(--ck-ok-bg); color:var(--ink); } .qx-meta.bad{ border-color:var(--ck-no); background:var(--ck-no-bg); }
+/* beside an article there is less room: a picture that is in needs no directions, so the question still fits a Chromebook */
+.sck-ts-qpane .qx-drop{ gap:12px; padding:10px; } .sck-ts-qpane .qx-prev{ max-width:55%; max-height:min(300px, calc(100vh - 400px)); } .sck-ts-qpane .qx-prev:not([hidden]) ~ .qx-dz{ flex-basis:0; min-width:0; } .sck-ts-qpane .qx-prev:not([hidden]) ~ .qx-dz > span{ display:none; }
+@media (max-width:640px){ .qx-drop{ flex-direction:column; } .qx-prev{ max-width:100%; } }
+
+.qx-stars{ border:3px solid var(--line); border-radius:12px; overflow:hidden; background:var(--paper); }
+.qx-game{ display:block; width:100%; height:max(320px, calc(100vh - 250px)); min-height:320px; border:0; background:#eef2f7; } html.night .qx-game{ background:#10151d; } .sck-ts-qpane .qx-game{ min-height:300px; }
+
+.qx-stop{ display:flex; align-items:center; } .qx-stop .qx-sline{ flex:1; } .qx-stop button{ margin:3px 8px; }
+.qx-sline{ padding:7px 12px; font-weight:700; background:var(--ts-blue-bg, #e7efff); color:var(--ink); }
+.qx-stars.ok{ border-color:var(--ck-ok); } .qx-stars.ok .qx-sline{ background:var(--ck-ok-bg); }
+.qx-stars.part{ border-color:var(--ck-part); } .qx-stars.part .qx-sline{ background:var(--ck-part-bg); }
+.qx-stars.no{ border-color:var(--ck-no); } .qx-stars.no .qx-sline{ background:var(--ck-no-bg); }
+
+.qx-two{ display:grid; gap:10px; max-width:460px; }
+.qx-tworow{ display:grid; grid-template-columns:minmax(0, 170px) minmax(0, 1fr); align-items:center; gap:10px; font-weight:700; }
+.qx-tworow .sck-ts-lbox{ position:static; width:100%; min-height:40px; padding:6px 10px; border:1.5px solid var(--line); border-radius:4px; background:var(--paper); color:var(--ink); font:inherit; font-weight:400; text-align:left; }
+
+.qx-chip{ display:inline-block; margin:2px 6px 2px 0; padding:1px 10px; border:1.5px solid var(--line); border-radius:12px; background:var(--paper); color:var(--ink); font-size:.9rem; }
+.qx-chip.ok{ border-color:var(--ck-ok, #1a7f45); } .qx-chip.part{ border-color:var(--ck-part, #8a5a00); } .qx-chip.no{ border-color:var(--ck-no, #b3261e); }
+.qx-rubnames{ margin:6px 0 0; font-size:.92rem; }
+.qx-rub{ margin-top:5px; } .qx-tips{ margin:5px 0 0; padding-left:20px; }
+.qx-step + .qx-step{ margin-top:6px; } .qx-step .qk-video{ max-width:420px; margin-top:4px; }
+.sck-ts-hintbox .sck-ts-btn.small{ margin-top:6px; }
+
+/* One and two word answers sit beside the question (Donny's standing rule), where there is room. Beside an article or a video the box is narrower. */
+@media (min-width:900px){
+  .sck-ts-app .qx-beside{ display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 430px); grid-template-rows:auto auto auto auto 1fr auto; column-gap:22px; align-items:start; }
+  .sck-ts-app .qx-beside > .sck-ts-answer{ display:contents; }
+  .sck-ts-qpane .qx-beside{ grid-template-columns:minmax(0, 1fr) minmax(150px, 230px); column-gap:18px; } .sck-ts-qpane .qx-beside .qx-tworow{ grid-template-columns:minmax(0, 1fr); gap:2px; }
+  .qx-beside > .sck-ts-section{ grid-area:1 / 1 / 2 / -1; } .qx-beside > .sck-ts-qhead{ grid-area:2 / 1 / 6 / 2; }
+  .qx-beside > .sck-ts-answer > .qx-timer{ grid-area:2 / 2; justify-self:start; } .qx-beside > .sck-ts-answer > :is(.sck-ts-short, .qx-two){ grid-area:3 / 2; }
+  .qx-beside > .sck-ts-answer > .sck-ts-hint{ grid-area:4 / 2; } .qx-beside > .sck-ts-answer > .sck-ts-checks{ grid-area:6 / 1 / 7 / -1; }
+}

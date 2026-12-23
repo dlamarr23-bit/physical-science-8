@@ -1,0 +1,34 @@
+/* The editor of lab tables and graphs (question-table-editor.js, 2026-12-23) */
+.asg table.qe-tb{ border-collapse:separate; border-spacing:3px; margin:2px 0 4px; }
+.asg table.qe-tb th, .asg table.qe-tb td{ padding:0; border:0; background:none; vertical-align:middle; text-align:center; font-weight:400; }
+.asg .qe-tb td{ position:relative; min-width:104px; }
+.asg .qe-tb td input{ width:100%; min-width:96px; height:36px; padding:4px 26px 4px 8px; border:1px solid #c3ccdd; border-radius:5px; background:#eef1f6; font:inherit; font-size:.95rem; font-weight:600; text-align:center; color:var(--ink); }
+.asg .qe-tb td.stu > button{ width:100%; min-width:96px; height:36px; border:2px dashed #1a7f45; border-radius:5px; background:#eefaf2; color:#14663a; font-size:.86rem; font-weight:700; }
+.asg .qe-tb td.stu > button:hover{ background:#d9f3e2; }
+.asg .qe-tb .tb-sw{ position:absolute; right:3px; top:50%; width:22px; height:26px; transform:translateY(-50%); padding:0; border:0; border-radius:4px; background:none; color:#1a7f45; font-size:1rem; line-height:1; }
+.asg .qe-tb .tb-sw:hover{ background:#d9f3e2; }
+.asg .qe-tb .hd textarea{ width:100%; min-width:104px; padding:6px 8px; border:1px solid #1d2433; border-radius:5px; background:#1d2433; color:#fff; font-size:.92rem; font-weight:700; text-align:center; }
+.asg .qe-tb .hd textarea::placeholder{ color:#c5cde0; }
+.asg .tb-ct{ display:flex; justify-content:center; gap:1px; }
+.asg .tb-b{ width:26px; height:26px; padding:0; border:0; border-radius:5px; background:none; color:#4a5878; font-size:1.05rem; line-height:1; }
+.asg .tb-b:hover:not(:disabled){ background:#e8eef9; } .asg .tb-b:disabled{ opacity:.25; cursor:default; }
+.asg .qe-tb tbody th:first-child .tb-b{ transform:rotate(90deg); }
+.asg .tb-math{ width:100%; max-width:150px; padding:3px 6px; border:1px solid #c3ccdd; border-radius:5px; background:#fff; color:#33415f; font-size:.74rem; font-weight:700; line-height:1.2; }
+.asg .tb-math.on{ background:#1a73e8; border-color:#1a73e8; color:#fff; }
+.asg .tb-rule{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:4px 0; padding:7px 10px; border:1px solid #d9dfeb; border-radius:6px; background:#f7f9fd; }
+.asg .tb-rule select, .asg .tb-dens select, .asg .tb-line select, .asg .qe-lay select[data-tb]{ min-height:34px; max-width:300px; padding:3px 8px; border:1px solid #b9c3d8; border-radius:5px; background:#fff; font:inherit; font-size:.92rem; color:var(--ink); }
+.asg .tb-op{ font-weight:700; } .asg .tb-long{ font-weight:600; }
+.asg .qe-in.box.num{ width:92px; flex:none; }
+.asg .tb-in{ display:flex; flex-wrap:wrap; gap:4px 18px; margin:2px 0; } .asg .tb-in .qe-tip{ flex-basis:100%; margin:0; }
+.asg .tb-lab{ display:grid; grid-template-columns:130px minmax(0, 1fr); gap:4px 10px; align-items:start; margin:6px 0; } .asg .tb-lab > b{ padding-top:7px; font-size:.92rem; } .asg .tb-lab > div > .qe-in.box{ margin-top:4px; width:100%; font-size:.9rem; }
+.asg .tb-dens{ display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:8px 12px; margin:4px 0; } .asg .tb-dens label{ font-size:.86rem; font-weight:700; } .asg .tb-dens select{ display:block; width:100%; margin-top:2px; } .asg .tb-dens .qe-row{ flex-wrap:nowrap; gap:6px; margin-top:2px; } .asg .tb-dens .qe-row .qe-in{ width:64px; min-width:0; flex:none; }
+.asg .tb-two{ display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:4px 26px; } .asg .tb-li{ display:flex; align-items:center; gap:6px; margin:4px 0; }
+.asg .tb-line{ margin:6px 0; padding:8px 10px; border:1px solid #d9dfeb; border-radius:6px; background:#f7f9fd; } .asg .tb-line .qe-row{ flex-wrap:wrap; gap:6px 10px; margin:2px 0 6px; } .asg .tb-line .qe-in.box{ width:170px; } .asg .tb-line .qe-in.box.num{ width:78px; } .asg .tb-line .tb-x{ display:inline-flex; align-items:center; gap:4px; font-size:.86rem; }
+.asg .tb-cols{ display:inline-flex; gap:3px; } .asg .tb-cols button{ width:26px; height:26px; padding:0; border:1px solid rgba(0,0,0,.25); border-radius:50%; background:#fff; font-size:.78rem; font-weight:700; } .asg .tb-cols button.on{ box-shadow:0 0 0 2px #fff, 0 0 0 4px #1a73e8; }
+.asg .qe-tip.bad{ color:#8a4b00; font-weight:600; }
+.asg .qe-card .qt{ font-size:.95rem; } .asg .qe-card:not(.open) .qt, .asg .qe-keyed .qt{ pointer-events:none; } .asg .qe-card.stu .qt{ pointer-events:auto; }
+.asg .rs-arow .qt-show{ margin:4px 0; }
+.asg .qe table.qe-tb{ display:table; width:auto; border:0; box-shadow:none; }
+.asg .qe .tb-line .qe-in.box.num{ width:78px; min-width:0; } .asg .qe .tb-line .qe-in.box:not(.num){ width:200px; min-width:0; flex:none; }
+.asg .qe .qt-graph{ max-width:540px; }
+.asg .qe table.qe-tb .hd textarea{ field-sizing:content; height:auto !important; min-height:36px; resize:none; }

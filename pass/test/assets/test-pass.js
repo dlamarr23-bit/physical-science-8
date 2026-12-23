@@ -77,6 +77,8 @@
     var s = stored();
     var body = { action: action, pass: s ? s.pass : '' };
     Object.keys(data || {}).forEach(function (k) { body[k] = data[k]; });
+    // sent again when the answer got lost: the server must know it is the same one (scSameAsk in SelfCheck.gs)
+    if (action === 'checkMake' || action === 'checkQuestionAddMany') body.once = hex(12);
     return api(body).then(function (r) {
       if (r && r.error === 'signin') keep(null);   // the next page load signs in again (quietly where it can)
       return r;
@@ -210,5 +212,5 @@
   }
 
   window.IS8ClassPass = { ready: ready, send: send, signInButton: signInButton, signOut: signOut, who: function () { return state(); },
-    teacher: send, isTeacher: function () { return state().teacher; } };
+    oneLink: !!SHARE, teacher: send, isTeacher: function () { return state().teacher; } };
 })();

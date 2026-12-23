@@ -1,0 +1,103 @@
+/* PROGRESS, WINS, SAY IT, LEVELS AND SIGNING OUT ON THE STUDENT PAGE (2026-12-23): test-progress.js, test-levels.js, test-say.js, test-session.js.
+   wins-shared.css (made from the Self-Check) comes first; here its parts take the page's own colors, so every style and dark pages work. */
+
+/* ---- the bar under the tools ---- */
+.sck-tp{ display:flex; align-items:center; gap:6px 14px; min-height:36px; padding:3px 14px; background:var(--paper); color:var(--ink); border-bottom:1px solid var(--line); font-size:.86rem; }
+.sck-tp [hidden]{ display:none; }
+.sck-tp button{ font-family:inherit; cursor:pointer; }
+.sck-tp button:focus-visible{ outline:3px solid var(--ts-blue); outline-offset:1px; }
+.sck-tpcount{ flex:1 1 200px; min-width:0; display:flex; align-items:center; gap:10px; min-height:28px; padding:0; border:0; background:none; color:inherit; font-size:inherit; text-align:left; }
+.sck-tpsegs{ flex:1 1 auto; min-width:60px; display:flex; gap:2px; height:12px; }
+.sck-tpsegs i{ flex:1 1 0; min-width:2px; border-radius:2px; border:1px solid var(--ink-soft); background:transparent; }
+.sck-tpsegs i.here{ box-shadow:0 0 0 2px var(--ink); }
+.sck-tpwords{ flex:none; font-weight:700; }
+.sck-tpgrade{ flex:none; }
+.sck-tpsegs .st-ans, .sck-tpsegs .st-chg{ background:var(--ts-blue); border-color:var(--ts-blue); opacity:.55; }
+.sck-tpsegs .st-ok{ background:#2f9e5b; border-color:#1f6b45; }
+.sck-tpsegs .st-part{ background:#f1c232; border-color:#8a6400; }
+.sck-tpsegs .st-no{ background:#cf4037; border-color:#8a1f1f; }
+.sck-tp .streak, .sck-tp button.mysmini{ flex:none; }
+.sck-tp button.mysmini{ padding:2px 9px 2px 3px; min-height:30px; }
+.sck-tp button.mysmini:not(:has(.mysbox)){ padding-left:9px; }
+.sck-tp button.mysmini .mysbox{ width:36px; height:27px; }
+
+/* ---- the question list in color, with section names ---- */
+.sck-tphead{ grid-column:1 / -1; margin-top:4px; font-weight:700; font-size:.92rem; color:var(--ink); }
+.sck-tphead .lvstars{ margin:0 0 0 4px; display:inline-flex; vertical-align:-3px; }
+.sck-lvlock{ font-style:normal; font-weight:500; color:var(--ink-soft); }
+.sck-ts-tile.tp{ border-style:solid; }
+.sck-ts-tile.tp.st-ok{ background:var(--ck-ok-bg); border-color:var(--ck-ok); }
+.sck-ts-tile.tp.st-part{ background:var(--ck-part-bg); border-color:var(--ck-part); }
+.sck-ts-tile.tp.st-no{ background:var(--ck-no-bg); border-color:var(--ck-no); }
+.sck-ts-tile.tp:is(.st-ans, .st-chg){ background:var(--ts-blue-bg); border-color:var(--ts-blue); }
+.sck-ts-tile.tp.st-blank{ border-style:dashed; }
+
+.sck-ts-legend .sck-tpn::before{ border-radius:50%; } .sck-ts-legend .sck-tpn.st-ok::before{ background:#2f9e5b; } .sck-ts-legend .sck-tpn.st-part::before{ background:#f1c232; } .sck-ts-legend .sck-tpn.st-no::before{ background:#cf4037; }
+
+/* ---- the picture and the badges ---- */
+.sck-ts :is(.mysbox, .mysart, .myscover, .lvbig){ display:block; } .sck-ts .myscover{ display:grid; } .sck-ts .lvbig{ display:flex; }
+.sck-winsbody{ display:flex; flex-wrap:wrap; gap:14px 20px; align-items:flex-start; }
+.sck-winsbody .mys{ flex:0 1 330px; }
+.sck-winsbody .badges{ grid-template-columns:1fr; flex:1 1 240px; }
+.sck-winsbody.small{ justify-content:center; margin:10px 0; }
+.sck-winsbody.small .mys{ flex:0 0 200px; } .sck-winsbody.small .myscount{ justify-content:center; } .sck-winsbody.small .myscount span:empty{ display:none; }
+.sck-winsbody.small .badges{ flex:0 1 430px; display:flex; flex-wrap:wrap; justify-content:center; gap:8px; text-align:left; }
+.sck-winsbody.small .sck-badge{ flex:0 1 208px; padding:5px 8px; } .sck-winsbody.small .medal{ width:36px; height:36px; }
+.sck-ts :is(button.mysmini, .sck-badge){ background:var(--paper); color:var(--ink); border-color:var(--line); }
+.sck-ts :is(.sck-badge span, .myssub){ color:var(--ink-soft); }
+.sck-ts .sck-badge.off{ opacity:1; border-style:dashed; } .sck-ts .sck-badge.off .medal{ opacity:.45; }
+.sck-ts .mysbox{ border-color:var(--ink-soft); }
+.sck-ts .myscount span, .sck-ts .mys.done .myscount span{ color:var(--ink-soft); }
+
+/* ---- a right answer: +1 over the Check row; a new badge ---- */
+.sck-ts-checkrow{ position:relative; }
+.sck-ts-checkrow .winpop{ right:auto; left:150px; bottom:calc(100% - 22px); } .sck-ts-checkrow .confetti{ right:auto; left:190px; }
+.wintoast{ left:14px; bottom:66px; transform:none; animation:none; max-width:300px; pointer-events:none; }
+
+/* ---- levels ---- */
+.sck-lvchip{ flex:none; max-width:300px; display:inline-flex; align-items:center; gap:7px; min-height:30px; padding:2px 10px; border:1.5px solid var(--line); border-radius:15px; background:var(--paper-soft); color:var(--ink); font-size:inherit; }
+.sck-lvchip:hover{ border-color:var(--ink); }
+.sck-lvname{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sck-lvchip .lvstars{ margin:0; flex:none; }
+.sck-ts .lvrow{ padding-bottom:6px; }
+.sck-ts button.lvdot{ font-family:inherit; background:var(--paper); color:var(--ink); border-color:var(--ink-soft); }
+.sck-ts .lvstop.cleared button.lvdot{ background:var(--ck-ok-bg); border-color:var(--ck-ok); color:var(--ck-ok); }
+.sck-ts .lvstop.here button.lvdot{ background:#1b4587; border-color:#1b4587; color:#fff; }
+.sck-ts .lvstop.locked button.lvdot{ background:var(--paper-soft); border-color:var(--line); color:var(--ink-soft); }
+.sck-ts .lvstop.boss:not(.locked) button.lvdot{ background:#111; border-color:#111; }
+.sck-ts button.lvdot:focus-visible{ outline:3px solid var(--ts-blue); outline-offset:2px; }
+.sck-ts :is(.lvnum, .lvstop.locked .lvname){ color:var(--ink-soft); }
+.sck-ts .lvhere{ background:var(--ink); color:var(--paper); }
+.sck-ts :is(.lvstars, .lvbig) i:not(.on) svg{ fill:transparent; stroke:var(--ink-soft); }
+.sck-lvhow{ font-size:.88rem; color:var(--ink-soft); text-align:center; }
+.sck-lvpop{ text-align:center; } .sck-lvpop .lvgot{ font-weight:700; font-size:1.05rem; } .sck-lvpop .lvbig{ padding:4px 0; }
+
+/* ---- Say it ---- */
+.sck-saybtn svg.sck-none, .sck-saybtn[hidden]{ display:none; }
+.sck-saybtn svg{ fill:none; }
+.sck-ts .sck-ts-btn.sck-saybtn.on{ background:#b3261e; border-color:#b3261e; color:#fff; }
+.sck-saynote{ margin:6px 0 0; font-size:.9rem; font-weight:600; color:var(--ink-soft); overflow-wrap:anywhere; }
+.sck-saynote:empty{ display:none; } .sck-saynote.bad{ color:var(--ts-red); }
+
+/* ---- a one or two word answer sits beside its question ---- */
+.sck-ts-q.sidebox{ display:grid; grid-template-columns:minmax(0, 1fr) minmax(200px, 320px); gap:6px 18px; align-items:center; }
+.sck-ts-q.sidebox > .sck-ts-section{ grid-column:1 / -1; } html[data-style] .sck-ts-q.sidebox > .sck-ts-section{ justify-self:start; }
+.sck-ts-q.sidebox > .sck-ts-answer{ display:contents; }
+.sck-ts-q.sidebox .sck-ts-answer > *{ grid-column:1 / -1; min-width:0; }
+.sck-ts-q.sidebox .sck-ts-answer > :first-child{ grid-column:2; }
+.sck-ts-qpane .sck-ts-q.sidebox{ grid-template-columns:minmax(0, 1fr) minmax(150px, 230px); }
+@media (max-width:640px){ .sck-ts-q.sidebox{ display:block; } .sck-ts-q.sidebox > .sck-ts-answer{ display:block; } }
+
+/* ---- signing out, signed out, help, view my work ---- */
+.sck-outlink{ margin-left:8px; padding:4px 2px; min-height:32px; border:0; background:none; color:var(--ts-blue); font:inherit; font-size:.88rem; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+.sck-outlink:focus-visible{ outline:3px solid var(--ts-blue); outline-offset:1px; border-radius:4px; }
+.sck-outspot{ margin-top:10px; } .sck-out .tp-local{ margin:0 6px 6px 0; }
+.sck-ts-whoend{ display:inline-flex; align-items:center; flex-wrap:wrap; gap:4px 10px; margin-left:auto; }
+a.sck-ts-btn.help svg{ fill:currentColor; }
+.sck-ts-viewbar{ padding:6px 14px; font-size:.92rem; text-align:center; background:var(--ts-blue-bg); color:var(--ink); border-bottom:2px solid var(--ts-blue); }
+
+@media (max-width:1100px){ .sck-tpwords{ font-size:.82rem; } .sck-lvname{ display:none; } }
+@media (max-width:760px){ .sck-tp{ flex-wrap:wrap; padding:4px 10px; } .sck-tpcount{ flex-basis:100%; order:9; } }
+@media print{ .sck-tp{ display:none; } }
+/* room for the name, Sign out and Help, so the start screen still fits */
+.sck-ts-start:has(.sck-ts-whoend .help){ max-width:880px; }

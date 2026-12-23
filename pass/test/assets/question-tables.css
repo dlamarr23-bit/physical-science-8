@@ -1,0 +1,82 @@
+/* Lab tables and graphs (question-tables.js, 2026-12-23): the test page, the question editor and Results. Colors come from the
+   page (--ink, --paper ... and question-kinds.css's right and wrong colors), so night mode and the display options work. */
+.qt{ --lg0:#0072b2; --lg1:#c04e00; --lg2:#00795a; --lg3:#a23b8e; --qt-head:var(--qt-headbg, #1f2937); display:flex; flex-wrap:wrap; align-items:flex-start; gap:12px 18px; color:var(--ink, #1b1b1b); max-width:100%; }
+html.night .qt, .sck-ts-app[data-contrast="reverse"] .qt, .sck-ts-app[data-contrast="blue"] .qt{ --lg0:#56b4e9; --lg1:#ff9f5a; --lg2:#3ddba8; --lg3:#e58bd0; --qt-headbg:#000; }
+.qt .lg-0{ --lg:var(--lg0); } .qt .lg-1{ --lg:var(--lg1); } .qt .lg-2{ --lg:var(--lg2); } .qt .lg-3{ --lg:var(--lg3); }
+.qt-left{ flex:0 1 auto; min-width:min(320px, 100%); max-width:100%; }
+.qt-scroll{ overflow-x:auto; max-width:100%; }
+.qt-graph{ flex:1 1 400px; min-width:0; max-width:780px; margin:0 auto; text-align:center; }
+.qt.alone .qt-left{ min-width:min(560px, 100%); }
+.qt-only .qt-graph, .qt-k-graph:not(.qt-show) .qt-graph{ flex-basis:100%; }
+
+/* the table */
+.qt table.dtable{ width:auto; min-width:100%; border-collapse:collapse; font-size:1rem; margin:0; background:var(--paper, #fff); }
+.qt .dtable th{ background:var(--qt-head); color:#fff; font-weight:700; font-size:.92rem; line-height:1.2; padding:5px 9px; border:1px solid var(--line, #cbd2da); text-align:center; }
+.qt .dtable.tcolor th{ background:var(--tcol); text-shadow:0 1px 2px rgba(0,0,0,.45); }
+.qt .dtable td{ position:relative; border:1px solid var(--line, #cbd2da); padding:3px 9px; height:34px; min-width:64px; text-align:center; font-weight:600; background:var(--paper-soft, #f3f5f7); color:var(--ink, #1b1b1b); }
+.qt .dtable td.in{ padding:0; background:var(--paper, #fff); }
+.qt .dtable td.name{ text-align:left; white-space:nowrap; }
+.qt .dtable td.avg{ background:var(--ts-blue-bg, #e7efff); font-variant-numeric:tabular-nums; }
+.qt input.tcell{ display:block; width:100%; min-width:60px; height:33px; margin:0; border:0; border-radius:0; padding:2px 6px; text-align:center; font:inherit; font-weight:600; background:transparent; color:inherit; }
+.qt input.tcell:focus, .qt input.tlabel:focus{ outline:3px solid var(--ts-blue, #1d4ed8); outline-offset:-2px; }
+.qt input[readonly]{ cursor:default; }
+.qt.tight .dtable td{ height:27px; } .qt.tight input.tcell{ height:26px; }
+.qt .dtable.lab th{ font-size:.8rem; padding:3px 6px; } .qt .dtable.lab td{ min-width:50px; padding:0 6px; height:31px; font-size:.94rem; } .qt .dtable.lab td.in{ padding:0; } .qt .dtable.lab input.tcell{ min-width:50px; height:30px; padding:2px; }
+.qt .dtable.ctl{ min-width:0; margin-bottom:8px; }
+
+/* right, partly right and not right (with a mark, so color is not all there is) */
+.qt .qt-ok{ --t:var(--qk-ok, #1a7f45); --tb:var(--qk-ok-bg, #e0f4e7); --m:"\2713"; } .qt .qt-no{ --t:var(--qk-no, #b3261e); --tb:var(--qk-no-bg, #fbe5e3); --m:"\2715"; } .qt .qt-part{ --t:var(--qk-part, #8a5a00); --tb:var(--qk-part-bg, #fdf0d3); --m:"\BD"; }
+.qt .dtable td:is(.qt-ok, .qt-no, .qt-part){ background:var(--tb); box-shadow:inset 0 0 0 1.5px var(--t); }
+.qt .dtable td:is(.qt-ok, .qt-no, .qt-part)::after{ content:var(--m); position:absolute; right:3px; top:0; font-size:.72rem; line-height:1.3; font-weight:800; color:var(--t); pointer-events:none; }
+
+/* the graph */
+.qt svg.tgraph{ display:block; flex:1 1 auto; min-width:0; width:100%; height:auto; background:var(--paper, #fff); font-family:inherit; }
+.qt-mid{ display:flex; align-items:stretch; justify-content:center; min-width:0; }
+.qt-y{ position:relative; flex:none; width:42px; }
+.qt input.tlabel{ display:block; width:min(440px, 100%); margin:4px auto; padding:5px 10px; font:inherit; font-weight:600; text-align:center; border:2px dashed var(--ink-soft, #5b6570); border-radius:4px; background:var(--paper, #fff); color:var(--ink, #1b1b1b); }
+.qt input.tlabel::placeholder{ color:var(--ink-soft, #5b6570); font-weight:500; opacity:1; }
+.qt-y input.tlabel::placeholder{ font-size:.86rem; }
+.qt-y input.tlabel{ position:absolute; left:50%; top:50%; width:min(236px, calc(var(--gh, 236px) - 8px)); margin:0; transform:translate(-50%, -50%) rotate(-90deg); }
+.qt input.tlabel:is(.qt-ok, .qt-no, .qt-part){ border-style:solid; border-color:var(--t); background:var(--tb); }
+.qt .tg-grid{ stroke:var(--line, #d5dae0); stroke-width:1; } .qt .tg-axis{ stroke:var(--ink-soft, #555); stroke-width:1.6; }
+.qt .tg-tick{ font-size:15px; fill:var(--ink, #333); } .qt .tg-empty{ font-size:17px; fill:var(--ink-soft, #5b6570); }
+.qt text.tg-col{ fill:color-mix(in srgb, var(--lg) 82%, var(--ink, #1b1b1b)); font-weight:700; }
+.qt .tg-dot{ fill:var(--lg0); stroke:var(--paper, #fff); stroke-width:1.5; } .qt .tg-fit{ stroke:var(--lg0); stroke-opacity:.5; stroke-width:3; fill:none; }
+.qt .lg-line{ fill:none; stroke:var(--lg); stroke-width:3; stroke-linejoin:round; stroke-linecap:round; } .qt .lg-line.tg-dash{ stroke-dasharray:9 7; } .qt .lg-line.tg-wide{ stroke-width:9; stroke-opacity:.45; }
+.qt .lg-mark{ fill:var(--lg); stroke:var(--paper, #fff); stroke-width:1.5; }
+.qt-key{ list-style:none; display:flex; flex-wrap:wrap; justify-content:center; gap:2px 16px; margin:2px 0 0; padding:0; font-size:.92rem; font-weight:600; }
+.qt-key li{ display:inline-flex; align-items:center; gap:6px; margin:0; } .qt-key svg{ width:36px; height:16px; flex:none; }
+.qt-note{ margin:4px 0 0; font-size:.88rem; line-height:1.35; color:var(--ink-soft, #5b6570); }
+
+/* table or graph, when both don't fit the screen */
+.qt-tabs{ flex:1 0 100%; display:flex; gap:6px; }
+.qt-tabs button{ min-height:34px; min-width:96px; padding:4px 16px; border:1px solid var(--line, #cbd2da); border-radius:4px; background:var(--paper, #fff); color:var(--ink, #1b1b1b); font:inherit; font-weight:700; cursor:pointer; }
+.qt-tabs button[aria-pressed="true"]{ background:var(--ts-blue-bg, #e7efff); border-color:var(--ts-blue, #1d4ed8); box-shadow:inset 0 0 0 1px var(--ts-blue, #1d4ed8); }
+.qt-tabs button:focus-visible{ outline:3px solid var(--ts-blue, #1d4ed8); outline-offset:2px; }
+.qt.one-t > .qt-graph, .qt.one-g > .qt-left{ display:none; }
+.qt.one-g > .qt-graph{ flex-basis:100%; }
+
+/* the stopwatch */
+.qt-bar{ display:flex; flex-wrap:wrap; align-items:flex-start; gap:0 12px; } .qt-bar .qt-watch{ flex:1 1 420px; } .qt-bar .ctl td.in, .qt-bar .ctl td.avg{ width:86px; }
+.qt-watch{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px; margin:0 0 8px; padding:6px 10px; border:1px solid var(--line, #cbd2da); border-radius:4px; background:var(--paper-soft, #f3f5f7); }
+.qt-watch .time{ min-width:122px; font-size:1.8rem; line-height:1.1; font-weight:800; font-variant-numeric:tabular-nums; } .qt-watch .time small{ margin-left:4px; font-size:.95rem; }
+.qt-watch .btns{ display:flex; flex-wrap:wrap; gap:6px; }
+.qt-watch button{ min-height:36px; padding:4px 14px; border-radius:4px; border:1px solid var(--line, #cbd2da); background:var(--paper, #fff); color:var(--ink, #1b1b1b); font:inherit; font-weight:700; cursor:pointer; }
+.qt-watch .go{ min-width:80px; background:#1f5fbf; border-color:#1f5fbf; color:#fff; } .qt-watch .go.on{ background:#b3261e; border-color:#b3261e; } .qt-watch .use:not(:disabled){ background:#1a7f45; border-color:#1a7f45; color:#fff; }
+.qt-watch button:disabled{ opacity:.5; cursor:default; } .qt-watch button:focus-visible{ outline:3px solid var(--ts-blue, #1d4ed8); outline-offset:2px; }
+.qt-watch .say{ flex:1 1 200px; font-size:.88rem; line-height:1.3; }
+
+/* only to read: a copy beside a question, the results, the teacher's page */
+.qt-copy{ display:block; } .qt-copy .cap{ margin-bottom:4px; font-size:.92rem; font-weight:700; }
+.qt-copy .dtable td{ height:29px; }
+/* a written answer under the copy, with an article open: a lower box, so the Check button stays on the screen */
+.sck-ts-qpane .sck-ts-q:has(.qt-copy) .sck-ts-essay:not([style*="height"]){ height:min(92px, 14vh); min-height:0; }
+.qt .val{ display:block; padding:4px 8px; } .qt .none{ color:var(--ink-soft, #7a838d); font-weight:500; font-size:.88em; }
+.qt-copy .val.none{ min-height:1.3em; }
+.qt-show{ margin:6px 0; font-size:.94rem; } .qt-show .dtable td{ height:28px; } .qt-show .qt-graph{ flex:0 1 430px; margin:0; } .qt-show .qt-left{ min-width:0; }
+.qt-show .lab{ display:block; margin:2px auto; padding:2px 8px; font-weight:700; } .qt-show .lab:is(.qt-ok, .qt-no){ color:var(--t); } .qt-show .lab:is(.qt-ok, .qt-no)::after{ content:" " var(--m); }
+.qt-show .dtable.lab{ display:table; padding:0; }
+.qt-show .qt-y{ width:auto; display:flex; align-items:center; } .qt-show .qt-y .lab{ writing-mode:vertical-rl; transform:rotate(180deg); padding:8px 2px; margin:0; }
+.qt-show .val:is(.qt-ok, .qt-no, .qt-part){ background:var(--tb); color:var(--t); } .qt-show .val:is(.qt-ok, .qt-no, .qt-part)::after{ content:" " var(--m); font-size:.8em; }
+@media (max-width:640px){ .qt-mid{ flex-direction:column; } .qt-y{ width:auto; } .qt-y input.tlabel{ position:static; transform:none; width:min(440px, 100%); margin:4px auto; } }
+@media print{ .qt-watch{ display:none; } }

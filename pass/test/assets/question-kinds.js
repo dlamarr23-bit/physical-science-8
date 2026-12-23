@@ -711,6 +711,13 @@
     if (host === 'drive.google.com' && /\/folders\//.test(u.pathname)) return null;
     // BrainPOP refuses to load inside another page and needs its own sign-in
     if (/(^|\.)brainpop\.com$/.test(host)) return { kind: 'away', name: 'BrainPOP', link: u.href };
+    // his simulations: a short /sims/<name> link of the class website is the sim library's page of that name
+    var sm = host === 'physical-science-8.pages.dev' ? /^\/sims\/([\w-]+)\/?$/.exec(u.pathname) : host === 'sim-library-87y.pages.dev' ? /^\/([\w-]+)(?:\/(?:index\.html)?)?$/.exec(u.pathname) : null;
+    if (sm) {   // (?mode=symbols and the like stay; the look is the page's)
+      u.searchParams.delete('theme');
+      var sl = 'https://sim-library-87y.pages.dev/' + sm[1].toLowerCase() + '/' + u.search;
+      return { kind: 'sim', src: sl, link: sl };
+    }
     if (/\.(mp4|webm|m4v)$/i.test(u.pathname)) return { kind: 'file', src: u.href, link: u.href };
     if (host === 'vimeo.com' && /^\/\d+/.test(u.pathname)) return { kind: 'yt', src: 'https://player.vimeo.com/video/' + /^\/(\d+)/.exec(u.pathname)[1], link: u.href };
     return { kind: 'site', src: u.href, link: u.href };
@@ -724,10 +731,11 @@
     var x = videoOf(s);
     return x && x.kind === 'drive' ? { bad: false, say: 'Students can only watch this if the video is shared with them in Google Drive.' } : null;
   }
-  function embed(link) {
+  // what: 'sim' = the link is a simulation wherever it comes from (PhET), so its words say so
+  function embed(link, what) {
     var x = videoOf(link);
     if (!x) return null;
-    var box = el('div', 'qk-video ' + x.kind);
+    var sim = x.kind === 'sim' || (what === 'sim' && x.kind === 'site'), box = el('div', 'qk-video ' + (x.kind === 'sim' ? 'sim site' : x.kind));
     if (x.kind === 'away') {
       var card = el('div', 'qk-away');
       card.appendChild(el('b', 'qk-awayname', 'Watch on ' + x.name));
@@ -747,10 +755,14 @@
       v.setAttribute('allowfullscreen', '');
       v.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
     }
-    v.title = 'Video';
+    v.title = sim ? 'Simulation' : 'Video';
+    if (x.kind === 'sim') {   // its light or dark look follows the page (test-side.js)
+      v.setAttribute('data-sim', x.src); v.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-downloads'); v.setAttribute('allow', 'fullscreen');
+      x.src += (x.src.indexOf('?') === -1 ? '?' : '&') + 'theme=' + (window.SCK_SIDE && SCK_SIDE.isDark() ? 'dark' : 'light');
+    }
     v.src = x.src;
     frame.appendChild(v);
-    box.appendChild(frame); box.appendChild(opener(x.link, 'qk-vopen', 'Video not showing? Open it in a new tab'));
+    box.appendChild(frame); box.appendChild(opener(x.link, 'qk-vopen', (sim ? 'Simulation' : 'Video') + ' not showing? Open it in a new tab'));
     return box;
   }
   // A button that opens the video in a new tab and tells the page, so it doesn't count as leaving

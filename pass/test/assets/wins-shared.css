@@ -1,0 +1,115 @@
+/* Made by scripts/test-wins.js (npm run build). Never edit this file: change self-check/boost.css or self-check/levels.css. */
+.streak{ display:inline-flex; align-items:center; gap:5px; background:#ff9900; color:#111; border:2px solid #b45f06; border-radius:999px; padding:2px 11px 2px 7px; font-weight:700; font-size:14px; white-space:nowrap; }
+.streak[hidden]{ display:none; }
+.streak svg{ width:19px; height:19px; flex:none; }
+.streak.bump{ animation: streakbump .5s ease-out; }
+@keyframes streakbump{ 40% { transform:scale(1.18); } }
+button.mysmini{ display:inline-flex; align-items:center; gap:7px; background:#fff; color:#111; border:2px solid #111; border-radius:8px; padding:3px 9px 3px 3px; font-size:13px; font-weight:700; }
+button.mysmini[hidden]{ display:none; }
+button.mysmini .mysbox{ width:52px; height:39px; border-width:1px; border-radius:4px; }
+button.mysmini.bump{ animation: streakbump .6s ease-out; }
+.mys{ flex:0 1 340px; min-width:0; }
+.mystitle{ font-weight:700; font-size:15px; }
+.myssub{ font-size:13px; color:#444; margin:0 0 8px; }
+.mysbox{ position:relative; width:100%; aspect-ratio:4 / 3; border:2px solid #111; border-radius:6px; overflow:hidden; background:#2b2f36; }
+.mysbox > img, .mysbox > .mysart, .mysbox > .mysart svg{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+.myscover{ position:absolute; inset:0; display:grid; }
+.myscover i{ display:flex; align-items:center; justify-content:center; background:#2b2f36; color:#6c7380; font-style:normal; font-weight:700; font-size:22px; border:1px solid #3d434d; transition: opacity .6s ease, transform .6s ease; }
+.mysbox.mini .myscover i{ font-size:0; border-width:.5px; }
+.myscover i.open{ opacity:0; transform:scale(.6); }
+.myscover i.new{ opacity:0; transform:scale(.6); }
+.myscount{ display:flex; justify-content:space-between; gap:10px; margin-top:7px; font-weight:700; font-size:14px; }
+.myscount span{ color:#1b4587; }
+.mys.done .myscount span{ color:#38761d; }
+.badges{ flex:1 1 260px; display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:10px; align-content:start; }
+.sck-badge{ display:flex; gap:10px; align-items:center; border:2px solid #111; border-radius:10px; padding:8px 10px; background:#fff; }
+.sck-badge .medal{ width:44px; height:44px; flex:none; border-radius:50%; border:3px solid #111; display:flex; align-items:center; justify-content:center; }
+.sck-badge .medal svg{ width:23px; height:23px; }
+.sck-badge b{ display:block; font-size:14px; line-height:1.2; }
+.sck-badge span{ display:block; font-size:12px; color:#444; line-height:1.3; }
+.sck-badge.off{ opacity:.5; }
+.sck-badge.off .medal{ background:#eee !important; filter:grayscale(1); }
+.sck-badge .mini{ height:7px; background:#eee; border:1px solid #111; border-radius:4px; margin-top:4px; overflow:hidden; }
+.sck-badge .mini i{ display:block; height:100%; background:#ff9900; }
+.sck-badge.got{ animation: streakbump .6s ease-out; }
+.winpop{ position:absolute; z-index:4; right:6px; bottom:calc(100% - 8px); pointer-events:none; background:#38761d; color:#fff; font-weight:700; font-size:19px; font-style:normal; border:3px solid #fff; border-radius:999px; padding:4px 14px; box-shadow:0 4px 0 rgba(0,0,0,.2); white-space:nowrap; animation: winpop 1.5s ease-out forwards; }
+@keyframes winpop{ 0% { opacity:0; transform:translateY(12px) scale(.6); } 15% { opacity:1; transform:translateY(-4px) scale(1.08); } 70% { opacity:1; transform:translateY(-26px); } 100% { opacity:0; transform:translateY(-50px); } }
+.confetti{ position:absolute; z-index:3; right:40px; bottom:calc(100% - 14px); width:8px; height:13px; border-radius:2px; pointer-events:none; animation: confetti 1.1s ease-out forwards; }
+@keyframes confetti{ 0% { opacity:1; transform:translate(0, 0) rotate(0); } 100% { opacity:0; transform:translate(var(--dx), var(--dy)) rotate(var(--rot)); } }
+.wintoast{ position:fixed; z-index:61; left:50%; bottom:22px; transform:translateX(-50%); display:flex; gap:12px; align-items:center; max-width:min(440px, calc(100vw - 32px)); background:#111; color:#fff; border-radius:12px; padding:10px 16px 10px 10px; box-shadow:0 6px 20px rgba(0,0,0,.3); font-size:14px; line-height:1.35; animation: toastin .35s ease-out; }
+.wintoast .medal{ width:42px; height:42px; flex:none; border-radius:50%; border:3px solid #fff; display:flex; align-items:center; justify-content:center; }
+.wintoast .medal svg{ width:22px; height:22px; }
+.wintoast b{ display:block; font-size:15px; }
+@keyframes toastin{ from { opacity:0; transform:translate(-50%, 16px); } to { opacity:1; transform:translate(-50%, 0); } }
+@media (prefers-reduced-motion: reduce){
+  .streak.bump, button.mysmini.bump, .sck-badge.got, .wintoast{ animation:none; }
+  .winpop{ animation: winfade 1.5s linear forwards; }
+  .confetti{ display:none; }
+  .myscover i{ transition:none; }
+}
+@keyframes winfade{ 0%, 70% { opacity:1; } 100% { opacity:0; } }
+html[data-theme="dark"] button.mysmini{ background:#1d2128; color:#e8eaed; border-color:#5f6670; }
+html[data-theme="dark"] .sck-badge{ background:#1d2128; border-color:#5f6670; color:#e8eaed; }
+html[data-theme="dark"] .myssub, html[data-theme="dark"] .sck-badge span{ color:#b6bcc6; }
+html[data-theme="dark"] .myscount span{ color:#8fb3ff; }
+html[data-theme="dark"] .mys.done .myscount span{ color:#8fd19e; }
+html[data-theme="dark"] .mysbox{ border-color:#8a9099; }
+html[data-theme="dark"] .sck-badge .medal{ border-color:#e8eaed; }
+html[data-theme="dark"] .sck-badge .medal svg{ color:#111; }
+html[data-theme="dark"] .sck-badge.off .medal{ background:#2a2f38 !important; }
+html[data-theme="dark"] .sck-badge .mini{ background:#2a2f38; border-color:#8a9099; }
+html[data-theme="dark"] .wintoast{ background:#e8eaed; color:#14171c; }
+html[data-theme="dark"] .wintoast .medal{ border-color:#14171c; }
+.fwcanvas{ position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:9999; }
+.fwbanner{ position:fixed; left:50%; top:22%; transform:translate(-50%,-50%) scale(.8); opacity:0; z-index:10000; pointer-events:none; max-width:92vw; white-space:normal; font:800 clamp(24px, 6vw, 44px)/1.1 var(--s-head, Poppins, Arial, sans-serif); color:var(--s-ink, #111); background:var(--s-card, #fff); border:3px solid var(--s-line, #111); border-radius:14px; padding:14px 26px; text-align:center; box-shadow:0 10px 0 rgba(0,0,0,.18); transition:opacity .35s, transform .35s; }
+.fwbanner small{ display:block; font:600 16px var(--s-body, Poppins, Arial, sans-serif); margin-top:4px; color:var(--s-muted, #555); }
+.fwbanner.on{ opacity:1; transform:translate(-50%,-50%) scale(1); }
+html[data-theme="dark"]:not([data-style]) .fwbanner{ background:#1e1e1e; color:#f2f2f2; border-color:#f2f2f2; }
+html[data-theme="dark"]:not([data-style]) .fwbanner small{ color:#bbb; }
+.lvrow{ list-style:none; margin:0; padding:0; display:flex; align-items:flex-start; overflow-x:auto; gap:0; }
+.lvstop{ position:relative; flex:1 0 108px; display:flex; flex-direction:column; align-items:center; text-align:center; padding:18px 4px 2px; }
+.lvstop + .lvstop::before{ content:""; position:absolute; top:44px; right:calc(50% + 28px); width:calc(100% - 56px); border-top:5px dashed #b7b7b7; z-index:0; }
+.lvstop.linked::before{ border-top-style:solid; border-top-color:#38761d; }
+.lvhere{ position:absolute; top:0; left:50%; transform:translateX(-50%); background:#111; color:#fff; font-size:10px; font-weight:700; letter-spacing:.06em; border-radius:999px; padding:1px 8px; white-space:nowrap; visibility:hidden; }
+.lvstop.here .lvhere{ visibility:visible; }
+button.lvdot{ position:relative; z-index:1; width:52px; height:52px; padding:0; border-radius:50%; display:flex; align-items:center; justify-content:center; background:#fff; color:#111; border:3px solid #9aa0a6; font-size:20px; font-weight:700; cursor:pointer; }
+button.lvdot svg{ width:28px; height:28px; }
+.lvstop.cleared button.lvdot{ background:#d9ead3; border-color:#38761d; color:#38761d; }
+.lvstop.here button.lvdot{ background:#1b4587; border-color:#1b4587; color:#fff; box-shadow:0 0 0 5px #c9daf8; }
+.lvstop.locked button.lvdot{ background:#eee; border-color:#bbb; color:#888; cursor:not-allowed; }
+.lvstop.boss:not(.locked) button.lvdot{ background:#111; border-color:#111; }
+.lvstop.boss.here button.lvdot{ box-shadow:0 0 0 5px #ffd966; }
+.lvnum{ margin-top:7px; font-size:11px; font-weight:700; letter-spacing:.06em; color:#555; }
+.lvname{ font-size:13px; font-weight:700; line-height:1.25; max-width:150px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.lvstop.locked .lvname{ color:#888; }
+.lvstars{ display:flex; gap:2px; margin-top:4px; }
+.lvstars i, .lvbig i{ display:inline-flex; }
+.lvstars svg{ width:17px; height:17px; fill:#fff; stroke:#9aa0a6; stroke-width:1.6; stroke-linejoin:round; }
+.lvstars i.on svg{ fill:#f1c232; stroke:#7f6000; }
+.lvbig{ display:flex; justify-content:center; align-items:flex-end; gap:6px; padding:18px 0 4px; }
+.lvbig svg{ width:54px; height:54px; fill:#e8e8e8; stroke:#555; stroke-width:1.4; stroke-linejoin:round; }
+.lvbig i:nth-child(2) svg{ width:64px; height:64px; }
+.lvbig i.on svg{ fill:#f1c232; stroke:#111; }
+.lvbig i.on{ animation: lvpop .45s ease-out backwards; }
+@keyframes lvpop{ 0% { transform:scale(.2) rotate(-30deg); opacity:0; } 70% { transform:scale(1.2); opacity:1; } 100% { transform:none; } }
+@media (prefers-reduced-motion: reduce){
+  .lvbig i.on{ animation:none; }
+}
+@media (max-width: 560px){
+  .lvstop{ flex-basis:92px; }
+  button.lvdot{ width:44px; height:44px; }
+  .lvstop + .lvstop::before{ top:40px; right:calc(50% + 24px); width:calc(100% - 48px); }
+}
+html[data-theme="dark"] button.lvdot{ background:#14171c; color:#e8eaed; border-color:#5f6670; }
+html[data-theme="dark"] .lvstop.cleared button.lvdot{ background:var(--green); border-color:#8fd19e; color:#8fd19e; }
+html[data-theme="dark"] .lvstop.here button.lvdot{ background:#3b6fd6; border-color:#3b6fd6; color:#fff; box-shadow:0 0 0 5px #1f3a66; }
+html[data-theme="dark"] .lvstop.locked button.lvdot{ background:#2a2f38; border-color:#3a4049; color:#6b717b; }
+html[data-theme="dark"] .lvstop.boss:not(.locked) button.lvdot{ background:#000; border-color:#e8eaed; }
+html[data-theme="dark"] .lvhere{ background:#e8eaed; color:#14171c; }
+html[data-theme="dark"] .lvnum{ color:#a7adb7; }
+html[data-theme="dark"] .lvstars svg{ fill:#14171c; stroke:#6b717b; }
+html[data-theme="dark"] .lvstars i.on svg{ fill:#f1c232; stroke:#f1c232; }
+html[data-theme="dark"] .lvstop + .lvstop::before{ border-top-color:#3a4049; }
+html[data-theme="dark"] .lvstop.linked::before{ border-top-color:#8fd19e; }
+html[data-theme="dark"] .lvbig svg{ fill:#2a2f38; stroke:#8a9099; }
+html[data-theme="dark"] .lvbig i.on svg{ fill:#f1c232; stroke:#f1c232; }

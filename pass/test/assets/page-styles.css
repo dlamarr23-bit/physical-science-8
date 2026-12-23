@@ -37,6 +37,10 @@
   .sck-ts-bar .sck-st label.stylepick{ position:relative; width:36px; padding:0; justify-content:center; overflow:hidden; }
   .sck-ts-bar .sck-st label.stylepick select{ position:absolute; inset:0; width:100%; max-width:none; height:100%; padding:0; opacity:0; }
 }
+/* Every tool AND Help: the two small arrows make room (the big ones at the sides and Back / Next at the bottom do the same). */
+@media (max-width:1620px) and (min-width:721px){
+  .sck-ts-bar:has(.sck-ts-ends .help):has(.sck-ts-toolset > :nth-child(7)) .sck-ts-btn.nav{ display:none; }
+}
 @media (max-width:1100px) and (min-width:721px){
   .sck-ts-bar:has(.sck-st){ flex-wrap:wrap; }
   .sck-ts-bar:has(.sck-st) .sck-ts-toolset{ order:3; }

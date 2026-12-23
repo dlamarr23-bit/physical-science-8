@@ -1,0 +1,16 @@
+/* question-editor-extras.js and csv-import.js: the few pieces question-editor.css doesn't have. */
+.asg .qe-xgame{ display:flex; flex-direction:column; align-items:flex-start; min-width:150px; padding:9px 13px; border:1.5px solid #c9d2e4; border-radius:10px; background:#fff; text-align:left; cursor:pointer; }
+.asg .qe-xgame span{ font-size:.8rem; color:var(--soft); }
+.asg .qe-xgame:hover{ border-color:#0b57d0; } .asg .qe-xgame.on{ border-color:#0b57d0; background:#e8f0fe; box-shadow:inset 0 0 0 1px #0b57d0; }
+.asg .qe-lns:has(> .qe-xgame){ display:flex; flex-wrap:wrap; gap:8px; }
+.asg .qe-xlab{ display:block; margin-top:10px; font-size:.86rem; font-weight:600; } .asg .qe-xlab input{ width:100%; margin-top:3px; }
+.asg .qe-xtime{ align-items:center; gap:14px; } .asg .qe-xtime .grow{ flex:1; min-width:240px; } .asg .qe-xtime .grow input{ flex:1; }
+.asg .qe-xhint{ display:flex; align-items:center; gap:8px; margin-top:8px; } .asg .qe-xhint b{ flex:none; font-size:.84rem; } .asg .qe-xhint textarea{ flex:1; }
+.asg .qe-xrub{ margin-top:6px; max-width:340px; } .asg .qe-xrub input{ width:100%; }
+.asg .qe-kp > .qe-xrow{ flex:none; width:130px; }
+.asg .csv-drop{ position:relative; display:block; padding:26px 16px; border:2px dashed #9fb0d0; border-radius:12px; background:#f7f9fd; text-align:center; line-height:2.6; cursor:pointer; }
+.asg .csv-drop.on{ border-color:#0b57d0; background:#e8f0fe; } .asg .csv-drop input{ position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; height:100%; }
+.asg .qe-soft.tall{ flex-direction:column; }
+.asg .qe-xtime .qe-inl .qe-in.num{ width:76px; }
+.asg .qe-two label > .qe-line{ margin-left:8px; }
+.asg .rs-ans.qx-rub{ display:block; flex-basis:100%; width:100%; margin-top:6px; }

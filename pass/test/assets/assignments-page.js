@@ -57,26 +57,35 @@
     ['put in order', 'other', '🔢', 'Put in order', 'drag the steps into order'],
     ['drag words', 'other', '🧲', 'Drag words into a sentence', 'a word bank and blanks'],
     ['drag labels', 'other', '🏷️', 'Drag labels onto a picture', 'they drag labels to boxes on a picture'],
-    ['mixed', 'other', '🧩', 'Mixed answers', 'a different kind of answer at each blank']
+    ['mixed', 'other', '🧩', 'Mixed answers', 'a different kind of answer at each blank'],
+    // 2026-12-23: lab tables and graphs (question-table-editor.js)
+    ['data table', 'other', '📊', 'Data table', 'a table they fill in'], ['trials table', 'other', '⏱️', 'Timed trials table', 'times with a stopwatch'], ['graph', 'other', '📈', 'Graph', 'draws numbers from an earlier question'],
+    // 2026-12-23 (question-editor-extras.js)
+    ['photo', 'other', '📷', 'Photo or screenshot', 'they add a picture of their work'],
+    ['elements', 'other', '⚛️', 'List the elements', 'element names'],
+    ['element word', 'other', '🔤', 'Element word', 'a word spelled with element symbols']
   ];
   // Which kinds of question each kind of assignment takes (Class Pass refuses the rest: a match table is a test's
   // only, a review game is choices, an escape room locks a choice except on the last problem, so it is offered).
   var QTYPES_FOR = {
     'Assessment': ['typed', 'multiple choice', 'multiple select', 'true/false', 'short', 'dropdown', 'grid', 'label', 'draw', 'note',
-      'matching', 'sort into groups', 'put in order', 'drag words', 'drag labels', 'mixed'],
+      'matching', 'sort into groups', 'put in order', 'drag words', 'drag labels', 'mixed', 'data table', 'trials table', 'graph', 'stars', 'photo', 'exact', 'elements', 'element word'],
     'Review game': ['multiple choice', 'true/false'],
     'Video check': ['typed', 'multiple choice', 'multiple select', 'true/false', 'short', 'dropdown', 'note']
   };
   // The Answer type cell of the question kinds of 2026-12-22 -> the kind (tests only)
-  var NEW_KINDS = { 'matching': 'match', 'sort into groups': 'sort', 'put in order': 'order', 'drag words': 'dragwords', 'drag labels': 'labeldrag', 'mixed': 'mixed' };
+  var NEW_KINDS = { 'matching': 'match', 'sort into groups': 'sort', 'put in order': 'order', 'drag words': 'dragwords', 'drag labels': 'labeldrag', 'mixed': 'mixed', 'photo': 'upload', 'elements': 'elements', 'element word': 'elementword' };
   // Any wording the grader reads as one of them (SelfCheckKinds.gs)
   var NEW_KIND_WORDS = [
     ['match', /^(match|matching|match(ing)? pairs?|match(ing)? items?)$/], ['sort', /^(sort|sorting|sort into (groups?|categories)|groups|categories|categorize)$/],
     ['dragwords', /^(drag words?|drag the words?|dragwords|drag and drop|word bank blanks)$/], ['labeldrag', /^(drag labels?|drag the labels?|labeldrag|label drag)$/],
-    ['order', /^(order|ordering|put in order|put (them|these) in order|sequence|steps in order)$/], ['mixed', /^(mixed|mixed (question|answers?)|multi-?part|multi part)$/]
+    ['order', /^(order|ordering|put in order|put (them|these) in order|sequence|steps in order)$/], ['mixed', /^(mixed|mixed (question|answers?)|multi-?part|multi part)$/],
+    // SelfCheckStars.gs, SelfCheckUploads.gs, SelfCheckMedia.gs
+    ['stars', /^(stars?|star[\s_-]+game)$/], ['upload', /^(upload|picture|photo|image)([\s_-]+upload)?$/], ['exact', /^exact([\s_-]+(match|answer|spelling))?$/],
+    ['elements', /^(elements?|element[\s_-]+names?|elements[\s_-]+list|list[\s_-]+(of[\s_-]+)?elements)$/], ['elementword', /^(element[\s_-]*words?|element[\s_-]+spelling|elements?[\s_-]+spelling|spell[\s_-]+with[\s_-]+elements)$/]
   ];
   function newKindOf(t) { t = String(t || '').toLowerCase().trim(); var hit = NEW_KIND_WORDS.filter(function (x) { return x[1].test(t); })[0]; return hit ? hit[0] : ''; }
-  function qtypesFor(k) { var only = QTYPES_FOR[k]; return QTYPES.filter(function (t) { return only ? only.indexOf(t[0]) !== -1 : t[0] !== 'grid' && t[0] !== 'label' && !NEW_KINDS[t[0]]; }); }
+  function qtypesFor(k) { var only = QTYPES_FOR[k]; return QTYPES.filter(function (t) { return only ? only.indexOf(t[0]) !== -1 : t[0] !== 'grid' && t[0] !== 'label' && !NEW_KINDS[t[0]] && !/^(data table|trials table|graph)$/.test(t[0]); }); }
   var STATUS_WORD = { correct: 'Green: full credit', partial: 'Yellow: part credit', incorrect: 'Red: not yet', blank: 'Waiting for an answer...' };
   var STATUS_CLS = { correct: 'green', partial: 'yellow', incorrect: 'red', blank: 'blank' };
   var GRADING = {
@@ -99,7 +108,7 @@
     ['Test', 'Scores show when you release them. Retakes wait for you.'],
     ['Practice', 'Score and feedback right away. They can retake it on their own.']
   ];
-  function usualKey(type) { return type === 'Practice' ? 'Assessment:Practice' : 'Assessment'; }
+  function usualKey(type) { return type === 'Classwork' ? 'Assessment:Classwork' : type === 'Practice' ? 'Assessment:Practice' : 'Assessment'; }
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function pad(n) { return ('0' + n).slice(-2); }
@@ -333,9 +342,13 @@
     function rxPlace() {
       var spot = main.querySelector('#asgTsRes');
       if (!spot) { if (RX) RX.stop(); return; }
-      if (!RX) RX = window.ASG_RESULTS({ askNow: askNow, problem: problem, toast: toast, setTab: function (t) { ui.rtab = t; render(); } });
+      if (!RX) RX = window.ASG_RESULTS({ askNow: askNow, problem: problem, toast: toast, setTab: function (t) { ui.rtab = t; render(); }, history: function (id, k) { GR.history(id, k.code, k.name, function () { RX.reload(); }); } });
       var a = find(route.id); if (a) RX.mount(spot, a, ui.rtab || 'cards');
     }
+    // The grades side (assignments-grades.js): closing at the end of the quarter, a class's own due date, sending grades, answer history, a new year
+    var GR = window.ASG_GRADES({ S: S, ask: askNow, problem: problem, toast: toast, render: renderSoon, root: document, find: find, sv: sv, has: has, className: className,
+      layer: function (h, c) { openLayer(h, c); }, close: function () { closeLayer(); }, reload: function () { loadList(); },
+      periods: function (a) { var p = periodsOf(a); return p.indexOf('all') !== -1 ? allPeriods().filter(function (x) { return x !== 'all'; }) : p; }, setInfo: function (id, info) { D(id).cr = info; } });
     // Results > Disputes (assignments-help.js), kept the same way
     var DPX = null;
     function dpPlace() {
@@ -505,7 +518,7 @@
     }
     function listHtml() {
       var all = (S.list || []).slice(), f = ui.search.trim().toLowerCase();
-      var h = '<div class="pt-h1"><span class="pt-grow"></span><button class="b big" type="button" data-act="scImport">Copy from Self-Check</button><button class="b big" type="button" data-act="pearHelp">Copy from Pear</button><button class="b main big" type="button" data-act="new">+ New assignment</button></div>';
+      var h = '<div class="pt-h1"><span class="pt-grow"></span><button class="b big" type="button" data-act="scImport">Copy from Self-Check</button><button class="b big" type="button" data-act="csvImport">Bring in a Questions.csv</button><button class="b big" type="button" data-act="pearHelp">Copy from Pear</button><button class="b main big" type="button" data-act="new">+ New assignment</button></div>';
       if (!S.list) return h + '<div class="empty">' + (S.listErr ? esc(S.listErr) + '<br><button class="b" type="button" data-act="reload">Try again</button>' : 'Loading your assignments...') + '</div>';
       var counts = {}; all.forEach(function (a) { var k = labelOf(a); counts[k] = (counts[k] || 0) + 1; });
       if (ui.kind !== 'all' && !counts[ui.kind]) ui.kind = 'all';
@@ -595,7 +608,7 @@
       return h;
     }
 
-    function delLink() { return '<p class="why"><button class="b link sm" type="button" data-act="delList">🗑 Recently deleted</button></p>'; }
+    function delLink() { return '<p class="why"><button class="b link sm" type="button" data-act="delList">🗑 Recently deleted</button> ' + GR.yearLink() + '</p>'; }
 
     // The bar for the ticked assignments, pinned to the bottom of the screen so nothing moves
     function bulkBar(n) {
@@ -702,7 +715,7 @@
       return Q.rows.filter(function (r) { return r.id && r.id === route.q; })[0] || (route.q ? null : Q.rows[0]) || null;
     }
     function points(Q, r) { var p = cell(Q, r, 'Points').trim(); return p === '' ? 1 : Number(p) || 0; }
-    function graded(Q, r) { var w = qtypeOf(Q, r); return w !== 'other' || !/^(note|pause|info|message)$/.test(lc(cell(Q, r, 'Answer type')).trim()); }
+    function graded(Q, r) { var w = qtypeOf(Q, r); if (window.QE_TABLE && QE_TABLE.only(cell(Q, r, 'Answer type'), cell(Q, r, QE_TABLE.CFG))) return false; return w !== 'other' || !/^(note|pause|info|message)$/.test(lc(cell(Q, r, 'Answer type')).trim()); }
     function qSum(Q) { return Q.rows.filter(function (r) { return graded(Q, r); }).reduce(function (n, r) { return n + points(Q, r); }, 0); }
     function chips(text) { return String(text || '').split(/[,;\n]/).map(function (s) { return s.trim(); }).filter(String); }
     function advancedKeys(text) { return /\+|@|^\s*NOT\s/i.test(String(text || '')); }
@@ -1042,7 +1055,8 @@
       ['Type an answer', [['short', 'Short answer', 'short'], ['typed', 'Written answer', 'written'], ['draw', 'Draw', 'draw']]]
     ];
     var GF_NAME = { choice: 'Multiple choice', select: 'Select all', tf: 'True or false', drop: 'Dropdown', grid: 'Match table', label: 'Label a picture', short: 'Short answer', written: 'Written answer', draw: 'Draw', note: 'Title and text',
-      match: 'Matching', sort: 'Sort into groups', order: 'Put in order', dragwords: 'Drag words into a sentence', labeldrag: 'Label a picture', mixed: 'Mixed answers' };
+      match: 'Matching', sort: 'Sort into groups', order: 'Put in order', dragwords: 'Drag words into a sentence', labeldrag: 'Label a picture', mixed: 'Mixed answers',
+      stars: 'Star game', upload: 'Photo or screenshot', exact: 'Exact answer', elements: 'List the elements', elementword: 'Element word' };
     // The small pictures in the kind picker: what a student sees, drawn in a few lines
     var GF_PICS = (function () {
       var s = function (body) { return '<svg viewBox="0 0 44 30" width="44" height="30" aria-hidden="true">' + body + '</svg>'; };
@@ -1084,6 +1098,7 @@
       if (w === 'tf' || w === 'short' || w === 'grid') return w;
       if (w === 'drop') return 'drop';
       if (newKindOf(t)) return newKindOf(t);
+      if (window.QE_TABLE && QE_TABLE.kind(t, '')) return QE_TABLE.kind(t, cell(Q, r, QE_TABLE.CFG));
       if (/^draw/.test(t)) return 'draw';
       if (/^(label|labels|label a picture|boxes)$/.test(t)) return 'label';
       if (/^(note|title|info|text)$/.test(t)) return 'note';
@@ -1158,7 +1173,7 @@
       return h + '</section>';
     }
     function gfProbHtml(probs) { return probs.length ? '<div class="gf-probs">' + probs.map(function (p) { return '<div class="gf-prob"><b>!</b> ' + esc(p) + '</div>'; }).join('') + '</div>' : ''; }
-    var NEW_KIND_NAMES = { match: 1, sort: 1, order: 1, dragwords: 1, labeldrag: 1, mixed: 1 };
+    var NEW_KIND_NAMES = { match: 1, sort: 1, order: 1, dragwords: 1, labeldrag: 1, mixed: 1, stars: 1, upload: 1, exact: 1, elements: 1, elementword: 1 };
     // The Blanks cell as a list ([] when it is blank or can't be read)
     function blanksOf(Q, r) { try { var v = JSON.parse(cell(Q, r, 'Blanks') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
     // What the new kinds still need
@@ -1190,12 +1205,14 @@
           else if ((p.k === 'drop' || p.k === 'choice') && !rs.length) out.push('Blank ' + (j + 1) + ' has no right answer picked yet');
         });
       }
-      return out;
+      return window.QE_EXTRAS ? out.concat(QE_EXTRAS.problems(k, function (h) { return cell(Q, r, h); }, labelOf((S.list || []).filter(function (x) { return S.D[x.id] && S.D[x.id].q === Q; })[0] || A()) === 'Classwork')) : out;
     }
     // What still needs fixing, in plain words, on the card (the Sheet's own checks come after)
     function gfProblems(Q, r, k) {
       var out = [], q = plainQ(cell(Q, r, 'Question')).trim();
       if (!q || (q === 'New question' && k !== 'note')) out.push(k === 'note' ? 'No words yet' : 'No question typed yet');
+      var tb = window.QE_TABLE && QE_TABLE.kind(cell(Q, r, 'Answer type'), '') ? QE_TABLE.problems(cell(Q, r, 'Answer type'), cell(Q, r, QE_TABLE.CFG)) : [];
+      tb.forEach(function (p) { out.push(p); });
       if (NEW_KIND_NAMES[k]) gfNewProblems(Q, r, k).forEach(function (p) { out.push(p); });
       if (k === 'choice' || k === 'select') {
         var n = choiceCount(Q, r), empty = 0;
@@ -1220,8 +1237,9 @@
       // the Sheet's own checks, minus the ones said above in plainer words
       var mine = { choice: /right choice|choice \d/i, select: /right choice|choice \d/i, tf: /right choice/i, drop: /right choice|choice \d|___|blank/i, grid: /right choice|grid rows|choice \d/i, short: /key words/i, written: /key words/i, note: /question/i, label: /boxes on the picture|ideas with key words|key words|no boxes/i,
         match: /right choice|choice \d|grid rows|matching question with/i, sort: /right choice|choice \d|grid rows|groups question with/i, order: /put in order question with/i, dragwords: /right choice|choice \d|___/i,
-        labeldrag: /right choice|choice \d|no boxes|no picture/i, mixed: /blanks? \d+ (needs|has)|Blanks cell|___/i }[k];
-      (r.problems || []).forEach(function (p) { if (out.indexOf(p) === -1 && !(mine && mine.test(p)) && !/no Explanation/i.test(p)) out.push(p); });
+        labeldrag: /right choice|choice \d|no boxes|no picture/i, mixed: /blanks? \d+ (needs|has)|Blanks cell|___/i, exact: /key words/i, elements: /no elements yet/i, elementword: /key words/i, stars: /star game/i }[k];
+      if (window.QE_TABLE && QE_TABLE.kind(cell(Q, r, 'Answer type'), '')) mine = null;   // a graph to look at is a note, but its problems say "question"
+      (r.problems || []).forEach(function (p) { if (tb.length && /it is a (data table|trials table|graph) question and/.test(p)) return; if (out.indexOf(p) === -1 && !(mine && mine.test(p)) && !/no Explanation/i.test(p)) out.push(p); });
       return out;
     }
 
@@ -1819,7 +1837,7 @@
        to the site once the clicking stops (checkQuickPush). If Class Pass says no, the old value comes back. */
     var SV = {};
     function svState(id) { return SV[id] = SV[id] || { values: {}, was: {}, timer: 0, busy: false, push: 0, sticky: false, waiting: false }; }
-    var STICKY = ['kind', 'layout', 'smallWins', 'levels', 'wordBank', 'tsLeave', 'disputes', 'tsFix', 'lockAfterTurnIn'];
+    var STICKY = ['kind', 'layout', 'smallWins', 'levels', 'wordBank', 'tsLeave', 'disputes', 'tsFix', 'lockAfterTurnIn', 'tsWins', 'tsLevels'];
     function setS(id, values, words) {
       var st = S.D[id] && S.D[id].settings, s = svState(id), undo = {};
       if (!st) return;
@@ -1909,7 +1927,8 @@
       return '<div class="seg">' + opts.map(function (o) { return '<button type="button" class="' + (String(v) === String(o[0]) ? 'on' : '') + '" data-act="setv" data-k="' + key + '" data-v="' + esc(o[0]) + '" aria-pressed="' + (String(v) === String(o[0])) + '">' + o[1] + '</button>'; }).join('') + '</div>';
     }
     function solo(title, say, body) { return '<div class="tg solo"><div class="t"><b>' + title + '</b>' + (say ? '<span>' + say + '</span>' : '') + body + '</div></div>'; }
-    function card(icon, title, sub, body) { return body ? '<div class="card"><h3><span class="ico">' + icon + '</span>' + title + '</h3>' + (sub ? '<div class="sub">' + sub + '</div>' : '<div class="gap"></div>') + '<div class="in-card">' + body + '</div></div>' : ''; }
+    var jumps = [];   // the cards on the Settings tab, for the list beside them
+    function card(icon, title, sub, body) { if (body) jumps.push([icon, title]); return body ? '<div class="card" data-card="' + jumps.length + '"><h3><span class="ico">' + icon + '</span>' + title + '</h3>' + (sub ? '<div class="sub">' + sub + '</div>' : '<div class="gap"></div>') + '<div class="in-card">' + body + '</div></div>' : ''; }
     function dep(on, body) { return '<div class="' + (on ? '' : 'dep-off') + '">' + body + '</div>'; }
     function moreBtn(key, closed, open) { return '<button class="more" type="button" data-act="more" data-v="' + key + '" aria-expanded="' + !!ui.more[key] + '">' + (ui.more[key] ? open : closed) + '</button>'; }
     function matches(id, set) { return Object.keys(set).every(function (k) { var v = sv(id, k); return v === undefined || Math.abs(Number(v) - Number(set[k])) < 0.001 || v === set[k]; }); }
@@ -1976,7 +1995,8 @@
         b += '<div class="means">A student has <b>8 / 10</b> at the due date, then fixes answers the next day and reaches 10 / 10. Only the 2 late points lose ' + lose + '%: <b>8 + ' + num(late) + ' = ' + num(8 + late) + ' / 10</b>. Work done on time is never lowered.</div>';
       } else b += '<div class="means">An answer checked a week late earns the same as one checked on time.</div>';
       b += '<div class="nums mt">' + numIn(id, 'latePenalty', 'Late points lose (%)', 'any number from 0 to 100', 'pct') + '</div>';
-      b += dep(p > 0, tg(id, 'lateEmail', 'Email students when a late penalty hits', 'When they click I\'m finished late, they get a short email from you explaining it.'));
+      if (kindOf(a) === 'Assessment') { used.lateEmail = 1; b += dep(p > 0, tg(id, 'tsLateMail', 'Email students about a late grade', 'After they turn it in, a student whose grade lost late points gets one short email when it goes to Google Classroom.')); }
+      else b += dep(p > 0, tg(id, 'lateEmail', 'Email students when a late penalty hits', 'When they click I\'m finished late, they get a short email from you explaining it.'));
       return card('⏰', 'What happens with late work?', '"Late" means after the due date on the Assign tab.' + (a.due ? '' : ' <b>This assignment has no due date yet, so nothing is late.</b>'), b);
     }
     function helpCard(a) {
@@ -2055,14 +2075,14 @@
     function testCards(a) {
       var id = a.id, type = String(sv(id, 'tsType')) === 'Practice' ? 'Practice' : 'Test';
       var b0 = '<div class="presets">' + TS_TYPES.map(function (t) {
-        var mine = S.usual && S.usual[usualKey(t[0])] && Object.keys(S.usual[usualKey(t[0])]).length;
+        var mine = labelOf(a) !== 'Classwork' && S.usual && S.usual[usualKey(t[0])] && Object.keys(S.usual[usualKey(t[0])]).length;
         return preset('tsType', t[0], type === t[0], t[0], mine ? 'Uses your saved ' + t[0] + ' defaults.' : t[1]);
       }).join('') + '</div>';
       used.tsType = 1;
-      b0 += '<p class="why">Picking one puts in your saved defaults for it. ' + (labelOf(a) === 'Classwork' ? 'Students see Classwork on the start screen either way.' : 'Students see Test or Practice on the start screen.') + '</p>';
-      b0 += '<div class="inl mt"><span class="tagnote">Save this test\'s settings as my defaults for</span>' + ['Test', 'Practice'].map(function (t) {
+      b0 += '<p class="why">' + (labelOf(a) === 'Classwork' ? 'This only changes when they see their score. Students see Classwork on the start screen either way.' : 'Picking one puts in your saved defaults for it. Students see Test or Practice on the start screen.') + '</p>';
+      b0 += '<div class="inl mt"><span class="tagnote">' + (labelOf(a) === 'Classwork' ? 'Start every new Classwork with these settings (a time limit and password are left out)' : 'Save this test\'s settings as my defaults for') + '</span>' + (labelOf(a) === 'Classwork' ? ['Classwork'] : ['Test', 'Practice']).map(function (t) {
         var st = ui.usualSay && ui.usualSay.id === id && ui.usualSay.v === t ? ui.usualSay.state : '';
-        return '<button class="b sm" type="button" data-act="saveUsual" data-v="' + t + '"' + (st === 'saving' ? ' disabled' : '') + '>' + (st === 'saving' ? 'Saving ' + t + '...' : t) + '</button>';
+        return '<button class="b sm" type="button" data-act="saveUsual" data-v="' + t + '"' + (st === 'saving' ? ' disabled' : '') + '>' + (st === 'saving' ? 'Saving ' + t + '...' : t === 'Classwork' ? 'Save as my Classwork defaults' : t) + '</button>';
       }).join('') + (ui.usualSay && ui.usualSay.id === id && ui.usualSay.state !== 'saving' ? '<span class="' + (ui.usualSay.state === 'bad' ? 'bad' : 'okmsg') + '">' + esc(ui.usualSay.msg) + '</span>' : '') + '</div>';
       var att = Number(sv(id, 'tsAttempts')), one = att === 1;
       var b1 = '<div class="nums">' + numIn(id, 'tsMinutes', 'Time limit (minutes)', '0 = no time limit') + numIn(id, 'tsAttempts', 'Times they can take it', '0 = as many as they want. The latest counts.');
@@ -2087,16 +2107,29 @@
       if (has(id, 'tsCalc')) b3 += solo('Calculator', '', segOf(id, 'tsCalc', [['None', 'None'], ['Basic', 'Basic'], ['Scientific', 'Scientific']]));
       b3 += textIn(id, 'tsReference', 'Reference sheet (optional)', 'a Google Drive or https picture link', 'A picture they can open during the test, like a formula sheet.');
       b3 += textIn(id, 'tsPicture', 'Start screen picture (optional)', 'a Google Drive or https picture link', 'Shows beside the directions on the start screen.');
+      if (labelOf(a) === 'Classwork') b3 += tg(id, 'tsStyles', 'Students can pick a style', 'The Style list and the light or dark button from your Self-Checks. Each student\'s pick is kept on their device. Tests never have it.');
       // Classwork (2026-12-22): Check as they go, and corrections under a score. A video beside every question, for any label.
       var work = labelOf(a) === 'Classwork', b4 = '', b5 = '';
-      ['tsChecks', 'tsFix', 'tsFixAt', 'tsVideo', 'tsVideoWidth', 'tsStyles'].forEach(function (k) { used[k] = 1; });
+      ['tsChecks', 'tsFix', 'tsFixAt', 'tsVideo', 'tsVideoWidth', 'tsStyles', 'tsVideoName', 'tsArticle', 'tsArticleName', 'tsSim', 'tsSimName', 'tsSim2', 'tsSim2Name', 'tsWay', 'tsLateMail'].forEach(function (k) { used[k] = 1; });
       if (work) {
         var marked = D(id).q ? D(id).q.rows.filter(function (x) { return /^(x|yes|y|true)$/i.test(cell(D(id).q, x, 'Students can check').trim()); }).length : 0;
         b4 += '<div class="nums">' + numIn(id, 'tsChecks', 'Checks per question', '0 = as many as they want') + '</div>';
         b4 += '<p class="why">' + (marked ? plural(marked, 'question') + (marked === 1 ? ' has' : ' have') + ' a Check answer button. ' : 'No question has a Check answer button yet. ') + 'Pick which ones on the <button class="b link sm" type="button" data-act="tab" data-v="questions">Questions tab</button>. Students see right or not yet, never the right answer.</p>';
         b4 += tg(id, 'tsFix', 'Reopen under the score below', 'A student under this score can fix the questions they missed and turn it in again. A fixed question earns full credit, and a grade never goes down.');
         b4 += dep(sv(id, 'tsFix') !== false, '<div class="nums mt">' + numIn(id, 'tsFixAt', 'Reopen when under (percent)', 'like 95') + '</div>');
-        b4 += tg(id, 'tsStyles', 'Students can pick a style', 'The Style list and the light or dark button from your Self-Checks. Each student\'s pick is kept on their device. Tests never have it.');
+        b4 += GR.wayHtml(a, segOf(id, 'tsWay', [['Points earned', 'Points earned'], ['Self-Check way', 'Self-Check way']]));
+        b4 += '<div class="nums mt">' + numIn(id, 'minLength', 'Shortest green answer', 'letters, on written questions with key words (25 is about 5 words)') + '</div>';
+      }
+      // Progress and motivation (Classwork), 2026-12-23 (SelfCheckWins.gs)
+      var b8 = '';
+      ['tsProgress', 'tsWins', 'tsWinsPic', 'tsSay', 'tsLevels', 'tsLevelsLock'].forEach(function (k) { used[k] = 1; });
+      if (work && has(id, 'tsProgress')) {
+        b8 += tg(id, 'tsProgress', 'Show progress and grade so far', 'A colored bar over the questions: how many are answered, checked and right, and the grade so far. It only counts answers they checked.');
+        b8 += tg(id, 'tsWins', 'Streaks, badges and mystery picture', 'Right answers in a row, four badges, a hidden picture that opens up a piece at a time, and fireworks for a perfect score. Grades never change.');
+        if (has(id, 'tsWinsPic')) b8 += dep(sv(id, 'tsWins'), '<div class="indent">' + solo('Mystery picture', '', segOf(id, 'tsWinsPic', [['', 'A built-in drawing'], ['None', 'No picture']])) + (/^none$/i.test(String(sv(id, 'tsWinsPic') || '')) ? '' : textIn(id, 'tsWinsPic', 'Or use your own picture (optional)', 'a Google Drive or https picture link', '')) + '</div>');
+        b8 += tg(id, 'tsSay', 'Say it (talk instead of type)', 'A microphone button on written answers: they talk, and the words get typed.');
+        b8 += tg(id, 'tsLevels', 'Sections are levels with stars', 'Each section becomes a level with up to 3 stars. You need two sections or more.');
+        if (has(id, 'tsLevelsLock')) b8 += dep(sv(id, 'tsLevels'), '<div class="indent">' + tg(id, 'tsLevelsLock', 'Levels open in order', 'A level opens once every answer in the level before it is checked. Your preview never has locks.') + '</div>');
       }
       // Writing help (Classwork) and disputes (both labels), 2026-12-22
       var b6 = '', b7 = '';
@@ -2105,6 +2138,8 @@
         b6 += solo('Help me write', 'A button on written questions that opens the sentence starters you typed (Writing help, on a question).', segOf(id, 'tsHelp', [['After a wrong answer', 'After a wrong answer'], ['Any time', 'Any time'], ['Off', 'Off']]));
         b6 += dep(sv(id, 'tsHelp') !== 'Off', tg(id, 'wordBank', 'Word bank (checked = on)', 'Shows a question\'s word bank next to its sentence starters. Off hides every word bank.') + dep(sv(id, 'wordBank'), '<div class="nums indent">' + numIn(id, 'wordClicks', 'Word bank clicks per question', '0 = as many as they want') + '</div>'));
       }
+      used.starBoard = 1;
+      if (work && has(id, 'starBoard')) b8 += tg(id, 'starBoard', 'Class leaderboard in star games', 'Games like Matter Drop show the top scores in each period, with first names and a last initial.');
       b7 += tg(id, 'disputes', 'Students can dispute an answer', 'Under a missed or partly right answer: "Think your answer is right? Dispute it". You answer them in Results, Disputes.');
       b7 += dep(sv(id, 'disputes') !== false, '<div class="indent">' + tg(id, 'disputeEmail', 'Email me when a student disputes an answer', 'One email at most every half hour. The rest come together in the next one.') + tg(id, 'disputeAccepted', 'Email the student when I give full credit', 'They see your decision and reply on the page either way.') + textIn(id, 'disputeSign', 'Sign that email as', 'Like: Mr. LaMarr', 'Type none for no name.') + '</div>');
       b5 += '<p class="why">Videos from your class video site start fastest, with captions under them. YouTube, Google Drive and .mp4 links play right on the page too. A brainpop.com link can\'t, so students get a button that opens it in a new tab.</p>';
@@ -2112,7 +2147,9 @@
       if (window.VIDEO_PICK) b5 += VIDEO_PICK.button('data-act="vidpick"');
       var vsay = window.QKINDS.linkSay(sv(id, 'tsVideo'));
       if (vsay) b5 += '<p class="why"' + (vsay.bad ? ' style="color:#b91c1c;font-weight:600"' : '') + '>' + esc(vsay.say) + '</p>';
-      b5 += dep(!!String(sv(id, 'tsVideo') || '').trim(), '<div class="nums">' + numIn(id, 'tsVideoWidth', 'How wide the video is (percent)', '30 to 70. Students can drag the bar too.') + '</div>');
+      var sideOn = ['tsArticle', 'tsSim', 'tsSim2'].some(function (k) { return String(sv(id, k) || '').trim(); });   // side-pick.js
+      b5 += dep(sideOn || !!String(sv(id, 'tsVideo') || '').trim(), '<div class="nums">' + numIn(id, 'tsVideoWidth', sideOn ? 'How wide the left side is (percent)' : 'How wide the video is (percent)', '30 to 70. Students can drag the bar too.') + '</div>');
+      if (sideOn) b5 += dep(!!String(sv(id, 'tsVideo') || '').trim(), textIn(id, 'tsVideoName', 'Name on the video\'s tab', 'Video'));
       var c2 = '';
       // The teacher, 2026-12-15: two plain choices each, no "By test type" (an older sheet's wording shows as what it means).
       var tsWhen = String(sv(id, 'tsWhen') || ''), tsWhat = String(sv(id, 'tsWhat') || '');
@@ -2138,7 +2175,7 @@
       if (tsWhen !== 'Immediately') c2 += '<p class="why">"Show students their scores" is on the Results tab.</p>';
       used.tsReleased = used.tsRetakesOpen = 1;
       c2 += textIn(id, 'tsBands', 'Score bands', 'Proficient 70%, Basic 50%, Below basic 0%', 'Names and the lowest score for each. They color scores in the Live class view.');
-      return card('📋', labelOf(a) === 'Classwork' ? 'What kind of classwork?' : 'What kind of test?', '', b0) + card('⏱️', 'Time and tries', '', b1) + card('🔒', 'While they take it', '', b2) + card('🧰', 'Student tools', 'What students get in the test\'s toolbar. A student with the read aloud accommodation always gets Read aloud.', b3) + (has(id, 'tsVideo') ? card('🎬', 'Video beside the questions', '', b5) : '') + (work && (has(id, 'tsChecks') || has(id, 'tsFix')) ? card('✅', 'Check answers and corrections', 'Classwork only.', b4) : '') + card('✏️', 'Writing help', 'Classwork only.', b6) + card('🙋', 'Disputed answers', '', b7) + card('📊', 'When do students see their score?', '', c2);
+      return card('📋', labelOf(a) === 'Classwork' ? 'What kind of classwork?' : 'What kind of test?', '', b0) + card('⏱️', 'Time and tries', '', b1) + card('🔒', 'While they take it', '', b2) + card('🧰', 'Student tools', 'What students get in the test\'s toolbar. A student with the read aloud accommodation always gets Read aloud.', b3) + (has(id, 'tsArticle') && window.SIDE_PICK ? card('📄', 'Article and simulations beside the questions', '', SIDE_PICK.card({ id: id, sv: function (k) { return sv(id, k); }, textIn: function (k, l, ph, say) { return textIn(id, k, l, ph, say); }, esc: esc, dep: dep, ask: askNow, set: function (v, w) { setS(id, v, w); }, render: render })) : '') + (has(id, 'tsVideo') ? card('🎬', 'Video beside the questions', '', b5) : '') + (work && (has(id, 'tsChecks') || has(id, 'tsFix')) ? card('✅', 'Checks, corrections and grading', 'Classwork only.', b4) : '') + (b8 ? card('🏆', 'Progress and motivation', 'Classwork only.', b8) : '') + card('✏️', 'Writing help', 'Classwork only.', b6) + card('🙋', 'Disputed answers', '', b7) + card('📊', 'When do students see their score?', '', c2);
     }
     // A test uses only these of the general settings: tries, credit by color, full credit at, rounding, hints, small wins and
     // the rest are Quick Check only (a test grades every question right or wrong, with partial credit per its own rule).
@@ -2168,7 +2205,7 @@
     function settingsHtml(a) {
       var d = D(a.id), st = d.settings;
       if (!st || !st.byKey) { if (st) indexSettings(st); else return '<div class="empty">' + (d.settingsErr ? esc(d.settingsErr) + '<br><button class="b" type="button" data-act="reloadS">Try again</button>' : 'Loading the settings...') + '</div>'; }
-      used = {};
+      used = {}; jumps = [];
       var k = kindOf(a), h = '<div class="cols"><div>';
       h += labelCard(a);
       h += kindCard(a, k);
@@ -2184,6 +2221,7 @@
       used.kind = 1;
       if (KIND_ORDER.length > 1) h += card('🧩', 'What kind of assignment is this?', 'Changing it changes how it works for students and which settings it has.', '<div class="picks">' + KIND_ORDER.map(function (x) { return '<button type="button" class="pick' + (x === k ? ' on' : '') + '" data-act="setkind" data-v="' + esc(x) + '" aria-pressed="' + (x === k) + '"><span class="i">' + KINDS[x].icon + '</span><b>' + esc(kname(x)) + '</b>' + esc(KINDS[x].say) + '</button>'; }).join('') + '</div>');
       h += '</div><div class="col-r">';
+      if (k === 'Assessment') h += '<div class="side-card cardlist"><h4>Go to</h4>' + jumps.map(function (x, i) { return '<button type="button" data-act="cardto" data-v="' + (i + 1) + '"><span aria-hidden="true">' + x[0] + '</span>' + x[1].replace(/ beside the questions$/, '') + '</button>'; }).join('') + '</div>';
       h += '<div class="side-card"><h4>What students get</h4><ul>' + studentGets(a).map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></div>';
       var u = S.usual && S.usual[k];
       if (k !== 'Assessment') h += '<div class="side-card"><h4>Your usual settings</h4><p class="why nm">Every new ' + esc(kname(k)) + ' starts with your usual settings, so most need no changes here.</p>';
@@ -2276,10 +2314,12 @@
       // Google Classroom can't close work Class Pass posts, so Class Pass closes it on the site
       if (has(a.id, 'autoClose')) {
         var ac = sv(a.id, 'autoClose'), con = String(sv(a.id, 'closeOn') || '');
-        h += '<div class="arow"><span class="lbl">Close it by itself<small>they can still look</small></span><div class="inl">' + segOf(a.id, 'autoClose', [['Never', 'Never'], ['At the due date', 'At the due date'], ['1 day after', '1 day after'], ['2 days after', '2 days after'], ['1 week after', '1 week after']].concat(has(a.id, 'closeOn') ? [['On a date', 'On a date']] : []));
+        h += '<div class="arow"><span class="lbl">Close it by itself<small>they can still look</small></span><div class="inl">' + segOf(a.id, 'autoClose', [['Never', 'Never'], ['At the due date', 'At the due date'], ['1 day after', '1 day after'], ['2 days after', '2 days after'], ['1 week after', '1 week after']].concat(has(a.id, 'closeOn') ? [['On a date', 'On a date']] : []).concat(labelOf(a) === 'Classwork' || ac === 'End of the quarter' ? [['End of the quarter', 'Quarter end']] : []));
         if (ac === 'On a date') h += '<span class="pair"><input class="field" type="date" value="' + esc(con.slice(0, 10)) + '" data-closeon="day" data-fk="closeday" aria-label="Close on this day"><input class="field" type="time" value="' + esc(con.slice(11, 16) || '23:59') + '" data-closeon="time" data-fk="closetime" aria-label="Close at this time"></span>' + (con ? '' : '<span class="why">Pick a day.</span>');
+        else if (ac === 'End of the quarter') { if (labelOf(a) !== 'Classwork') h += '<span class="why">Only Classwork closes this way. This one stays open.</span>'; }
         else if (ac !== 'Never' && !a.due) h += '<span class="why">Needs a due date.</span>';
         h += '</div></div>';
+        if (labelOf(a) === 'Classwork') h += GR.quarterHtml(a);
         // The warning before it closes: on or off, how many days before, the words
         if (ac !== 'Never' && has(a.id, 'closeWarn')) {
           var wOn = sv(a.id, 'closeWarn') !== false;
@@ -2315,7 +2355,7 @@
         var bp = (a.summary || {}).byPeriod || {};
         cr.classes.forEach(function (c) {
           var b = bp[c.period], st = c.state === 'PUBLISHED' ? '<span class="dot pub"></span>Posted' : c.state === 'DRAFT' ? (c.scheduled ? '<span class="dot sch"></span>Posts ' + esc(when(c.scheduled)) : '<span class="dot dr"></span>Draft') : c.state === 'deleted' ? '<span class="dot"></span>Deleted in Classroom' : '<span class="dot"></span>Not yet';
-          h += '<tr><td><b>' + esc(c.name || className(c.period)) + '</b></td><td>' + st + (c.link ? ' · <a href="' + esc(c.link) + '" target="_blank" rel="noopener">Open</a>' : '') + '</td><td>' + (c.due ? esc(dayWord(c.due)) + (c.ownDue ? '<span class="tagnote">own date</span>' : '') : 'None') + '</td><td>' + (b && b.roster ? Math.min(b.turnedIn, b.roster) + ' / ' + b.roster : '-') + '</td></tr>';
+          h += '<tr><td><b>' + esc(c.name || className(c.period)) + '</b></td><td>' + st + (c.link ? ' · <a href="' + esc(c.link) + '" target="_blank" rel="noopener">Open</a>' : '') + '</td><td>' + (c.due ? esc(dayWord(c.due)) + (c.ownDue ? '<span class="tagnote">own date</span>' : '') : 'None') + GR.dueBtn(a, c) + '</td><td>' + (b && b.roster ? Math.min(b.turnedIn, b.roster) + ' / ' + b.roster : '-') + '</td></tr>';
         });
         h += '</table>';
       }
@@ -2355,7 +2395,7 @@
         if ('due' in set && a.due !== d.was.due) out.push(a.due ? 'Due ' + when(a.due, true) : 'No due date');
         if ('points' in set && a.points !== d.was.points) out.push('Worth ' + plural(a.points, 'point'));
         if ('grades' in set && a.grades !== d.was.grades) out.push({ draft: 'Grades go to Classroom as drafts', 'return': 'Grades go back right away', off: 'Grades don\'t go to Classroom' }[a.grades]);
-        if ('autoClose' in ss || 'closeOn' in ss) { var ac = sv(a.id, 'autoClose'); out.push(ac === 'Never' ? 'Never closes by itself' : ac === 'On a date' ? 'Closes by itself ' + when(dueOf(sv(a.id, 'closeOn')), true) : 'Closes by itself ' + String(ac).toLowerCase()); }
+        if ('autoClose' in ss || 'closeOn' in ss) { var ac = sv(a.id, 'autoClose'); out.push(ac === 'Never' ? 'Never closes by itself' : ac === 'On a date' ? 'Closes by itself ' + when(dueOf(sv(a.id, 'closeOn')), true) : 'Closes by itself ' + (ac === 'End of the quarter' ? 'at the ' : '') + String(ac).toLowerCase()); }
         if ('closeWarn' in ss || 'closeWarnDays' in ss) out.push(sv(a.id, 'closeWarn') === false ? 'No warning before it closes' : 'Warns them ' + plural(Number(sv(a.id, 'closeWarnDays')) || 3, 'day') + ' before it closes');
         if ('closeWarnText' in ss) out.push('New warning words');
         if ('zeroForMissing' in ss) out.push(sv(a.id, 'zeroForMissing') ? 'A 0 if they never start' : 'Blank grade if they never start');
@@ -2437,7 +2477,7 @@
         // Cards, Students and Questions like Pear Assessment, and
         // Live now: the Live class view while they take it (time left, Add time, let a paused student back in).
         var rt = ui.rtab || 'cards';
-        h += '</div><div class="rseg" role="tablist">' + [['cards', 'Cards'], ['students', 'Students'], ['questions', 'Questions'], ['disputes', 'Disputes'], ['live', 'Live now']].map(function (t) { return '<button type="button" role="tab" aria-selected="' + (rt === t[0]) + '" class="' + (rt === t[0] ? 'on' : '') + '" data-act="rtab" data-v="' + t[0] + '">' + t[1] + (t[0] === 'disputes' && a.disputes && a.disputes.n ? '<span class="dp-n" title="Waiting for you">' + a.disputes.n + '</span>' : '') + '</button>'; }).join('') + '</div></div>';
+        h += '</div><div class="rseg" role="tablist">' + [['cards', 'Cards'], ['students', 'Students'], ['questions', 'Questions'], ['disputes', 'Disputes'], ['live', 'Live now']].map(function (t) { return '<button type="button" role="tab" aria-selected="' + (rt === t[0]) + '" class="' + (rt === t[0] ? 'on' : '') + '" data-act="rtab" data-v="' + t[0] + '">' + t[1] + (t[0] === 'disputes' && a.disputes && a.disputes.n ? '<span class="dp-n" title="Waiting for you">' + a.disputes.n + '</span>' : '') + '</button>'; }).join('') + '</div>' + GR.sendHtml(a) + '</div>';
         if (rt === 'live' || !window.ASG_RESULTS) return h + '<div class="card livecard"><div id="asgLiveClass" class="livespot flat" data-a="' + esc(a.id) + '"></div></div>';
         if (rt === 'disputes') return h + '<div id="asgDisputes"></div>';
         return h + '<div id="asgTsRes" class="rspot"></div>';
@@ -2852,7 +2892,7 @@
         h += '</div><div class="dlg-foot"><button class="b" type="button" data-act="close">Cancel</button><button class="b main" type="button" data-act="nwNext"' + (nw.kind ? '' : ' disabled') + '>Next</button></div>';
       } else {
         var units = []; (S.list || []).forEach(function (a) { if (a.group && units.indexOf(a.group) === -1) units.push(a.group); });
-        h += '<h2>' + KINDS[nw.kind].icon + ' New ' + (KIND_ORDER.length < 2 ? 'assignment' : esc(lc(kname(nw.kind)))) + '</h2><p class="lede">It starts with your usual settings. You can change everything after.</p>';
+        h += '<h2>' + KINDS[nw.kind].icon + ' New ' + (KIND_ORDER.length < 2 ? 'assignment' : esc(lc(kname(nw.kind)))) + '</h2><p class="lede">' + (nw.label === 'Classwork' ? 'It has no time limit, shows scores right away, and closes at the end of the quarter, unless you saved your own Classwork defaults.' : 'It starts with your usual settings.') + ' You can change everything after.</p>';
         h += '<div class="form-row"><label for="nwTitle">Name</label><input id="nwTitle" type="text" value="' + esc(nw.title) + '" placeholder="Like: Newton\'s Third Law" data-nw="title" autofocus></div>';
         h += '<div class="form-row"><label>Label <span class="faint">(what it is called)</span></label><div class="cchips">' + LABELS.map(function (l) { var on = nw.label === l[0]; return '<button type="button" class="cchip' + (on ? ' on' : '') + '" data-act="nwLabel" data-v="' + l[0] + '" aria-pressed="' + on + '">' + l[0] + '</button>'; }).join('') + '</div></div>';
         h += '<div class="form-row"><label for="nwUnit">Unit <span class="faint">(optional)</span></label><input id="nwUnit" type="text" list="asgUnits" value="' + esc(nw.unit) + '" placeholder="Like: Forces and motion" data-nw="unit"><datalist id="asgUnits">' + units.map(function (u) { return '<option value="' + esc(u) + '">'; }).join('') + '</datalist></div>';
@@ -3071,6 +3111,8 @@
         case 'new': nw = null; newDlg(); return;
         case 'pearHelp': pearHelpDlg(); return;
         case 'scImport': scImportOpen(); return;
+        case 'csvImport': csvOpen(''); return;
+        case 'csvHere': csvOpen(A().id); return;
         case 'nwKind': nw.kind = v; newDlg(); return;
         case 'nwNext': nw.step = 2; newDlg(); return;
         case 'nwBack': nw.step = 1; newDlg(); return;
@@ -3286,7 +3328,9 @@
         case 'learn': ui.learn[v] = !ui.learn[v]; render(); return;
         // settings
         case 'more': ui.more[v] = !ui.more[v]; render(); return;
+        case 'cardto': { var cd = main.querySelector('.card[data-card="' + v + '"]'); if (cd) cd.scrollIntoView({ block: 'start', behavior: 'instant' }); return; }
         case 'vidpick': VIDEO_PICK.open({ ask: askNow, now: sv(id, 'tsVideo'), pick: function (link, title) { setS(id, { tsVideo: link }, 'Video: ' + title); render(); } }); return;
+        case 'sidepick': SIDE_PICK.press(v); return;   // Article and simulations beside the questions
         case 'tog': var row = srow(id, el.dataset.k); if (!row) return; var on = !row.value; setS(id, set1(el.dataset.k, on)); render(); return;
         case 'setv':
           var sr = srow(id, el.dataset.k); if (!sr) return;
@@ -3297,7 +3341,8 @@
           // Picking a test type sets its usual score choices; they can still be changed below.
           if (gname === 'tsType') {
             var ud = S.usual && S.usual[usualKey(v)];
-            if (ud && Object.keys(ud).length) { vals = {}; Object.keys(ud).forEach(function (kk) { var rw = srow(id, kk); if (rw) vals[kk] = rw.type === 'percent' ? pct(ud[kk]) + '%' : ud[kk]; }); vals.tsType = v; }
+            if (labelOf(a) === 'Classwork') vals = GR.typeVals(v);
+            else if (ud && Object.keys(ud).length) { vals = {}; Object.keys(ud).forEach(function (kk) { var rw = srow(id, kk); if (rw) vals[kk] = rw.type === 'percent' ? pct(ud[kk]) + '%' : ud[kk]; }); vals.tsType = v; }
             else vals = { tsType: v, tsWhen: v === 'Test' ? 'When released' : 'Immediately', tsWhat: 'Correct and missed questions', tsFbRight: true, tsFbWrong: true };
           }
           if (gname === 'tsLeave') vals = { tsLeave: v };
@@ -3314,13 +3359,13 @@
           return;
         case 'saveUsual':
           var all0 = {}, st0 = D(id).settings;
-          (st0.groups || []).forEach(function (gg) { gg.rows.forEach(function (rr) { if (rr.key !== 'kind' && rr.key !== 'intro' && rr.key !== 'tsReleased' && rr.key !== 'tsRetakesOpen' && !/^(vdLink|vdStart|vdEnd|articleDoc|simLink|sim2Link|esBanner|mysteryPicture|tsPassword|tsPicture|tsReference|tsVideo)$/.test(rr.key)) all0[rr.key] = rr.type === 'percent' ? pct(rr.value) + '%' : rr.value; }); });
-          var tsAs = kindOf(a) === 'Assessment' ? (v === 'Practice' ? 'Practice' : 'Test') : '';
-          if (tsAs) all0.tsType = tsAs;
+          (st0.groups || []).forEach(function (gg) { gg.rows.forEach(function (rr) { if (rr.key !== 'kind' && rr.key !== 'intro' && rr.key !== 'tsReleased' && rr.key !== 'tsRetakesOpen' && !/^(vdLink|vdStart|vdEnd|articleDoc|simLink|sim2Link|esBanner|mysteryPicture|tsPassword|tsPicture|tsReference|tsVideo|tsVideoName|tsArticle|tsArticleName|tsSim|tsSimName|tsSim2|tsSim2Name)$/.test(rr.key)) all0[rr.key] = rr.type === 'percent' ? pct(rr.value) + '%' : rr.value; }); });
+          var tsAs = kindOf(a) === 'Assessment' ? (v === 'Practice' || v === 'Classwork' ? v : 'Test') : '';
+          if (tsAs && tsAs !== 'Classwork') all0.tsType = tsAs;
           if (tsAs) { ui.usualSay = { id: id, v: tsAs, state: 'saving' }; render(); }
           var said = function (ok, msg) { if (tsAs) { ui.usualSay = { id: id, v: tsAs, state: ok ? 'saved' : 'bad', msg: msg }; render(); } };
           askNow('checkUsualSet', { kind: tsAs ? usualKey(tsAs) : kindOf(a), values: all0 }).then(function (x) {
-            if (x && x.ok) { S.usual = x.usual; said(true, '✓ Saved as your ' + tsAs + ' defaults'); toast(tsAs ? 'Saved as your ' + tsAs + ' defaults.' + (tsAs === 'Test' ? ' New tests start with them.' : ' Picking Practice puts them in.') : 'Saved. Every new ' + kindOf(a) + ' starts with these settings.'); render(); } else { said(false, 'Not saved: ' + problem(x)); toast('Not saved: ' + problem(x), null, true); }
+            if (x && x.ok) { S.usual = x.usual; said(true, '✓ Saved as your ' + tsAs + ' defaults'); toast(tsAs ? 'Saved as your ' + tsAs + ' defaults.' + (tsAs === 'Classwork' ? ' New Classwork starts with them.' : tsAs === 'Test' ? ' New tests start with them.' : ' Picking Practice puts them in.') : 'Saved. Every new ' + kindOf(a) + ' starts with these settings.'); render(); } else { said(false, 'Not saved: ' + problem(x)); toast('Not saved: ' + problem(x), null, true); }
           }, function () { said(false, 'Not saved: ' + problem(null)); toast('Not saved: ' + problem(null), null, true); });
           return;
         case 'backUsual':
@@ -3794,6 +3839,16 @@
       SC_IMPORT.open({
         ask: ask, askNow: askNow, problem: problem, toast: toast, esc: esc, plural: plural, openLayer: openLayer, closeLayer: closeLayer, confirmDlg: confirmDlg, layer: layer,
         units: unitNames().filter(Boolean), labels: LABELS.map(function (l) { return l[0]; }), openAssignment: function (id, tab) { closeLayer(); goA(id, tab || 'questions'); }, reload: loadList
+      });
+    }
+    // A Questions.csv file (csv-import.js): a new assignment (id ''), or into the one that is open
+    function csvOpen(id) {
+      if (!window.CSV_IMPORT) { toast('Part of this page didn\'t load. Reload the page and try again.', null, true); return; }
+      if (id && QS[id] && QS[id].timer) flushQ(id);
+      CSV_IMPORT.open({
+        askNow: askNow, problem: problem, toast: toast, esc: esc, plural: plural, openLayer: openLayer, closeLayer: closeLayer, units: unitNames().filter(Boolean), into: id ? { id: id, title: find(id).title } : null,
+        openAssignment: function (x) { closeLayer(); goA(x, 'questions'); }, reload: loadList, line: function (fn) { return line(id, fn); },
+        added: function () { line(id, function () { return askNow('checkQuestionRows', { id: id }).then(function (q) { if (!q || !q.ok) throw q; takeRows(id, q); keep(); render(); }); }); }
       });
     }
     function pearHelpDlg(lost) {

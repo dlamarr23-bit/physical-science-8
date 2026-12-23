@@ -80,6 +80,8 @@
 .asg .ap-body{ background:#f0f2f8; border:1px solid var(--line); border-top:0; border-radius:0 0 16px 16px; padding:14px; }
 .asg .cols{ display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:14px; align-items:start; }
 .asg .col-r{ position:sticky; top:75px; }
+.asg .card[data-card]{ scroll-margin-top:66px; }
+.asg .cardlist button{ display:flex; align-items:center; gap:7px; width:100%; min-height:23px; padding:1px 4px; white-space:nowrap; overflow:hidden; border:0; border-radius:6px; background:none; color:var(--ink); font-size:.8rem; line-height:1.25; text-align:left; } .asg .cardlist button span{ flex:none; width:18px; text-align:center; } .asg .cardlist button:hover{ background:var(--tint); }
 
 /* menus and popovers */
 .asg .menu{ position:relative; display:inline-block; }
@@ -872,6 +874,7 @@ body:has(.asg-savebar) .asg-toasts{ bottom:92px; }
 .rsx .rs-q{ background:#fff; border:1px solid var(--line); border-left:4px solid var(--skip); border-radius:12px; margin-bottom:10px; overflow:hidden; }
 .rsx .rs-q.ok{ border-left-color:var(--ok); } .rsx .rs-q.half{ border-left-color:var(--half); } .rsx .rs-q.no{ border-left-color:var(--no); } .rsx .rs-q.wait{ border-left-color:var(--wait); }
 .rsx .rs-qh{ display:flex; justify-content:space-between; align-items:center; gap:12px; padding:8px 14px; background:#fafbfd; border-bottom:1px solid var(--line); font-size:.88rem; }
+@media (max-width:640px){ .rsx .rs-qh{ flex-wrap:wrap; } .rsx .rs-qh > :first-child{ flex:1 1 100%; } .rsx .rs-qh > .rs-qr{ flex:0 1 auto; flex-wrap:wrap; } }   /* a phone: the words get their own line, so the points are not cut off */
 .rsx .rs-qr{ display:flex; align-items:center; gap:10px; flex:none; }
 .rsx .rs-qb{ padding:10px 14px; }
 .rsx .rs-pts{ white-space:nowrap; font-weight:700; font-size:.85rem; }

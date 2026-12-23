@@ -41,5 +41,7 @@
     box.insertBefore(hold, before || null);
     S.start();   // fills every .styleslot on the page
   }
-  window.PAGE_STYLES = { use: use, pick: pick };
+  // a simulation's own light / dark button was pressed (test-side.js): the page follows
+  function set(now) { if (!on) return; try { localStorage.setItem(DARK, now ? 'dark' : 'light'); } catch (e) { /* only for now, then */ } dark(now); }
+  window.PAGE_STYLES = { use: use, pick: pick, set: set };
 }());
