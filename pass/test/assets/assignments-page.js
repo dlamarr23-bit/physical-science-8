@@ -32,7 +32,7 @@
   function kname(k) { return k === 'Self-Check' ? 'Quick Check' : k; }
   // The label beside a title (Donny, 2026-12-21: "I want to be able to use the label Classwork instead of tests for some
   // assignments"): the list's Type column, '' = Test. scLabel in apps-script/SelfCheckBoard.gs reads it the same way.
-  var LABELS = [['Test', 'k-ts', '📋', 'Students see the word test on every screen.'], ['Classwork', 'k-cw', '📝', 'Students see the word classwork instead. Everything else works the same.']];
+  var LABELS = [['Test', 'k-ts', '📋', 'Students see the word test on every screen.'], ['Classwork', 'k-cw', '📝', 'Students see the word classwork instead. Only classwork can have Check answer, Help me write, fixing missed questions and page styles.']];
   function labelOf(a) { return /^classwork$/i.test(String(a && a.type || '').trim()) ? 'Classwork' : 'Test'; }
   function labelTag(l) { return l === 'Classwork' ? 'k-cw' : 'k-ts'; }
   // The Answer type cell for each kind of question, and how it reads here
@@ -50,16 +50,33 @@
     ['upload', 'other', '📎', 'Upload a photo', 'a picture of their work'],
     ['note', 'other', '📝', 'A note (no answer)', 'words or a picture between questions'],
     ['label', 'other', '🏷️', 'Label a picture', 'they type labels on a picture'],
-    ['stars', 'other', '⭐', 'Star game', 'a small game']
+    ['stars', 'other', '⭐', 'Star game', 'a small game'],
+    // 2026-12-22 (DESIGN-question-editor.md)
+    ['matching', 'other', '🔗', 'Matching', 'drag each answer to its match'],
+    ['sort into groups', 'other', '🗂️', 'Sort into groups', 'drag each card into a group'],
+    ['put in order', 'other', '🔢', 'Put in order', 'drag the steps into order'],
+    ['drag words', 'other', '🧲', 'Drag words into a sentence', 'a word bank and blanks'],
+    ['drag labels', 'other', '🏷️', 'Drag labels onto a picture', 'they drag labels to boxes on a picture'],
+    ['mixed', 'other', '🧩', 'Mixed answers', 'a different kind of answer at each blank']
   ];
   // Which kinds of question each kind of assignment takes (Class Pass refuses the rest: a match table is a test's
   // only, a review game is choices, an escape room locks a choice except on the last problem, so it is offered).
   var QTYPES_FOR = {
-    'Assessment': ['typed', 'multiple choice', 'multiple select', 'true/false', 'short', 'dropdown', 'grid', 'label', 'draw', 'note'],
+    'Assessment': ['typed', 'multiple choice', 'multiple select', 'true/false', 'short', 'dropdown', 'grid', 'label', 'draw', 'note',
+      'matching', 'sort into groups', 'put in order', 'drag words', 'drag labels', 'mixed'],
     'Review game': ['multiple choice', 'true/false'],
     'Video check': ['typed', 'multiple choice', 'multiple select', 'true/false', 'short', 'dropdown', 'note']
   };
-  function qtypesFor(k) { var only = QTYPES_FOR[k]; return QTYPES.filter(function (t) { return only ? only.indexOf(t[0]) !== -1 : t[0] !== 'grid' && t[0] !== 'label'; }); }
+  // The Answer type cell of the question kinds of 2026-12-22 -> the kind (tests only)
+  var NEW_KINDS = { 'matching': 'match', 'sort into groups': 'sort', 'put in order': 'order', 'drag words': 'dragwords', 'drag labels': 'labeldrag', 'mixed': 'mixed' };
+  // Any wording the grader reads as one of them (SelfCheckKinds.gs)
+  var NEW_KIND_WORDS = [
+    ['match', /^(match|matching|match(ing)? pairs?|match(ing)? items?)$/], ['sort', /^(sort|sorting|sort into (groups?|categories)|groups|categories|categorize)$/],
+    ['dragwords', /^(drag words?|drag the words?|dragwords|drag and drop|word bank blanks)$/], ['labeldrag', /^(drag labels?|drag the labels?|labeldrag|label drag)$/],
+    ['order', /^(order|ordering|put in order|put (them|these) in order|sequence|steps in order)$/], ['mixed', /^(mixed|mixed (question|answers?)|multi-?part|multi part)$/]
+  ];
+  function newKindOf(t) { t = String(t || '').toLowerCase().trim(); var hit = NEW_KIND_WORDS.filter(function (x) { return x[1].test(t); })[0]; return hit ? hit[0] : ''; }
+  function qtypesFor(k) { var only = QTYPES_FOR[k]; return QTYPES.filter(function (t) { return only ? only.indexOf(t[0]) !== -1 : t[0] !== 'grid' && t[0] !== 'label' && !NEW_KINDS[t[0]]; }); }
   var STATUS_WORD = { correct: 'Green: full credit', partial: 'Yellow: part credit', incorrect: 'Red: not yet', blank: 'Waiting for an answer...' };
   var STATUS_CLS = { correct: 'green', partial: 'yellow', incorrect: 'red', blank: 'blank' };
   var GRADING = {
@@ -150,13 +167,16 @@
       if (h[1]) route = { view: 'a', id: decodeURIComponent(h[1]), tab: h[2] || 'questions', q: h[3] ? decodeURIComponent(h[3]) : null };
       else route = { view: 'list' };
       // #assignments/<id>/results/live: the Launchpad's Live button opens the Results tab's Live now view
-      if (route.view === 'a' && route.tab === 'results' && /^(cards|students|questions|live)$/.test(route.q || '')) { ui.rtab = route.q; route.q = null; }
+      if (route.view === 'a' && route.tab === 'results' && /^(cards|students|questions|disputes|live)$/.test(route.q || '')) { ui.rtab = route.q; route.q = null; }
       if (route.view === 'a' && (was.view !== 'a' || was.id !== route.id)) opened(route.id);
       return true;
     }
     function go(path) { var h = '#assignments' + (path ? '/' + path : ''); if (location.hash === h) render(); else location.hash = h; }
     function goA(id, tab, q) { go(encodeURIComponent(id) + '/' + (tab || 'questions') + (q ? '/' + encodeURIComponent(q) : '')); }
-    function qGo(id, q) { if (route.view === 'a' && route.id === id && route.tab === 'questions' && main.querySelector('.gf')) gfGo(id, q); else goA(id, 'questions', q); }
+    function qGo(id, q) {
+      if (edLive() && route.id === id) { ED.sync(); return; }   // the question editor keeps the card that is open
+      if (route.view === 'a' && route.id === id && route.tab === 'questions' && main.querySelector('.gf')) gfGo(id, q); else goA(id, 'questions', q);
+    }
 
     /* ---------------- toasts and the Saved line ---------------- */
     function toast(text, undo, bad) {
@@ -180,7 +200,7 @@
       if (!el) return;
       clearTimeout(savedTimer);
       if (busyCount > 0) { el.textContent = 'Saving...'; el.className = 'saved busy'; return; }
-      if (lastBad) { el.textContent = 'Not saved'; el.className = 'saved bad'; return; }
+      if (lastBad || Object.keys(QS).some(function (id) { return QS[id].dirty.length; })) { el.textContent = 'Not saved'; el.className = 'saved bad'; return; }
       if (AD || ui.post) { var pa = find((AD || ui.post).id); if (pa && adLines(pa).length) { el.textContent = 'Press Save below'; el.className = 'saved busy'; return; } }
       el.textContent = '✓ Saved'; el.className = 'saved';
     }
@@ -209,9 +229,10 @@
       }, function () { D(id).settingsErr = problem(null); renderSoon(); });
     }
     function loadQuestions(id) {
+      var seq = qs(id).seq;
       return askNow('checkQuestionRows', { id: id }).then(function (r) {
         var d = D(id);
-        if (r && r.ok) { if (!qBusy(id)) { d.q = qFrom(r); d.qErr = ''; keep(); } }
+        if (r && r.ok) { if (!qBusy(id) && qs(id).seq === seq) { takeRows(id, r); d.qErr = ''; keep(); if (qs(id).tries < 3) retryQ(id, 300); } }
         else d.qErr = problem(r);
         renderSoon();
       }, function () { D(id).qErr = problem(null); renderSoon(); });
@@ -250,6 +271,8 @@
     function renderSoon() {
       clearTimeout(renderTimer);
       renderTimer = setTimeout(function () {
+        if (DPX && DPX.held()) { renderSoon(); return; }   // Results > Disputes: a click is on its way
+        if (edLive()) { render(); return; }   // the question editor looks after the box with the cursor itself
         var f = document.activeElement;
         if (f && main.contains(f) && (/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName) || f.isContentEditable) && f.type !== 'checkbox') {
           if (!f.dataset.waitDraw) { f.dataset.waitDraw = '1'; f.addEventListener('blur', function once() { f.removeEventListener('blur', once); delete f.dataset.waitDraw; setTimeout(renderSoon, 0); }); }
@@ -258,7 +281,27 @@
         render();
       }, 30);
     }
+    // The question editor (assets/question-editor.js) is on the page for this assignment: only the header is drawn again
+    // and the editor changes what it has to, so the cursor, the open card and the scroll stay where they are.
+    var ED = null;
+    function edLive() { var sp = ED && route.view === 'a' && route.tab === 'questions' && main.querySelector('#asgQed'); return !!(sp && sp.dataset.a === route.id && ED.on(route.id)); }
+    function edPlace() {
+      var spot = main.querySelector('#asgQed'), a = spot && find(route.id);
+      if (!spot || !a) { if (ED) ED.stop(); return; }
+      if (!ED) ED = window.ASG_EDITOR(edCtx());
+      ED.mount(spot, a, route.q);
+    }
+    function headPaint(a) {
+      var t = document.createElement('div'); t.innerHTML = headHtml(a);
+      ['.ap-crumb', '.ap-title > .pill', '.ap-meta', '.ap-title > .menu', '.ap-tabs'].forEach(function (q) {
+        var was = main.querySelector(q), now = t.querySelector(q);
+        if (was && now && was.outerHTML !== now.outerHTML) was.parentNode.replaceChild(now, was);
+      });
+      var ti = main.querySelector('.h1in'); if (ti && ti !== document.activeElement && ti.value !== a.title) { ti.value = a.title; fit(ti); }
+    }
     function render(top) {
+      var ea = !top && edLive() && find(route.id);
+      if (ea && D(ea.id).q) { headPaint(ea); ED.sync(); paintSaved(); pvPlace(); return; }
       var act = document.activeElement, fk = act && main.contains(act) && act.dataset ? act.dataset.fk : null, sel = null;
       if (fk && act.selectionStart != null) try { sel = [act.selectionStart, act.selectionEnd]; } catch (e) { sel = null; }
       var caret = fk && act.isContentEditable ? caretAt(act) : -1;
@@ -283,7 +326,7 @@
         }
       }
       if (route.view === 'a' && route.tab === 'questions') { paintTry(); gfPlaceSide(); }
-      pvPlace(); lvPlace(); rxPlace();
+      pvPlace(); lvPlace(); rxPlace(); dpPlace(); edPlace();
     }
     // The test's Results views: one element of their own, moved into the spot each redraw leaves (never rebuilt by it)
     var RX = null;
@@ -292,6 +335,15 @@
       if (!spot) { if (RX) RX.stop(); return; }
       if (!RX) RX = window.ASG_RESULTS({ askNow: askNow, problem: problem, toast: toast, setTab: function (t) { ui.rtab = t; render(); } });
       var a = find(route.id); if (a) RX.mount(spot, a, ui.rtab || 'cards');
+    }
+    // Results > Disputes (assignments-help.js), kept the same way
+    var DPX = null;
+    function dpPlace() {
+      var spot = main.querySelector('#asgDisputes'), a = find(route.id);
+      if (!spot || !a) { if (DPX) DPX.stop(); return; }
+      if (!DPX) DPX = window.ASG_DISPUTES({ askNow: askNow, problem: problem, toast: toast, scored: function () { if (RX) RX.reload(); },
+        count: function (id, n) { var x = find(id); if (!x || (x.disputes ? x.disputes.n : 0) === n) return; x.disputes = n ? { n: n } : null; renderSoon(); } });
+      DPX.mount(spot, a);
     }
     // Where the typing point is in a formatted box (letters from its start), and putting it back there.
     function caretAt(box) {
@@ -402,8 +454,8 @@
     function givenTo(a, p) { var ps = periodsOf(a); return ps.indexOf('all') !== -1 || ps.indexOf(p) !== -1; }
     function needsFix(a) {
       var d = S.D[a.id];
-      // the same list the question cards show (gfProblems), so the count never names something the page hides
-      if (d && d.q) return d.q.rows.reduce(function (n, r) { return n + gfProblems(d.q, r, gfKindOf(d.q, r)).length; }, 0) + (d.q.problems || []).length;
+      // how many questions aren't finished: the same ones the question cards mark (gfProblems)
+      if (d && d.q) return d.q.rows.reduce(function (n, r) { return n + (gfProblems(d.q, r, gfKindOf(d.q, r)).length ? 1 : 0); }, 0) + (d.q.problems || []).length;
       var s = String(a.status || ''), i = s.indexOf(' Problems: ');
       return i === -1 ? (/problem|could not|no questions/i.test(s) && !/look good/i.test(s) ? 1 : 0) : s.slice(i + 11).split(' | ').filter(function (x) { return x.trim(); }).length;
     }
@@ -453,13 +505,13 @@
     }
     function listHtml() {
       var all = (S.list || []).slice(), f = ui.search.trim().toLowerCase();
-      var h = '<div class="pt-h1"><span class="pt-grow"></span><button class="b big" type="button" data-act="pearHelp">Copy from Pear</button><button class="b main big" type="button" data-act="new">+ New assessment</button></div>';
+      var h = '<div class="pt-h1"><span class="pt-grow"></span><button class="b big" type="button" data-act="scImport">Copy from Self-Check</button><button class="b big" type="button" data-act="pearHelp">Copy from Pear</button><button class="b main big" type="button" data-act="new">+ New assignment</button></div>';
       if (!S.list) return h + '<div class="empty">' + (S.listErr ? esc(S.listErr) + '<br><button class="b" type="button" data-act="reload">Try again</button>' : 'Loading your assignments...') + '</div>';
       var counts = {}; all.forEach(function (a) { var k = labelOf(a); counts[k] = (counts[k] || 0) + 1; });
       if (ui.kind !== 'all' && !counts[ui.kind]) ui.kind = 'all';
       var shown = ui.arrange ? all : all.filter(function (a) { return (ui.kind === 'all' || labelOf(a) === ui.kind) && (!f || lc(a.title).indexOf(f) !== -1 || lc(a.group).indexOf(f) !== -1) && (ui.per === 'all' || givenTo(a, ui.per)) && statusOk(a, ui.status); });
       Object.keys(ui.sel).forEach(function (k) { if (!find(k)) delete ui.sel[k]; });
-      h += '<div class="pt-tools"><input class="pt-search" type="search" placeholder="Find an assessment" value="' + esc(ui.search) + '" data-fk="search" data-in="search" aria-label="Find an assessment">';
+      h += '<div class="pt-tools"><input class="pt-search" type="search" placeholder="Find an assignment" value="' + esc(ui.search) + '" data-fk="search" data-in="search" aria-label="Find an assignment">';
       h += '<button type="button" class="chip' + (ui.kind === 'all' ? ' on' : '') + '" data-act="kindf" data-v="all">All <em>' + all.length + '</em></button>';
       LABELS.forEach(function (l) { var k = l[0]; if (counts[k]) h += '<button type="button" class="chip' + (ui.kind === k ? ' on' : '') + '" data-act="kindf" data-v="' + esc(k) + '">' + esc(k === 'Test' ? 'Tests' : k) + ' <em>' + counts[k] + '</em></button>'; });
       if (!ui.arrange) {
@@ -471,7 +523,7 @@
       h += '<span class="pt-grow"></span>' + (ui.sort && !ui.arrange ? '<button class="b sm" type="button" data-act="sortby" data-v="">Back to my order</button>' : '') + (ui.arrange ? '' : '<button class="b" type="button" data-act="arrange" title="Move assignments, make unit headings">↕ Arrange</button>');
       h += '</div>';
       if (S.listErr) h += '<div class="warn">' + esc(S.listErr) + ' This is what it showed last time.</div>';
-      if (!shown.length) return h + '<div class="empty">' + (all.length ? 'No assessments match.' : 'No assessments yet. Press <b>+ New assessment</b> to make your first one.') + '</div>' + delLink();
+      if (!shown.length) return h + '<div class="empty">' + (all.length ? 'No assignments match.' : 'No assignments yet. Press <b>+ New assignment</b> to make your first one.') + '</div>' + delLink();
       var pers = allPeriods().slice(0, 7), arr = ui.arrange, srt = arr ? null : ui.sort, span = 6 + pers.length + (arr ? 0 : 1);
       var nSel = shown.filter(function (a) { return ui.sel[a.id]; }).length;
       // A column heading sorts: a click sorts,
@@ -533,7 +585,7 @@
           h += esc(u || 'No unit') + '<span>' + plural(rows.length, 'assignment') + '</span>';
           if (arr && u) h += '<button type="button" class="b link sm" data-act="renameUnit" data-u="' + esc(u) + '">Rename</button>';
           h += '</td></tr>';
-          if (arr && !rows.length) h += '<tr><td colspan="' + span + '" class="faint emptyunit">No assessments in it yet. Pick "' + esc(u) + '" in an assignment\'s Unit box to move it here.</td></tr>';
+          if (arr && !rows.length) h += '<tr><td colspan="' + span + '" class="faint emptyunit">No assignments in it yet. Pick "' + esc(u) + '" in an assignment\'s Unit box to move it here.</td></tr>';
           if (!shut) rows.forEach(function (a, i) { h += rowHtml(a, i, rows.length); });
         });
       }
@@ -560,26 +612,32 @@
     function tabCount(a) {
       var d = S.D[a.id], fix = needsFix(a), sm = a.summary || {};
       return {
-        questions: d && d.q ? (fix ? '<i class="bad">⚠ ' + fix + '</i>' : '<i>' + d.q.rows.length + '</i>') : (fix ? '<i class="bad">⚠ ' + fix + '</i>' : ''),
+        questions: d && d.q ? (fix ? '<i class="bad">⚠ ' + fix + '</i>' : '<i>' + d.q.rows.filter(function (r) { return gfKindOf(d.q, r) !== 'note'; }).length + '</i>') : (fix ? '<i class="bad">⚠ ' + fix + '</i>' : ''),
         settings: '', assign: periodsOf(a).length ? '' : '<i class="bad">!</i>',
         results: sm.roster ? '<i>' + Math.min(sm.turnedIn || 0, sm.roster) + ' / ' + sm.roster + '</i>' : ''
       };
     }
-    function pageHtml(a) {
+    function headHtml(a) {
       var tc = tabCount(a), d = D(a.id);
-      var h = '<div class="ap-crumb"><button type="button" data-act="toList">‹ All assessments</button> · <button type="button" data-act="label" data-id="' + esc(a.id) + '" title="Click to change its unit or label">' + (a.group ? esc(a.group) + ' ✎' : 'Pick a unit ✎') + '</button></div>';
+      var h = '<div class="ap-crumb"><button type="button" data-act="toList">‹ All assignments</button> · <button type="button" data-act="label" data-id="' + esc(a.id) + '" title="Click to change its unit or label">' + (a.group ? esc(a.group) + ' ✎' : 'Pick a unit ✎') + '</button></div>';
       h += '<div class="ap-head"><div class="ap-title"><textarea class="h1in auto" rows="1" data-fk="title" data-in="title" aria-label="The assignment\'s name" spellcheck="false">' + esc(a.title) + '</textarea>';
-      h += '<button type="button" class="pill ' + (a.open ? 'open' : 'shut') + '" data-act="toggleOpen" data-id="' + esc(a.id) + '" title="Click to ' + (a.open ? 'close' : 'open') + ' it">' + (a.open ? 'Open: students can answer' : 'Closed') + '</button>';
-      h += '<span class="ap-meta"><button type="button" class="kind ' + labelTag(labelOf(a)) + '" data-act="label" data-id="' + esc(a.id) + '" title="Click to change its label or unit">' + labelOf(a) + ' ✎</button>' + (d.q ? '<span class="ap-count">' + plural(d.q.rows.length, 'question') + ' · </span>' : '') + '<span class="ap-count">' + plural(a.points, 'point') + '</span></span>';
+      h += '<button type="button" class="pill ' + (a.open ? 'open' : 'shut') + '" data-act="toggleOpen" data-id="' + esc(a.id) + '" title="Click to ' + (a.open ? 'close' : 'open') + ' it">' + (a.open ? 'Accepting responses' : 'Closed') + '</button>';
+      h += '<span class="ap-meta"><button type="button" class="kind ' + labelTag(labelOf(a)) + '" data-act="label" data-id="' + esc(a.id) + '" title="Click to change its label or unit">' + labelOf(a) + ' ✎</button>' + (d.q ? '<span class="ap-count" title="Its questions add up to ' + plural(qSum(d.q), 'point') + '. The assignment is worth ' + plural(a.points, 'point') + ' (Assign tab).">' + plural(d.q.rows.filter(function (r) { return gfKindOf(d.q, r) !== 'note'; }).length, 'question') + ' · ' + plural(qSum(d.q), 'point') + '</span>' : '<span class="ap-count">' + plural(a.points, 'point') + '</span>') + '</span>';
       h += '<span class="pt-grow"></span><span class="saved" role="status">✓ Saved</span>';
-      h += '<a class="b" href="/pass/test/?a=' + encodeURIComponent(a.id) + '" target="_blank" rel="noopener">👁 <span>Preview<span class="long"> as a student</span></span></a>';
-      h += '<button class="b" type="button" data-act="copyLink">Copy link</button>';
+      h += '<a class="b" href="/pass/test/?a=' + encodeURIComponent(a.id) + '" target="_blank" rel="noopener">👁 <span>Preview</span></a>';
+      h += '<button class="b" type="button" data-act="copyLink"><span>Copy<span class="long2"> student</span> link</span></button>';
       h += '<span class="menu"><button class="b icon" type="button" data-act="menu" aria-label="More" aria-expanded="' + !!ui.menu + '">⋯</button>' + (ui.menu ? '<div class="menu-items"><button type="button" data-act="label" data-id="' + esc(a.id) + '">Change label or unit</button><button type="button" data-act="toLaunchpad" title="Put this test on the class website\'s Launchpad (Edit, Live and Results buttons, completion and grades to send)">Add to Launchpad</button><button type="button" data-act="dup">Make a copy</button><button type="button" data-act="share1" title="A link that opens only this assignment, for one person on your class list">Link for one person</button><button type="button" data-act="toggleOpen" data-id="' + esc(a.id) + '">' + (a.open ? 'Close it' : 'Open it') + '</button>' + (a.sheetUrl ? '<button type="button" data-act="openSheet">Open its Google Sheet</button>' : '') + '<hr><button type="button" class="danger" data-act="del" data-id="' + esc(a.id) + '">Delete</button></div>' : '') + '</span>';
       h += '</div><div class="ap-tabs" role="tablist">';
       [['questions', 'Questions'], ['settings', 'Settings'], ['assign', 'Assign'], ['results', 'Results']].forEach(function (t) {
         h += '<button type="button" role="tab" aria-selected="' + (route.tab === t[0]) + '" class="ap-tab' + (route.tab === t[0] ? ' on' : '') + '" data-act="tab" data-v="' + t[0] + '">' + t[1] + ' ' + tc[t[0]] + '</button>';
       });
-      h += '</div></div><div class="ap-body">';
+      if (route.tab === 'questions' && useEditor(a) && d.q) h += '<span class="pt-grow"></span>' + '<span class="qe-top" id="asgQeTop">' + (ED ? ED.tools(a) : '') + '</span>';
+      return h + '</div></div>';
+    }
+    function useEditor(a) { return !!window.ASG_EDITOR && kindOf(a) === 'Assessment'; }
+    function pageHtml(a) {
+      if (route.tab === 'questions' && useEditor(a) && !ED) ED = window.ASG_EDITOR(edCtx());
+      var h = headHtml(a) + '<div class="ap-body' + (route.tab === 'questions' && useEditor(a) ? ' qe-body' : '') + '">';
       if (route.tab === 'settings') h += settingsHtml(a);
       else if (route.tab === 'assign') h += assignHtml(a);
       else if (route.tab === 'results') h += resultsHtml(a);
@@ -596,7 +654,7 @@
         var cells = {};
         if (Array.isArray(x.cells)) head.forEach(function (h, i) { if (h) cells[h] = x.cells[i] == null ? '' : String(x.cells[i]); });
         else cells = x.cells || {};
-        return { row: x.row, id: x.id, was: x.id, kind: x.kind || '', cells: cells, problems: x.problems || [], dirty: {} };
+        return { row: x.row, id: x.id, was: x.id, kind: x.kind || '', cells: cells, problems: x.problems || [], orderIds: x.orderIds, dirty: {} };
       }) };
     }
     // The heading this Sheet uses for a column, or the one the page adds
@@ -613,6 +671,7 @@
       var t = lc(cell(Q, r, 'Answer type')).trim();
       // A review game reads a row with no Answer type as multiple choice (SelfCheckGame.gs)
       if (!t && cell(Q, r, 'Choice 1') && kindOf(A()) === 'Review game') return 'choice';
+      if (newKindOf(t)) return 'other';
       if (!t || /^(typed|text|long|paragraph|explain)$/.test(t)) return 'written';
       if (/^(true\s*\/?\s*false|truefalse|tf|t\/f)$/.test(t) || r.kind === 'truefalse') return 'tf';
       if (/^(multiple\s*choice|choice|mc|select\s*all|multi(ple)?\s*select|checkbox(es)?)$/.test(t) || r.kind === 'choice') return 'choice';
@@ -629,6 +688,8 @@
       if (w === 'short') return 'short';
       if (w === 'grid') return 'grid';
       if (w === 'drop') return 'dropdown';
+      var nk = newKindOf(t), nc = nk && Object.keys(NEW_KINDS).filter(function (x) { return NEW_KINDS[x] === nk; })[0];
+      if (nc) return nc;
       var hit = QTYPES.filter(function (x) { return x[0] === t || (r.kind && x[0].indexOf(r.kind) === 0); })[0];
       return hit ? hit[0] : t;
     }
@@ -657,17 +718,39 @@
     }
     function choiceCount(Q, r) {
       var n = 0;
-      for (var i = 1; i <= 12; i++) if (cell(Q, r, 'Choice ' + i).trim()) n = i;
+      for (var i = 1; i <= 30; i++) if (cell(Q, r, 'Choice ' + i).trim()) n = i;   // a word bank can be long
       return Math.max(n + ((r.addIdeas && r.addIdeas.Choice) || 0), 2);
     }
+    // One answer of a Right choice cell as a choice (0-based), -1 when no choice has that number, null when it isn't a number.
+    // Two digits (10 choices or more): a choice that says exactly that wins, else it is the number; #10 is always Choice 10.
+    // number: true for the kinds where a number is always the choice number (scKdRight, SelfCheckKinds.gs).
+    function numIn2(p, words, number) {
+      var m = /^(#?)(\d{1,2})$/.exec(p), n; if (!m) return null;
+      n = words[+m[2] - 1] !== undefined ? +m[2] - 1 : -1;
+      if (p.length === 1 || number) return n;
+      var said = words.map(function (w) { return lc(w).trim(); }).indexOf(p);
+      return said === -1 ? n : said;
+    }
+    // The other way: Choice k as the cell says it
+    function numOut(k, words) { return k > 9 && words.some(function (w) { return String(w == null ? '' : w).trim() === String(k); }) ? '#' + k : String(k); }
+    // The right choices, read the way the grader does (scTrRight, SelfCheckTries.gs): a whole cell of choice numbers or letters
+    // (2, or 1, 3, or B, or 1 and 3), otherwise the words of a choice. "2 m/s" and "A push" are words.
     function rightSet(Q, r) {
-      var v = cell(Q, r, 'Right choice').trim(), n = choiceCount(Q, r), out = [];
-      v.split(/[,;\s]+/).filter(String).forEach(function (p) {
-        var i = /^\d+$/.test(p) ? Number(p) - 1 : /^[a-l]$/i.test(p) ? p.toUpperCase().charCodeAt(0) - 65 : -1;
-        if (i >= 0 && i < n && out.indexOf(i) === -1) out.push(i);
-      });
-      if (!out.length && v) for (var j = 0; j < n; j++) if (lc(cell(Q, r, 'Choice ' + (j + 1))).trim() === lc(v)) out.push(j);
-      return out;
+      var v = cell(Q, r, 'Right choice').trim(), n = choiceCount(Q, r), out = [], empty = [], words = [], one = function (t) { return lc(t).trim().replace(/\s+/g, ' '); };
+      if (!v) return out;
+      for (var j = 0; j < n; j++) { var c = choiceParts(cell(Q, r, 'Choice ' + (j + 1))); words.push(c.pic && !c.t.trim() ? ' ' : c.pic ? '\n' : one(c.t)); }
+      var said = function () { return words.map(function (w, k) { return w === one(v) ? k : -1; }).filter(function (k) { return k >= 0; }); };
+      if (/\d{2}|#/.test(v) && said().length) return said();   // "10" with a choice that says 10: that choice
+      if (/^(#?[1-9]\d?|[a-f])(\s*([,;&+]|\band\b)\s*(#?[1-9]\d?|[a-f]))*$/i.test(v)) {
+        var lost = false;
+        v.toUpperCase().split(/[\s,;&+]+|\bAND\b/).filter(String).forEach(function (p) {
+          var i = /^[A-F]$/.test(p) ? p.charCodeAt(0) - 65 : numIn2(p, words), to = words[i] ? out : empty;
+          if (i === -1 && p.length > 1) lost = true;
+          if (i >= 0 && i < n && to.indexOf(i) === -1) to.push(i);
+        });
+        if (out.length && !lost) return out.sort(function (a, b) { return a - b; });
+      }
+      return said().length ? said() : empty;   // empty: picked here before its words are typed
     }
 
     /* ---------- formatted text and pictures ---------- */
@@ -686,7 +769,7 @@
         if (c.nodeType === 3) { out += c.nodeValue.replace(/\u00a0/g, ' '); return; }
         if (c.nodeType !== 1) return;
         var tag = c.nodeName.toLowerCase(), inner = richOut(c), st = c.style || {};
-        if (tag === 'br') { out += '\n'; return; }
+        if (tag === 'br') { if (!spareLine(c)) out += '\n'; return; }
         if (tag === 'img') { var isrc = c.getAttribute('data-src') || c.getAttribute('src') || ''; if (/^(https:\/\/|\/assets\/)[^\s"'<>\\]+$/.test(isrc)) out += (out && !/\n$/.test(out) ? '\n' : '') + '<img ' + isrc + '>\n'; return; }
         // a centered line or one on the right: <center> / <right> (2026-12-19)
         var al = (tag === 'div' || tag === 'p') ? (st.textAlign || c.getAttribute('align') || '') : '';
@@ -728,6 +811,12 @@
         out += t && inner.trim() ? '<' + t + '>' + inner + '</' + t + '>' : inner;
       });
       return out;
+    }
+    // The empty line kept under a picture just put in, to type on (question-editor.js): not saved while nothing is on it
+    function spareLine(br) {
+      var p = br.hasAttribute('data-spare') ? br.previousSibling : null;
+      while (p && p.nodeType === 3 && !p.nodeValue) p = p.previousSibling;
+      return !!p && p.nodeName === 'IMG';
     }
     function hexColor(v) {
       v = String(v || '').trim().toLowerCase();
@@ -773,7 +862,8 @@
       return { t: v, pic: '' };
     }
     function choiceJoin(t, pic) { t = String(t || '').replace(/\s+$/, ''); return pic ? (t ? t + '\n' : '') + pic : t; }
-    function isPicLink(v) { return /^https:\/\/\S+$/.test(String(v || '').trim()) && !/["'<>\\]/.test(v); }
+    // (/assets/__drive/: a picture uploaded in the practice copy, dev/local-backend.mjs)
+    function isPicLink(v) { return /^(https:\/\/|\/assets\/__drive\/)\S+$/.test(String(v || '').trim()) && !/["'<>\\]/.test(v); }
     function picSrc(v, w) {
       v = String(v || '').trim();
       var m = /drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=|thumbnail\?id=)([\w-]{20,})/.exec(v);
@@ -789,26 +879,36 @@
     // Pick a picture, make it smaller here (longest side 1600 px), send it to Class Pass, put its link in the cell.
     function pickPicture(id, r, col, file) {
       var go = function (f) {
-        if (!f) return;
-        if (!/^image\//.test(f.type)) { toast('That file isn\'t a picture. Use a JPG or PNG.', null, true); return; }
-        var wait = toast('Adding the picture...');
-        shrinkPic(f).then(function (p) {
-          saving(1);
-          return askNow('checkPictureUpload', { id: id, mime: p.mime, data: p.data, name: f.name || 'picture' }).then(function (x) {
-            saving(-1); if (wait) wait.remove();
-            if (!x || !x.ok) { toast('Picture not added: ' + problem(x), null, true); return; }
-            var before = cell(D(id).q, r, col), isCh = /^Choice \d+$/.test(col);
-            setQ(id, r, col, isCh ? choiceJoin(choiceParts(before).t, x.url) : x.url, 0);
-            render();
-            toast(x.note || (col === 'Picture (Drive or https link)' ? 'Picture added.' : isCh ? 'Picture added to ' + col.toLowerCase() + '.' : col + ' is a picture now.'), function () { setQ(id, r, col, before, 0); render(); }, !!x.note);
-          }, function () { saving(-1); if (wait) wait.remove(); toast('Picture not added: ' + problem(null), null, true); });
-        }, function () { if (wait) wait.remove(); toast('That picture could not be opened. Try a JPG or PNG.', null, true); });
+        uploadPic(id, f, function (x) {
+          var now = rowOf(id, r.id) || r, before = cell(D(id).q, now, col), isCh = /^Choice \d+$/.test(col);
+          setQ(id, now, col, isCh ? choiceJoin(choiceParts(before).t, x.url) : x.url, 0);
+          render();
+          toast(x.note || (col === 'Picture (Drive or https link)' ? 'Picture added.' : isCh ? 'Picture added to ' + col.toLowerCase() + '.' : col + ' is a picture now.'), function () { setQ(id, now, col, before, 0); render(); }, !!x.note);
+        });
       };
       if (file) { go(file); return; }
+      pickFile(go);
+    }
+    function pickFile(go) {
       var inp = document.createElement('input');
       inp.type = 'file'; inp.accept = 'image/png,image/jpeg,image/gif,image/webp';
-      inp.addEventListener('change', function () { go(inp.files && inp.files[0]); });
+      inp.addEventListener('change', function () { if (inp.files && inp.files[0]) go(inp.files[0]); });
+      pickFile.box = inp;   // kept, so the browser can't throw it away while the file box is open
       inp.click();
+    }
+    // Makes the picture smaller and puts it in Drive; then({ url, note }) once it is there
+    function uploadPic(id, f, then) {
+      if (!f) return;
+      if (!/^image\//.test(f.type)) { toast('That file isn\'t a picture. Use a JPG or PNG.', null, true); return; }
+      var wait = toast('Adding the picture...');
+      shrinkPic(f).then(function (p) {
+        saving(1);
+        return askNow('checkPictureUpload', { id: id, mime: p.mime, data: p.data, name: f.name || 'picture' }).then(function (x) {
+          saving(-1); if (wait) wait.remove();
+          if (!x || !x.ok) { toast('Picture not added: ' + problem(x), null, true); return; }
+          then(x);
+        }, function () { saving(-1); if (wait) wait.remove(); toast('Picture not added: ' + problem(null), null, true); });
+      }, function () { if (wait) wait.remove(); toast('That picture could not be opened. Try a JPG or PNG.', null, true); });
     }
     function shrinkPic(f) {
       // A GIF (or a small WebP) goes up as it is, so a moving picture keeps moving: drawing it on a canvas
@@ -941,7 +1041,8 @@
         ['dropdown', 'Dropdown', 'drop'], ['grid', 'Match table', 'grid'], ['label', 'Label a picture', 'label']]],
       ['Type an answer', [['short', 'Short answer', 'short'], ['typed', 'Written answer', 'written'], ['draw', 'Draw', 'draw']]]
     ];
-    var GF_NAME = { choice: 'Multiple choice', select: 'Select all', tf: 'True or false', drop: 'Dropdown', grid: 'Match table', label: 'Label a picture', short: 'Short answer', written: 'Written answer', draw: 'Draw', note: 'Title and text' };
+    var GF_NAME = { choice: 'Multiple choice', select: 'Select all', tf: 'True or false', drop: 'Dropdown', grid: 'Match table', label: 'Label a picture', short: 'Short answer', written: 'Written answer', draw: 'Draw', note: 'Title and text',
+      match: 'Matching', sort: 'Sort into groups', order: 'Put in order', dragwords: 'Drag words into a sentence', labeldrag: 'Label a picture', mixed: 'Mixed answers' };
     // The small pictures in the kind picker: what a student sees, drawn in a few lines
     var GF_PICS = (function () {
       var s = function (body) { return '<svg viewBox="0 0 44 30" width="44" height="30" aria-hidden="true">' + body + '</svg>'; };
@@ -982,6 +1083,7 @@
       if (w === 'choice') return isSelect(Q, r) ? 'select' : 'choice';
       if (w === 'tf' || w === 'short' || w === 'grid') return w;
       if (w === 'drop') return 'drop';
+      if (newKindOf(t)) return newKindOf(t);
       if (/^draw/.test(t)) return 'draw';
       if (/^(label|labels|label a picture|boxes)$/.test(t)) return 'label';
       if (/^(note|title|info|text)$/.test(t)) return 'note';
@@ -991,12 +1093,13 @@
     // Question numbers skip titles (a title is not a question)
     function gfNum(Q, r) { var n = 0; for (var i = 0; i < Q.rows.length; i++) { if (gfKindOf(Q, Q.rows[i]) !== 'note') n++; if (Q.rows[i] === r) return n; } return n; }
     function gfHand(Q, r) { return /^(x|yes|y|true)$/i.test(cell(Q, r, 'Grade by hand').trim()); }
-    function gfPlace(Q, r) { var p = lc(cell(Q, r, 'Picture place')).trim(); return p === 'above' || p === 'below' ? p : 'left'; }
+    function gfPlace(Q, r) { var p = lc(cell(Q, r, 'Picture place')).trim(); return p === 'above' || p === 'below' || p === 'right' ? p : 'left'; }
     function gfPts(Q, r) { var p = points(Q, r); return p === 1 ? '1 point' : num(p) + ' points'; }
 
     function questionsHtml(a) {
       var d = D(a.id), Q = d.q;
       if (!Q) return '<div class="empty">' + (d.qErr ? esc(d.qErr) + '<br><button class="b" type="button" data-act="reloadQ">Try again</button>' : 'Loading the questions...') + '</div>';
+      if (useEditor(a)) return '<div id="asgQed" data-a="' + esc(a.id) + '"></div>';
       var stu = !!ui.gfStudent, r = stu ? null : curRow(a), dir = !stu && route.q === 'dir';
       var nq = Q.rows.filter(function (x) { return gfKindOf(Q, x) !== 'note'; }).length, sum = qSum(Q);
       var h = '<div class="gfout"><div class="gf' + (stu ? ' stu' : '') + '"><div class="gf-top"><span class="gf-count">' + plural(nq, 'question') + ' · ' + plural(Math.round(sum * 10) / 10, 'point') + (sum && Math.abs(sum - a.points) > 0.01 ? ' <span class="gf-scale">(scored out of ' + num(a.points) + ')</span>' : '') + '</span><span class="pt-grow"></span>';
@@ -1055,15 +1158,50 @@
       return h + '</section>';
     }
     function gfProbHtml(probs) { return probs.length ? '<div class="gf-probs">' + probs.map(function (p) { return '<div class="gf-prob"><b>!</b> ' + esc(p) + '</div>'; }).join('') + '</div>' : ''; }
+    var NEW_KIND_NAMES = { match: 1, sort: 1, order: 1, dragwords: 1, labeldrag: 1, mixed: 1 };
+    // The Blanks cell as a list ([] when it is blank or can't be read)
+    function blanksOf(Q, r) { try { var v = JSON.parse(cell(Q, r, 'Blanks') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+    // What the new kinds still need
+    function gfNewProblems(Q, r, k) {
+      var out = [], rows = cell(Q, r, 'Grid rows').split('\n').filter(function (x) { return x.trim(); }), n = 0, i;
+      for (i = 1; i <= 30; i++) if (cell(Q, r, 'Choice ' + i).trim()) n++;
+      var right = cell(Q, r, 'Right choice').split(/\s*[,;|]\s*/).filter(function (x) { return x.trim(); });
+      var gaps = (plainQ(cell(Q, r, 'Question')).match(/_{3,}/g) || []).length;
+      if (k === 'match') { if (rows.length < 1 || n < 2) out.push('Type at least 2 pairs to match'); else if (right.length < rows.length) out.push('A row has no match yet'); }
+      if (k === 'sort') { if (n < 2) out.push('Name at least 2 groups'); if (!rows.length) out.push('No cards to sort yet'); else if (right.length < rows.length) out.push('A card has no group yet'); }
+      if (k === 'order') { if (blanksOf(Q, r).filter(function (x) { return x && String(x.t || '').trim(); }).length < 2 && rows.length < 2) out.push('Type at least 2 steps, in the right order'); }
+      if (k === 'dragwords') { if (!gaps) out.push('No blank in the sentence yet. Click "+ Add a blank"'); else if (right.length < gaps) out.push(gaps === 1 ? 'The blank has no right word yet' : 'A blank has no right word yet'); }
+      if (k === 'labeldrag') {
+        var bx = gfBoxes(Q, r);
+        if (!cell(Q, r, 'Picture (Drive or https link)').trim()) out.push('No picture yet');
+        else if (!bx.length) out.push('No boxes on the picture yet');
+        else if (right.length < bx.length) out.push('A box has no label yet');
+      }
+      if (k === 'mixed') {
+        var ps = blanksOf(Q, r);
+        if (!gaps) out.push('No blank in the question yet. Click "Insert"');
+        else if (ps.length !== gaps) out.push('The blanks and their answers don\'t match up. Open the question and check each one');
+        ps.slice(0, gaps).forEach(function (p, j) {
+          p = p || {};
+          var o = (p.o || []).filter(function (x) { return String(x.t || '').trim() || x.img; }), has = o.map(function (x) { return x.id; }), rs = (Array.isArray(p.r) ? p.r : [p.r]).filter(function (x) { return has.indexOf(x) !== -1; });
+          if (p.k === 'number' && !/\d/.test(String(p.a || ''))) out.push('Blank ' + (j + 1) + ' has no right number yet');
+          if (p.k === 'text' && !String(p.keys || '').trim()) out.push('Blank ' + (j + 1) + ' has no right words yet');
+          if ((p.k === 'drop' || p.k === 'choice') && o.length < 2) out.push('Blank ' + (j + 1) + ' needs at least 2 choices');
+          else if ((p.k === 'drop' || p.k === 'choice') && !rs.length) out.push('Blank ' + (j + 1) + ' has no right answer picked yet');
+        });
+      }
+      return out;
+    }
     // What still needs fixing, in plain words, on the card (the Sheet's own checks come after)
     function gfProblems(Q, r, k) {
       var out = [], q = plainQ(cell(Q, r, 'Question')).trim();
-      if (!q) out.push(k === 'note' ? 'No words yet' : 'No question typed yet');
+      if (!q || (q === 'New question' && k !== 'note')) out.push(k === 'note' ? 'No words yet' : 'No question typed yet');
+      if (NEW_KIND_NAMES[k]) gfNewProblems(Q, r, k).forEach(function (p) { out.push(p); });
       if (k === 'choice' || k === 'select') {
         var n = choiceCount(Q, r), empty = 0;
         for (var i = 1; i <= n; i++) { var cp = choiceParts(cell(Q, r, 'Choice ' + i)); if (!cp.t.trim() && !cp.pic) empty++; }
         if (!rightSet(Q, r).length) out.push(k === 'select' ? 'No right answers picked yet' : 'No right answer picked yet');
-        if (empty) out.push(empty === 1 ? 'One option is empty' : empty + ' options are empty');
+        if (empty) out.push(empty === 1 ? 'One choice is empty' : empty + ' choices are empty');
       }
       if (k === 'tf' && !/^(true|t|1|yes|false|f|2|no)$/.test(lc(cell(Q, r, 'Right choice')).trim())) out.push('No right answer picked yet');
       if (k === 'drop') {
@@ -1080,7 +1218,9 @@
       if (k === 'label' && typeof gfLabelProblems === 'function') gfLabelProblems(Q, r).forEach(function (p) { out.push(p); });
       if (k === 'other') out.push('Tests can\'t use this kind of question. Pick another kind below.');
       // the Sheet's own checks, minus the ones said above in plainer words
-      var mine = { choice: /right choice|choice \d/i, select: /right choice|choice \d/i, tf: /right choice/i, drop: /right choice|choice \d|___|blank/i, grid: /right choice|grid rows|choice \d/i, short: /key words/i, written: /key words/i, note: /question/i, label: /boxes on the picture|ideas with key words|key words|no boxes/i }[k];
+      var mine = { choice: /right choice|choice \d/i, select: /right choice|choice \d/i, tf: /right choice/i, drop: /right choice|choice \d|___|blank/i, grid: /right choice|grid rows|choice \d/i, short: /key words/i, written: /key words/i, note: /question/i, label: /boxes on the picture|ideas with key words|key words|no boxes/i,
+        match: /right choice|choice \d|grid rows|matching question with/i, sort: /right choice|choice \d|grid rows|groups question with/i, order: /put in order question with/i, dragwords: /right choice|choice \d|___/i,
+        labeldrag: /right choice|choice \d|no boxes|no picture/i, mixed: /blanks? \d+ (needs|has)|Blanks cell|___/i }[k];
       (r.problems || []).forEach(function (p) { if (out.indexOf(p) === -1 && !(mine && mine.test(p)) && !/no Explanation/i.test(p)) out.push(p); });
       return out;
     }
@@ -1357,7 +1497,7 @@
           if (!x || !x.ok) throw x;
           return askNow('checkQuestionRows', { id: id }).then(function (q) {
             if (!q || !q.ok) throw q;
-            D(id).q = qFrom(q);
+            takeRows(id, q);
             var made = D(id).q.rows.filter(function (y) { return y.row === x.saved; })[0];
             toast('Copied. The copy is under the first one.');
             if (made) gfGo(id, made.id); else renderSoon();
@@ -1473,7 +1613,7 @@
           x.ch.forEach(function (c, i) { cells['Choice ' + (i + 1)] = c; });
           var rs = x.right.filter(function (v, i, all) { return v < x.ch.length && all.indexOf(v) === i; }).sort();
           cells['Answer type'] = rs.length > 1 ? 'multiple select' : 'multiple choice';
-          if (rs.length) cells['Right choice'] = rs.map(function (v) { return v + 1; }).join(', ');
+          if (rs.length) cells['Right choice'] = rs.map(function (v) { return numOut(v + 1, x.ch); }).join(', ');
           return { cells: cells, kind: rs.length > 1 ? 'select' : 'choice' };
         }
         if (x.tfl || x.tf) { cells['Answer type'] = 'true/false'; if (x.tf) cells['Right choice'] = x.tf; return { cells: cells, kind: 'tf' }; }
@@ -1513,8 +1653,8 @@
         return askNow('checkQuestionRows', { id: id }).then(function (q) {
           if (wait) wait.remove();
           if (!q || !q.ok) throw q;
-          D(id).q = qFrom(q); keep(); render();
-          toast('Added ' + plural(done, 'question') + '. Check each card for anything in red.');
+          takeRows(id, q); keep(); render();
+          toast('Added ' + plural(done, 'question') + '. Check each one.');
         });
       });
     }
@@ -1529,7 +1669,7 @@
       var rv = cell(Q, r, 'Right choice'), parts = rv ? rv.split(rv.indexOf('|') !== -1 ? /\s*\|\s*/ : /\s*[,;]\s*/) : [];
       var right = rows.map(function (x, j) {
         var p = String(parts[j] == null ? '' : parts[j]).trim(), low = lc(p);
-        if (/^\d+$/.test(p) && +p >= 1 && +p <= n) return +p - 1;
+        var pn = numIn2(p, heads); if (pn !== null && pn >= 0) return pn;
         var at = heads.indexOf(low);
         if (at === -1 && /^[tf]$/.test(low)) heads.forEach(function (h, k2) { if (at === -1 && h.charAt(0) === low) at = k2; });
         return at;
@@ -1549,11 +1689,12 @@
     // Dropdown in a sentence: the words every menu offers (Choice 1..n) and the right one for each ___ (Right choice: 1, 2)
     function dropModel(Q, r) {
       var blanks = (plainQ(cell(Q, r, 'Question')).match(/_{3,}/g) || []).length, n = choiceCount(Q, r);
-      var rv = cell(Q, r, 'Right choice').trim(), parts = rv ? rv.split(rv.indexOf('|') !== -1 ? /\s*\|\s*/ : /\s*[,;]\s*/) : [], right = [];
+      var rv = cell(Q, r, 'Right choice').trim(), parts = rv ? rv.split(rv.indexOf('|') !== -1 ? /\s*\|\s*/ : /\s*[,;]\s*/) : [], right = [], all = [];
+      for (var c = 1; c <= n; c++) all.push(cell(Q, r, 'Choice ' + c));
       for (var j = 0; j < blanks; j++) {
-        var p = String(parts[j] == null ? '' : parts[j]).trim(), at = -1;
-        if (/^\d+$/.test(p) && +p >= 1 && +p <= n) at = +p - 1;
-        else if (p) for (var i = 0; i < n; i++) if (at === -1 && lc(cell(Q, r, 'Choice ' + (i + 1))).trim() === lc(p)) at = i;
+        var p = String(parts[j] == null ? '' : parts[j]).trim(), at = numIn2(p, all);
+        if (at === null) at = -1;
+        if (at === -1 && p) for (var i = 0; i < n; i++) if (at === -1 && lc(cell(Q, r, 'Choice ' + (i + 1))).trim() === lc(p)) at = i;
         right.push(at);
       }
       return { blanks: blanks, n: n, right: right };
@@ -1652,9 +1793,15 @@
     function srow(id, key) { var st = S.D[id] && S.D[id].settings; return st && st.byKey ? st.byKey[key] : undefined; }
     function sv(id, key) { var r = srow(id, key); return r ? r.value : undefined; }
     function has(id, key) { return !!srow(id, key); }
+    // The directions students read. Until the teacher types some, they are the ready-made ones for this label (introShown).
+    function introShown(id) {
+      var v = sv(id, 'intro'), st = S.D[id] && S.D[id].settings;
+      return v !== undefined && st.introUsual && st.introShown && v === st.introAt ? st.introShown : v;
+    }
     function indexSettings(st) {
       st.byKey = {};
       (st.groups || []).forEach(function (g) { g.rows.forEach(function (r) { st.byKey[r.key] = r; }); });
+      if (st.introAt === undefined && st.byKey.intro) st.introAt = st.byKey.intro.value;
     }
     // What a row holds while it waits to be saved: the same kind of value Class Pass answers
     function localValue(row, value) {
@@ -1672,7 +1819,7 @@
        to the site once the clicking stops (checkQuickPush). If Class Pass says no, the old value comes back. */
     var SV = {};
     function svState(id) { return SV[id] = SV[id] || { values: {}, was: {}, timer: 0, busy: false, push: 0, sticky: false, waiting: false }; }
-    var STICKY = ['kind', 'layout', 'smallWins', 'levels', 'wordBank', 'tsLeave', 'disputes'];
+    var STICKY = ['kind', 'layout', 'smallWins', 'levels', 'wordBank', 'tsLeave', 'disputes', 'tsFix', 'lockAfterTurnIn'];
     function setS(id, values, words) {
       var st = S.D[id] && S.D[id].settings, s = svState(id), undo = {};
       if (!st) return;
@@ -1688,7 +1835,7 @@
         undo[k] = row.type === 'percent' ? pct(row.value) + '%' : row.value;
         if (!(k in s.was) && !(k in s.values)) s.was[k] = row.value;
         s.values[k] = values[k];
-        if (STICKY.indexOf(k) !== -1) s.sticky = true;
+        if (STICKY.indexOf(k) !== -1 || (k === 'intro' && !String(values[k]).trim())) s.sticky = true;   // (no directions: the ready-made ones show again)
         row.value = localValue(row, values[k]);
       });
       if (!s.waiting) { s.waiting = true; saving(1); }
@@ -1940,6 +2087,32 @@
       if (has(id, 'tsCalc')) b3 += solo('Calculator', '', segOf(id, 'tsCalc', [['None', 'None'], ['Basic', 'Basic'], ['Scientific', 'Scientific']]));
       b3 += textIn(id, 'tsReference', 'Reference sheet (optional)', 'a Google Drive or https picture link', 'A picture they can open during the test, like a formula sheet.');
       b3 += textIn(id, 'tsPicture', 'Start screen picture (optional)', 'a Google Drive or https picture link', 'Shows beside the directions on the start screen.');
+      // Classwork (2026-12-22): Check as they go, and corrections under a score. A video beside every question, for any label.
+      var work = labelOf(a) === 'Classwork', b4 = '', b5 = '';
+      ['tsChecks', 'tsFix', 'tsFixAt', 'tsVideo', 'tsVideoWidth', 'tsStyles'].forEach(function (k) { used[k] = 1; });
+      if (work) {
+        var marked = D(id).q ? D(id).q.rows.filter(function (x) { return /^(x|yes|y|true)$/i.test(cell(D(id).q, x, 'Students can check').trim()); }).length : 0;
+        b4 += '<div class="nums">' + numIn(id, 'tsChecks', 'Checks per question', '0 = as many as they want') + '</div>';
+        b4 += '<p class="why">' + (marked ? plural(marked, 'question') + (marked === 1 ? ' has' : ' have') + ' a Check answer button. ' : 'No question has a Check answer button yet. ') + 'Pick which ones on the <button class="b link sm" type="button" data-act="tab" data-v="questions">Questions tab</button>. Students see right or not yet, never the right answer.</p>';
+        b4 += tg(id, 'tsFix', 'Reopen under the score below', 'A student under this score can fix the questions they missed and turn it in again. A fixed question earns full credit, and a grade never goes down.');
+        b4 += dep(sv(id, 'tsFix') !== false, '<div class="nums mt">' + numIn(id, 'tsFixAt', 'Reopen when under (percent)', 'like 95') + '</div>');
+        b4 += tg(id, 'tsStyles', 'Students can pick a style', 'The Style list and the light or dark button from your Self-Checks. Each student\'s pick is kept on their device. Tests never have it.');
+      }
+      // Writing help (Classwork) and disputes (both labels), 2026-12-22
+      var b6 = '', b7 = '';
+      ['tsHelp', 'wordBank', 'wordClicks', 'helpersAfterWrong'].forEach(function (k) { used[k] = 1; });
+      if (work && has(id, 'tsHelp')) {
+        b6 += solo('Help me write', 'A button on written questions that opens the sentence starters you typed (Writing help, on a question).', segOf(id, 'tsHelp', [['After a wrong answer', 'After a wrong answer'], ['Any time', 'Any time'], ['Off', 'Off']]));
+        b6 += dep(sv(id, 'tsHelp') !== 'Off', tg(id, 'wordBank', 'Word bank (checked = on)', 'Shows a question\'s word bank next to its sentence starters. Off hides every word bank.') + dep(sv(id, 'wordBank'), '<div class="nums indent">' + numIn(id, 'wordClicks', 'Word bank clicks per question', '0 = as many as they want') + '</div>'));
+      }
+      b7 += tg(id, 'disputes', 'Students can dispute an answer', 'Under a missed or partly right answer: "Think your answer is right? Dispute it". You answer them in Results, Disputes.');
+      b7 += dep(sv(id, 'disputes') !== false, '<div class="indent">' + tg(id, 'disputeEmail', 'Email me when a student disputes an answer', 'One email at most every half hour. The rest come together in the next one.') + tg(id, 'disputeAccepted', 'Email the student when I give full credit', 'They see your decision and reply on the page either way.') + textIn(id, 'disputeSign', 'Sign that email as', 'Like: Mr. LaMarr', 'Type none for no name.') + '</div>');
+      b5 += '<p class="why">Videos from your class video site start fastest, with captions under them. YouTube, Google Drive and .mp4 links play right on the page too. A brainpop.com link can\'t, so students get a button that opens it in a new tab.</p>';
+      b5 += textIn(id, 'tsVideo', 'Video link', 'a YouTube, Google Drive or other https link', 'It stays on the left while they work through the questions on the right. For a video on just one question, use Layout on that question.');
+      if (window.VIDEO_PICK) b5 += VIDEO_PICK.button('data-act="vidpick"');
+      var vsay = window.QKINDS.linkSay(sv(id, 'tsVideo'));
+      if (vsay) b5 += '<p class="why"' + (vsay.bad ? ' style="color:#b91c1c;font-weight:600"' : '') + '>' + esc(vsay.say) + '</p>';
+      b5 += dep(!!String(sv(id, 'tsVideo') || '').trim(), '<div class="nums">' + numIn(id, 'tsVideoWidth', 'How wide the video is (percent)', '30 to 70. Students can drag the bar too.') + '</div>');
       var c2 = '';
       // The teacher, 2026-12-15: two plain choices each, no "By test type" (an older sheet's wording shows as what it means).
       var tsWhen = String(sv(id, 'tsWhen') || ''), tsWhat = String(sv(id, 'tsWhat') || '');
@@ -1965,7 +2138,7 @@
       if (tsWhen !== 'Immediately') c2 += '<p class="why">"Show students their scores" is on the Results tab.</p>';
       used.tsReleased = used.tsRetakesOpen = 1;
       c2 += textIn(id, 'tsBands', 'Score bands', 'Proficient 70%, Basic 50%, Below basic 0%', 'Names and the lowest score for each. They color scores in the Live class view.');
-      return card('📋', labelOf(a) === 'Classwork' ? 'What kind of classwork?' : 'What kind of test?', '', b0) + card('⏱️', 'Time and tries', '', b1) + card('🔒', 'While they take it', '', b2) + card('🧰', 'Student tools', 'What students get in the test\'s toolbar. A student with the read aloud accommodation always gets Read aloud.', b3) + card('📊', 'When do students see their score?', '', c2);
+      return card('📋', labelOf(a) === 'Classwork' ? 'What kind of classwork?' : 'What kind of test?', '', b0) + card('⏱️', 'Time and tries', '', b1) + card('🔒', 'While they take it', '', b2) + card('🧰', 'Student tools', 'What students get in the test\'s toolbar. A student with the read aloud accommodation always gets Read aloud.', b3) + (has(id, 'tsVideo') ? card('🎬', 'Video beside the questions', '', b5) : '') + (work && (has(id, 'tsChecks') || has(id, 'tsFix')) ? card('✅', 'Check answers and corrections', 'Classwork only.', b4) : '') + card('✏️', 'Writing help', 'Classwork only.', b6) + card('🙋', 'Disputed answers', '', b7) + card('📊', 'When do students see their score?', '', c2);
     }
     // A test uses only these of the general settings: tries, credit by color, full credit at, rounding, hints, small wins and
     // the rest are Quick Check only (a test grades every question right or wrong, with partial credit per its own rule).
@@ -2254,16 +2427,19 @@
       var h = '';
       if (k === 'Assessment' && has(a.id, 'tsReleased')) {
         var rel = !!sv(a.id, 'tsReleased'), ro = !!sv(a.id, 'tsRetakesOpen'), now0 = String(sv(a.id, 'tsWhen')) === 'Immediately', retk = Number(sv(a.id, 'tsAttempts')) !== 1;
+        // Classwork with corrections on: a student under the percent sees their score right away (scTsFixNow)
+        var fixAt = labelOf(a) === 'Classwork' && a.open && has(a.id, 'tsFix') && sv(a.id, 'tsFix') !== false && !sv(a.id, 'lockAfterTurnIn') ? Number(sv(a.id, 'tsFixAt')) || 95 : 0;
         // Release only matters when Settings says "When released"
         h += '<div class="card livecard"><div class="inl livehd"><h3 class="h3s grow">The class right now</h3>';
         if (now0) h += '<span class="why">Students see their score as soon as they submit (Settings).</span>';
-        else h += '<span class="why">' + (rel ? 'Students can see their scores now.' : 'Scores are hidden until you show them.') + '</span><button class="b' + (rel ? '' : ' main') + '" type="button" data-act="tsflag" data-k="tsReleased">' + (rel ? 'Hide the scores again' : 'Show students their scores') + '</button>';
+        else h += '<span class="why">' + (rel ? 'Students can see their scores now.' : 'Scores are hidden until you show them.' + (fixAt ? ' Students under ' + num(fixAt) + '% see their score now, so they can fix missed questions.' : '')) + '</span><button class="b' + (rel ? '' : ' main') + '" type="button" data-act="tsflag" data-k="tsReleased">' + (rel ? 'Hide the scores again' : 'Show students their scores') + '</button>';
         if (retk) h += '<button class="b" type="button" data-act="tsflag" data-k="tsRetakesOpen">' + (ro ? 'Close retakes' : 'Let them retake it') + '</button>';
         // Cards, Students and Questions like Pear Assessment, and
         // Live now: the Live class view while they take it (time left, Add time, let a paused student back in).
         var rt = ui.rtab || 'cards';
-        h += '</div><div class="rseg" role="tablist">' + [['cards', 'Cards'], ['students', 'Students'], ['questions', 'Questions'], ['live', 'Live now']].map(function (t) { return '<button type="button" role="tab" aria-selected="' + (rt === t[0]) + '" class="' + (rt === t[0] ? 'on' : '') + '" data-act="rtab" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div></div>';
+        h += '</div><div class="rseg" role="tablist">' + [['cards', 'Cards'], ['students', 'Students'], ['questions', 'Questions'], ['disputes', 'Disputes'], ['live', 'Live now']].map(function (t) { return '<button type="button" role="tab" aria-selected="' + (rt === t[0]) + '" class="' + (rt === t[0] ? 'on' : '') + '" data-act="rtab" data-v="' + t[0] + '">' + t[1] + (t[0] === 'disputes' && a.disputes && a.disputes.n ? '<span class="dp-n" title="Waiting for you">' + a.disputes.n + '</span>' : '') + '</button>'; }).join('') + '</div></div>';
         if (rt === 'live' || !window.ASG_RESULTS) return h + '<div class="card livecard"><div id="asgLiveClass" class="livespot flat" data-a="' + esc(a.id) + '"></div></div>';
+        if (rt === 'disputes') return h + '<div id="asgDisputes"></div>';
         return h + '<div id="asgTsRes" class="rspot"></div>';
       }
       if (!d.kids) return h + '<div class="empty">' + (d.kidsErr ? esc(d.kidsErr) + '<br><button class="b" type="button" data-act="reloadK">Try again</button>' : 'Loading your students...') + '</div>';
@@ -2308,14 +2484,50 @@
     // is added, moved or deleted). A change waits 0.7 seconds of quiet, then goes with quick: true (no answer key
     // push, no list again). Once the line is quiet, the rows come back once (their fixes) and the key goes out.
     var QS = {};
-    function qs(id) { return QS[id] = QS[id] || { chain: Promise.resolve(), pend: 0, timer: 0, idle: 0, dirty: [], waiting: false }; }
+    function qs(id) { return QS[id] = QS[id] || { chain: Promise.resolve(), pend: 0, timer: 0, idle: 0, dirty: [], waiting: false, seq: 0, gone: [], tries: 0 }; }
     function qBusy(id) { var s = QS[id]; return !!(s && (s.pend > 0 || s.timer)); }
+    // The row as the list holds it now: rows are read again after saves, so it is looked up by its ID every time.
+    function rowOf(id, qid) { var Q = D(id).q; return Q && qid ? Q.rows.filter(function (y) { return y.id === qid; })[0] || null : null; }
+    // The rows Class Pass answers go into the ones the page has (matched by ID): what isn't saved yet stays, and so
+    // does the order while another change still waits its turn.
+    function takeRows(id, reply) {
+      var old = D(id).q, Q = qFrom(reply), s = qs(id), by = {}, seen = {}, lost, keyIn = function (o) { return o.id || 'row ' + o.row + ' ' + o.was; };
+      var first = !old; old = old || { rows: [] };
+      old.rows.concat(s.gone).forEach(function (o) { by[keyIn(o)] = o; });
+      Q.rows = Q.rows.map(function (n) {
+        // Two rows of the Sheet with one ID are two questions here: the first keeps the ID, the other goes by its row
+        if (n.id && seen[n.id]) n.id = '';
+        var key = keyIn(n), o = by[key];
+        seen[key] = 1;
+        if (!o) return n;
+        o.orderIds = n.orderIds;
+        var c = n.cells;
+        Object.keys(o.dirty).forEach(function (k) { c[k] = o.dirty[k]; if (Q.head.indexOf(k) === -1) Q.head.push(k); });
+        o.row = n.row; o.was = n.was; o.problems = n.problems; o.cells = c;
+        if (!('Answer type' in o.dirty)) o.kind = n.kind;
+        return o;
+      });
+      if (!first && s.pend > 1 || old.rows.some(function (o) { return !o.row; })) Q.rows = old.rows.filter(function (o) { return !o.row || seen[keyIn(o)]; });
+      else Q.rows = Q.rows.filter(function (o) { return s.gone.indexOf(o) === -1; });
+      D(id).q = Q;
+      // a question somebody took out of the Sheet can't be saved any more
+      if (s.pend <= 1) {
+        lost = s.dirty.filter(function (o) { return o.row && Q.rows.indexOf(o) === -1; });
+        if (lost.length) { s.dirty = s.dirty.filter(function (o) { return lost.indexOf(o) === -1; }); if (lost.some(function (o) { return !o.dropped; })) toast('A question you changed is not in the Sheet any more, so that change is gone.', null, true); }
+      }
+      return Q;
+    }
     function setQ(id, r, name, value, wait) {
       var Q = D(id).q, h = hd(Q, name);
+      if (Q.rows.indexOf(r) === -1) r = rowOf(id, r.id) || r;
       if (Q.head.indexOf(h) === -1) Q.head.push(h);
       r.cells[h] = value;
       r.dirty[h] = value;
+      r.refused = false;
+      if (h === 'Answer type') r.kind = '';
       var s = qs(id);
+      if (h === 'Students can check') s.intro = true;   // the ready-made directions say if there is a Check answer button
+      s.seq++;
       if (s.dirty.indexOf(r) === -1) s.dirty.push(r);
       tryLast = {};
       if (!s.waiting) { s.waiting = true; saving(1); }
@@ -2326,44 +2538,111 @@
       var s = qs(id);
       clearTimeout(s.timer); s.timer = 0;
       if (s.waiting) { s.waiting = false; saving(-1); }
-      var rows = s.dirty; s.dirty = [];
-      rows.forEach(function (r) {
-        line(id, function () {
-          var cells = r.dirty; r.dirty = {};
-          if (!Object.keys(cells).length) return null;
-          // a question moved since this change was typed: its row number now, found by its ID (2026-12-15)
-          var now0 = r.id && D(id).q && D(id).q.rows.filter(function (y) { return y.id === r.id; })[0];
-          if (now0 && now0 !== r) { r.row = now0.row; Object.keys(cells).forEach(function (k) { now0.cells[k] = cells[k]; }); }
-          return askNow('checkQuestionSave', { id: id, row: r.row, was: r.was, cells: cells, quick: true }).then(function (x) {
-            if (x && x.ok) { r.row = x.saved || r.row; if (x.rowId) { if (route.q && route.q === r.id && r.id !== x.rowId) route.q = x.rowId; r.id = r.was = x.rowId; } return x; }
-            Object.keys(cells).forEach(function (k) { if (!(k in r.dirty)) r.dirty[k] = cells[k]; });
-            throw x || null;
-          });
-        });
+      // one the Sheet said no to (too long, say) waits until it is changed; it still counts as not saved
+      var rows = s.dirty.filter(function (r) { return !r.refused; }); s.dirty = s.dirty.filter(function (r) { return r.refused; });
+      rows.forEach(function (r) { line(id, function () { return saveRow(id, r); }); });
+    }
+    // One question's unsaved cells to its row; a question the Sheet doesn't have yet is put in under the one above it.
+    function saveRow(id, r) {
+      var s = qs(id), cells = r.dirty, Q = D(id).q, isNew = !r.row, idH = hd(Q, 'ID'), i;
+      if (r.dropped) return null;
+      r.dirty = {};
+      if (isNew) {
+        cells = {};
+        Object.keys(r.cells).forEach(function (k) { if (String(r.cells[k]).trim() && (k !== idH || Q.head.indexOf(idH) !== -1)) cells[k] = r.cells[k]; });
+      }
+      if (!Object.keys(cells).length) return null;
+      var req = { id: id, row: r.row || 0, was: r.was, cells: cells, quick: true };
+      if (isNew) {
+        // Class Pass takes no question without words
+        if (!String(cells[hd(Q, 'Question')] || '').trim()) cells[hd(Q, 'Question')] = 'New question';
+        for (i = Q.rows.indexOf(r) - 1; i >= 0 && !Q.rows[i].row; i--) { /* the nearest one above that is in the Sheet */ }
+        req.after = i >= 0 ? Q.rows[i].row : 1;
+      }
+      var back = function () { Object.keys(cells).forEach(function (k) { if (!(k in r.dirty)) r.dirty[k] = cells[k]; }); if (s.dirty.indexOf(r) === -1) s.dirty.push(r); };
+      return askNow('checkQuestionSave', req).then(function (x) {
+        if (!x || !x.ok) { back(); if (x && /^(bad|missing)$/.test(x.error)) r.refused = true; throw x || null; }
+        s.tries = 0;
+        if (isNew) D(id).q.rows.concat(s.gone).forEach(function (y) { if (y !== r && y.row >= x.saved) y.row++; });
+        r.row = x.saved || r.row;
+        if (x.rowId && (x.rowId === r.id || !rowOf(id, x.rowId))) { if (route.q && route.q === r.id && r.id !== x.rowId) route.q = x.rowId; r.id = r.was = x.rowId; }
+        return x;
+      }, function (e) { back(); throw e; });
+    }
+    // A new question, on the page at once and in the Sheet right after. at: its place in the list. Its ID is made here.
+    function insertQ(id, cells, at) {
+      var Q = D(id).q, idH = hd(Q, 'ID'), c = {};
+      if (!Q) return null;
+      Object.keys(cells).forEach(function (k) { var h = hd(Q, k); c[h] = String(cells[k] == null ? '' : cells[k]); if (Q.head.indexOf(h) === -1 && h !== idH) Q.head.push(h); });
+      if (!c[idH]) do { c[idH] = 'q' + Math.random().toString(36).slice(2, 8); } while (rowOf(id, c[idH]));
+      var r = { row: 0, id: c[idH], was: '', kind: '', cells: c, problems: [], dirty: {} }, s = qs(id);
+      Object.keys(c).forEach(function (k) { r.dirty[k] = c[k]; });
+      Q.rows.splice(at == null ? Q.rows.length : at, 0, r);
+      if (s.timer) flushQ(id);
+      s.seq++;
+      s.dirty.push(r);
+      flushQ(id);
+      return r;
+    }
+    // A question taken off the page at once; the Sheet catches up. No message: the editor says it, with its own Undo.
+    function dropQ(id, r) {
+      var Q = D(id).q, s = qs(id), i = Q.rows.indexOf(r);
+      if (i === -1) return;
+      if (s.timer) flushQ(id);
+      s.seq++;
+      Q.rows.splice(i, 1); s.gone.push(r); r.dropped = true;
+      line(id, function () {
+        var end = function () { s.gone = s.gone.filter(function (y) { return y !== r; }); };
+        if (!r.row) { end(); return null; }
+        return askNow('checkQuestionMove', { id: id, to: 'delete', row: r.row, was: r.was, push: false }).then(function (x) {
+          end();
+          if (!x || !x.ok) throw x || null;
+          takeRows(id, x);
+        }, function (e) { end(); throw e; });
       });
     }
+    // A question moved without changing its part (Undo puts the parts back by itself)
+    function shiftQ(id, r, onto, after) {
+      var rows = D(id).q.rows;
+      rows.splice(rows.indexOf(r), 1); rows.splice(rows.indexOf(onto) + (after ? 1 : 0), 0, r);
+      moveQ(id, r, 'at', { target: onto.row, targetWas: onto.was, targetId: onto.id, after: !!after });
+    }
+    // Changes that didn't save go again by themselves: soon, then every minute, until they are in
+    function retryQ(id, wait) {
+      var s = qs(id);
+      clearTimeout(s.retry);
+      if (s.dirty.some(function (r) { return !r.refused; })) s.retry = setTimeout(function () { if (!s.timer) flushQ(id); }, wait);
+    }
+    window.addEventListener('online', function () { Object.keys(QS).forEach(function (id) { QS[id].tries = 0; retryQ(id, 300); }); });
     function line(id, fn) {
       var s = qs(id);
-      s.pend++; saving(1);
+      s.pend++; s.seq++; saving(1);
       clearTimeout(s.idle);
       var p = s.chain.then(fn);
       s.chain = p.then(function () { end(true); }, function (x) { end(false, x); });
       function end(ok, x) {
         s.pend--; saving(-1);
         if (!ok) {
-          lastBad = problem(x); toast('Not saved: ' + lastBad, null, true); paintSaved();
-          if (x && x.error === 'moved') { loadQuestions(id); }
-        } else if (s.pend === 0 && !s.timer) lastBad = '';
+          var was = lastBad; lastBad = problem(x); s.tries++;
+          if (s.tries < 3 || lastBad !== was || !s.dirty.length) toast('Not saved: ' + lastBad, null, true);   // said once or twice; after that the header says it
+          paintSaved();
+          // nothing is lost: what didn't save goes again by itself, and the rows are read again
+          retryQ(id, Math.min(60000, 6000 * s.tries));
+          setTimeout(function () { if (!qBusy(id)) loadQuestions(id); }, 1500);
+        } else if (s.pend === 0 && !s.timer) { if (!s.dirty.length) lastBad = ''; paintSaved(); retryQ(id, 300); }
         if (s.pend === 0 && !s.timer) s.idle = setTimeout(function () { quietQ(id); }, 1200);
       }
       return p;
     }
     // The line is quiet: the rows again (fixes, IDs) and the answer key to the site
     function quietQ(id) {
+      var seq = qs(id).seq;
       askNow('checkQuestionRows', { id: id, status: true }).then(function (r) {
-        if (r && r.ok && !qBusy(id)) { D(id).q = qFrom(r); keep(); renderSoon(); }
+        if (r && r.ok && !qBusy(id) && qs(id).seq === seq) { takeRows(id, r); keep(); renderSoon(); }
       }, function () {});
       askNow('checkQuickPush', { id: id }).then(pvBump, pvBump);
+      var st = D(id).settings;
+      if (qs(id).intro) { qs(id).intro = false; if (st && st.introUsual) loadSettings(id); }
     }
     // Everything waiting for this assignment's questions is saved (Try it checks with the saved key)
     function qIdle(id) {
@@ -2402,7 +2681,7 @@
           if (!x || !x.ok) throw x;
           return askNow('checkQuestionRows', { id: id }).then(function (q) {
             if (!q || !q.ok) throw q;
-            D(id).q = qFrom(q);
+            takeRows(id, q);
             var made = D(id).q.rows.filter(function (y) { return y.row === x.saved; })[0];
             ui.fresh = made ? made.id : null;
             qGo(id, made ? made.id : null);
@@ -2418,7 +2697,7 @@
           if (!x || !x.ok) throw x;
           return askNow('checkQuestionRows', { id: id }).then(function (q) {
             if (!q || !q.ok) throw q;
-            D(id).q = qFrom(q);
+            takeRows(id, q);
             var back = D(id).q.rows.filter(function (y) { return y.row === x.saved; })[0];
             toast('The question is back.');
             qGo(id, back ? back.id : null);
@@ -2439,12 +2718,13 @@
       var rows = Q.rows, from = rows.indexOf(r);
       if (!onto) { var j = rows.indexOf(ref); rows[from] = ref; rows[j] = r; }
       else { rows.splice(from, 1); rows.splice(rows.indexOf(ref) + (after ? 1 : 0), 0, r); }
-      if (sec) r.cells[hd(Q, 'Section')] = sec;
+      // Its part is saved now, before the move: written after the reply it could land on top of an Undo
+      if (cell(Q, r, 'Section').trim() !== sec) setQ(id, r, 'Section', sec, 0);
       ui.qMoved = r.id; clearTimeout(ui.qMovedT); ui.qMovedT = setTimeout(function () { ui.qMoved = null; }, 1500);
       qGo(id, r.id);
-      moveQ(id, r, onto ? 'at' : to, more, sec);
+      moveQ(id, r, onto ? 'at' : to, more);
     }
-    function moveQ(id, r, to, more, sec) {
+    function moveQ(id, r, to, more) {
       if (QS[id] && QS[id].timer) flushQ(id);
       // The rows are looked up again when it is this move's turn: a move clicked while the one before was still saving
       // carried the old row numbers. If the Sheet still says it changed, the rows are read again and it tries once more.
@@ -2452,8 +2732,6 @@
         var Qn = D(id).q, by = function (qid) { return qid ? Qn.rows.filter(function (y) { return y.id === qid; })[0] : null; };
         var me = by(r.id) || r; req.row = me.row; req.was = me.was;
         var tg = more && by(more.targetId); if (tg) { req.target = tg.row; req.targetWas = tg.was; }
-        // and the section it lands in, from the rows as they are now
-        // (the section it lands in was worked out when it was clicked, from the list as it shows)
         req.push = false;   // the page sends checkQuickPush once the moves stop (quietQ)
         return req;
       };
@@ -2461,19 +2739,18 @@
         var req = { id: id, to: to };
         if (more) Object.keys(more).forEach(function (k) { if (k !== 'targetId') req[k] = more[k]; });
         return askNow('checkQuestionMove', fresh(req)).then(function (x) {
-          if (x && x.error === 'moved') return askNow('checkQuestionRows', { id: id }).then(function (y) { if (y && y.ok) D(id).q = qFrom(y); return askNow('checkQuestionMove', fresh(req)); });
+          if (x && x.error === 'moved') return askNow('checkQuestionRows', { id: id }).then(function (y) { if (y && y.ok) takeRows(id, y); return askNow('checkQuestionMove', fresh(req)); });
           return x;
         }).then(function (x) {
           if (!x || !x.ok) throw x;
           var keepId = r.id;
-          D(id).q = qFrom(x);
-          if (sec != null) { var Qm = D(id).q, moved = Qm.rows.filter(function (y) { return y.id === keepId; })[0]; if (moved && cell(Qm, moved, 'Section').trim() !== sec) setQ(id, moved, 'Section', sec, 0); }
+          takeRows(id, x);
           if (to === 'delete') {
             var cells0 = {}, before = 0;
             Object.keys(r.cells).forEach(function (k) { if (String(r.cells[k]).trim()) cells0[k] = r.cells[k]; });
             D(id).q.rows.forEach(function (y) { if (y.row < r.row) before = y.row; });
             toast('Deleted Q: "' + String(cells0[hd(D(id).q, 'Question')] || '').slice(0, 40) + '".', function () { unDelete(id, cells0, before); }); var next = D(id).q.rows.filter(function (y) { return y.row >= r.row; })[0] || D(id).q.rows[D(id).q.rows.length - 1]; qGo(id, next ? next.id : 'dir'); }
-          else if (route.q !== keepId) qGo(id, keepId);
+          else if (route.q !== keepId && !edLive()) qGo(id, keepId);
           renderSoon();
         });
       });
@@ -2504,6 +2781,7 @@
       return p.then(function (x) {
         saving(-1);
         if (!x || !x.ok) { ids.forEach(function (id) { var a = find(id); if (a && was[id]) Object.assign(a, was[id]); }); toast('Not saved: ' + problem(x), null, true); renderSoon(); return; }
+        if ('type' in set && route.view === 'a' && ids.indexOf(route.id) !== -1) loadSettings(route.id);   // the label changes the ready-made directions
         if (words) toast(words, function () {
           var back = {};
           ids.forEach(function (id) { if (!was[id]) return; var w = {}; Object.keys(set).forEach(function (k) { w[k] = was[id][k]; }); back[id] = w; });
@@ -2546,6 +2824,7 @@
         Object.keys(set).forEach(function (k) { if (pendEdit[id] && pendEdit[id][k] === set[k]) delete pendEdit[id][k]; });
         if (!x || !x.ok) { Object.assign(a, was); lastBad = problem(x); toast('Not saved: ' + lastBad, null, true); renderSoon(); keep(); return x; }
         lastBad = '';
+        if ('type' in set && D(id).settings) loadSettings(id);   // the label changes the ready-made directions
         if (words) toast(words, undoable === false ? null : function () {
           var b = x.before && x.before[id], back = {};
           if (!b) return;
@@ -2573,7 +2852,7 @@
         h += '</div><div class="dlg-foot"><button class="b" type="button" data-act="close">Cancel</button><button class="b main" type="button" data-act="nwNext"' + (nw.kind ? '' : ' disabled') + '>Next</button></div>';
       } else {
         var units = []; (S.list || []).forEach(function (a) { if (a.group && units.indexOf(a.group) === -1) units.push(a.group); });
-        h += '<h2>' + KINDS[nw.kind].icon + ' New ' + esc(lc(kname(nw.kind))) + '</h2><p class="lede">It starts with your usual settings. You can change everything after.</p>';
+        h += '<h2>' + KINDS[nw.kind].icon + ' New ' + (KIND_ORDER.length < 2 ? 'assignment' : esc(lc(kname(nw.kind)))) + '</h2><p class="lede">It starts with your usual settings. You can change everything after.</p>';
         h += '<div class="form-row"><label for="nwTitle">Name</label><input id="nwTitle" type="text" value="' + esc(nw.title) + '" placeholder="Like: Newton\'s Third Law" data-nw="title" autofocus></div>';
         h += '<div class="form-row"><label>Label <span class="faint">(what it is called)</span></label><div class="cchips">' + LABELS.map(function (l) { var on = nw.label === l[0]; return '<button type="button" class="cchip' + (on ? ' on' : '') + '" data-act="nwLabel" data-v="' + l[0] + '" aria-pressed="' + on + '">' + l[0] + '</button>'; }).join('') + '</div></div>';
         h += '<div class="form-row"><label for="nwUnit">Unit <span class="faint">(optional)</span></label><input id="nwUnit" type="text" list="asgUnits" value="' + esc(nw.unit) + '" placeholder="Like: Forces and motion" data-nw="unit"><datalist id="asgUnits">' + units.map(function (u) { return '<option value="' + esc(u) + '">'; }).join('') + '</datalist></div>';
@@ -2791,6 +3070,7 @@
         case 'delBack': putBack(el.dataset.id, el); return;
         case 'new': nw = null; newDlg(); return;
         case 'pearHelp': pearHelpDlg(); return;
+        case 'scImport': scImportOpen(); return;
         case 'nwKind': nw.kind = v; newDlg(); return;
         case 'nwNext': nw.step = 2; newDlg(); return;
         case 'nwBack': nw.step = 1; newDlg(); return;
@@ -2808,7 +3088,10 @@
         case 'toggleOpen': var ta = find(el.dataset.id); if (ta) editA(ta.id, { open: !ta.open }, (ta.open ? 'Closed ' : 'Opened ') + ta.title + '.'); ui.menu = false; return;
         case 'copyLink':
           var link = a.link || location.origin + '/pass/test/?a=' + encodeURIComponent(a.id);
-          (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(function () { toast('Link copied. Paste it anywhere with Ctrl+V.'); }, function () { window.prompt('Copy this link:', link); });
+          (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(function () { toast('Link copied. Paste it anywhere with Ctrl+V.'); }, function () {
+            openLayer('<h2>Copy this link</h2><p class="lede">Click the link, then press Ctrl+C.</p><input id="asgLinkCopy" class="field" type="text" readonly value="' + esc(link) + '" style="width:100%"><div class="dlg-foot"><button class="b main" type="button" data-act="close">Done</button></div>', 'small');
+            var lc0 = document.getElementById('asgLinkCopy'); if (lc0) { lc0.focus(); lc0.select(); }
+          });
           return;
         case 'toLaunchpad':
           // the Launchpad's Add form, filled in (physical-science-8 launchpad.html addFromLink)
@@ -3003,6 +3286,7 @@
         case 'learn': ui.learn[v] = !ui.learn[v]; render(); return;
         // settings
         case 'more': ui.more[v] = !ui.more[v]; render(); return;
+        case 'vidpick': VIDEO_PICK.open({ ask: askNow, now: sv(id, 'tsVideo'), pick: function (link, title) { setS(id, { tsVideo: link }, 'Video: ' + title); render(); } }); return;
         case 'tog': var row = srow(id, el.dataset.k); if (!row) return; var on = !row.value; setS(id, set1(el.dataset.k, on)); render(); return;
         case 'setv':
           var sr = srow(id, el.dataset.k); if (!sr) return;
@@ -3030,7 +3314,7 @@
           return;
         case 'saveUsual':
           var all0 = {}, st0 = D(id).settings;
-          (st0.groups || []).forEach(function (gg) { gg.rows.forEach(function (rr) { if (rr.key !== 'kind' && rr.key !== 'intro' && rr.key !== 'tsReleased' && rr.key !== 'tsRetakesOpen' && !/^(vdLink|vdStart|vdEnd|articleDoc|simLink|sim2Link|esBanner|mysteryPicture|tsPassword|tsPicture|tsReference)$/.test(rr.key)) all0[rr.key] = rr.type === 'percent' ? pct(rr.value) + '%' : rr.value; }); });
+          (st0.groups || []).forEach(function (gg) { gg.rows.forEach(function (rr) { if (rr.key !== 'kind' && rr.key !== 'intro' && rr.key !== 'tsReleased' && rr.key !== 'tsRetakesOpen' && !/^(vdLink|vdStart|vdEnd|articleDoc|simLink|sim2Link|esBanner|mysteryPicture|tsPassword|tsPicture|tsReference|tsVideo)$/.test(rr.key)) all0[rr.key] = rr.type === 'percent' ? pct(rr.value) + '%' : rr.value; }); });
           var tsAs = kindOf(a) === 'Assessment' ? (v === 'Practice' ? 'Practice' : 'Test') : '';
           if (tsAs) all0.tsType = tsAs;
           if (tsAs) { ui.usualSay = { id: id, v: tsAs, state: 'saving' }; render(); }
@@ -3424,9 +3708,9 @@
     window.addEventListener('resize', function () { if (ui.pvOpen) pvPlace(); });
     // Leaving the page with changes not saved yet: they go now
     window.addEventListener('beforeunload', function (e) {
-      Object.keys(QS).forEach(function (id) { if (QS[id].timer) flushQ(id); });
+      Object.keys(QS).forEach(function (id) { if (QS[id].timer || QS[id].dirty.length) flushQ(id); });
       Object.keys(SV).forEach(function (id) { if (SV[id].timer) { clearTimeout(SV[id].timer); sendS(id); } });
-      if (busyCount > 0 || adDirty()) { e.preventDefault(); e.returnValue = ''; }
+      if (busyCount > 0 || adDirty() || Object.keys(QS).some(function (id) { return QS[id].dirty.length; })) { e.preventDefault(); e.returnValue = ''; }
     });
     window.addEventListener('hashchange', function () {
       if (!readRoute()) return;
@@ -3504,6 +3788,14 @@
     }
 
     // How to set up the bookmark (once), and how to use it
+    // Copy from Self-Check (web/tests/self-check-import.js): its box works with this page's requests and messages
+    function scImportOpen() {
+      if (!window.SC_IMPORT || !SC_IMPORT.open) { toast('The Self-Check part of this page didn\'t load. Reload the page and try again.', null, true); return; }
+      SC_IMPORT.open({
+        ask: ask, askNow: askNow, problem: problem, toast: toast, esc: esc, plural: plural, openLayer: openLayer, closeLayer: closeLayer, confirmDlg: confirmDlg, layer: layer,
+        units: unitNames().filter(Boolean), labels: LABELS.map(function (l) { return l[0]; }), openAssignment: function (id, tab) { closeLayer(); goA(id, tab || 'questions'); }, reload: loadList
+      });
+    }
     function pearHelpDlg(lost) {
       var src = location.origin + location.pathname.replace(/[^\/]*$/, '') + 'pear-copy.js';
       var mark = "javascript:(function(){var s=document.createElement('script');s.src='" + src + "?v='+Date.now();document.head.appendChild(s);})()";
@@ -3606,7 +3898,7 @@
           return askNow('checkQuestionAddMany', { id: id, rows: part }).then(function (y) {
             if (!y || !y.ok) throw y;
             at += part.length; added += part.filter(function (c) { return lc(c['Answer type']) !== 'note'; }).length;
-            D(id).q = qFrom(y); keep();
+            takeRows(id, y); keep();
             return next();
           });
         };
@@ -3616,6 +3908,24 @@
       }, function (x) {
         return { id: id, added: added, err: problem(x), missedPics: conv.pics.length - Object.keys(got).length, shared: shared };
       });
+    }
+
+    // What the question editor uses of this page: its data, its saving, its boxes and messages
+    function edCtx() {
+      return {
+        main: main, D: D, find: find, now: function () { return route.view === 'a' ? find(route.id) : null; }, esc: esc, lc: lc, plural: plural, num: num,
+        hd: hd, cell: cell, kindOf: gfKindOf, num1: gfNum, problems: gfProblems, points: points, graded: graded, choiceCount: choiceCount, choiceParts: choiceParts, choiceJoin: choiceJoin,
+        isPicLink: isPicLink, picSrc: picSrc, rightSet: rightSet, chips: chips, advancedKeys: advancedKeys, ideaCount: ideaCount, splitHint: splitHint, joinHint: joinHint, lenOf: lenOf,
+        byHand: gfHand, boxes: gfBoxes, boxText: gfBoxText, blanks: blanksOf, typeCell: typeCell, plain: plainQ, richHtml: richHtml, richValue: richValue, secOf: secOf,
+        setQ: setQ, rowOf: rowOf, insertQ: insertQ, dropQ: dropQ, shiftQ: shiftQ, moveQAt: moveQAt, flushQ: flushQ, setS: setS, sv: sv, introShown: introShown, numIn: numIn2, numOut: numOut, has: has, labelOf: labelOf, settingsErr: function (id) { return D(id).settingsErr; },
+        toast: toast, askNow: askNow,
+        // How many students have started it, from the server now (-1: it couldn't be asked)
+        started: function (id) { return askNow('checkStarted', { id: id }).then(function (x) { return x && x.ok && isFinite(x.started) ? Number(x.started) : -1; }, function () { return -1; }); },
+        uploadPic: uploadPic, pickFile: pickFile, confirmDlg: confirmDlg, layer: layer, toasts: toasts, render: render, fit: fit, act: act, icon: ICON,
+        RT: { marks: RT_MARKS, syms: RT_SYMS, tables: RT_TABLES, colors: RT_COLORS, sizes: RT_SIZES },
+        // the open question in the address, so a reload opens it again
+        address: function (q) { route.q = q || null; try { history.replaceState(null, '', '#assignments/' + encodeURIComponent(route.id) + '/questions' + (q ? '/' + encodeURIComponent(q) : '')); } catch (e) { /* the address stays as it was */ } }
+      };
     }
 
     /* ================= start ================= */

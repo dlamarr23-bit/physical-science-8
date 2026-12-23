@@ -27,6 +27,13 @@
     return m ? 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w1200' : v;
   }
   var SAME = { strong: 'b', em: 'i' };
+  // How light or dark a word on a highlight may be and still be read (OKLCH lightness): page-styles.css uses it when the page is dark or has a style
+  function inkRange(n, c) {
+    var l = [1, 3, 5].map(function (i) { var x = parseInt(c.slice(i, i + 2), 16) / 255; return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
+    var y = 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2], light = y > 0.18;
+    n.style.setProperty('--mk-lo', light ? '0' : Math.min(1, Math.cbrt((y + 0.05) * 4.6 - 0.05) * 1.1).toFixed(3));
+    n.style.setProperty('--mk-hi', light ? (Math.cbrt(Math.max(0, (y + 0.05) / 4.6 - 0.05)) * 0.9).toFixed(3) : '1');
+  }
   function own(name, arg) {
     var n;
     if (name === 'center' || name === 'right') { n = document.createElement('div'); n.style.textAlign = name; n.className = 'sck-al-' + name; }
@@ -35,9 +42,9 @@
       if (linkOk(arg)) { n.href = arg; n.target = '_blank'; n.rel = 'noopener noreferrer'; n.setAttribute('data-href', arg); }
     } else {
       n = document.createElement('span');
-      if (name === 'color' && COLOR.test(arg || '')) { n.style.color = arg; n.setAttribute('data-color', arg.toLowerCase()); }
+      if (name === 'color' && COLOR.test(arg || '')) { n.style.color = arg; n.style.setProperty('--tc', arg); n.setAttribute('data-color', arg.toLowerCase()); }
       else if (name === 'size' && SIZE[(arg || '').toLowerCase()]) n.className = SIZE[arg.toLowerCase()];
-      else if (name === 'mark') { var c = COLOR.test(arg || '') ? arg.toLowerCase() : '#fff59d'; n.style.backgroundColor = c; n.setAttribute('data-mark', c); n.className = 'sck-mark'; }
+      else if (name === 'mark') { var c = COLOR.test(arg || '') ? arg.toLowerCase() : '#fff59d'; n.style.backgroundColor = c; inkRange(n, c); n.setAttribute('data-mark', c); n.className = 'sck-mark'; }
     }
     n.setAttribute('data-tag', name);
     return n;
@@ -70,7 +77,7 @@
       var close = !!m[1], name = (SAME[m[2].toLowerCase()] || m[2].toLowerCase());
       if (name === 'br') { cur.appendChild(document.createElement('br')); continue; }
       if (name === 'img') {
-        if (!close && picOk(m[3])) { var im = document.createElement('img'); im.src = picSrc(m[3]); im.alt = ''; im.className = 'sck-rpic'; im.setAttribute('data-src', m[3]); cur.appendChild(im); }
+        if (!close && picOk(m[3])) { var im = document.createElement('img'); im.src = picSrc(m[3]); im.alt = ''; im.className = 'sck-rpic'; im.setAttribute('data-src', m[3]); cur.appendChild(im); if (text.charAt(at) === '\n') at++; }   // a picture ends its own line: no empty line after it
         continue;
       }
       if (OWN[name] && !close) { var sp = own(name, m[3]); top().appendChild(sp); stack.push(sp); continue; }

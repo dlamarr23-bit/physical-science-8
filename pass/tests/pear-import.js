@@ -22,6 +22,8 @@
   function num(v, d) { var n = parseFloat(v); return isFinite(n) ? n : d; }
   function idOf(attrs) { var m = /\bid\s*=\s*"([^"]+)"/i.exec(attrs || ''); return m ? m[1] : ''; }
   function lc(s) { return str(s).toLowerCase().trim(); }
+  // Choice k for a Right choice cell: "#10" when a choice says 10, since "10" alone would be that one
+  function no(k, cells) { for (var i = 1; k > 9 && i <= 30; i++) if (String(cells['Choice ' + i] == null ? '' : cells['Choice ' + i]).trim() === String(k)) return '#' + k; return String(k); }
   // A word list cell splits on , ; and new lines, and + @ "NOT " are special there: an answer keeps its words only
   function keyWord(s) { return str(s).replace(/[,;\n\r]+/g, ' ').replace(/[+@]/g, ' ').replace(/^\s*NOT\s+/i, '').replace(/\s+/g, ' ').trim(); }
   function uniq(list) { var seen = {}, out = []; list.forEach(function (x) { var k = lc(x); if (x && !seen[k]) { seen[k] = 1; out.push(x); } }); return out; }
@@ -112,7 +114,7 @@
       right = right.filter(function (i) { return i < MAX_CHOICES; }).sort(function (a, b) { return a - b; });
       var sel = !!q.multipleResponses || right.length > 1;
       cells['Answer type'] = sel ? 'multiple select' : 'multiple choice';
-      if (right.length) cells['Right choice'] = right.map(function (i) { return i + 1; }).join(', ');
+      if (right.length) cells['Right choice'] = right.map(function (i) { return no(i + 1, cells); }).join(', ');
       if (alts(q).length) said('had other answers Pear also took; only the main answer key came over.');
       add(cells, sel ? 'select' : 'choice', q.type, pts);
     }
@@ -124,7 +126,7 @@
       cells.Question = qtext != null ? qtext : stem(q.stimulus, cells);
       heads.slice(0, MAX_CHOICES).forEach(function (h, i) { cells['Choice ' + (i + 1)] = h || 'Column ' + (i + 1); });
       cells['Grid rows'] = rowNames.map(function (r, j) { return r || 'Row ' + (j + 1); }).join('\n');
-      cells['Right choice'] = right.map(function (c) { return c >= 0 && c < MAX_CHOICES ? String(c + 1) : ''; }).join(', ');
+      cells['Right choice'] = right.map(function (c) { return c >= 0 && c < MAX_CHOICES ? no(c + 1, cells) : ''; }).join(', ');
       cells['Answer type'] = 'grid';
       add(cells, 'grid', from, pts);
     }
@@ -198,7 +200,7 @@
       }
       if (rightWords.some(function (w) { return !w; })) said('has a menu with no right word set in Pear; pick it on the card.');
       list.forEach(function (w, i) { cells['Choice ' + (i + 1)] = w; });
-      cells['Right choice'] = rightWords.map(function (w) { var i = list.map(lc).indexOf(lc(w)); return i === -1 ? '' : String(i + 1); }).join(', ');
+      cells['Right choice'] = rightWords.map(function (w) { var i = list.map(lc).indexOf(lc(w)); return i === -1 ? '' : no(i + 1, cells); }).join(', ');
       cells['Answer type'] = 'dropdown';
       add(cells, 'drop', from, pts);
     }

@@ -351,9 +351,13 @@
     p.style.top = top + 'px';
   }
 
+  // A locked answer (checked right, or turned in) can't change, so its words get no suggestions
+  function locked(S) { return S.box.readOnly || S.box.disabled; }
+
   function use(S, b, was, w) {
     var box = S.box;
     close();
+    if (locked(S)) return;
     if (box.value.slice(b.s, b.e) !== was) { paint(S); return; }   // the words moved
     box.focus();
     box.setSelectionRange(b.s, b.e);
@@ -406,6 +410,7 @@
     box.addEventListener('blur', function () { setTimeout(function () { if (document.activeElement !== box) settle(); }, 0); });
     box.addEventListener('click', function () {
       settle();
+      if (locked(S)) { close(); return; }
       if (box.selectionStart !== box.selectionEnd) return;
       var b = wordAt(S, box.selectionStart, box.selectionStart);
       if (b) open(S, b); else close();
@@ -418,7 +423,7 @@
   // A right-click on a marked word opens the same box (the page blocks the browser's own menu anyway).
   window.addEventListener('contextmenu', function (e) {
     var box = e.target, S = box && box.__sckSpell;
-    if (!S) return;
+    if (!S || locked(S)) return;
     S.typing = -1;
     paint(S);
     var b = wordAt(S, box.selectionStart, box.selectionEnd);

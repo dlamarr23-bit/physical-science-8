@@ -238,7 +238,7 @@
 
 /* Label a picture (2026-12-19): boxes on the picture */
 .asg .gf-lpic{ position:relative; display:inline-block; max-width:100%; line-height:0; user-select:none; -webkit-user-select:none; }
-.asg .gf-lpic img{ display:block; max-width:100%; max-height:420px; border-radius:8px; border:1px solid var(--line); }
+.asg .gf-lpic img{ display:block; min-width:280px; max-width:100%; max-height:420px; border-radius:8px; border:1px solid var(--line); }
 .asg .gf-lpic.edit{ cursor:copy; touch-action:none; }
 .asg .gf-lbox{ position:absolute; box-sizing:border-box; border:2px solid #1f5fbf; border-radius:6px; background:rgba(255,255,255,.88); min-width:20px; min-height:16px; line-height:1.1; }
 .asg .gf-lbox b{ position:absolute; left:4px; top:50%; transform:translateY(-50%); font-size:.78rem; color:#1f5fbf; }
