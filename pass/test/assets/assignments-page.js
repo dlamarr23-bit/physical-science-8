@@ -123,7 +123,7 @@
     return d.toLocaleDateString([], long ? { weekday: 'long', month: 'long', day: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric' });
   }
   function when(ms, long) { return dayWord(ms, long) + ' at ' + timeWord(ms); }
-  function plural(n, w) { return n + ' ' + (n === 1 ? w : (/(s|sh|ch|x)$/.test(w) ? w + 'es' : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' : w + 's')); }
+  function plural(n, w) { if (typeof n === 'number') n = Math.round(n * 100) / 100; return n + ' ' + (n === 1 ? w : (/(s|sh|ch|x)$/.test(w) ? w + 'es' : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' : w + 's')); }
   function num(n) { return String(Math.round(Number(n) * 10) / 10); }
   function list(xs) { return xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]; }
   function pct(v) { return Math.round(Number(v) * 1000) / 10; }   // 0.85 -> 85

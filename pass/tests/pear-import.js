@@ -3,17 +3,19 @@
    sign-in and hands it to My tests. This file turns Pear's questions into rows for the Questions tab, in the cells
    the question editor (../test/assets/assignments-page.js) and the grader read:
      multiple choice / select all / true or false  -> the same kinds
-     match table (choiceMatrix), sort into groups (classification), put in order (orderList, sortList) -> Match table
-     dropdowns and drag words into a sentence (clozeDropDown, clozeDragDrop), matching (matchList) -> Dropdown
-     type in a blank (clozeText) -> Short answer (one blank) or Written answer with key words (more blanks)
-     labels on a picture (clozeImageText, clozeImageDragDrop, clozeImageDropDown) -> Label a picture
+     match table (choiceMatrix), sort into groups (classification), put in order (orderList, sortList), matching (matchList),
+     drag words into a sentence (clozeDragDrop), drag labels onto a picture (clozeImageDragDrop) -> the same kinds (2026-12-23;
+     before that they became match tables, dropdowns and typed labels)
+     dropdowns (clozeDropDown) -> Dropdown when every menu has the same words, Mixed answers when each has its own
+     type in a blank (clozeText) -> Short answer (one blank) or Mixed answers (more blanks)
+     labels to type on a picture (clozeImageText) -> Label a picture; labels to pick (clozeImageDropDown) -> Drag labels
      graphs and drawings -> Draw; essays and math -> Written answer, graded by hand
    Anything that changed on the way in is listed (changes), so the page can tell the teacher.
    PEAR_IMPORT.convert(test, { rich: html -> cell text, plain: html -> one line of text }) answers
    { title, rows: [{ cells, kind, n, from }], pics: [picture links], changes: [{ n, text }], points, counts }.
    It runs in the teacher's browser only; dev/kinds-check.mjs tries it on made-up Pear questions. */
 (function (root) {
-  var MAX_CHOICES = 12;
+  var MAX_CHOICES = 12, MAX_ORDER = 20, PICTURE = 'Picture (Drive or https link)';
   var ORD = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th', '11th', '12th'];
   var BLANK = /<(textdropdown|textinput|response|mathinput|paragraphnumber)\b([^>]*?)(?:\/>|>\s*(?:<\/\1>)?)/gi;
 
@@ -27,6 +29,14 @@
   // A word list cell splits on , ; and new lines, and + @ "NOT " are special there: an answer keeps its words only
   function keyWord(s) { return str(s).replace(/[,;\n\r]+/g, ' ').replace(/[+@]/g, ' ').replace(/^\s*NOT\s+/i, '').replace(/\s+/g, ' ').trim(); }
   function uniq(list) { var seen = {}, out = []; list.forEach(function (x) { var k = lc(x); if (x && !seen[k]) { seen[k] = 1; out.push(x); } }); return out; }
+
+  // An ID for an item of a Blanks cell, from its words (never its place, which would give the order away)
+  function idFor(words, seen) {
+    var h = 5381, t = str(words), i, id;
+    do { for (i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; id = 'p' + h.toString(36).slice(-6); t += '+'; } while (seen[id]);
+    seen[id] = 1;
+    return id;
+  }
 
   // The pictures in a piece of Pear's HTML, in order (https only)
   function picsIn(html) {
@@ -92,6 +102,14 @@
       counts[kind] = (counts[kind] || 0) + 1;
     }
     function valid(q) { return (q.validation && q.validation.validResponse && q.validation.validResponse.value); }
+    function answersOf(q) {
+      if (q.groupPossibleResponses) { var g = [].concat.apply([], arr(q.possibleResponseGroups).map(function (x) { return arr(x && x.responses); })); if (g.length) return g; }
+      return arr(q.possibleResponses);
+    }
+    // Another right answer for the whole question: only some kinds can keep one, so say it
+    function otherRight(q) { if (alts(q).length) said('also took another answer as right; only the main one came over, so check its answers.'); }
+    // The place of a word in a list: the very same word first (CO is not Co), then without capitals
+    function wordAt(list, w) { var k = w ? list.indexOf(w) : -1; return k !== -1 || !w ? k : list.map(lc).indexOf(lc(w)); }
     function alts(q) { return arr(q.validation && q.validation.altResponses).map(function (a) { return a && a.value; }); }
 
     // ---- each kind of Pear question ----
@@ -130,6 +148,27 @@
       cells['Answer type'] = 'grid';
       add(cells, 'grid', from, pts);
     }
+    // Matching, sort into groups, drag words and drag labels: choices = the answers (words, or words and a picture link), right = one per place (from 0)
+    function places(type, kind, cells, choices, right, pts, from) {
+      var list = choices.map(function (c, i) { return { c: c, i: i }; });
+      if (list.length > MAX_CHOICES) {
+        var room = MAX_CHOICES - uniq(right.map(String)).length;
+        if (room < 0) return false;
+        list = list.filter(function (x) { if (right.indexOf(x.i) !== -1) return true; if (room > 0) { room--; return true; } return false; });
+        said('had ' + choices.length + ' answers to pick from; the right ones and the first wrong ones came over (' + MAX_CHOICES + ' at most).');
+      }
+      list.forEach(function (x, i) { cells['Choice ' + (i + 1)] = x.c; });
+      cells['Right choice'] = right.map(function (r) { return no(list.map(function (x) { return x.i; }).indexOf(r) + 1, cells); }).join(', ');
+      cells['Answer type'] = type;
+      add(cells, kind, from, pts);
+      return true;
+    }
+    // One line of a Grid rows or Blanks cell: its words, and its picture
+    function cardCell(html) {
+      var p = picsIn(html);
+      p.forEach(keepPic);
+      return (one(html) + p.map(function (u) { return ' <img ' + u + '>'; }).join('')).trim();
+    }
     function choiceMatrix(q, pts) {
       var stems = arr(q.stems).map(one), heads = arr(q.options).map(one), v = valid(q), ids = arr(q.responseIds), many = false;
       var right = stems.map(function (s, j) {
@@ -143,13 +182,12 @@
       grid(q, pts, null, stems, heads, right, q.type);
     }
     function classification(q, pts) {
-      var items = arr(q.possibleResponses).map(function (r) { return typeof r === 'string' ? { id: r, label: r } : { id: r.id || r.value, label: r.value != null && r.id ? r.value : r.label }; });
+      var items = answersOf(q).map(function (r) { return typeof r === 'string' ? { id: r, label: r } : { id: r.id || r.value, label: r.value != null && r.id ? r.value : r.label }; });
       var ui = q.uiStyle || {}, cols = arr(ui.columnTitles).map(one), rowT = arr(ui.rowTitles).map(one);
       var cl = arr(q.classifications), v = valid(q), heads = [], colOf = {};
       if (cl.length) cl.forEach(function (c, k) {
-        var h = cols[c.columnIndex] || 'Group ' + (k + 1);
-        if (rowT.length > 1 && rowT[c.rowIndex]) h = rowT[c.rowIndex] + ': ' + h;
-        heads.push(h); colOf[c.id] = k;
+        var h = [rowT[c.rowIndex], cols[c.columnIndex]].filter(Boolean).join(': ');
+        heads.push(h || 'Group ' + (k + 1)); colOf[c.id] = k;
       });
       else cols.forEach(function (h, k) { heads.push(h || 'Group ' + (k + 1)); });
       var right = items.map(function () { return -1; }), twice = false;
@@ -161,29 +199,44 @@
       };
       if (Array.isArray(v)) v.forEach(function (list, k) { arr(list).forEach(function (rid) { put(k, rid); }); });
       else if (v && typeof v === 'object') Object.keys(v).forEach(function (cid) { var k = cid in colOf ? colOf[cid] : -1; if (k !== -1) arr(v[cid]).forEach(function (rid) { put(k, rid); }); });
+      otherRight(q);
       if (twice) said('put one card in two groups; it keeps the first.');
-      said('was sort into groups; it is a Match table now (students pick each one\'s group).');
-      grid(q, pts, null, items.map(function (it) { return one(it.label); }), heads, right, q.type);
+      var cells = { Question: '' }, cards = items.map(function (it, j) { return { t: cardCell(it.label), r: right[j] }; });
+      cells.Question = stem(q.stimulus, cells);
+      if (heads.length < 2 || heads.length > MAX_CHOICES || !cards.some(function (c) { return c.r >= 0; })) { said('is sort into groups with no answer key this page could read; set each card\'s group on the card.'); return grid(q, pts, cells.Question, items.map(function (it) { return one(it.label); }), heads, right, q.type, cells[PICTURE]); }
+      if (cards.some(function (c) { return c.r < 0; })) said('had cards that belong in no group; they were left out: ' + cards.filter(function (c) { return c.r < 0; }).map(function (c) { return one(c.t) || '(a picture)'; }).join(', ') + '.');
+      cards = cards.filter(function (c) { return c.r >= 0; });
+      cells['Grid rows'] = cards.map(function (c) { return c.t; }).join('\n');
+      places('sort into groups', 'sort', cells, heads, cards.map(function (c) { return c.r; }), pts, q.type);
     }
     function order(q, pts) {
       var list = [], pos = [];
       if (q.type === 'sortList') {
-        list = arr(q.source).map(one);
+        list = arr(q.source).map(cardCell);
         pos = list.map(function () { return -1; });
         arr(valid(q)).forEach(function (src, p) { if (typeof src === 'number' && src >= 0 && src < list.length) pos[src] = p; });
       } else if (Array.isArray(q.list)) {
-        list = q.list.map(function (x) { return one(x && typeof x === 'object' ? x.label || x.value : x); });
+        list = q.list.map(function (x) { return cardCell(x && typeof x === 'object' ? x.label || x.value : x); });
         pos = list.map(function () { return -1; });
         var v = valid(q);
         if (Array.isArray(v)) v.forEach(function (src, p) { if (typeof src === 'number' && src >= 0 && src < list.length) pos[src] = p; });
         else if (v && typeof v === 'object') q.list.forEach(function (x, j) { var k = x && x.value; if (k in v) pos[j] = num(v[k], -1); });
       } else if (q.list && typeof q.list === 'object') {
         var keys = Object.keys(q.list), v2 = valid(q) || {};
-        list = keys.map(function (k) { return one(q.list[k]); });
+        list = keys.map(function (k) { return cardCell(q.list[k]); });
         pos = keys.map(function (k) { return k in v2 ? num(v2[k], -1) : -1; });
       }
+      // every place used once: the right order is known
+      var by = pos.map(function (p, j) { return { p: p, t: list[j] }; }).sort(function (a, b) { return a.p - b.p; });
+      if (list.length > 1 && list.length <= MAX_ORDER && by.every(function (x, k) { return x.t && x.p >= 0 && (!k || x.p > by[k - 1].p); })) {
+        var cells = { Question: '' }, seen = {};
+        cells.Question = stem(q.stimulus, cells);
+        cells.Blanks = JSON.stringify(by.map(function (x) { return { id: idFor(x.t, seen), t: x.t }; }));
+        cells['Answer type'] = 'put in order';
+        return add(cells, 'order', q.type, pts);
+      }
       if (list.length > MAX_CHOICES) { said('put ' + list.length + ' things in order; that is too many for a Match table, so it is a Written answer you grade by hand.'); return written(q, pts, true); }
-      said('was put in order; it is a Match table now (students pick each one\'s place: 1st, 2nd, ...).');
+      said('is put in order with no answer key this page could read; it is a Match table, so pick each one\'s place on the card.');
       grid(q, pts, null, list, ORD.slice(0, list.length), pos, q.type);
     }
 
@@ -217,41 +270,67 @@
         rightW.push(one(r));
       });
       var sets = b.ids.map(function (id, j) { var o = Array.isArray(opts) ? opts[id in ri ? ri[id] : j] : opts && opts[id]; return arr(o).map(one).map(lc).sort().join('|'); });
-      if (sets.some(function (x) { return x !== sets[0]; })) said('had different words in each menu; now every menu offers all of them.');
+      var also = b.ids.map(function () { return []; });
+      alts(q).forEach(function (a) {
+        var w = b.ids.map(function (id, j) { var e = arr(a).filter(function (x) { return x && typeof x === 'object' && x.id === id; })[0] || arr(a)[id in ri ? ri[id] : j]; return one(e && typeof e === 'object' ? e.value : e); });
+        w.forEach(function (x, j) { if (x && x !== rightW[j]) also[j].push(x); });
+      });
+      if (sets.some(function (x) { return x !== sets[0]; })) {
+        var left = [];
+        var parts = b.ids.map(function (id, j) {
+          var o = Array.isArray(opts) ? opts[id in ri ? ri[id] : j] : opts && opts[id], seen = {}, list = arr(o).map(one).filter(function (w, i, all) { return w && all.indexOf(w) === i; }), k;
+          var fewer = list.filter(function (w) { return also[j].indexOf(w) === -1; });
+          if (fewer.length > 1 && fewer.length < list.length) { left = left.concat(list.filter(function (w) { return fewer.indexOf(w) === -1; })); list = fewer; }
+          k = wordAt(list, rightW[j]);
+          if (k === -1 && rightW[j]) { list.push(rightW[j]); k = list.length - 1; }
+          if (list.length > MAX_CHOICES || list.length < 2 || k === -1) return null;
+          var y = list.map(function (w) { return { id: idFor(w, seen), t: w }; });
+          return { k: 'drop', o: y, r: [y[k].id] };
+        });
+        if (parts.length <= MAX_ORDER && parts.every(Boolean)) {
+          if (left.length) said('took more than one answer as right. A menu has one right answer here, so the other right one was taken off its menu: ' + left.join(', ') + '.');
+          else otherRight(q);
+          cells.Question = text; cells.Blanks = JSON.stringify(parts); cells['Answer type'] = 'mixed';
+          return add(cells, 'mixed', q.type, pts);
+        }
+        said('had different words in each menu; now every menu offers all of them.');
+      }
+      otherRight(q);
       dropdown(q, pts, text, words, rightW, q.type, cells['Picture (Drive or https link)']);
     }
     function clozeDragDrop(q, pts) {
       var cells = {}, b = blanks(q.stimulus), text = stem(b.html, cells);
-      var opts = arr(q.options).map(function (o) { return o && typeof o === 'object' ? { v: o.value, t: one(o.label) } : { v: o, t: one(o) }; });
+      var opts = arr(q.options).map(function (o) { return o && typeof o === 'object' ? { v: o.value, t: one(o.label), c: choiceCell(o.label) } : { v: o, t: one(o), c: choiceCell(o) }; });
       var ri = {}; arr(q.responseIds).forEach(function (r) { if (r) ri[r.id] = r.index; });
-      var v = arr(valid(q));
+      var v = arr(valid(q)), at = [];
+      otherRight(q);
       var rightW = b.ids.map(function (id, j) {
         var e = v[id in ri ? ri[id] : j];
         if (e && typeof e === 'object') e = e.value != null ? e.value : e.id;
         var hit = opts.filter(function (o) { return o.v === e; })[0];
+        at.push(hit ? opts.indexOf(hit) : wordAt(opts.map(function (o) { return o.t; }), one(e)));
         return hit ? hit.t : one(e);
       });
+      if (b.ids.length && opts.length && opts.every(function (o) { return o.c; }) && at.every(function (k) { return k >= 0; })) { cells.Question = text; if (places('drag words', 'dragwords', cells, opts.map(function (o) { return o.c; }), at, pts, q.type)) return; }
       said('was drag words into the blanks; each blank is a dropdown now.');
       dropdown(q, pts, text, opts.map(function (o) { return o.t; }), rightW, q.type, cells['Picture (Drive or https link)']);
     }
     function matchList(q, pts) {
       var cells = {}, text = stem(q.stimulus, cells);
-      var resp = q.groupPossibleResponses ? [].concat.apply([], arr(q.possibleResponseGroups).map(function (g) { return arr(g && g.responses); })) : arr(q.possibleResponses);
+      var resp = answersOf(q);
       resp = resp.map(function (r) { var h = r && typeof r === 'object' ? (r.label != null ? r.label : r.value) : r; return { v: r && typeof r === 'object' ? r.value : r, t: one(h), pic: picsIn(h)[0] || '' }; });
-      var list = arr(q.list).map(function (x) { return x && typeof x === 'object' ? { v: x.value, t: one(x.label) } : { v: x, t: one(x) }; });
+      var list = arr(q.list).map(function (x) { return x && typeof x === 'object' ? { v: x.value, t: one(x.label), c: cardCell(x.label) } : { v: x, t: one(x), c: cardCell(x) }; });
       var v = valid(q);
-      // Answers that are pictures (Donny's tests match words to pictures): a menu can't show a picture, so the pictures go in
-      // the question as Picture A, B, C ... and it becomes a Match table, a row per item, a column per picture.
-      if (resp.some(function (r) { return r.pic && !r.t; }) && resp.length <= MAX_CHOICES) {
-        var L = 'ABCDEFGHIJKL';
-        var shown = resp.map(function (r, k) { return '<b>Picture ' + L[k] + '</b>' + (r.t ? ' ' + r.t : '') + (r.pic ? '\n<img ' + keepPic(r.pic) + '>' : ''); }).join('\n');
-        var at = list.map(function (it, j) {
-          var e = Array.isArray(v) ? v[j] : v && typeof v === 'object' ? v[it.v] : '';
-          var k = -1; resp.forEach(function (r, i) { if (k === -1 && r.v === e) k = i; });
-          return k;
-        });
-        said('matched words to pictures; it is a Match table now: the pictures are labeled A, B, C ... in the question, and students pick each word\'s picture.');
-        return grid(q, pts, (text ? text + '\n' : '') + shown, list.map(function (it) { return it.t; }), resp.map(function (r, k) { return 'Picture ' + L[k]; }), at, q.type, cells['Picture (Drive or https link)']);
+      otherRight(q);
+      var at = list.map(function (it, j) {
+        var e = Array.isArray(v) ? v[j] : v && typeof v === 'object' ? v[it.v] : '', k = -1;
+        resp.forEach(function (r, i) { if (k === -1 && r.v === e) k = i; });
+        return k;
+      });
+      if (list.length && resp.length > 1 && at.every(function (k) { return k >= 0; })) {
+        cells.Question = text;
+        cells['Grid rows'] = list.map(function (it) { return it.c; }).join('\n');
+        if (places('matching', 'match', cells, resp.map(function (r) { return r.pic ? (r.t ? r.t + '\n' : '') + keepPic(r.pic) : r.t; }), at, pts, q.type)) return;
       }
       var rightW = list.map(function (it, j) {
         var e = Array.isArray(v) ? v[j] : v && typeof v === 'object' ? v[it.v] : '';
@@ -283,6 +362,16 @@
         cells['Idea 1 key words'] = answersFor(b.ids[0], 0).join(', ');
         return add(cells, 'short', q.type, pts);
       }
+      if (many <= MAX_ORDER) {
+        var parts = b0.ids.map(function (id, j) {
+          var a = answersFor(id, j), n = a[0] && /^-?\d+(\.\d+)?$/.test(a[0]);
+          return !a.length ? null : n && a.length === 1 ? { k: 'number', a: a[0], tol: 0 } : { k: 'text', keys: a.join(', ') };
+        });
+        if (parts.every(Boolean)) {
+          cells.Question = stem(b0.html, cells); cells.Blanks = JSON.stringify(parts); cells['Answer type'] = 'mixed';
+          return add(cells, 'mixed', q.type, pts);
+        }
+      }
       var b2 = blanks(q.stimulus, function (k) { return ' (' + k + ') _____ '; });
       cells.Question = stem(b2.html, cells) + '\nType the missing words in order, 1 to ' + many + '.';
       b2.ids.forEach(function (id, j) { cells['Idea ' + (j + 1) + ' key words'] = answersFor(id, j).join(', '); cells['Idea ' + (j + 1) + ' hint'] = '[blank ' + (j + 1) + '] What goes in blank ' + (j + 1) + '?'; });
@@ -301,33 +390,46 @@
       var H = W * (num(q.imageOriginalHeight, 0) / (num(q.imageOriginalWidth, 0) || 1)) || num(q.imageHeight, 0) || 400;
       var dx = num(io.x, 0), dy = num(io.y, 0), v = valid(q);
       var opts = arr(q.options);
-      var textOf = function (k, r) {
-        var out = [], val = v;
+      var textOf = function (k, r, whole) {   // whole = the label as it is in the list, its picture too
+        var out = [], keyWordOf = keyWord, one0 = one;
+        if (whole) { keyWordOf = function (x) { return x; }; one0 = choiceCell; }
         var one1 = function (val) {
           if (q.type === 'clozeImageDragDrop') {
             if (Array.isArray(val)) {
               var e = val.filter(function (x) { return x && typeof x === 'object' && x.containerIndex === k; })[0];
-              if (e) arr(e.optionIds).forEach(function (oid) { var o = opts.filter(function (x) { return x && x.id === oid; })[0]; if (o) out.push(keyWord(one(o.value))); });
-              else if (val[k] != null && typeof val[k] !== 'object') out.push(keyWord(one(val[k])));
-              else if (Array.isArray(val[k])) val[k].forEach(function (w) { out.push(keyWord(one(w))); });
+              if (e) arr(e.optionIds).forEach(function (oid) { var o = opts.filter(function (x) { return x && x.id === oid; })[0]; if (o) out.push(keyWordOf(one0(o.value))); });
+              else if (val[k] != null && typeof val[k] !== 'object') out.push(keyWordOf(one0(val[k])));
+              else if (Array.isArray(val[k])) val[k].forEach(function (w) { out.push(keyWordOf(one0(w))); });
             }
-          } else if (Array.isArray(val)) out.push(keyWord(one(val[k])));
-          else if (val && typeof val === 'object') out.push(keyWord(one(val[r && r.id])));
+          } else if (Array.isArray(val)) out.push(keyWordOf(one0(val[k])));
+          else if (val && typeof val === 'object') out.push(keyWordOf(one0(val[r && r.id])));
         };
-        one1(val); alts(q).forEach(one1);
+        one1(v); if (!whole) alts(q).forEach(one1);
         return uniq(out.filter(String));
       };
-      var boxes = [], keys = [];
+      var boxes = [], keys = [], wholes = [], bare = 0;
       resp.forEach(function (r, k) {
-        var words = textOf(k, r);
-        if (!words.length) return;
+        var words = textOf(k, r), whole = q.type === 'clozeImageText' ? [] : textOf(k, r, true);
+        if (!words.length && !whole.length) { bare++; return; }
+        wholes.push(whole.length === 1 ? whole[0] : '');
         var x = (num(r.left, 0) - dx) / W * 100, y = (num(r.top, 0) - dy) / H * 100, w = num(r.width, 120) / W * 100, h = num(r.height, 32) / H * 100;
         var f = function (z) { return Math.round(Math.max(0, Math.min(100, z)) * 10) / 10; };
         boxes.push('Box ' + (boxes.length + 1) + ': ' + f(x) + ', ' + f(y) + ', ' + f(Math.min(w, 100 - x)) + ', ' + f(Math.min(h, 100 - y)));
         keys.push(words.join(', '));
       });
       if (!boxes.length) { said('is a picture to label with no right labels set in Pear, so it is a Written answer you grade by hand.'); return written(q, pts, true); }
+      if (bare) said('had ' + bare + (bare === 1 ? ' box' : ' boxes') + ' with no right label set in Pear; left out.');
       cells['Boxes on picture'] = boxes.join('\n');
+      if (q.type !== 'clozeImageText') {
+        var all = q.type === 'clozeImageDragDrop' ? opts.map(function (o) { return choiceCell(o && typeof o === 'object' ? o.value : o); }) : [].concat.apply([], arr(q.options).map(arr)).map(one);
+        all = all.filter(function (w, i) { return w && all.indexOf(w) === i; });
+        if (alts(q).length) otherRight(q);
+        var low = all.map(function (w) { return lc(keyWord(one(w))); }), ats = keys.map(function (k, j) { var a = wholes[j] ? all.indexOf(wholes[j]) : -1; return a !== -1 ? a : k ? low.indexOf(lc(k)) : -1; });
+        if (all.length && ats.every(function (k) { return k >= 0; })) {
+          if (q.type === 'clozeImageDropDown') said('let students pick each label from a menu; now they drag the labels.');
+          if (places('drag labels', 'labeldrag', cells, all, ats, pts, q.type)) return;
+        }
+      }
       keys.forEach(function (k, j) { cells['Idea ' + (j + 1) + ' key words'] = k; });
       cells['Answer type'] = 'label';
       if (q.type !== 'clozeImageText') {
