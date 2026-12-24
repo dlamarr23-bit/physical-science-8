@@ -1,5 +1,6 @@
 /* assignments-help.js: the editor's Writing help box, and Results > Disputes. */
 .asg .qe-hpcols{ display:grid; grid-template-columns:3fr 2fr; gap:14px; } @media (max-width:820px){ .asg .qe-hpcols{ grid-template-columns:1fr; } }
+.asg .qe-hpauto{ margin-top:6px; font-size:.84rem; color:var(--soft); } .asg .qe-hpauto p{ margin:0 0 6px; line-height:1.45; } .asg .qe-hpauto i{ opacity:.5; font-style:normal; } .asg .qe-hpauto small{ margin-left:8px; } .asg .qe-fbl.own span{ color:var(--soft); } .asg .qe-fbl.own .b{ flex:none; margin-left:auto; }
 .asg .qe-hplab{ display:block; margin-bottom:4px; font-size:.84rem; font-weight:600; } .asg .qe-hplab small{ font-weight:400; color:var(--soft); }
 .asg .qe-hpready{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:8px; font-size:.84rem; } .asg .qe-hpready b{ margin-right:4px; }
 .asg .qe-hpready .b{ font-weight:500; } .asg .qe-hpready .b:disabled{ opacity:.45; cursor:default; }

@@ -51,11 +51,13 @@
 <script src="../test/assets/question-editor-extras.js" defer></script>
 <script src="../test/assets/question-editor.js" defer></script>
 <script src="../test/assets/assignments-page.js" defer></script>
+<script src="sheet-editor.js" defer></script>
 <link rel="stylesheet" href="in-launchpad.css">
+<link rel="stylesheet" href="sheet-editor.css">
 </head>
 <body class="tp-teacher">
 <div class="topbar"><div class="topbar-inner"><span class="brand"><span>My tests</span></span><span class="tp-who" id="tpWho"></span></div></div>
-<main id="main" class="kit-wrap"><p class="in-pear-say" role="status">Getting your test from Pear...</p><div id="asgRoot"><p class="kit-say">Loading...</p></div></main>
+<main id="main" class="kit-wrap"><p class="in-pear-say" role="status">Getting your test from Pear...</p><div id="asgRoot"><p class="kit-say">Loading...</p></div><div id="shtRoot" class="asg"></div></main>
 <script>
 // Mounts the teacher page (assets/assignments-page.js) once Class Pass for tests knows who is signed in.
 // ask: one request at a time (reads); askNow: straight away (saves).
@@ -91,12 +93,18 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!st.signedIn) { card('Sign in with your school Google account to see your tests.'); return; }
     if (!st.teacher) { card('This page is for the teacher. You are signed in as a student: sign in with the teacher\'s account.'); return; }
     box.innerHTML = '';
-    window.ASG_PAGE({
+    var problem = function (r) { return r && r.message ? r.message : 'The tests did not answer. Try again in a minute.'; };
+    var page = window.ASG_PAGE({
       root: box, ask: ask,
       askNow: askNow,
-      problem: function (r) { return r && r.message ? r.message : 'The tests did not answer. Try again in a minute.'; },
+      problem: problem,
       view: function () {}
     });
+    // #sheet/<Google Sheet id>: the questions of an old Review Game, Video Check, Live Lesson or the Escape Room
+    if (window.SHEET_EDITOR) {
+      var sheet = window.SHEET_EDITOR({ box: document.getElementById('shtRoot'), ask: askNow, problem: problem, pic: page.pic, IN: IN });
+      if (IN) IN.sheet(sheet);
+    }
   });
 });
 </script>

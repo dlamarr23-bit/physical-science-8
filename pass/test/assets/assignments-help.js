@@ -16,16 +16,24 @@
     ST: ST, WB: WB, READY: READY,
     // kind: the editor's kind of question; parts: a mixed question's parts
     fits: function (kind, parts) { return kind === 'written' || kind === 'short' || kind === 'mixed' && (parts || []).some(function (p) { return p && (p.k === 'text' || p.k === 'long'); }); },
-    // o: { starters, words, work (Classwork), when (Settings tsHelp), bank (Settings wordBank), check (students can check it) }
+    // The word none in the starters box: no starters here, not even the ones made by themselves
+    none: function (starters) { return /^\s*none\s*\.?\s*$/i.test(String(starters || '')); },
+    // Under the starters box: the ones made by themselves (drawn again while the teacher types in it)
+    own: function (o) {
+      return this.none(o.starters) ? '<p class="qe-tip">None: students get no starters on this question.</p>' :
+        o.auto && o.auto.length ? '<div class="qe-hpauto"><p><b>Made by itself:</b> ' + o.auto.map(esc).join(' <i>|</i> ') + '</p><button type="button" class="b sm" data-qe="starterauto">Use these and edit</button><small>or type your own above, or type none</small></div>' : '';
+    },
+    // o: { auto (the starters students get by themselves, [] = none), starters, words, work (Classwork), when (Settings tsHelp), bank (Settings wordBank), check (students can check it) }
     html: function (o) {
       var have = String(o.starters || '').split(/\r?\n/).map(function (x) { return x.trim(); });
       var say = !o.fits ? 'this kind of question doesn\'t use it, so empty both boxes or change the kind' : !o.work ? 'only Classwork shows it' : o.when === 'Off' ? 'turned off in Settings' : o.when === 'Any time' ? 'students can open it any time' : o.check ? 'shows after a wrong check, and while they fix it' : 'shows while they fix a missed question';
       return '<div class="qe-sub line">Writing help<span>' + say + '</span></div>' +
-        '<div class="qe-hpcols"><div><label class="qe-hplab">Sentence starters, one on each line</label><textarea class="qe-in box" rows="3" data-f="' + ST + '" placeholder="The sled moves faster because ___" aria-label="Sentence starters, one on each line">' + esc(o.starters) + '</textarea></div>' +
+        '<div class="qe-hpcols"><div><label class="qe-hplab">Sentence starters, one on each line</label><textarea class="qe-in box" rows="3" data-f="' + ST + '" placeholder="The sled moves faster because ___" aria-label="Sentence starters, one on each line">' + esc(o.starters) + '</textarea>' +
+        '<div class="qe-hpown">' + this.own(o) + '</div></div>' +
         '<div><label class="qe-hplab">Word bank, commas between' + (o.bank ? '' : ' <small>(word banks are off in Settings)</small>') + '</label><textarea class="qe-in box" rows="3" data-f="' + WB + '" placeholder="inertia, mass, !gravity" aria-label="Word bank, commas between">' + esc(o.words) + '</textarea><p class="qe-tip">Put ! before a word that is wrong on purpose. Students never see the !.</p></div></div>' +
         '<div class="qe-hpready"><b>Click to add one</b>' + READY.map(function (t, i) { return '<button type="button" class="b sm" data-qe="starter" data-i="' + i + '"' + (have.indexOf(t) !== -1 ? ' disabled' : '') + '>' + esc(t) + '</button>'; }).join('') + '</div>';
     },
-    add: function (starters, i) { var v = String(starters || '').replace(/\s+$/, ''); return (v ? v + '\n' : '') + READY[i]; }
+    add: function (starters, i) { if (this.none(starters)) starters = ''; var v = String(starters || '').replace(/\s+$/, ''); return (v ? v + '\n' : '') + READY[i]; }
   };
 
   /* ---------------- Results > Disputes ---------------- */

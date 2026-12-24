@@ -27,6 +27,8 @@
     // Puts words in at the caret (at the end when the box isn't being typed in), with a space where one is needed.
     function insert(text, starter) {
       var f = field();
+      // Starters made by themselves for a mixed question are sentences: they go in a written box, never a one-word one
+      if (starter && E && E.it.startLong && f && f.tagName !== 'TEXTAREA') f = fields().filter(function (x) { return x.tagName === 'TEXTAREA' && !x.disabled && !x.readOnly; })[0] || f;
       if (!f || f.disabled || f.readOnly) return false;
       var v = f.value, here = (document.activeElement === f || E.last === f) && f.selectionStart != null;
       var s = here ? f.selectionStart : v.length, e = here ? f.selectionEnd : v.length, before = v.slice(0, s), after = v.slice(e), piece = starter ? bare(text) : String(text);

@@ -337,13 +337,13 @@
         } else {
           name = 'label';
           cells['Answer type'] = 'label';
-          cells['Boxes on picture'] = boxes.slice(0, 30).map(function (x, j) { return (x.label || 'Box ' + (j + 1)) + ': ' + x.nums.join(', '); }).join('\n');
+          cells['Boxes on picture'] = boxes.slice(0, 60).map(function (x, j) { return (x.label || 'Box ' + (j + 1)) + ': ' + x.nums.join(', '); }).join('\n');
           putIdeas(ideas.slice(0, boxes.length));
           // the old boxes showed their names; here a box shows its number
           var names = boxes.map(function (x, j) { return x.label && !/^box \d+$/i.test(x.label) ? (j + 1) + '. ' + x.label : ''; }).filter(String);
           if (names.length && !cells[PIC]) cells.Question += '\n' + words(names.join('\n'));
           if (!keyed) say('has ' + plural(boxes.length - ideas.length, 'box') + ' with no answer to check, so any words were right there. Add the answers on its card.');
-          if (boxes.length > 30) say('has more than 30 boxes; the first 30 came over.');
+          if (boxes.length > 60) say('has more than 60 boxes; the first 60 came over.');
         }
       } else if (kind === 'draw') {
         cells['Answer type'] = 'draw'; auto = false; cells.Points = '0'; saw.draw++;

@@ -1,0 +1,36 @@
+/* The editor for the old Google Sheets (sheet-editor.js). Its cards are the question editor's (question-editor.css); here is only what that one has not. */
+#shtRoot{ display:none; }
+html.at-sheet #shtRoot{ display:block; }
+html.at-sheet #asgRoot{ display:none; }
+html.in-lp.at-sheet, html.in-lp.at-sheet body{ background:#fff; }
+.asg .se-head{ padding-bottom:8px; position:sticky; top:0; z-index:45; }
+.asg .se-head .ap-title h1{ outline:0; } .asg .se-head .ap-title h1:hover{ border-color:transparent; }
+.asg .se-tools{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; } .asg .se-tools .field{ width:270px; } .asg .se-tools a.b, .asg a.qe-tb{ text-decoration:none; }
+html:not(.in-lp) .asg .se-head{ top:52px; }
+.asg .se-head .b:disabled{ opacity:.45; cursor:default; }
+.asg a.b.sm{ color:var(--ink); }
+.asg .se-saved{ min-width:120px; }
+.asg .se-about{ margin-bottom:14px; padding:10px 16px; background:#fff; border:1px solid #d9dfeb; border-left:5px solid var(--blue); border-radius:10px; font-size:.9rem; }
+.asg .se-about p{ margin:0; } .asg .se-about details{ margin-top:6px; } .asg .se-about summary{ cursor:pointer; color:#6d4a00; font-weight:700; } .asg .se-about details p{ margin-top:5px; }
+/* a long list draws only what is near the screen */
+.asg .se-w{ margin-top:12px; content-visibility:auto; contain-intrinsic-size:auto 190px; } .asg .se-w:has(.qe-card.open), .asg .se-w:has(.dropb), .asg .se-w:has(.dropa){ content-visibility:visible; }
+.asg .se-w .qe-card{ scroll-margin:110px 0 12px; }
+.asg .se-w .qe-strip{ margin:10px 0 8px; }
+.asg .se-pre{ white-space:pre-line; }
+.asg .qe textarea.qe-in{ field-sizing:content; min-height:36px; } .asg .se-q{ font-size:1.06rem; font-weight:600; }
+.asg .se-lab{ display:block; margin:10px 0 4px; font-size:.82rem; font-weight:700; color:#25355a; }
+.asg .se-hint{ display:block; margin-top:4px; color:var(--soft); font-size:.8rem; } .asg .se-addpic{ width:100%; justify-content:center; min-height:72px; border:2px dashed #b9c3d8; background:#f8fafd; }
+.asg .se-w .open .qe-pict{ position:static; justify-content:center; margin-top:8px; opacity:1; } .asg .qe-card.open .qe-pic img{ max-height:240px; }
+.asg .se-note .qe-prob{ margin-top:12px; padding:8px 12px; align-items:center; flex-wrap:wrap; background:#fff6e0; border:1px solid #f0d58a; border-radius:8px; } .asg .se-note .qe-prob > span{ flex:1; min-width:200px; }
+.asg .se-del{ color:var(--red); } .asg .se-stay{ font-size:.8rem; color:var(--soft); margin-right:8px; } .asg .qe-tb:disabled{ opacity:.4; cursor:default; }
+.asg .qe-foot{ clear:both; }
+.asg .se-when{ margin-bottom:8px; } .asg .se-when small{ color:var(--soft); flex:1; } .asg .se-when input{ width:78px; } .asg .se-spot{ margin-bottom:12px; } .asg .se-vid{ display:block; width:100%; max-width:480px; aspect-ratio:16/9; border:0; border-radius:8px; background:#000; } .asg .se-vidw{ display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; }
+.asg .se-rules{ margin-top:12px; } .asg .qe-part.bad{ background:#fdf6f5; border-color:#efcfcb; } .asg .qe-parth{ justify-content:space-between; }
+.asg .se-key{ display:flex; gap:10px; align-items:baseline; margin-top:6px; } .asg .se-key > b{ flex:none; min-width:48px; font-size:.84rem; color:var(--soft); } .asg .se-key .qe-kws{ margin-top:0; }
+.asg .se-say{ margin:0; } .asg .se-say b{ margin-right:6px; }
+.asg .se-sl{ display:grid; grid-template-columns:240px minmax(0, 1fr); gap:18px; align-items:start; } .asg .se-sl.open{ grid-template-columns:360px minmax(0, 1fr); } .asg .se-sl > :only-child{ grid-column:1 / -1; }
+.asg .se-slide{ display:flex; align-items:center; justify-content:center; aspect-ratio:16/9; background:#eef2f9; border:1px solid #d9dfeb; border-radius:8px; overflow:hidden; color:var(--soft); } .asg .se-slide img{ width:100%; height:100%; object-fit:contain; }
+.asg .qe-ln select.field{ min-height:32px; }
+.asg .se-toasts{ position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:90; display:grid; gap:8px; }
+.asg .se-fail p{ margin:0 0 14px; font-size:1.05rem; color:var(--ink); }
+@media (max-width:760px){ .asg .se-sl, .asg .se-sl.open{ grid-template-columns:minmax(0,1fr); } .asg .se-tools .field{ width:100%; } }
