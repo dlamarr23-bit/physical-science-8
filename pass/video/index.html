@@ -3851,6 +3851,20 @@ function teacherBoot() {
 }
 function periodLabel(p) { return "Period " + p.period; }
 
+/* His other classes, not linked to this sheet yet (2026.12.24): asked once, after the screen has drawn. null = not asked, [] = none. */
+var MORE = null, MORE_SAY = "", STARTING = false;
+function isTestClass(c) { return /\btest\b/i.test(c.name || ""); }
+function askMore() {
+  if (MORE !== null) return;
+  MORE = []; MORE_SAY = "Looking up your other classes...";
+  var home = function () { if (document.getElementById("vcClasses")) renderTeacherHome(); };
+  withRetry(call("moreClasses"), function (r) { MORE = r.classes || []; MORE_SAY = ""; home(); }, function (err) {
+    var m = String((err && err.message) || err);
+    MORE_SAY = /Unknown request|isn't ready|is not a function/i.test(m) ? "To start with any of your classes from here, click Update now for this Video Check on the Launchpad, wait a minute, then reload this page."
+      : "Your other classes couldn't be looked up: " + m;
+    home();
+  });
+}
 function renderTeacherHome(msg) {
   stopTimers();
   TL.open = -1;
@@ -3862,9 +3876,12 @@ function renderTeacherHome(msg) {
   app.appendChild(el("div", "intro", nq + " questions. Put this screen on the projector, pick the period, and press Start. " +
     "The video stops at each question on your screen, and it pops up on every student's device in that period."));
   app.appendChild(el("div", "strip", "PERIODS"));
-  if (!T.periods.length) {
-    app.appendChild(el("div", "banner", "No classes are linked yet. In the spreadsheet, run Video Check > 1. Link Google Classroom classes. You can still preview below."));
-  } else {
+  askMore();
+  var on = {}; T.periods.forEach(function (p) { on[p.period] = true; });
+  var more = MORE.filter(function (c) { return c.used || !on[c.period]; }).sort(function (a, b) { return isTestClass(a) - isTestClass(b); });
+  var spot = el("div"); spot.id = "vcClasses"; app.appendChild(spot);
+  if (!T.periods.length && !more.length && !MORE_SAY) app.appendChild(el("div", "banner", "No classes with a period number in their name were found in Google Classroom. You can still preview below."));
+  if (T.periods.length || more.length) {
     var tb = el("table", "periods");
     tb.innerHTML = "<thead><tr><th>Period</th><th>Class</th><th>Students</th><th>Watching on their own</th><th></th></tr></thead>";
     var body = el("tbody");
@@ -3888,9 +3905,26 @@ function renderTeacherHome(msg) {
       tr.appendChild(bt);
       body.appendChild(tr);
     });
+    more.forEach(function (c) {
+      var tr = el("tr");
+      tr.appendChild(el("td", null, c.period));
+      tr.appendChild(el("td", null, c.name));
+      tr.appendChild(el("td", null, ""));
+      var st = el("td"); st.appendChild(el("span", c.used ? "" : "tag", c.used ? "Period " + c.period + " is already " + c.used + " here. To use this class, untick that one in the sheet's Classes tab." : "Not added yet. Start adds it.")); tr.appendChild(st);
+      var bt = el("td", "btns");
+      if (c.used) { tr.appendChild(bt); body.appendChild(tr); return; }
+      bt.appendChild(btn("Start live lesson", "blue", function (e) {
+        if (STARTING) return;
+        STARTING = true; e.target.disabled = true; e.target.textContent = "Adding this class...";
+        startLive(c.period, c.id);
+      }));
+      tr.appendChild(bt); body.appendChild(tr);
+    });
     tb.appendChild(body);
     app.appendChild(tb);
   }
+  if (MORE_SAY) app.appendChild(el("p", null, MORE_SAY));
+  if (more.length) app.appendChild(el("p", null, "Students open this from Google Classroom (Assign on the Launchpad posts it) or with the student link below."));
   var vs = el("div", "banner blue"); vs.id = "vsave"; vs.hidden = true;
   app.appendChild(vs);
   saveTeacherVideo();
@@ -3923,11 +3957,12 @@ function paintVideoSave() {
     s.state === "nosave" ? "This window can't save the video on this computer (a private or Incognito window often can't), so it streams during the lesson, as before. A regular Chrome window can save it." :
     "Saving the video on this computer while it plays, so it can't buffer in class: " + pct + "%. No need to wait: start whenever you're ready.";
 }
-function startLive(period) {
-  withRetry(call("liveStart", [period]), function (live) {
+function startLive(period, courseId) {
+  withRetry(call("liveStart", courseId ? [period, courseId] : [period]), function (live) {
+    if (courseId) { STARTING = false; call("getTeacherState")(function (t) { T.periods = t.periods; T.studentQuestions = t.studentQuestions; }, function () {}); }
     T.room = live.host || null; delete live.host;   // LIVE ROOM: this screen's key to the lesson's room
     T.live = live; renderTeacherLive(false);
-  }, showError);
+  }, function (err) { STARTING = false; if (courseId) renderTeacherHome(); showError(err); });
 }
 
 function renderTeacherLive(preview) {

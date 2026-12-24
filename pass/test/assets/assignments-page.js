@@ -236,7 +236,7 @@
     function loadSettings(id) {
       return askNow('checkSettings', { id: id }).then(function (r) {
         var d = D(id);
-        if (r && r.ok) { d.settings = r; d.settingsErr = ''; overlaySettings(id); keep(); }
+        if (r && r.ok) { d.settings = r; d.settingsErr = ''; overlaySettings(id); keep(); if (adHold(id) && ui.post && ui.post.id === id && ui.post.mode !== 'none') GR.usual(find(id)); }
         else d.settingsErr = problem(r);
         renderSoon();
       }, function () { D(id).settingsErr = problem(null); renderSoon(); });
@@ -253,7 +253,7 @@
     function loadClassroom(id) {
       return ask('checkClassroom', { id: id }).then(function (r) {
         var d = D(id);
-        if (r && r.ok) { d.cr = r; d.crErr = ''; keep(); } else d.crErr = problem(r);
+        if (r && r.ok) { d.cr = r; d.crErr = ''; keep(); if (adHold(id) && ui.post && ui.post.id === id && ui.post.mode !== 'none') GR.usual(find(id)); } else d.crErr = problem(r);
         renderSoon();
       }, function () { D(id).crErr = problem(null); renderSoon(); });
     }
@@ -353,7 +353,15 @@
     var GR = window.ASG_GRADES({ S: S, ask: askNow, problem: problem, toast: toast, render: renderSoon, root: document, find: find, sv: sv, has: has, className: className,
       layer: function (h, c) { openLayer(h, c); }, close: function () { closeLayer(); }, reload: function () { loadList(); },
       periods: function (a) { var p = periodsOf(a); return p.indexOf('all') !== -1 ? realPeriods() : p; }, setInfo: function (id, info) { D(id).cr = info; },
-      setDue: setDue, picking: function (id, key) { return !!(AD && AD.id === id && key in AD.sset); } });
+      setDue: setDue, picking: function (id, key) { return !!(AD && AD.id === id && key in AD.sset); },
+      isWork: function (a) { return labelOf(a) === 'Classwork'; }, draft: function (a) { return postPick(a).mode === 'draft'; },
+      givenAt: function (a) { var p = postPick(a); return p.mode === 'later' && p.at > Date.now() ? p.at : Date.now(); },   // the day students get it
+      givenNew: function (a) { return !!crOf(a) && !crClasses(a).some(function (c) { return /^(PUBLISHED|DRAFT)$/.test(c.state); }); },   // in none of his classes yet
+      given: function (a) { return crClasses(a).some(function (c) { return c.state === 'PUBLISHED'; }); },   // some class has it
+      postedFor: function (a) { return crOf(a) && crOf(a).postAt || 0; },   // the day it was already set to post
+      posting: function (a) { var p = adPost(a); return !!p && (p.mode === 'now' || p.mode === 'later'); },
+      setClose: function (id, v) { setS(id, { autoClose: v }); },
+      dropClose: function (id) { var d = AD && AD.id === id && AD, st = S.D[id] && S.D[id].settings; if (!d || !('autoClose' in d.sset)) return; delete d.sset.autoClose; if (st && st.byKey.autoClose) st.byKey.autoClose.value = d.wasS.autoClose; delete d.wasS.autoClose; } });
     // The type pictures (assignments-pictures.js): the icon in front of a name, and the picture Google Classroom shows
     var PIC = window.ASG_PICS({ root: document, find: find, problem: problem, toast: toast, render: renderSoon, saving: saving, label: labelOf, layer: function (h, c) { openLayer(h, c); }, close: function () { closeLayer(); },
       send: function (req) { var p = editChain.then(function () { return askNow('checkLook', req); }); editChain = p.then(function () {}, function () {}); return p; } });
@@ -1952,6 +1960,7 @@
       if (!st) return;
       indexSettings(st);
       if (s) Object.keys(s.values).forEach(function (k) { var r = st.byKey[k]; if (r) r.value = localValue(r, s.values[k]); });
+      if (AD && AD.id === id) Object.keys(AD.sset).forEach(function (k) { var r = st.byKey[k]; if (r) { AD.wasS[k] = r.value; r.value = localValue(r, AD.sset[k]); } });   // what waits for Save stays on top
     }
 
     /* ---------- the pieces of a card ---------- */
@@ -2333,9 +2342,21 @@
       else if (p.mode === 'draft') s = 'A <b>draft</b> waits in Google Classroom for ' + c + '. Students don\'t see it until you post it there.';
       else s = 'Not in Google Classroom yet for ' + c + '. Students can still open it from the website.';
       s += GR.testOnly(a) ? GR.testSay(a) : a.dueDay ? GR.dueSay(a) : a.due ? ' Due <b>' + esc(when(a.due, true)) + '</b>.' + (crClasses(a).some(function (c) { return c.ownDue && c.period !== 'Test'; }) ? ' A class with its own date shows below.' : '') + GR.testSay(a) : ' <b>No due date.</b>' + GR.testSay(a);
+      s += lateSay(a);
       s += ' Worth <b>' + plural(a.points, 'point') + '</b>. ';
       s += a.grades === 'draft' ? 'Grades go to Classroom as <b>drafts</b> for you to return.' : a.grades === 'return' ? 'Grades go back to students <b>right away</b>.' : 'Grades <b>don\'t</b> go to Classroom.';
       return s;
+    }
+    // After the due date: what late work loses, and until when it is taken
+    function lateSay(a) {
+      if (GR.testOnly(a) || !has(a.id, 'autoClose')) return '';
+      var ac = sv(a.id, 'autoClose'), on = sv(a.id, 'closeOn'), due = !!(a.due || a.dueDay), lose = Math.round((Number(sv(a.id, 'latePenalty')) || 0) * 100);
+      var end = ac === 'Never' ? '' : ac === 'On a date' ? (on ? esc(when(dueOf(on), true)) : '') : ac === 'End of the quarter' ? 'the last day of the quarter' : due ? esc(ac.toLowerCase()) : '';
+      if (!due) return end ? ' It closes <b>' + (ac === 'End of the quarter' ? 'on ' : '') + end + '</b>, and all work before that gets full credit.' : '';
+      var shut = ac === 'On a date' && on ? dueOf(on) : 0;
+      if (shut && shut < a.due) return ' <b>It closes ' + end + ', before it is due.</b>';
+      if (ac === 'At the due date' || shut && shut === a.due || ac === 'End of the quarter' && GR.quarterDay(a.dueDay || isoDay(a.due))) return ' It <b>closes that day</b>: no late work.';
+      return ' Late work ' + (lose ? 'loses <b>' + lose + '%</b>' : 'gets <b>full credit</b>') + (end ? ' and is taken until <b>' + end.replace(/ after$/, ' after that') + '</b>.' : ', and it never closes.');
     }
     function postLabel(a, p) {
       var now = postNow(a);
@@ -2370,7 +2391,8 @@
       // Google Classroom can't close work Class Pass posts, so Class Pass closes it on the site
       if (has(a.id, 'autoClose')) {
         var ac = sv(a.id, 'autoClose'), con = String(sv(a.id, 'closeOn') || '');
-        h += '<div class="arow"><span class="lbl">Close it by itself<small>they can still look</small></span><div class="inl">' + segOf(a.id, 'autoClose', [['Never', 'Never'], ['At the due date', 'At the due date'], ['1 day after', '1 day after'], ['2 days after', '2 days after'], ['1 week after', '1 week after']].concat(has(a.id, 'closeOn') ? [['On a date', 'On a date']] : []).concat([['End of the quarter', 'Quarter end']]));
+        if (has(a.id, 'latePenalty') && !GR.testOnly(a)) h += '<div class="arow"><span class="lbl">Late work<small>done after the due date</small></span><div class="inl"><span class="pair"><span class="why">loses</span><input class="field" style="width:70px" type="number" min="0" max="100" step="any" value="' + esc(pct(sv(a.id, 'latePenalty'))) + '" data-sset="latePenalty" data-mode="pct" data-fk="latepct" aria-label="Percent late work loses"><span class="why">% of its points. Work done by the due date keeps its full points.</span></span></div></div>';
+        h += '<div class="arow"><span class="lbl">Closes<small>no more work, they can still look</small></span><div class="inl">' + segOf(a.id, 'autoClose', [['End of the quarter', 'Last day of the quarter']].concat(has(a.id, 'closeOn') ? [['On a date', 'On a date']] : []).concat([['At the due date', 'At the due date'], ['1 day after', '1 day after'], ['2 days after', '2 days after'], ['1 week after', '1 week after'], ['Never', 'Never']])).replace('class="seg"', 'class="seg seg-wrap"');
         if (ac === 'On a date') h += '<span class="pair"><input class="field" type="date" value="' + esc(con.slice(0, 10)) + '" data-closeon="day" data-fk="closeday" aria-label="Close on this day"><input class="field" type="time" value="' + esc(con.slice(11, 16) || '23:59') + '" data-closeon="time" data-fk="closetime" aria-label="Close at this time"></span>' + (con ? '' : '<span class="why">Pick a day.</span>');
         else if (ac !== 'End of the quarter' && ac !== 'Never' && !a.due && !GR.testOnly(a)) h += '<span class="why">Needs a due date.</span>';
         if (!a.open && a.testOpen) h += '<span class="why">Closed for your classes. The Test class can still use it.</span>';
@@ -2453,12 +2475,13 @@
         if ('due' in set && a.due !== d.was.due) out.push(a.due && GR.testOnly(a) ? GR.dueLine(a) : a.due ? 'Due ' + when(a.due, true) : 'No due date');
         if ('points' in set && a.points !== d.was.points) out.push('Worth ' + plural(a.points, 'point'));
         if ('grades' in set && a.grades !== d.was.grades) out.push({ draft: 'Grades go to Classroom as drafts', 'return': 'Grades go back right away', off: 'Grades don\'t go to Classroom' }[a.grades]);
-        if ('autoClose' in ss || 'closeOn' in ss) { var ac = sv(a.id, 'autoClose'); out.push(ac === 'Never' ? 'Never closes by itself' : ac === 'On a date' ? 'Closes by itself ' + when(dueOf(sv(a.id, 'closeOn')), true) : 'Closes by itself ' + (ac === 'End of the quarter' ? 'at the ' : '') + String(ac).toLowerCase()); }
+        if ('autoClose' in ss || 'closeOn' in ss) { var ac = sv(a.id, 'autoClose'); out.push(ac === 'Never' ? 'Never closes' : ac === 'On a date' ? 'Closes ' + when(dueOf(sv(a.id, 'closeOn')), true) : 'Closes ' + (ac === 'End of the quarter' ? 'on the last day of the quarter' : String(ac).toLowerCase() + (/after$/.test(ac) ? ' it\'s due' : ''))); }
         if ('closeWarn' in ss || 'closeWarnDays' in ss) out.push(sv(a.id, 'closeWarn') === false ? 'No warning before it closes' : 'Warns them ' + plural(Number(sv(a.id, 'closeWarnDays')) || 3, 'day') + ' before it closes');
         if ('closeWarnText' in ss) out.push('New warning words');
+        if ('latePenalty' in ss) out.push('Late work loses ' + pct(sv(a.id, 'latePenalty')) + '%');
         if ('zeroForMissing' in ss) out.push(sv(a.id, 'zeroForMissing') ? 'A 0 if they never start' : 'Blank grade if they never start');
         if ('classroomText' in ss) out.push('New Classroom directions');
-        Object.keys(ss).forEach(function (k) { if (!/^(autoClose|closeOn|closeWarn|closeWarnDays|closeWarnText|zeroForMissing|classroomText)$/.test(k)) out.push('Change ' + k); });
+        Object.keys(ss).forEach(function (k) { if (!/^(autoClose|closeOn|closeWarn|closeWarnDays|closeWarnText|latePenalty|zeroForMissing|classroomText)$/.test(k)) out.push('Change ' + k); });
         if ('topic' in d && d.topic !== d.wasTopic) out.push(d.topic ? 'Classroom topic: ' + d.topic : 'No Classroom topic');
       }
       var p = adPost(a);
@@ -2507,6 +2530,7 @@
         Object.keys(d.wasS).forEach(function (k) { if (st && st.byKey[k]) st.byKey[k].value = d.wasS[k]; });
         if ('topic' in d && D(d.id).cr) D(d.id).cr.topic = d.wasTopic;
       }
+      if (a) GR.dropped(a.id);
       AD = null; ui.post = null; ui.newTopic = ui.renTopic = ui.delTopic = false;
     }
     function adSave(id) {
@@ -2519,6 +2543,7 @@
       // put the old values back, then make the changes for real (a failed save puts the old ones back again)
       if (d) { var st = S.D[id] && S.D[id].settings; Object.assign(a, d.was); Object.keys(d.wasS).forEach(function (k) { if (st && st.byKey[k]) st.byKey[k].value = d.wasS[k]; }); if (hasTopic && D(id).cr) D(id).cr.topic = d.wasTopic; }
       if (dues) Object.assign(a, dueNow);
+      var dueBack = function () { Object.assign(a, dueWas); if (AD && AD.id !== id || route.id !== id) return; var d1 = ad(id); Object.assign(a, dueNow); d1.now = dueNow; d1.dues = dues; };
       AD = null;
       GR.forget(id, 'autoClose' in ss);
       ui.postSaid = { id: id, html: 'Saving...' + (post || dues || hasTopic || 'periods' in set ? ' (Google Classroom can take a few seconds)' : '') };
@@ -2526,16 +2551,16 @@
       if (Object.keys(ss).length) real(function () { setS(id, ss); });
       var step = Object.keys(set).length ? real(function () { return editA(id, set, null, false); }) : editChain.then(function () { return { ok: true }; });   // a picture just picked is saved before it is posted
       step.then(function (x) {
-        if (!x || !x.ok) { bad.push(problem(x)); if (dues) Object.assign(a, dueWas); dues = null; return; }
+        if (!x || !x.ok) { bad.push(problem(x)); if (dues) dueBack(); dues = null; return; }
         if (!dues) return;
         saving(1);
         return askNow('checkDuesSet', { id: id, day: dues.day, mode: dues.mode, time: dues.time, times: dues.times }).then(function (y) {
           saving(-1);
-          if (!y || !y.ok) { bad.push(problem(y)); Object.assign(a, dueWas); return; }
+          if (!y || !y.ok) { bad.push(problem(y)); dueBack(); return; }
           Object.assign(a, { due: y.due, dueDay: y.dueDay, dues: y.dues });
           if (y.info) D(id).cr = y.info;
           (y.errors || []).forEach(function (e) { late.push(e + ' It is tried again by itself in a few minutes.'); });
-        }, function () { saving(-1); bad.push(problem(null)); Object.assign(a, dueWas); });
+        }, function () { saving(-1); bad.push(problem(null)); dueBack(); });
       }).then(function () {
         if (bad.length) return;
         return hasTopic ? real(function () { return saveTopic(id, topic); }) : null;
@@ -2554,7 +2579,7 @@
       }).then(function () {
         bad = bad.concat(late);
         ui.postSaid = bad.length ? { id: id, bad: true, html: '<b>Not everything was saved:</b> ' + esc(bad.join(' ')) } : null;
-        if (!bad.length) toast('Saved.');
+        if (!bad.length) { toast('Saved.'); GR.dropped(id); }
         GR.forget(id);   // its closing times are asked again
         if (!post && 'periods' in set) { loadClassroom(id); if (a.dueDay) loadList(); }   // a class added: it has its own start time now
         keep(); render();
@@ -3491,8 +3516,9 @@
           if (periodsOf(a).indexOf('all') !== -1) ps = realPeriods();
           var pi = ps.indexOf(v); if (pi === -1) ps.push(v); else ps.splice(pi, 1);
           editA(id, { periods: ps.join(', ') }, ps.length ? 'Classes: ' + list(ps.map(className)) + '.' : 'No classes picked. Nobody can see it.');
+          if (adHold(id) && ui.post && ui.post.id === id && ui.post.mode !== 'none') GR.usual(a);
           return;
-        case 'postmode': var pp = postPick(a); ui.post = { id: id, mode: v, at: pp.at }; ui.postSaid = null; render(); return;
+        case 'postmode': var pp = postPick(a); ui.post = { id: id, mode: v, at: pp.at }; ui.postSaid = null; if (v === 'none') GR.unusual(a); else GR.usual(a); render(); return;
         case 'adSave': adSave(id); return;
         case 'adCancel': adCancel(); render(); return;
         case 'adLeaveSave': closeLayer(); if (AD) adSave(AD.id); return;
@@ -3669,7 +3695,7 @@
         var pd = main.querySelector('[data-post="day"]').value, pt = main.querySelector('[data-post="time"]').value || '07:00';
         if (!pd) return;
         ui.post = { id: id, mode: 'later', at: new Date(pd + 'T' + pt).getTime() };
-        render(); return;
+        GR.usual(a); render(); return;
       }
     }
     function onKey(e) {

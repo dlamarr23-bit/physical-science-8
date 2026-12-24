@@ -1,7 +1,7 @@
 {
   "kind": "friction-article",
-  "version": "2026.12.19",
-  "optional": "a class leaderboard inside sim library games that play right in a question (Answer type stars), starting with Matter Drop.",
+  "version": "2026.12.24",
+  "optional": "nothing changes in this assignment; it only keeps the version number in step with a Live Lesson and Video Check update.",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

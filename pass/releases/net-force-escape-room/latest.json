@@ -1,7 +1,7 @@
 {
   "kind": "net-force-escape-room",
-  "version": "2026.12.19",
-  "optional": "nothing changes in this assignment; it only keeps the version number in step with a Self-Check update.",
+  "version": "2026.12.24",
+  "optional": "nothing changes in this assignment; it only keeps the version number in step with a Live Lesson and Video Check update.",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",
