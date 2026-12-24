@@ -224,7 +224,14 @@
   .lp-qfold:hover, .lp-qfold[aria-expanded="true"]{ color:var(--ink); background:var(--lp-strip); }
   .lp-dispute{ display:inline-flex; align-items:center; gap:3px; padding:1px 7px; border-radius:999px; background:#fce8e6; color:#9b2924; border:1px solid #e59b94; font-size:11.5px; font-weight:800; white-space:nowrap; text-decoration:none; }
   .lp-dispute:hover{ text-decoration:underline; }
-  button.lp-dispute{ font:inherit; font-size:11.5px; font-weight:800; cursor:pointer; }
+  .lp-title-cell .lp-dispute, .lp-table .lp-dispute{ background:#b3261e; color:#fff; border-color:#b3261e; }
+  .lp-disputes{ margin:0 0 12px; padding:10px 14px; border:2px solid #b3261e; border-radius:8px; background:#fce8e6; color:#7a1c16; font-size:14px; }
+  .lp-disputes[hidden]{ display:none; }
+  .lp-disputes b{ font-size:16px; }
+  .lp-disputes small{ display:block; margin-top:6px; font-size:12px; }
+  .lp-dsp-list{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .lp-dsp-list .lp-btn{ background:#b3261e; border-color:#b3261e; color:#fff; text-decoration:none; }
+  html[data-theme="dark"] .lp-disputes{ background:#3b1616; color:#ffd1cc; }
   .lp-dispute.long{ display:flex; width:fit-content; margin:8px 0 4px; font-size:12.5px; }
   html[data-theme="dark"] .lp-dispute{ background:#5c1f1f; color:#ffb2ab; border-color:#8a3e38; }
   /* grades to send (2026-12-14) */
@@ -452,6 +459,7 @@
   </div>
 
   <div id="lpMain" hidden>
+    <div class="lp-disputes" id="lpDisputes" role="status" hidden></div>
     <div class="lp-tools">
       <input id="lpQ" type="search" placeholder="Search assignments" aria-label="Search assignments">
       <button class="lp-btn big" type="button" id="lpAdd" data-focus="menu:+new" aria-haspopup="menu" aria-expanded="false">+ New</button>
@@ -981,7 +989,7 @@ document.addEventListener("DOMContentLoaded", function(){
     var run = testRun, ids = [];
     cards.forEach(function(a){
       var was = metrics[a.id], t = testId(a.link);
-      metrics[a.id] = {state: "loading", old: usesOld(a), last: was && (was.state === "done" ? was : was.last) || null};
+      metrics[a.id] = {state: "loading", old: usesOld(a), disputes: was ? dspOf(a) : undefined, last: was && (was.state === "done" ? was : was.last) || null};
       if(ids.indexOf(t) === -1) ids.push(t);
     });
     drawSoon();
@@ -998,6 +1006,7 @@ document.addEventListener("DOMContentLoaded", function(){
         var m = !c ? {state: "error", reason: "The tests didn't answer for this one."} : c.missing ? {state: "error", gone: true, reason: "This one was deleted. Click \u22EF, then Delete, to take its card off, or put it back with Recently deleted at the bottom of this page."} : notCounted(c) || readMetrics(c);
         // its label (Test or Classwork, 2026-12-21) is its type here too; saved with the next change to the list
         if(c && !c.missing && (c.label === "Test" || c.label === "Classwork") && (a.kind === "Test" || a.kind === "Classwork")) a.kind = c.label;
+        if(c && !c.missing && m.state === "none") m.disputes = readDisputes(c.assignment && c.assignment.disputes);
         if(m.state === "done"){ m.at = Number(r.at) || Date.now(); if(pastQuarter(a.date)) m.saved = ""; }
         settle(a, m);
       });
@@ -1080,6 +1089,11 @@ document.addEventListener("DOMContentLoaded", function(){
   function lessonBtns(a){
     var box = el("div", "lp-lesson-btns");
     if(hasOldEditor(a)) oldBtns(box, a);
+    if((isLesson(a) || isVideoCheck(a)) && okLink(a.link) && a.sheet){
+      var as = el("button", "lp-btn alt", "Assign"); as.type = "button"; as.dataset.focus = "assign:" + a.id;
+      withTip(as, "Post " + a.title + " to your classes in Google Classroom, with a due date");
+      as.addEventListener("click", function(){ openPanel(a, "classroom"); }); box.appendChild(as);
+    }
     if((isLesson(a) || isVideoCheck(a)) && okLink(a.link)) (isVideoCheck(a) ? [["live", "Live lesson", "Open the live lesson screen for " + a.title + " (put it on the projector: the video stops at each question and it pops up on every student's device)"]] :
     [["board", "Projector", "Open the projector board for " + a.title + " (the computer on the projector)"],
      ["remote", "Remote", "Open your remote for " + a.title + " (move the slides, lock screens, see answers)"]]).forEach(function(x){
@@ -1852,6 +1866,58 @@ document.addEventListener("DOMContentLoaded", function(){
     if(rep.length < list.length || rep.some(function(a){ return shown(a).partial; })) box.appendChild(el("span", "lp-label", "partial"));
     return box;
   }
+  /* DISPUTED ANSWERS AT THE TOP (2026-12-24, Donny: "For disputed answers I want to make sure I get an alert at the top of the dashboard as well as
+     next to the assignment. The message goes away after I reply to the student or fix their score"): above everything on the page, one button per
+     assignment, straight to the answers. The counts come with the numbers; peek() asks again every 2 minutes and when he comes back to this tab. */
+  var dspSig = "", dspWent = {};   // dspWent: old sheets he went to for a dispute, and when
+  // the disputes of a card, also of a test whose numbers aren't counted yet (its state is "none")
+  function dspOf(a){ var m = metOf(a), d = m && (m.state === "done" || m.disputes !== undefined ? m : m.last); return d && d.disputes || null; }
+  function drawDisputes(){
+    var box = $("lpDisputes"), cards = loaded && !work ? items.filter(function(a){ var d = dspOf(a); return d && d.open; }) : [];
+    var sig = cards.map(function(a){ return [a.id, a.title, dspOf(a).open, isTest(a)].join("|"); }).join("\n");
+    if(sig === dspSig) return;   // a button that is there stays, so a click never misses it
+    dspSig = sig; box.textContent = ""; box.hidden = !cards.length;
+    if(!cards.length) return;
+    var n = cards.reduce(function(t, a){ return t + dspOf(a).open; }, 0);
+    box.appendChild(el("b", null, "⚑ " + plural(n, "disputed answer") + (n === 1 ? " is" : " are") + " waiting for you"));
+    var list = el("div", "lp-dsp-list");
+    cards.forEach(function(a){
+      var x = el("a", "lp-btn", a.title + " (" + dspOf(a).open + ")"); toDisputes(x, a); x.dataset.focus = "dsp-top:" + a.id;
+      if(!isTest(a)) x.title = "Opens its Google Sheet: the Disputed Answers tab";
+      list.appendChild(x);
+    });
+    box.appendChild(list);
+    box.appendChild(el("small", null, "This goes away once you give full credit, give points or keep the score. You can add a reply to the student with any of the three."));
+  }
+  var peekAt = 0;
+  // only the disputes of the tests, quietly: no "Counting...", and a failed try says nothing (the next one is 2 minutes away)
+  function peek(){
+    var cards = items.filter(isTest), run = testRun;
+    if(!loaded || work || document.visibilityState !== "visible" || !tv.signedIn() || !cards.length || Date.now() - peekAt < 20000) return;
+    peekAt = Date.now();
+    testsAsk("checkLaunchpad", {ids: cards.map(function(a){ return testId(a.link); }).filter(function(x, i, all){ return all.indexOf(x) === i; })}).then(function(r){
+      if(run !== testRun || !loaded) return;
+      var moved = false;
+      cards.forEach(function(a){
+        var c = r.cards && r.cards[testId(a.link)], m = metrics[a.id], was = dspOf(a);
+        if(!c || c.missing || !m || m.state === "loading") return;
+        var now = readDisputes(c.assignment && c.assignment.disputes);
+        if((now && now.open || 0) !== (was && was.open || 0)){ m.disputes = now; moved = true; }
+      });
+      if(moved) drawSoon();
+    }, function(){ /* asked again soon */ });
+  }
+  setInterval(peek, 120000);
+  document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState !== "visible") return;
+    peek();
+    // back from an old sheet's Disputed Answers tab: that one is counted again
+    Object.keys(dspWent).forEach(function(id){
+      var a = cardById(id), d = a && dspOf(a);
+      if(!d || !d.open || Date.now() - dspWent[id] > 3600000){ delete dspWent[id]; return; }
+      refreshOne(a);
+    });
+  });
   // the Refresh metrics line (its own button, not Check for updates)
   function drawMetricsBar(){
     var box = $("lpMetrics"), act = document.activeElement, keepFocus = act && box.contains(act) && act.dataset ? act.dataset.focus : "";
@@ -1882,19 +1948,6 @@ document.addEventListener("DOMContentLoaded", function(){
       again.addEventListener("click", function(){ refreshMetrics(true); });
       box.appendChild(again);
     }
-    var dspCards = items.filter(function(a){ var d = shown(a); return d && d.disputes && d.disputes.open; });
-    if(dspCards.length){
-      var openN = dspCards.reduce(function(n, a){ return n + shown(a).disputes.open; }, 0);
-      var alText = "⚑ " + plural(openN, "disputed answer") + " waiting in " + plural(dspCards.length, "assignment"), al;
-      if(dspCards.length === 1){ al = el("a", "lp-dispute", alText); toDisputes(al, dspCards[0]); al.dataset.focus = "disputes"; }
-      else {
-        al = el("button", "lp-dispute", alText + " ▾"); al.type = "button"; al.dataset.focus = "menu:+dsp";
-        al.setAttribute("aria-haspopup", "menu"); al.setAttribute("aria-expanded", String(menuFor === "+dsp"));
-        al.addEventListener("click", function(){ if(menuFor === "+dsp") closeMenu(true); else openDisputes(al, dspCards); });
-      }
-      al.title = dspCards.map(function(a){ return a.title + ": " + shown(a).disputes.open; }).join("; ");
-      box.appendChild(al);
-    }
     var sendCards = items.filter(function(a){ var t = toSendOf(shown(a)); return (a.sheet || isTest(a)) && t && t.n; });
     if(sending) box.appendChild(el("span", "lp-tosend", "↻ Sending grades: " + sending.done + " of " + sending.total + " assignments..."));
     else if(sendCards.length){
@@ -1913,7 +1966,7 @@ document.addEventListener("DOMContentLoaded", function(){
   var menuFor = "", menuBox = null;
   function closeMenu(refocus){
     if(menuBox){ menuBox.remove(); menuBox = null; }
-    var b = menuFor === "+new" ? $("lpAdd") : menuFor === "+dsp" ? $("lpMetrics").querySelector('[data-focus="menu:+dsp"]') : menuFor && $("lpList").querySelector('[data-focus="menu:' + CSS.escape(menuFor) + '"]');
+    var b = menuFor === "+new" ? $("lpAdd") : menuFor && $("lpList").querySelector('[data-focus="menu:' + CSS.escape(menuFor) + '"]');
     if(b) b.setAttribute("aria-expanded", "false");
     menuFor = "";
     if(refocus && b) b.focus();
@@ -1923,21 +1976,6 @@ document.addEventListener("DOMContentLoaded", function(){
   var MENU_ITEMS = [["Refresh numbers", "refresh"], ["Question by question", "questions"], ["Post to Classroom", "classroom"], ["Due dates and topic", "classroom"], ["Points and late penalty", "points"],
     ["Upload grades", "grades"], ["Checklist settings", "settings"], ["Completion by period", "completion"], ["Code and updates", "code"]];
   var TEST_MENU = [["Refresh numbers", "refresh"], ["Question by question", "questions"], ["Settings", "go:settings"], ["Assign and Classroom", "go:assign"], ["Upload grades", "grades"], ["Completion by period", "completion"]];
-  // the disputed answers at the top, when several assignments have some: which one to open
-  function openDisputes(btn, cards){
-    closeMenu(false);
-    menuFor = "+dsp"; btn.setAttribute("aria-expanded", "true");
-    var m = el("div", "lp-popmenu"); m.setAttribute("role", "menu"); m.setAttribute("aria-label", "Assignments with disputed answers");
-    cards.forEach(function(a){
-      var b = el("button", null, a.title); b.type = "button"; b.setAttribute("role", "menuitem");
-      b.appendChild(el("small", null, plural(shown(a).disputes.open, "disputed answer") + (isTest(a) ? "" : " (opens its Google Sheet)")));
-      b.addEventListener("click", function(){ closeMenu(false); if(isTest(a)) location.hash = testPage(a, "results/disputes"); else window.open(sheetUrl(a.sheet), "_blank", "noopener"); });
-      m.appendChild(b);
-    });
-    menuKeys(m);
-    document.body.appendChild(m); menuBox = m; placeMenu(btn);
-    m.querySelector("button").focus();
-  }
   function openMenu(a, btn){
     closeMenu(false);
     menuFor = a.id;
@@ -2212,7 +2250,7 @@ document.addEventListener("DOMContentLoaded", function(){
       name.setAttribute("aria-label", a.title + ": open its controls");
     }
     wrap.appendChild(name);
-    if(d0 && d0.disputes && d0.disputes.open) wrap.appendChild(disputeLink(a, d0.disputes, false));
+    var dq = dspOf(a); if(dq && dq.open) wrap.appendChild(disputeLink(a, dq, false));
     if(toSendOf(d0) && d0.toSend.n) wrap.appendChild(toSendChip(a, d0.toSend));
     title.appendChild(wrap);
     if(isTest(a)) title.appendChild(testBtns(a));
@@ -2257,7 +2295,7 @@ document.addEventListener("DOMContentLoaded", function(){
      answers, if there is no sheet any more, where do I make these changes?"); an old assignment's in its sheet's Disputed Answers tab. */
   function toDisputes(x, a){
     if(isTest(a)) x.href = testPage(a, "results/disputes");
-    else if(a.sheet){ x.href = sheetUrl(a.sheet); x.target = "_blank"; x.rel = "noopener"; }
+    else if(a.sheet){ x.href = sheetUrl(a.sheet); x.target = "_blank"; x.rel = "noopener"; x.addEventListener("click", function(){ dspWent[a.id] = Date.now(); }); }
   }
   function disputeLink(a, dsp, long){
     var words = plural(dsp.open, "disputed answer"), test = isTest(a);
@@ -2507,6 +2545,7 @@ document.addEventListener("DOMContentLoaded", function(){
     return {node: wrap, value: function(){ return sel.value === "new" ? other.value.trim() : sel.value.indexOf("t:") === 0 ? sel.value.slice(2) : ""; },
       isNew: function(){ return sel.value === "new"; }};
   }
+  function weekOn(day){ var d = new Date(day + "T12:00"); d.setDate(d.getDate() + 7); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
   function dateTime(label, idBase, date, time){
     var wrap = el("span", "lp-row2"), l1 = el("label", null, label), d = el("input"), l2 = el("label", null, "Time"), t = el("input");
     d.type = "date"; d.id = idBase + "Date"; d.value = date || ""; d.min = today();
@@ -2673,7 +2712,10 @@ document.addEventListener("DOMContentLoaded", function(){
     if(notPosted.length){
       var fs = el("fieldset", "lp-fs"); fs.appendChild(el("legend", null, "Post to Classroom: " + namesOf(notPosted)));
       var tp = topicPicker(info, notPosted, a.unit, "lpPost"); fs.appendChild(tp.node);
-      var due = dateTime("Due date (blank = none)", "lpPostDue", "", "23:59"); fs.appendChild(due.node);
+      // his own date (or none) stays when the box is drawn again; a draft gets none, since nobody knows yet when it goes out
+      var own = c.postDue, due = dateTime("Due date (one week after it goes out; clear it for none)", "lpPostDue", own ? own.date : weekOn(today()), own ? own.time : "23:59"), dueBox = due.node.querySelector("input"); fs.appendChild(due.node);
+      var dueNote = el("span", "lp-note-small", "A draft gets no due date by itself. Set it here or below when you post it."); dueNote.hidden = true; fs.appendChild(dueNote);
+      due.node.addEventListener("change", function(){ c.postDue = {date: due.date(), time: due.time()}; });
       var row = el("span", "lp-row2"), pl = el("label", null, "Points"), pts = el("input"), wl = el("label", null, "When"), when = el("select");
       pts.type = "number"; pts.min = "1"; pts.max = "1000"; pts.step = "any"; pts.value = info.points || 10; pl.appendChild(pts);
       [["now", "Post now"], ["draft", "Save as a draft"], ["schedule", "Schedule"]].forEach(function(w){ var o = el("option", null, w[1]); o.value = w[0]; when.appendChild(o); });
@@ -2693,8 +2735,10 @@ document.addEventListener("DOMContentLoaded", function(){
         if(when.value === "draft"){ post(); return false; }   // a draft: students don't see it, nothing to ask
         return true;
       }
-      function post(){ runAction(a, "post", args, "Posting to " + namesOf(notPosted) + "..."); }
-      var sure = sureBtn("Post to " + n, function(){ return "Students in " + namesOf(notPosted) + " will see it " + (when.value === "schedule" ? "on " + localWords({date: at.date(), time: at.time()}) : "now") + ". Post it?"; }, post, check);
+      function post(){ delete c.postDue; runAction(a, "post", args, "Posting to " + namesOf(notPosted) + "..."); }
+      var sure = sureBtn("Post to " + n, function(){ return "Students in " + namesOf(notPosted) + " will see it " + (when.value === "schedule" ? "on " + localWords({date: at.date(), time: at.time()}) : "now") + (due.date() ? ", due " + localWords({date: due.date(), time: due.time()}) : ", with no due date") + ". Post it?"; }, post, check);
+      function dueFollow(){ dueNote.hidden = when.value !== "draft"; if(!c.postDue) dueBox.value = when.value === "draft" ? "" : weekOn(when.value === "schedule" && at.date() || today()); }
+      when.addEventListener("change", dueFollow); at.node.querySelector("input").addEventListener("change", dueFollow);
       when.addEventListener("change", function(){ at.node.hidden = when.value !== "schedule"; var b = sure.querySelector("button"); if(b && b.textContent === "Yes") sure.querySelector(".alt").click(); });
       fs.appendChild(sure);
       s.appendChild(fs);
@@ -2809,7 +2853,7 @@ document.addEventListener("DOMContentLoaded", function(){
       one.disabled = Boolean(m && m.state === "loading");
       box.appendChild(one);
     }
-    if(d && d.disputes && d.disputes.open) box.appendChild(disputeLink(a, d.disputes, true));
+    var dq = dspOf(a); if(dq && dq.open) box.appendChild(disputeLink(a, dq, true));
     if(!m){ box.appendChild(el("p", "lp-unavailable", "Not loaded yet. Click Refresh this assignment, or Refresh metrics above the table.")); return; }
     if(m.state === "loading" && !d){ box.appendChild(el("p", "lp-unavailable", "Counting...")); return; }
     if(!d){ box.appendChild(el("p", "lp-unavailable", whyNone(m))); return; }
@@ -2830,6 +2874,7 @@ document.addEventListener("DOMContentLoaded", function(){
         "Assigned = the students in this sheet's Roster tab (its linked Classroom classes).") + " Counted " + dayTime(d.at) + (d !== m ? "; " + oldWhy(d, m) : "") + "." + savedNote(d)));
   }
   function draw(){
+    drawDisputes();
     if(work) return drawArranging();
     drawHelper();
     chips(codeSummary().need);
