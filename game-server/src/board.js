@@ -20,7 +20,9 @@
 //             row per student per review game (kind 'review', set_id = the
 //             game's Google Sheet id, score = their top points, correct and
 //             total = right answers and questions in their best try, full =
-//             full credit), kept up to date by that sheet (Donny, 2026-10-26)
+//             full credit), kept up to date by that sheet (Donny, 2026-10-26).
+//             A game made on the Launchpad has a short id of its own instead
+//             (like c1a2b3c4, 2026-12-24)
 //   past      a student who left the roster (a new school year's class list,
 //             or Remove): their name and period, so their results stay on
 //             the All time leaderboards for later classes to beat (Donny,
@@ -38,7 +40,7 @@
 //             the page it came from and a screenshot if they took one. The
 //             teacher reads them on that site's Feedback inbox page. who 'site' is
 //             the nightly link check's report of videos and links that stopped working.
-//   review_games  each review game's sheet id and title (the topic it belongs to), and since 2026-11-15
+//   review_games  each review game's id (its sheet's, or its own) and title (the topic it belongs to), and since 2026-11-15
 //             its student link and each period's Classroom due date, for the
 //             current review game banner on the Review page (the teacher's pick
 //             is in the site's KV, review-current)
@@ -569,7 +571,7 @@ export class Leaderboard extends DurableObject {
     // leaves them out, and then the ones already here stay.
     if (b.info) {
       this.sql.exec('INSERT INTO review_games (id, title, updated) VALUES (?, ?, ?) ON CONFLICT(id) DO NOTHING', game, title || '', Date.now());
-      this.sql.exec('UPDATE review_games SET link = ?, dues = ?, goal = ? WHERE id = ?', reviewLink(b.info.link), JSON.stringify(reviewDues(b.info.dues)), JSON.stringify(reviewGoal(b.info.goal)), game);
+      this.sql.exec('UPDATE review_games SET link = ?, dues = ?, goal = ? WHERE id = ?', reviewLink(b.info.link, game), JSON.stringify(reviewDues(b.info.dues)), JSON.stringify(reviewGoal(b.info.goal)), game);
     }
     if (!rows.length) return { saved: 0 };
     const onRoster = new Set(this.rosterRows().map((r) => r.email));
@@ -778,9 +780,12 @@ function topicKey(v) {
 Object.assign(Leaderboard.prototype, links);
 
 // A review game's student link (the current review game, 2026-11-15): Class Pass on the physical science site, or the sheet's
-// own web app page. Anything else is dropped.
-function reviewLink(v) {
-  const s = String(v == null ? '' : v).trim();
+// own web app page. A game made on the Launchpad (2026-12-24): its page on that site, /pass/test/?a=<its own id>, with its type
+// and title after it (&kind=, &t=). Anything else is dropped, a student's private #share= pass too.
+const GAME_LINK = /^https:\/\/physical-science-8\.pages\.dev\/pass\/test\/\?a=([a-z0-9]{4,20})(?:&(?:kind=[a-z-]{1,30}|t=(?:[\w.~+-]|%[0-9A-Fa-f]{2})*))*$/;
+function reviewLink(v, game) {
+  const s = String(v == null ? '' : v).trim(), m = GAME_LINK.exec(s);
+  if (m) return m[1] === game ? s : '';
   return /^https:\/\/physical-science-8\.pages\.dev\/pass\/(?:[a-z-]+\/)?\?app=[\w-]{10,200}$/.test(s) || /^https:\/\/script\.google\.com\/macros\/s\/[\w-]{10,200}\/exec$/.test(s) ? s : '';
 }
 // Each period's due date, { "1": ms, "3": ms }: a period is a short name ("01" is "1"), a date is within a few years of now.

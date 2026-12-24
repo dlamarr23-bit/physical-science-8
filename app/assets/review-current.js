@@ -7,17 +7,19 @@
    game's sheet sends here every hour), the period race (how much of each
    period has full credit) and the student's best try and place. Play is the
    sheet's own Class Pass link, the same one Classroom has, so the score lands
-   in that sheet and on the leaderboard either way.
+   in that sheet and on the leaderboard either way. A game made on the
+   Launchpad (2026-12-24) has no sheet: its id is short (c1a2b3c4), its link is
+   /pass/test/?a=<id> on this site, and it sends its points by itself.
 
    The teacher (signed in with the teacher password, not in student view) gets
    a box above it to pick the game from the review games the site knows, or
-   to paste a game's Google Sheet link, to check each period's due time, and
+   to paste a game's link (its student link, or its Google Sheet), to check each period's due time, and
    to see the banner as each period does.
 
    Talks to:
      GET /api/pass/current-review   the banner (a signed-in student sends X-Pass)
      GET /api/review/games          teacher: the games, periods, current pick
-     PUT /api/review/current        teacher: { id } (a sheet id or link; '' = take it down)
+     PUT /api/review/current        teacher: { id } (a game's id or link; '' = take it down)
    ============================================================ */
 (function () {
   'use strict';
@@ -188,7 +190,7 @@
       play.innerHTML = '<span aria-hidden="true">&#9654;</span>&nbsp; Play the review game';
       main.appendChild(play);
     } else {
-      main.appendChild(mk('p', 'rg-nolink', 'Teacher: this game’s sheet hasn’t sent its student link yet (see the box above).'));
+      main.appendChild(mk('p', 'rg-nolink', 'Teacher: this game' + (onSite(g.id) ? '' : '’s sheet') + ' hasn’t sent its student link yet (see the box above).'));
     }
     sec.appendChild(main);
 
@@ -287,6 +289,8 @@
     });
   }
 
+  // made on the Launchpad: a short id. An older game's id is its Google Sheet's, which is much longer
+  function onSite(id) { return /^[a-z0-9]{4,20}$/.test(String(id || '')); }
   function gameById(id) { return games && games.games.filter(function (g) { return g.id === id; })[0]; }
 
   function say(text, bad) {
@@ -303,9 +307,10 @@
       return Promise.all([loadGames(), load()]).then(function () {
         var g = gameById(picked);
         if (!r.current) say('Taken down. Students don’t see a review game now.');
+        else if (onSite(picked) && (!g || !g.link)) say('Saved, but this game hasn’t sent anything to the website yet, so students don’t see it here until it does. It sends by itself every hour once the website’s Leaderboard is on in its Settings (Review game).', true);
         else if (!g) say('Saved. This sheet hasn’t sent anything to the website yet, so students don’t see it until it does. In the sheet: Self-Check > Send game points to the website leaderboard now.', true);
         else if (!g.link) say('Saved, but this sheet hasn’t sent its student link yet, so students don’t see it. Update its code (Assignment Launchpad > Update now), then in the sheet: Self-Check > Send game points to the website leaderboard now.', true);
-        else if (!Object.keys(g.dues || {}).length) say('Saved. Students see it now, but without a countdown: no class has a due date in Classroom for it yet.', true);
+        else if (!Object.keys(g.dues || {}).length) say(onSite(picked) ? 'Saved. Students see it now, but without a countdown: no class has a due date for it yet (Launchpad > Assign and Classroom).' : 'Saved. Students see it now, but without a countdown: no class has a due date in Classroom for it yet.', true);
         else say('Saved. Students see it now.');
       });
     }, function (err) { say(err.message, true); });
@@ -324,7 +329,7 @@
     var now1 = mk('span', 'rg-tnow');
     if (curId) {
       now1.appendChild(document.createTextNode('Showing: '));
-      now1.appendChild(mk('b', null, cur ? cur.title : 'a sheet that hasn’t sent anything yet'));
+      now1.appendChild(mk('b', null, cur ? cur.title : onSite(curId) ? 'a game that hasn’t sent anything yet' : 'a sheet that hasn’t sent anything yet'));
     } else now1.textContent = 'Nothing is showing to students.';
     head.appendChild(now1);
     var tog = mk('button', 'btn secondary fc-small', open ? 'Close' : curId ? 'Change' : 'Pick a game');
@@ -347,7 +352,7 @@
     list.setAttribute('role', 'radiogroup');
     list.setAttribute('aria-label', 'Review games');
     var all = (games && games.games) || [];
-    if (!all.length) list.appendChild(mk('p', 'rg-tempty', 'No review game has sent its points to the website yet. In a review game sheet: Self-Check > Send game points to the website leaderboard now.'));
+    if (!all.length) list.appendChild(mk('p', 'rg-tempty', 'No review game has sent its points to the website yet. In a review game sheet: Self-Check > Send game points to the website leaderboard now. A review game made on the Launchpad sends its points by itself.'));
     all.forEach(function (g) {
       var row = mk('button', 'rg-trow' + (g.id === picked ? ' on' : ''));
       row.type = 'button';
@@ -358,12 +363,13 @@
       txt.appendChild(mk('b', null, g.title));
       var bits = [];
       var n = Object.keys(g.dues || {}).length;
-      if (!g.sent) bits.push(['No due times yet: update this sheet’s code (Launchpad > Update now)', 'warn']);
+      if (onSite(g.id) && !g.link) bits.push(['No student link yet', 'warn']);
+      else if (!g.sent) bits.push(['No due times yet: update this sheet’s code (Launchpad > Update now)', 'warn']);
       else if (!g.link) bits.push(['No student link yet: in the sheet, step 2 (Create the assignment)', 'warn']);
       else if (n) {
         var last = Math.max.apply(null, Object.keys(g.dues).map(function (p) { return g.dues[p]; }));
         bits.push([(last < now() ? 'Was due ' : 'Due ') + when(last).replace(/ at .*/, '') + ' (' + n + ' period' + (n === 1 ? '' : 's') + ')']);
-      } else bits.push(['No due dates in Classroom yet', 'warn']);
+      } else bits.push([onSite(g.id) ? 'No due dates yet' : 'No due dates in Classroom yet', 'warn']);
       if (g.played) bits.push([g.played + ' played, ' + g.passed + ' at full credit']);
       if (g.id === curId) bits.push(['Showing now', 'now']);
       var small = mk('small');
@@ -378,17 +384,17 @@
       list.appendChild(row);
     });
     left.appendChild(list);
-    left.appendChild(mk('p', 'rg-tor', 'Or paste the game’s Google Sheet link'));
+    left.appendChild(mk('p', 'rg-tor', 'Or paste the game’s student link (or an older game’s Google Sheet link)'));
     var pasteRow = mk('div', 'rg-tpaste');
     var input = mk('input');
     input.type = 'url';
-    input.placeholder = 'https://docs.google.com/spreadsheets/d/...';
-    input.setAttribute('aria-label', 'The review game’s Google Sheet link');
+    input.placeholder = 'https://physical-science-8.pages.dev/pass/test/?a=...';
+    input.setAttribute('aria-label', 'The review game’s student link, or its Google Sheet link');
     var use = mk('button', 'btn secondary fc-small', 'Show this game');
     use.type = 'button';
     use.addEventListener('click', function () {
       var val = input.value.trim();
-      if (!val) { say('Paste the link of the review game’s Google Sheet first.', true); input.focus(); return; }
+      if (!val) { say('Paste the review game’s link first.', true); input.focus(); return; }
       save(val);
     });
     pasteRow.appendChild(input);
@@ -415,13 +421,13 @@
         var tr = mk('tr');
         tr.appendChild(mk('td', null, 'Period ' + p));
         var d = g.dues ? g.dues[p] : 0;
-        tr.appendChild(mk('td', d ? null : 'rg-warn', d ? when(d) : 'No due date in Classroom'));
+        tr.appendChild(mk('td', d ? null : 'rg-warn', d ? when(d) : 'No due date' + (onSite(g.id) ? '' : ' in Classroom')));
         tr.appendChild(mk('td', 'rg-left', d ? leftText(d - now()) : ''));
         tb.appendChild(tr);
       });
       table.appendChild(tb);
       right.appendChild(table);
-      right.appendChild(mk('p', 'rg-tnote', 'These are each class’s due date in Google Classroom. The game’s sheet sends them every hour; to send them now, in the sheet click Self-Check > Send game points to the website leaderboard now.'));
+      right.appendChild(mk('p', 'rg-tnote', onSite(g.id) ? 'These are each class’s due date for this game (Launchpad > Assign and Classroom). A change shows here within about an hour.' : 'These are each class’s due date in Google Classroom. The game’s sheet sends them every hour; to send them now, in the sheet click Self-Check > Send game points to the website leaderboard now.'));
     }
     right.appendChild(stepTitle(3, 'Show it'));
     var btns = mk('div', 'rg-tbtns');
@@ -441,7 +447,7 @@
     right.appendChild(msg);
     grid.appendChild(right);
     tbox.appendChild(grid);
-    tbox.appendChild(mk('p', 'rg-tfoot', '✔ The Play button uses the same link as your Classroom assignment, so every score goes to that game’s sheet and the leaderboard either way.'));
+    tbox.appendChild(mk('p', 'rg-tfoot', '✔ The Play button uses the same link as your Classroom assignment, so every score goes to that game’s results and the leaderboard either way.'));
   }
 
   // "See it as": the banner the way a student who isn't signed in, or each period, sees it (only while one is showing)

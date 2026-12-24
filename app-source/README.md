@@ -244,6 +244,9 @@ from GitHub, step 4).
   it on, open **Review game key** at the bottom of this page (signed in as the teacher), copy the
   key, and paste it into the sheet's Settings tab in **Website leaderboard key**. Changing the
   teacher password changes the key, so paste the new one into each review game sheet.
+  A review game made on the Launchpad (2026-12-24) has no sheet to paste into: the tests program
+  sends its points the same way, with the game's own short id and its link `/pass/test/?a=<id>`.
+  Check: `node app-source/scripts/check-review-games.mjs`.
 - **This topic** shows the topic you are teaching now. A topic is one of your flashcard sets on the
   Flashcards page, like 👓Frame of Reference👓. Pick it at the top of the Leaderboard page while
   signed in as the teacher: choose it in the **Topic** menu, then click **Make this the current

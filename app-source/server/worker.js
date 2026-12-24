@@ -816,6 +816,7 @@ async function putLaunchpad(request, env) {
     if (old) it.old = old;
     if (typeof g.tt === 'string') it.tt = text(g.tt, 200);   // the test's own title, while the card keeps another one
     if (typeof g.tg === 'string') it.tg = text(g.tg, 60);   // a test's unit in the tests program when it and this card last agreed (2026-12-23)
+    if (g.gm === 1) it.gm = 1;   // the tests program said it is a review game (2026-12-24): its type here follows that
     if (!LP_ID.test(it.id) || ids.has(it.id) || !it.title) return json({ error: 'One of the assignments could not be saved.' }, 400);
     if ((it.link && !LP_LINK.test(it.link)) || (it.old && !LP_LINK.test(it.old)) || (it.sheet && !LP_SHEET.test(it.sheet)) || (it.date && !LP_DATE.test(it.date)) || (it.script && !LP_SCRIPT.test(it.script))) {
       return json({ error: `"${it.title}" could not be saved. Check its links.` }, 400);
@@ -1762,6 +1763,8 @@ async function rosterApi(request, env, url, b) {
 // "Review games"). The sheet proves it is the teacher's with a key made from
 // the teacher password, which the teacher copies from the Leaderboard page
 // into the sheet's Settings tab. Changing EDIT_PASSWORD changes the key.
+// A game made on the Launchpad (2026-12-24, class-tools assessments/) has no sheet of its own: the tests program sends the same
+// thing for it, with the game's short id (GAME_ID) and its student link here, /pass/test/?a=<id>.
 async function reviewKey(env) {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(env.EDIT_PASSWORD).trim()), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return hex(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode('is8-review-game-v1')));
@@ -1782,7 +1785,7 @@ async function reviewResults(request, env) {
   const title = String((body.game && body.game.title) || '').slice(0, 200);
   // The student link and each period's Classroom due date (2026.11.15 sheets, every hour): the current review game banner.
   const g = body.game || {};
-  const info = 'dues' in g || 'link' in g ? { link: String(g.link || '').slice(0, 300), dues: g.dues && typeof g.dues === 'object' ? g.dues : {}, goal: g.goal && typeof g.goal === 'object' ? g.goal : null } : null;
+  const info = 'dues' in g || 'link' in g ? { link: String(g.link || '').slice(0, 2000), dues: g.dues && typeof g.dues === 'object' ? g.dues : {}, goal: g.goal && typeof g.goal === 'object' ? g.goal : null } : null;
   return boardJSON(await board(env, 'review', { game, title, info, rows: Array.isArray(body.rows) ? body.rows.slice(0, 500) : [] }));
 }
 
@@ -1792,6 +1795,15 @@ async function reviewResults(request, env) {
 // to their own period's due time (start of class on test day, from Classroom through the game's sheet), the period race, and
 // their best try. The Play button is the sheet's own Class Pass link, the same one Classroom has, so a student's score lands in
 // that sheet and on the leaderboard either way. KV review-current = { id: the game's Google Sheet id, on, saved }.
+// A game made on the Launchpad (2026-12-24) is picked by its own short id, or by its student link on this site.
+const GAME_ID = /^[a-z0-9]{4,20}$/;   // what the tests program takes as an assignment's id (it makes them "c" and 7 letters or digits)
+// The id in such a link, '' for anything else. Only the id is kept, so the link's other parts (its type and title) don't matter.
+function siteGameId(given, origin) {
+  let u = null;
+  try { u = new URL(given); } catch { return ''; }
+  const a = u.searchParams.getAll('a');
+  return (u.origin === origin || u.origin === BOOK_SITE) && /^\/pass\/test\/(?:game\/)?$/.test(u.pathname) && a.length === 1 && GAME_ID.test(a[0]) ? a[0] : '';
+}
 
 // Every folder and set name with the folder it is in, so a game's title finds its unit ("Review: Kinetic Energy and Speed" is
 // in the set "Kinetic Energy and Speed", in the folder "Energy of Motion").
@@ -1820,7 +1832,8 @@ async function reviewGamesApi(env, url) {
   return json({ ...r.data, current: pick && pick.id ? { id: pick.id, on: Boolean(pick.on), saved: pick.saved || 0 } : null });
 }
 
-// PUT /api/review/current (teacher) { id, on }: id = a game's sheet id, or a Google Sheet link (its id is taken from it);
+// PUT /api/review/current (teacher) { id, on }: id = a game's sheet id or its own short id, or a Google Sheet link or a student
+// link on this site (the id is taken from it);
 // '' takes the banner down for good. on: false hides it but keeps the pick.
 async function putReviewCurrent(request, env) {
   let body = {};
@@ -1830,12 +1843,22 @@ async function putReviewCurrent(request, env) {
     await env.FLASHCARDS.delete('review-current');
     return json({ ok: true, current: null });
   }
+  // one student's private pass is not the game's link
+  if (/#share=/.test(given)) return json({ error: 'That link is for one student only. On the Launchpad, click Copy link in the game’s row and paste that one.' }, 400);
   const m = /\/spreadsheets\/(?:u\/\d+\/)?d\/([A-Za-z0-9_-]{20,60})/.exec(given);
-  const id = m ? m[1] : given;
-  if (!/^[A-Za-z0-9_-]{20,60}$/.test(id)) return json({ error: 'That is not a Google Sheet link. Copy the address of the review game’s sheet (it has /spreadsheets/d/ in it).' }, 400);
+  const id = m ? m[1] : siteGameId(given, new URL(request.url).origin) || given;
+  if (!/^[A-Za-z0-9_-]{20,60}$/.test(id) && !(id !== given || await knownGame(env, id))) return json({ error: 'That is not a review game’s link. Paste the game’s student link (it has /pass/test/ in it), or the address of an older game’s Google Sheet (it has /spreadsheets/d/ in it).' }, 400);
   const pick = { id, on: body.on !== false, saved: Date.now() };
   await env.FLASHCARDS.put('review-current', JSON.stringify(pick));
   return json({ ok: true, current: pick });
+}
+
+// A short id by itself: one the tests program makes, or one of a game that has sent its points. Other words are a slip.
+async function knownGame(env, id) {
+  if (/^c[a-z0-9]{7}$/.test(id)) return true;
+  if (!GAME_ID.test(id) || !env.LIVE) return false;
+  const r = await board(env, 'review-games', { topics: [] });
+  return r.status === 200 && (r.data.games || []).some((g) => g.id === id);
 }
 
 /* ---------------- the Class List sheet (Donny, 2026-11-10) ---------------- */
