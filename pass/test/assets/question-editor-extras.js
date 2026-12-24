@@ -158,7 +158,6 @@
       var link = get(r, LINK).trim();
       if (was === 'elementword' && to !== was) put(r, KEYS1, '', 200);
       if (link && (was === 'stars' || to === 'stars')) { put(r, LINK, '', 200); put(r, LABEL, '', 200); }
-      if ((to === 'stars' || to === 'upload') && get(r, 'Students can check').trim()) put(r, 'Students can check', '', 200);
     }
     function to(r, was, k, h) {
       var right = (h.right || []).map(function (x) { return String(x || '').trim(); }).filter(String);

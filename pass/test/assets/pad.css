@@ -45,7 +45,7 @@
   html[data-theme="dark"] canvas.padcanvas { border-color:#8a9099; }   /* the drawing itself stays white paper */
   /* @@PAD-CSS-END */
 
-/* ---------- this program's part: its colors (night, contrast and styles change them), and the tools beside the paper ---------- */
+/* ---------- this program's part: its colors (night, contrast and styles change them), and the tools over the paper ---------- */
 .sck-ts-draw{ container-type:inline-size; }
 .sck-ts-draw .drawpad{ border:0; padding:0; background:none; color:var(--ink); }
 .sck-ts-draw .padbar{ gap:6px 12px; }
@@ -72,16 +72,29 @@
 .sck-ts-dring.down{ background:#f5b700; }
 .sck-ts-dtip{ position:absolute; z-index:1; left:8px; bottom:8px; padding:3px 9px; border-radius:4px; background:#111; color:#fff; font-size:.8rem; line-height:1.4; pointer-events:none; }
 .sck-ts-dring[hidden], .sck-ts-dtip[hidden]{ display:none; }
-@container (min-width:640px){
-  .sck-ts-draw .drawpad{ display:grid; grid-template-columns:186px minmax(0, 1fr); grid-template-rows:auto auto auto 1fr; gap:0 16px; align-items:start; }
-  .sck-ts-draw .padbar{ grid-column:1; gap:9px; }
-  .sck-ts-draw .padcolors{ grid-column:1; margin:0; }
-  .sck-ts-draw .sck-ts-dstate{ grid-column:1; }
-  .sck-ts-draw .padwrap{ grid-column:2; grid-row:1 / -1; }
-  .sck-ts-draw .qimg{ grid-column:2; grid-row:1; }
-  .sck-ts-draw .qimg ~ .padwrap{ grid-row:2 / -1; }
-  .sck-ts-draw .viewonly .padwrap{ grid-column:1 / -1; }
+/* THE TOOLS IN ROWS OVER THE PAPER (Donny, 2026-12-23: "in one row ... so the image can be larger"): one row when the question has the whole page,
+   tools and then colors beside an article or on a small screen. Whether it is saved is said beside the paper when there is room, else under it. */
+.sck-ts-draw .drawpad{ display:flex; flex-wrap:wrap; align-items:center; gap:5px 12px; }
+.sck-ts-draw .padbar{ flex:0 1 auto; margin:0; gap:4px 9px; }
+.sck-ts-draw .padbar .padgroup{ gap:3px; }
+.sck-ts-draw .drawpad button.padbtn{ width:31px; height:31px; border-radius:5px; }
+.sck-ts-draw .drawpad button.padbtn svg{ width:18px; height:18px; }
+.sck-ts-draw .padsize{ width:64px; }
+.sck-ts-draw .padcolors{ flex:0 1 auto; margin:0; gap:4px; }
+.sck-ts-draw .drawpad button.padcolor{ width:20px; height:20px; }
+.sck-ts-draw .drawpad .padpickwrap{ padding:1px; gap:0; font-size:0; }
+.sck-ts-draw .padpickring{ width:22px; height:22px; }
+.sck-ts-draw .padrecents{ gap:4px; }
+.sck-ts-draw .drawpad::before{ content:""; order:1; flex:0 0 100%; height:0; margin-top:-5px; }   /* the paper starts its own row, however small it is */
+.sck-ts-draw .qimg{ order:2; flex:1 0 100%; margin:0; }
+.sck-ts-draw .padwrap{ order:2; flex:1 1 100%; min-width:0; }
+.sck-ts-draw .sck-ts-dstate{ order:3; flex:1 1 100%; margin:0; }
+@container (min-width:1020px){
+  .sck-ts-draw .padwrap{ flex:1 1 calc(100% - 190px); }
+  .sck-ts-draw .sck-ts-dstate{ flex:0 1 170px; align-self:flex-start; margin-top:4px; }
 }
+@container (max-width:620px){ .sck-ts-draw .padbar{ gap:4px 7px; } .sck-ts-draw .drawpad button.padbtn{ width:29px; height:29px; } .sck-ts-draw .padsize{ width:46px; } }   /* half the page: tools, then colors */
+@media (pointer:coarse){ .sck-ts-draw .drawpad button.padbtn{ width:36px; height:36px; } .sck-ts-draw .drawpad button.padcolor{ width:26px; height:26px; } }
 /* the scratch pad's tools, in the help bar */
 .sck-ts-scratch{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; }
 .sck-ts-scratch .padgroup{ gap:4px; }

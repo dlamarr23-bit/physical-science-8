@@ -15,7 +15,7 @@
   // ctx: { el, button, modal, ask(action, data), problem(r), num, stamp, id(), saving(), saveNow(), words(it, answer), name(it), answer(it),
   //        check(it) -> its shown result, full(it, answer), notFull(it, the result before), result(it), repaint(it) }
   window.SCK_DISPUTE = function (ctx) {
-    var el = ctx.el, on = false, sent = {}, gave = {}, spot = null;
+    var el = ctx.el, on = false, sent = {}, gave = {}, spots = {};   // spots: each question's line on the page
 
     function load(dq) { on = !!(dq && dq.on); sent = dq && dq.sent || {}; gave = {}; }
     function find(it, answer) { return (sent[it.id] || []).filter(function (d) { return tidy(it, d.a) === tidy(it, answer); })[0] || null; }
@@ -56,9 +56,10 @@
       else if (missed && can(it) && trim(ctx.answer(it))) link(box, it);
     }
     // During the work: at the end of the row with Check answer (the link), or a line of its own under it (what happened).
-    function add(it, home) { spot = el('div', 'sck-dp'); spot.it = it; spot.key = ''; home.appendChild(spot); }
+    function add(it, home) { var spot = spots[it.id] = el('div', 'sck-dp'); spot.it = it; spot.key = ''; home.appendChild(spot); }
     function paint(it) {
-      if (!spot || spot.it !== it) return;
+      var spot = spots[it.id];
+      if (!spot) return;
       var c = ctx.check(it), missed = !!c && /^(partial|incorrect)$/.test(c.status), d = find(it, ctx.answer(it));
       var key = JSON.stringify([missed, d, on]);
       if (spot.key === key) return;
@@ -108,7 +109,7 @@
           over = true;
           got(r.dq);
           m.close();
-          if (box === spot) { spot.key = ''; paint(it); } else { var more = line(it, { status: '' }); box.parentNode.replaceChild(more, box); }
+          if (box === spots[it.id]) { box.key = ''; paint(it); } else { var more = line(it, { status: '' }); box.parentNode.replaceChild(more, box); }
           ctx.repaint(it);
           ctx.sayIt('Sent. Your teacher will look at it.');
         }, function () { stop(ctx.problem(null)); });

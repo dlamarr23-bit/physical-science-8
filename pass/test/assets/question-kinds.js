@@ -713,6 +713,9 @@
     if (/(^|\.)brainpop\.com$/.test(host)) return { kind: 'away', name: 'BrainPOP', link: u.href };
     // his simulations: a short /sims/<name> link of the class website is the sim library's page of that name
     var sm = host === 'physical-science-8.pages.dev' ? /^\/sims\/([\w-]+)\/?$/.exec(u.pathname) : host === 'sim-library-87y.pages.dev' ? /^\/([\w-]+)(?:\/(?:index\.html)?)?$/.exec(u.pathname) : null;
+    // /sims?sim=<name> and /sims#sim=<name> open that simulation too (sims.html)
+    if (!sm && host === 'physical-science-8.pages.dev' && /^\/sims(\.html)?\/?$/.test(u.pathname)) sm = /^[?#](?:.*&)?(sim)=([\w-]+)/.exec(u.search) || /^[?#](?:.*&)?(sim)=([\w-]+)/.exec(u.hash);
+    if (sm && sm[2]) { sm = [sm[0], sm[2]]; u.searchParams.delete('sim'); }
     if (sm) {   // (?mode=symbols and the like stay; the look is the page's)
       u.searchParams.delete('theme');
       var sl = 'https://sim-library-87y.pages.dev/' + sm[1].toLowerCase() + '/' + u.search;

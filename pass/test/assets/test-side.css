@@ -55,7 +55,7 @@
 html.night .tsd-art img, .sck-ts-app:is([data-contrast="reverse"], [data-contrast="blue"]) .tsd-art img{ background:#fff; }
 
 @media (max-width:820px){
-  .sck-ts-vpane:has(> .tsd){ height:44vh; } .sck-ts-app:has(> .sck-tp) .sck-ts-vpane:has(> .tsd){ height:27vh; }   /* the progress bar takes room too */
+  .sck-ts-vpane:has(> .tsd){ height:44vh; } .sck-ts-app:has(> .sck-tp) .sck-ts-vpane:has(> .tsd){ height:30vh; }   /* the progress bar takes room too */
   .tsd-tab{ padding:4px 10px; }
   .tsd-art{ padding:8px 11px 18px; }
   .sck-ts-vpane .tsd .qk-video.site .qk-frame{ flex:1 1 auto; height:auto; }

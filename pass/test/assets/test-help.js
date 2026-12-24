@@ -12,7 +12,7 @@
 
   // ctx: { el, button, help() -> test.help, right(it), wrong(it), locked(it), fixing(), area(), changed(), say(text), fit() }
   window.SCK_HELP = function (ctx) {
-    var el = ctx.el, open = {}, clicks = {}, seen = {}, E = null;
+    var el = ctx.el, open = {}, clicks = {}, seen = {}, E = null, each = {};   // each: every question on the page has its own box (E = the one being used)
 
     function has(it) { return !!(it && ctx.help() && (it.starters && it.starters.length || it.words && it.words.length)); }
     function shown(it) { return has(it) && !ctx.locked(it) && (ctx.help().when === 'any' || ctx.fixing() || ctx.wrong(it)); }
@@ -44,12 +44,12 @@
 
     // The button goes in the row with Check answer and Hint, the box under it.
     function add(it, row, box) {
-      E = null;
+      E = each[it.id] = null;
       if (!has(it)) return;
       var b = ctx.button('Help me write', 'soft'), panel = el('div', 'sck-hp'), words = it.words || [], starters = it.starters || [];
       b.classList.add('sck-hpbtn');
       b.insertAdjacentHTML('afterbegin', BULB);
-      E = { it: it, btn: b, panel: panel, pills: [], last: null };
+      var mine = E = each[it.id] = { it: it, btn: b, panel: panel, pills: [], last: null };
       b.addEventListener('mousedown', function (e) { e.preventDefault(); });   // the caret stays where it was
       b.addEventListener('click', function () { open[it.id] = !open[it.id]; paint(it); if (open[it.id]) panel.scrollIntoView({ block: 'nearest' }); });
       var pill = function (home, t, starter) {
@@ -57,6 +57,7 @@
         p.type = 'button';
         p.addEventListener('mousedown', function (e) { e.preventDefault(); });
         p.addEventListener('click', function () {
+          E = mine;
           if (!starter && left(it) === 0) return;
           E.note.textContent = '';
           if (!insert(t, starter)) return;
@@ -84,7 +85,7 @@
       panel.setAttribute('role', 'group'); panel.setAttribute('aria-label', 'Help me write');
       row.appendChild(b);
       box.appendChild(panel);
-      fields().forEach(function (f) { f.addEventListener('focus', function () { if (E) E.last = f; }); });
+      fields().forEach(function (f) { f.addEventListener('focus', function () { mine.last = f; }); });
     }
     // Used starters and words turn gray: whole words, the longest first.
     function used() {
@@ -98,7 +99,8 @@
       });
     }
     function paint(it) {
-      if (!E || E.it !== it) return;
+      E = each[it.id] || null;
+      if (!E) return;
       var on = shown(it), was = E.panel.hidden;
       E.btn.hidden = !on;
       E.panel.hidden = !on || !open[it.id];

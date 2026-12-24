@@ -1,5 +1,5 @@
 /* PROGRESS, STREAKS, BADGES AND THE MYSTERY PICTURE ON CLASSWORK (2026-12-23), as in the Self-Check (self-check/boost.js; its pictures, badges and
-   fireworks come from wins-shared.js). One thin bar under the tools: the level, how many are answered and right, the grade so far, right answers in a
+   fireworks come from wins-shared.js). One thin bar under the tools: the checks left (checkTool in self-check-test.js), the level, how many are answered and right, the grade so far, right answers in a
    row, and the mystery picture. The grade so far only counts answers the student checked, so it says nothing they haven't seen. The sheet keeps the row
    and the badges (SelfCheckWins.gs); in the preview this page does. self-check-test.js makes one: SCK_PROGRESS(ctx). */
 (function () {
@@ -17,7 +17,9 @@
       if (c && c.status && (ctx.same(it) || c.locked)) return c.status === 'correct' ? 'ok' : c.status === 'partial' ? 'part' : 'no';
       return !ctx.answered(it) ? 'blank' : c && c.status ? 'chg' : 'ans';
     }
-    function on() { return !!ctx.T().progress; }
+    // The bar and the colors: Show progress is on, or students can check answers (2026-12-23). The grade so far only with Show progress.
+    function checks() { return ctx.T().label === 'Classwork' && ctx.items().some(function (it) { return it.check; }); }
+    function on() { return !!ctx.T().progress || checks(); }
     function wins() { return W && ctx.T().wins || null; }
     function load() { marks = null; mine = ctx.T().wins ? { s: ctx.T().wins.s || 0, b: ctx.T().wins.b || 0, g: (ctx.T().wins.g || []).slice() } : null; shown = -1; B = null; }
 
@@ -37,11 +39,13 @@
     }
 
     /* ---- the bar ---- */
-    function bar() {
+    // check: the Check answer button and the checks left, or null
+    function bar(check) {
       var chip = ctx.levels && ctx.levels.chip();
       B = null;
       if (!on() && !wins() && !chip) return null;
       B = { box: el('div', 'sck-tp') };
+      if (check) B.box.appendChild(check);
       if (chip) B.box.appendChild(chip);
       if (on()) {
         B.count = el('button', 'sck-tpcount'); B.count.type = 'button'; B.count.title = 'See all the questions and jump to one';
@@ -73,7 +77,7 @@
         var all = items.length - n.read, done = all - n.blank, t = done + ' of ' + all + ' answered' + (n.ok ? ', ' + n.ok + ' right' : '');
         B.words.textContent = t;
         B.count.setAttribute('aria-label', t + (n.part ? ', ' + n.part + ' partly right' : '') + (n.no ? ', ' + n.no + ' not right yet' : '') + '. See all the questions.');
-        var g = ctx.fixing() ? null : soFar();
+        var g = ctx.fixing() || !ctx.T().progress ? null : soFar();
         B.grade.textContent = '';
         B.grade.hidden = !g;
         if (g) { B.grade.appendChild(document.createTextNode('Grade so far: ')); B.grade.appendChild(el('b', null, g.n ? ctx.num(g.pts) + ' / ' + ctx.num(ctx.points()) : 'none yet')); }
@@ -197,12 +201,19 @@
 
     /* ---- the question list and the done screen ---- */
     // One tile of the question list in the color of its result
-    function tile(it, t) {
+    // and, when it can be checked, whether it was and how many checks are left. view: only looking at finished work
+    function tile(it, t, view) {
       if (!on() || isNote(it)) return;
-      var s = state(it), w = t.querySelector('.sck-ts-tstate');
+      var s = state(it), w = t.querySelector('.sck-ts-tstate'), used = tries(it, view);
       t.classList.add('tp', 'st-' + s);
-      if (w && s !== 'ok') w.textContent = WORDS[s];
-      t.setAttribute('aria-label', (t.getAttribute('aria-label') || '').replace(/, (not )?answered/, ', ' + WORDS[s].toLowerCase()));
+      if (w && (s !== 'ok' || view)) w.textContent = WORDS[s];
+      if (used) t.appendChild(ctx.el('span', 'sck-tpleft', used));
+      t.setAttribute('aria-label', (t.getAttribute('aria-label') || '').replace(/, (not )?answered/, ', ' + WORDS[s].toLowerCase()) + (used ? ', ' + used.toLowerCase() : ''));
+    }
+    function tries(it, view) {
+      var c = ctx.ck(it), n = ctx.left(it), did = !!(c && c.status);
+      if (!it.check || view || (c && c.locked)) return '';
+      return n < 0 ? (did ? 'Checked' : 'Not checked') : did ? 'Checked, ' + n + ' left' : n ? n + (n === 1 ? ' check left' : ' checks left') : 'No checks left';
     }
     // The counts over the list: how many are right, partly right, not right yet
     function counts(box) {

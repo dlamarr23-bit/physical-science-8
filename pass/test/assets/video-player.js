@@ -209,7 +209,11 @@
       if (!side || !app || !art || isFull()) return;
       var z = box.getBoundingClientRect().width / box.offsetWidth || 1, pane = box.closest('.sck-ts-qpane'), foot = app.querySelector('.sck-ts-foot');   // z: Display > Zoom
       var end = pane ? pane.getBoundingClientRect().bottom : window.innerHeight - (foot ? foot.offsetHeight : 0), up = pane ? pane.scrollTop : window.scrollY;
+      // all questions on one page: the question's own card fits between the bars, wherever it is on the page
+      var one = app.classList.contains('allq');
+      if (one) { var bars = 0; ['.sck-ts-bar', '.sck-tp', '.sck-ts-help'].forEach(function (s) { var b = app.querySelector(s); if (b) bars += b.offsetHeight; }); end -= pane ? pane.getBoundingClientRect().top : bars; }
       function left() {
+        if (one) up = 8 - art.getBoundingClientRect().top;
         var a = art.getBoundingClientRect(), s = side.getBoundingClientRect(), f = frame.getBoundingClientRect(), cols = side.closest('.qk-cols') || side, c = cols.getBoundingClientRect();
         var area = cols.querySelector('.sck-ts-answer'), below = area && area.getBoundingClientRect().top >= s.bottom - 1;
         // (the player's own end, not the column's: the column can be stretched by the answers next to it)

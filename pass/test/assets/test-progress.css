@@ -2,17 +2,25 @@
    wins-shared.css (made from the Self-Check) comes first; here its parts take the page's own colors, so every style and dark pages work. */
 
 /* ---- the bar under the tools ---- */
-.sck-tp{ display:flex; align-items:center; gap:6px 14px; min-height:36px; padding:3px 14px; background:var(--paper); color:var(--ink); border-bottom:1px solid var(--line); font-size:.86rem; }
+.sck-tp{ position:sticky; top:50px; z-index:19; display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; min-height:36px; padding:3px 14px; background:var(--paper); color:var(--ink); border-bottom:1px solid var(--line); font-size:.86rem; }
 .sck-tp [hidden]{ display:none; }
+.sck-ts-bar:has(~ .sck-tp){ border-bottom-color:transparent; box-shadow:none; } .sck-tp{ box-shadow:0 2px 8px -6px rgba(0,0,0,.3); }   /* two lines of one tool bar */
+.sck-tpcheck{ position:relative; flex:none; display:inline-flex; align-items:center; gap:8px; }
+.sck-tpcheck .sck-ts-checkleft{ min-width:88px; }
+/* a question gets back the room the bar took */
+@media (min-width:900px){ .sck-tp ~ .sck-ts-stage{ padding-top:4px; padding-bottom:4px; } .sck-tp ~ .sck-ts-stage .sck-ts-q{ padding-top:8px; padding-bottom:10px; } .sck-tp ~ .sck-ts-stage .sck-ts-answer{ margin-top:8px; } }
+/* the line under the question, when nothing is left in it */
+.sck-ts-checkrow:not(:has(> :not([hidden], :empty))){ display:none; }
+.sck-ts-checks:not(:has(> .sck-ts-checkrow > :not([hidden], :empty))):not(:has(.sck-ts-checkres:not(.none))){ display:none; }
 .sck-tp button{ font-family:inherit; cursor:pointer; }
 .sck-tp button:focus-visible{ outline:3px solid var(--ts-blue); outline-offset:1px; }
-.sck-tpcount{ flex:1 1 200px; min-width:0; display:flex; align-items:center; gap:10px; min-height:28px; padding:0; border:0; background:none; color:inherit; font-size:inherit; text-align:left; }
+.sck-tpcount{ flex:1 1 200px; min-width:min-content; display:flex; align-items:center; gap:10px; min-height:28px; padding:0; border:0; background:none; color:inherit; font-size:inherit; text-align:left; }
 .sck-tpsegs{ flex:1 1 auto; min-width:60px; display:flex; gap:2px; height:12px; }
 .sck-tpsegs i{ flex:1 1 0; min-width:2px; border-radius:2px; border:1px solid var(--ink-soft); background:transparent; }
 .sck-tpsegs i.here{ box-shadow:0 0 0 2px var(--ink); }
-.sck-tpwords{ flex:none; font-weight:700; }
+.sck-tpwords{ flex:none; font-weight:700; white-space:nowrap; }
 .sck-tpgrade{ flex:none; }
-.sck-tpsegs .st-ans, .sck-tpsegs .st-chg{ background:var(--ts-blue); border-color:var(--ts-blue); opacity:.55; }
+.sck-tpsegs .st-ans, .sck-tpsegs .st-chg{ background:var(--ts-pick); border-color:var(--ts-pick); opacity:.6; }   /* always blue, in every style: green, yellow and red are only for checked answers */
 .sck-tpsegs .st-ok{ background:#2f9e5b; border-color:#1f6b45; }
 .sck-tpsegs .st-part{ background:#f1c232; border-color:#8a6400; }
 .sck-tpsegs .st-no{ background:#cf4037; border-color:#8a1f1f; }
@@ -29,8 +37,10 @@
 .sck-ts-tile.tp.st-ok{ background:var(--ck-ok-bg); border-color:var(--ck-ok); }
 .sck-ts-tile.tp.st-part{ background:var(--ck-part-bg); border-color:var(--ck-part); }
 .sck-ts-tile.tp.st-no{ background:var(--ck-no-bg); border-color:var(--ck-no); }
-.sck-ts-tile.tp:is(.st-ans, .st-chg){ background:var(--ts-blue-bg); border-color:var(--ts-blue); }
-.sck-ts-tile.tp.st-blank{ border-style:dashed; }
+.sck-ts-tile.tp:is(.st-ans, .st-chg){ background:var(--ts-pick-bg); border-color:var(--ts-pick); }
+.sck-ts-tile.tp.st-blank{ border-style:dashed; border-color:var(--ink-soft); } .sck-ts-tile.tp.st-blank .sck-ts-tstate{ color:var(--ink-soft); }
+.sck-tpleft{ font-size:.72rem; line-height:1.25; color:var(--ink-soft); }
+.sck-ts-tiles:not(.big):has(.sck-tpleft){ grid-template-columns:repeat(auto-fill, minmax(112px, 1fr)); }
 
 .sck-ts-legend .sck-tpn::before{ border-radius:50%; } .sck-ts-legend .sck-tpn.st-ok::before{ background:#2f9e5b; } .sck-ts-legend .sck-tpn.st-part::before{ background:#f1c232; } .sck-ts-legend .sck-tpn.st-no::before{ background:#cf4037; }
 
@@ -97,7 +107,18 @@ a.sck-ts-btn.help svg{ fill:currentColor; }
 .sck-ts-viewbar{ padding:6px 14px; font-size:.92rem; text-align:center; background:var(--ts-blue-bg); color:var(--ink); border-bottom:2px solid var(--ts-blue); }
 
 @media (max-width:1100px){ .sck-tpwords{ font-size:.82rem; } .sck-lvname{ display:none; } }
-@media (max-width:760px){ .sck-tp{ flex-wrap:wrap; padding:4px 10px; } .sck-tpcount{ flex-basis:100%; order:9; } }
+@media (max-width:760px){ .sck-tp{ gap:3px 14px; padding:2px 10px; } .sck-tpcount{ flex-basis:100%; order:9; } }
 @media print{ .sck-tp{ display:none; } }
 /* room for the name, Sign out and Help, so the start screen still fits */
 .sck-ts-start:has(.sck-ts-whoend .help){ max-width:880px; }
+
+/* ---- all questions on one page (Classwork): a card for each, the current one outlined ---- */
+.sck-ts-btn.allbtn{ flex:none; min-height:30px; padding:2px 11px; font-size:.86rem; order:8; } .sck-ts-btn.allbtn[hidden]{ display:none; }
+.sck-ts-app.allq .sck-ts-stage{ display:flex; flex-direction:column; gap:14px; }
+.sck-ts-app.allq .sck-ts-stage > *{ flex:none; min-width:0; }
+.sck-ts-app.allq .sck-ts-q.now{ outline:3px solid var(--ts-pick); outline-offset:1px; }
+.sck-ts-app.allq .sck-ts-btn.side{ display:none; }
+.sck-ts-lockq, .sck-ts-allend{ display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px 16px; padding:14px 18px; background:var(--paper); color:var(--ink); border:2px dashed var(--ink-soft); border-radius:4px; }
+.sck-ts-lockq .sck-tphead{ margin:0; } .sck-ts-allend{ border-style:solid; border-width:1px; border-color:var(--line); font-weight:700; }
+@media (max-width:480px){ .sck-tpcheck{ display:none; } }   /* a phone: the line under the question says it */
+.sck-ts-app.allq .sck-ts-help{ position:sticky; top:50px; z-index:18; }

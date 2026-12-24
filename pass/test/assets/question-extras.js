@@ -112,13 +112,15 @@
   // H: { el, button, say, ask, problem, stamp, id(), att(), preview, embed, get(it), set(it, text), put(it, link) (kept without a save),
   //      locked(it), gone(), over(), busy(), sending(on), paused(), done(message), name(it), rich(node, text), fit() }
   window.QEXTRAS = function (H) {
-    var pics = {}, says = {}, sending = {}, failedPics = {}, timers = {}, opened = {}, G = null;
+    var pics = {}, says = {}, sending = {}, failedPics = {}, timers = {}, opened = {}, games = {};   // games: each star game on the page (one, or all questions on one page)
 
     /* ---------- a photo or a screenshot ---------- */
-    var spot = null;   // the picture box on the screen: { it, zone, prev, dz, big, pick, meta }
-    function meta(it, text, tone) { says[it.id] = [text, tone || '']; if (spot && spot.it === it) { spot.meta.textContent = text; spot.meta.className = 'qx-meta' + (tone ? ' ' + tone : ''); } }
+    var spots = {};   // each picture box: { it, zone, prev, dz, big, pick, meta }
+    function spotNow() { var it = H.now && H.now(), s = it && spots[it.id]; return s && s.zone.isConnected ? s : null; }
+    function meta(it, text, tone) { says[it.id] = [text, tone || '']; var spot = spots[it.id]; if (spot) { spot.meta.textContent = text; spot.meta.className = 'qx-meta' + (tone ? ' ' + tone : ''); } }
     function paintPic(it) {
-      if (!spot || spot.it !== it) return;
+      var spot = spots[it.id];
+      if (!spot) return;
       var url = pics[it.id], has = !!url || !!H.get(it);
       spot.prev.hidden = !url; if (url && spot.prev.src !== url) spot.prev.src = url;
       spot.zone.classList.toggle('has', !!url);
@@ -138,7 +140,7 @@
       dz.appendChild(pick); dz.appendChild(file); dz.appendChild(m);
       zone.appendChild(prev); zone.appendChild(dz);
       area.appendChild(zone);
-      spot = { it: it, zone: zone, prev: prev, big: big, pick: pick, meta: m };
+      spots[it.id] = { it: it, zone: zone, prev: prev, big: big, pick: pick, meta: m };
       pick.addEventListener('click', function (e) {
         e.stopPropagation();
         document.dispatchEvent(new CustomEvent('qk-video-open', { detail: { ms: 180000 } }));   // the file window takes the focus: not leaving the page
@@ -160,7 +162,12 @@
     }
     // Ctrl+V anywhere on the page while the picture box shows, unless a box to type in has the cursor
     document.addEventListener('paste', function (e) {
-      if (!spot || !spot.zone.isConnected || H.gone() || document.querySelector('.sck-ts-modal') || /^(INPUT|TEXTAREA)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+      var spot = spotNow();
+      if (!spot && H.room && H.room()) {   // all questions on one page: the picture box nearest the middle of the screen
+        var mid = window.innerHeight / 2, far = function (s) { var r = s.zone.getBoundingClientRect(); return r.bottom < 90 || r.top > window.innerHeight - 60 ? 1e9 : Math.abs((r.top + r.bottom) / 2 - mid); };
+        spot = Object.keys(spots).map(function (k) { return spots[k]; }).filter(function (s) { return s.zone.isConnected && !H.locked(s.it) && far(s) < 1e9; }).sort(function (a, b) { return far(a) - far(b); })[0];
+      }
+      if (!spot || H.gone() || document.querySelector('.sck-ts-modal') || /^(INPUT|TEXTAREA)$/.test(e.target.tagName) || e.target.isContentEditable) return;
       e.preventDefault();
       var f = pictureFrom(e.clipboardData);
       if (f) send(spot.it, f);
@@ -220,23 +227,26 @@
     /* ---------- a star game ---------- */
     window.addEventListener('message', function (e) {
       var d = e.data;
-      if (!G || !G.frame.contentWindow || e.source !== G.frame.contentWindow || e.origin !== G.origin || !d || typeof d !== 'object') return;
-      if (d.simStarsReady) { if (d.leaderboard) G.board = true; tell(); board(); }
-      if (d.simBoardWant) { G.board = true; board(); }
-      if (typeof d.simHeight === 'number' && isFinite(d.simHeight)) { G.want = Math.round(d.simHeight); fitGame(); }
-      if (d.simStars && Array.isArray(d.simStars.levels)) got(d.simStars.levels, d.simStars.score);
+      var id = Object.keys(games).filter(function (k) { return games[k].frame.contentWindow && games[k].frame.contentWindow === e.source; })[0], G = games[id];
+      if (!G || e.origin !== G.origin || !d || typeof d !== 'object') return;
+      if (d.simStarsReady) { if (d.leaderboard) G.board = true; tell(G); board(G); }
+      if (d.simBoardWant) { G.board = true; board(G); }
+      if (typeof d.simHeight === 'number' && isFinite(d.simHeight)) { G.want = Math.round(d.simHeight); fitGame(G); }
+      if (d.simStars && Array.isArray(d.simStars.levels)) got(G, d.simStars.levels, d.simStars.score);
     });
     // The game gets the height it asks for, up to the room over the bottom bar: the whole game shows without scrolling the page
     // (a falling game's tubes are at its bottom). A taller one scrolls inside its frame, or opens full screen.
-    function fitGame() {
-      if (!G || !G.frame.isConnected) return;
+    function fitGame(G) {
+      if (!G.frame.isConnected) return;
       var f = G.frame, r = f.getBoundingClientRect(), pane = f.closest('.sck-ts-qpane'), foot = document.querySelector('.sck-ts-foot'), zoom = f.offsetWidth ? r.width / f.offsetWidth : 1;
       var room = pane ? pane.getBoundingClientRect().bottom - r.top - pane.scrollTop : window.innerHeight - (foot ? foot.offsetHeight : 0) - r.top - window.scrollY;
+      var all = H.room ? H.room() : 0;   // all questions on one page: the game and its question fit between the bars
+      if (all) room = all - (r.top - f.closest('.sck-ts-q').getBoundingClientRect().top) - 8;
       f.style.height = Math.round(Math.max(pane ? 300 : 320, Math.min(G.want || 2400, room / (zoom || 1) - 34))) + 'px';
     }
-    window.addEventListener('resize', fitGame);
+    window.addEventListener('resize', function () { Object.keys(games).forEach(function (k) { fitGame(games[k]); }); });
     function stars(it, area) {
-      G = null;
+      delete games[it.id];
       var box = el('div', 'qx qx-stars'), line = el('div', 'qx-sline'), url = starsUrlOk(it.game);
       line.setAttribute('role', 'status');
       if (!url) { line.textContent = it.game ? 'This game can\'t show here. Tell your teacher.' : 'This game can\'t be played on a test. Go on to the next question.'; box.appendChild(line); area.appendChild(box); return { mark: function () {}, lock: function () {} }; }
@@ -244,29 +254,30 @@
       try { var u = new URL(url); u.searchParams.set('theme', document.documentElement.classList.contains('night') ? 'dark' : 'light'); src = u.href; } catch (e) { /* as it is */ }
       var f = el('iframe', 'qx-game');
       f.title = 'Game for ' + H.name(it); f.setAttribute('allow', 'fullscreen');
-      G = { it: it, frame: f, line: line, box: box, origin: new URL(src).origin, last: starsScore(H.get(it)) };
-      f.addEventListener('load', tell);
+      var G = games[it.id] = { it: it, frame: f, line: line, box: box, origin: new URL(src).origin, last: starsScore(H.get(it)) };
+      if (H.room && H.room()) f.loading = 'lazy';
+      f.addEventListener('load', function () { tell(G); });
       f.src = src;
       var top = el('div', 'qx-stop'), full = H.button('Full screen', 'soft small');
       top.appendChild(line); if (f.requestFullscreen && document.fullscreenEnabled) top.appendChild(full);
       full.addEventListener('click', function () { f.requestFullscreen().catch(function () { H.say('Full screen isn\'t allowed here.'); }); });
       box.appendChild(top); box.appendChild(f); area.appendChild(box);
-      starLine(); fitGame();
+      starLine(G); fitGame(G);
       return { keep: true, mark: function () {}, lock: function () {} };   // keep: never drawn again while it shows (the game would start over)
     }
-    function starLine() {
+    function starLine(G) {
       var list = starsList(H.get(G.it)), words = starsWords(H.get(G.it)), sum = list.reduce(function (a, b) { return a + b; }, 0);
       G.line.textContent = words ? 'Your best: ' + words + (H.preview ? '   (Preview: not saved)' : '') : 'Play the game. Your best stars on each level save here by themselves, and they are your points.';
       G.box.className = 'qx qx-stars' + (!list.length ? '' : list.every(function (x) { return x >= 4; }) ? ' ok' : sum ? ' part' : ' no');
-      fitGame();   // the line may take two rows now
+      fitGame(G);   // the line may take two rows now
     }
     // What the game hears: the stars this student already has. own: this page keeps them, not the device. unlockAll: the teacher's preview.
-    function tell() {
-      if (!G || !G.frame.contentWindow) return;
+    function tell(G) {
+      if (!G.frame.contentWindow) return;
       var a = H.get(G.it), note = H.preview ? 'Preview: stars are not saved.' : 'Your best stars on each level save to this assignment by themselves.';
       try { G.frame.contentWindow.postMessage({ simStars: { best: starsList(a), bestScore: starsScore(a), own: true, unlockAll: !!H.preview, compact: true, note: note } }, G.origin); } catch (e) { /* the frame is gone */ }
     }
-    function got(levels, score) {
+    function got(G, levels, score) {
       if (H.gone()) return;
       var was = H.get(G.it), before = starsList(was), best = starsScore(was), now = levels.slice(0, 12).map(function (x) { x = Number(x); return isFinite(x) ? Math.max(0, Math.min(5, Math.floor(x * 2) / 2)) : 0; });
       var n = Math.max(before.length, now.length), out = [], up = now.length > before.length;
@@ -275,18 +286,17 @@
       if (isFinite(score) && score > best) { best = Math.min(99999999, score); up = true; }
       if (!up) return;
       H.set(G.it, starsText(out, best));
-      starLine();
+      starLine(G);
     }
     // The class leaderboard, when the game asked for one. One request at a time; a failure just leaves the old board.
-    function board() {
-      var g = G;
+    function board(g) {
       if (!g || !g.board) return;
       if (g.busy) { g.more = true; return; }
       g.busy = true; g.more = false;
       H.ask('checkTestBoard', { id: H.id() }).then(function (b) {
         g.busy = false;
         try { if (b && b.ok && !b.off && g.frame.contentWindow) g.frame.contentWindow.postMessage({ simBoard: { period: b.period, mine: b.mine, all: b.all } }, g.origin); } catch (e) { /* the frame is gone */ }
-        if (g.more) board();
+        if (g.more) board(g);
       }, function () { g.busy = false; });
     }
 
@@ -294,7 +304,7 @@
     function short(it, area, hint, place) {
       var inp = el('input', 'sck-ts-short');
       inp.type = 'text'; inp.autocomplete = 'off'; inp.spellcheck = false; inp.maxLength = 200; inp.value = H.get(it); inp.placeholder = place;
-      inp.setAttribute('aria-labelledby', 'sckTsQ');
+      inp.setAttribute('aria-labelledby', H.qid ? H.qid(it) : 'sckTsQ');
       inp.setAttribute('autocapitalize', 'off');
       inp.addEventListener('input', function () { H.set(it, inp.value); });
       inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); H.next(); } });
@@ -363,13 +373,13 @@
         elements: function (it, area) { return short(it, area, 'Write the element names, with commas between them.', 'Type the element names'); }
       },
       add: add, steps: steps, told: told, flush: flush,
-      left: function () { if (G && !G.frame.isConnected) G = null; },
-      playing: function () { return !!G && G.frame.isConnected; },
+      left: function () { Object.keys(games).forEach(function (k) { if (!games[k].frame.isConnected) delete games[k]; }); },
+      playing: function () { return Object.keys(games).some(function (k) { return games[k].frame.isConnected; }); },
       waiting: function () { return !!Object.keys(sending).length; },
       // a save came back: a new best score is on the class leaderboard now
-      saved: function () { if (!G || !G.board) return; var s = starsScore(H.get(G.it)); if (s > G.last) { G.last = s; board(); } },
+      saved: function () { Object.keys(games).forEach(function (k) { var G = games[k], s = starsScore(H.get(G.it)); if (G.board && s > G.last) { G.last = s; board(G); } }); },
       words: function (it, a) { return it.kind === 'upload' ? 'a picture' : it.kind === 'stars' ? starsWords(a) : it.kind === 'elementword' ? String(a).split('|').map(function (x) { return x.trim() || '(blank)'; }).join(' = ') : null; },
-      reset: function () { pics = {}; says = {}; failedPics = {}; opened = {}; timers = {}; G = null; spot = null; }
+      reset: function () { pics = {}; says = {}; failedPics = {}; opened = {}; timers = {}; games = {}; spots = {}; }
     };
   };
   window.QEXTRAS.timer = timerButton; window.QEXTRAS.timerOf = timerOf; window.QEXTRAS.timerSecs = timerSecs; window.QEXTRAS.timerText = timerText;

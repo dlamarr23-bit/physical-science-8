@@ -16,6 +16,8 @@
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function docId(v) { v = String(v || '').trim(); if (!/^https:\/\/(docs|drive)\.google\.com\//i.test(v) || /\/d\/e\/|\/(folders|spreadsheets|presentation|forms)\//.test(v)) return ''; var m = /\/d\/([-\w]{10,})/.exec(v) || /[?&]id=([-\w]{10,})/.exec(v); return m ? m[1] : ''; }
   function simOk(v) { v = String(v || '').trim(); return /^(?:(?:https?:\/\/)?physical-science-8\.pages\.dev)?\/?sims\/[a-z0-9][a-z0-9-]*\/?(?:index\.html)?(?:[?#].*)?$/i.test(v) || /^https:\/\/[^\s"'<>\\]+$/i.test(v); }
+  // the page that lists every simulation, not one of them
+  function simList(v) { return /^(?:(?:https?:\/\/)?physical-science-8\.pages\.dev)?\/?sims(?:\.html)?\/?(?:[?#](?!(?:.*&)?sim=[\w-]).*)?$/i.test(String(v || '').trim()) || /^https?:\/\/sim-library-87y\.pages\.dev\/?(?:index\.html)?(?:[?#].*)?$/i.test(String(v || '').trim()); }
   function when(t) { return new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
   function many(n, one) { return n + ' ' + one + (n === 1 ? '' : 's'); }
   function flat(t) { return String(t).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
@@ -63,7 +65,8 @@
       var v = String(o.sv(x[0]) || '').trim();
       if (x[3] === '2' && !v && !String(o.sv('tsSim') || '').trim()) return;
       h += '<div class="spk-sim">' + o.textIn(x[0], x[2], 'a /sims/ link or another https link', x[3] === '1' ? 'Your own simulations match the page\'s light or dark look and keep their place while students change questions. A PhET link works too.' : '');
-      if (v && !simOk(v)) h += '<p class="spk-bad">The link must start with https:// or /sims/, so it doesn\'t show for now.</p>';
+      if (v && simList(v)) h += '<p class="spk-bad" role="status">This link opens your list of simulations, not one simulation. Press Pick one of my simulations below and choose the one students need.</p>';
+      else if (v && !simOk(v)) h += '<p class="spk-bad">The link must start with https:// or /sims/, so it doesn\'t show for now.</p>';
       h += '<div class="spk-row"><button type="button" class="b sm" data-act="sidepick" data-v="sim' + x[3] + '" data-fk="spk-s' + x[3] + '">Pick one of my simulations</button>' + (v ? '<button type="button" class="b sm" data-act="sidepick" data-v="off' + x[3] + '" data-fk="spk-o' + x[3] + '">Take it out</button>' : '') + '</div>';
       if (v) h += o.textIn(x[1], 'Name on its tab', x[3] === '1' ? 'Simulation' : 'Simulation 2', '');
       h += '</div>';

@@ -28,6 +28,7 @@
 .qk-side .qkv-tr{ height:110px; }
 .qk-side .qkv.tight:not(.full) .qkv-cap{ display:none; }
 .qk-side .qkv.tight:not(.full) .qkv-tr{ height:80px; }
+.sck-ts-app:has(.sck-tp) .qk-side .qkv.tight:not(.full) .qkv-tr{ height:54px; }   /* room for the bar's second line */
 
 /* beside all the questions: it fills its side, and the picture gives up room for the words */
 .sck-ts-vpane .qkv .qk-frame{ flex:0 1 auto; min-height:120px; max-height:none; }

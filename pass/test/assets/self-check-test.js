@@ -131,7 +131,10 @@
     // Check as you go and corrections (Classwork, 2026-12-22): cks = each checked question's result, with the answer it was for (a)
     var cks = {}, checking = '', checkTries = 0, checkTimer = 0, checkNote = {}, previewN = {}, hintOn = {}, fixing = false;
     // The question on the screen: the box its answer goes in and what question-kinds.js gave back for it
-    var area = null, view = null, checkEls = null;
+    var area = null, view = null, checkEls = null, checkTop = null;   // checkTop: the checks left, in the bar at the top (checkTool)
+    // ALL QUESTIONS ON ONE PAGE (Classwork, 2026-12-23): blocks = each question drawn there { k, art, area, view, els }; the variables above are
+    // always the current question's (use, inQ). aside = another question's turn for a moment: the bars stay on the current one.
+    var all = false, blocks = {}, aside = false, stripEl = null, allBtn = null, underBars = null, downAt = false, spyOff = 0, spyT = 0, fitT = 0, laterT = 0, laterIds = {};
     // The video beside the questions: its pane, the questions' pane, and the width the student dragged it to
     var qpane = null, middle = null, vidW = 0, leftSide = null;
     // Draw questions (2026-12-19): one drawing per question, kept here and saved to the teacher's Drive (checkUpload)
@@ -195,6 +198,7 @@
       if (PROG) PROG.load();
       if (DISP) { DISP.load(T.dq); if (!st.sub || fixing) DISP.apply(items); }
       if (window.PAGE_STYLES) PAGE_STYLES.use(T.label === 'Classwork' && T.styles !== false && !embed);   // page-styles.js: a Test never has a style
+      document.documentElement.classList.toggle('classwork', T.label === 'Classwork' && !embed);   // the old Self-Check look, styles or not
     }
     /* ---- Help me write and Dispute it (Classwork's writing help, disputes; test-help.js, test-dispute.js) ---- */
     /* ---- progress, wins, levels, Say it, signing out (2026-12-23): test-progress.js, test-levels.js, test-say.js, test-session.js ---- */
@@ -215,7 +219,7 @@
       go: function (k) { if (k === cur && area) return; cur = -1; go(k); }, inside: function () { return !!app && !submitted; }, oneWay: function () { return !!T.noBack; }
     }) : null;
     var PROG = window.SCK_PROGRESS ? SCK_PROGRESS({
-      el: el, modal: modal, T: function () { return T; }, points: function () { return A.points; }, title: function () { return A.title; }, items: function () { return items; }, answered: answered, ck: ckOf, same: ckSame,
+      el: el, modal: modal, T: function () { return T; }, left: ckLeft, points: function () { return A.points; }, title: function () { return A.title; }, items: function () { return items; }, answered: answered, ck: ckOf, same: ckSame,
       cur: function () { return cur; }, fixing: function () { return fixing; }, preview: preview, levels: LEVELS, openList: questionList, num: api.num, order: function (list, seed) { return shuffled(list, (T.seed || '') + '|' + seed); }
     }) : null;
     var SAY = window.SCK_SAY ? SCK_SAY({ el: el, button: button, on: function () { return T.say && !submitted; }, locked: isLocked, area: function () { return area; } }) : null;
@@ -255,21 +259,22 @@
         if (c && c.locked && !other) return;
         cks[it.id] = { status: 'correct', marks: null, message: 'Your teacher gave this answer full credit.', left: ckLeft(it), locked: true, a: a };
         delete checkNote[it.id];
-        if (other) { answers[it.id] = a; if (items[cur] === it && area) redraw(); }
+        if (other) { answers[it.id] = a; if (shown(it)) inQ(it, redraw); }
         paintCheck(it);
       },
       result: ckOf,
-      notFull: function (it, was) { if (was) cks[it.id] = was; else delete cks[it.id]; if (items[cur] === it && area) redraw(); }
+      notFull: function (it, was) { if (was) cks[it.id] = was; else delete cks[it.id]; if (shown(it)) inQ(it, redraw); }
     }) : null;
     /* ---- star games, photos, one or two words, timers, rubric rows, hint steps (question-extras.js) ---- */
     var QX = window.QEXTRAS ? QEXTRAS({
       el: el, button: button, say: function (t) { say(t); }, ask: api.ask, problem: api.problem, clock: function () { return api.clock(Date.now()); }, preview: preview,
       id: function () { return A.id; }, att: function () { return st.att || 1; }, name: function (it) { return qName(items.indexOf(it)).toLowerCase(); },
       get: function (it) { return String(answers[it.id] || ''); }, set: function (it, v) { setAnswer(it, v); },
-      put: function (it, v) { answers[it.id] = v; if (items[cur] === it && area) paintCheck(it); setStatus(preview ? 'Preview: answers are not saved.' : 'All answers saved ' + api.clock(Date.now()), preview ? '' : 'ok'); },
+      put: function (it, v) { answers[it.id] = v; paintCheck(it); if (all) later(it); setStatus(preview ? 'Preview: answers are not saved.' : 'All answers saved ' + api.clock(Date.now()), preview ? '' : 'ok'); },
       locked: function (it) { return isLocked(it); }, gone: function () { return !app || submitted; }, busy: function () { return inflight || upflight; }, sending: function (on) { upflight = on; },
       paused: function () { showPaused(); }, big: function (src, alt) { bigPicture(src, alt); }, next: function () { nextPressed(); }, fit: function () { fitPics(); },
-      rich: function (n, t) { if (window.SCK_RICH) SCK_RICH.into(n, t); else n.textContent = t; }, boxes: function (it, box) { return RENDER.boxes(it, box); }
+      rich: function (n, t) { if (window.SCK_RICH) SCK_RICH.into(n, t); else n.textContent = t; }, boxes: function (it, box) { return RENDER.boxes(it, box); },
+      now: function () { return items[cur]; }, qid: qId, room: function () { return all ? roomTall() : 0; }
     }) : null;
     load(A);
 
@@ -686,7 +691,7 @@
       checkEls = null;
       if (!it.check && !it.hint && !(HELP && HELP.has(it)) && !(SAY && SAY.has(it)) || viewing && !ckOf(it) && !it.hint) return null;
       var box = el('div', 'sck-ts-checks'), row = el('div', 'sck-ts-checkrow'), E = { it: it };
-      if (it.check) {
+      if (it.check) {   // under every question, like a Self-Check (Donny, 2026-12-23)
         E.btn = button('Check answer', 'go', 'check');
         E.btn.addEventListener('click', function () { askCheck(it); });
         row.appendChild(E.btn);
@@ -696,7 +701,7 @@
         E.hintBtn.addEventListener('click', function () { hintOn[it.id] = !hintOn[it.id]; paintHint(E); if (hintOn[it.id]) showCheck(it, E.hint); if (hintOn[it.id]) say('Hint: ' + plainQ(it.hint)); });
         row.appendChild(E.hintBtn);
       }
-      if (it.check) { E.left = el('span', 'sck-ts-checkleft'); row.appendChild(E.left); }
+      if (E.btn) { E.left = el('span', 'sck-ts-checkleft'); row.appendChild(E.left); }
       box.appendChild(row);
       if (HELP) HELP.add(it, row, box);
       if (SAY) SAY.add(it, row, box);
@@ -723,24 +728,48 @@
       E.hintBtn.setAttribute('aria-expanded', on ? 'true' : 'false');
       E.hintBtn.querySelector('.sck-ts-lbl').textContent = on ? 'Hide hint' : 'Hint';
     }
+    // CHECK ANSWER AT THE TOP (2026-12-23, Donny): the second line of the tool bar holds the button, the checks left and the colored bar
+    // (test-progress.js), so they are in one place on every question. Classwork with a question to check; never on a Test.
+    function checkTool() {
+      checkTop = null;
+      if (embed || viewing || T.label !== 'Classwork' || !items.some(function (it) { return it.check; })) return null;
+      var E = { box: el('span', 'sck-tpcheck'), left: el('span', 'sck-ts-checkleft') };
+      E.box.appendChild(E.left);
+      return checkTop = E;
+    }
+    function paintTool() {
+      var it = items[cur], E = checkTop, there = !!it && !!area;
+      if (allBtn) allBtn.hidden = !there;
+      if (!E) return;
+      E.box.hidden = !there;   // not on the review screen: no question is open there
+      if (!there) return;
+      if (it.check) { var left = ckLeft(it); E.left.textContent = isLocked(it) ? 'Right!' : left < 0 ? 'Check any time' : left === 0 ? 'No checks left' : plural(left, 'check') + ' left'; return; }
+      E.left.textContent = isNote(it) ? 'Nothing to check here' : 'No check on this one';
+    }
+    // The button and the checks left, under the question
+    function paintBtn(it, E) {
+      var same = ckSame(it), locked = isLocked(it), left = ckLeft(it), busy = checking === it.id;
+      E.btn.hidden = locked;
+      E.btn.disabled = busy || !!checking || same || left === 0 || !answered(it);
+      E.btn.querySelector('.sck-ts-lbl').textContent = busy ? 'Checking...' : same ? 'Checked' : 'Check answer';
+      E.left.textContent = viewing ? '' : locked || left < 0 ? '' : left === 0 ? (same ? 'No checks left' : 'No checks left. You can still change your answer.') : plural(left, 'check') + ' left';
+    }
     // The button, the checks left, the result line, and the colors on the answer
     function paintCheck(it) {
+      it = it && byId[it.id] || it;   // the work may have been loaded again since: the question as it is now
+      if (all && it && items[cur] !== it) { if (shown(it)) inQ(it, function () { paintCheck(it); }); return; }
       if (!it || items[cur] !== it || !area) return;
       var c = ckOf(it), same = ckSame(it), locked = isLocked(it), left = ckLeft(it), E = checkEls && checkEls.it === it ? checkEls : null;
       paintMarks(it, same || locked ? c : null, locked);
       if (HELP) HELP.paint(it);
       if (SAY) SAY.paint(it);
       if (DISP) DISP.paint(it);
-      if (PROG) PROG.paint();
-      if (!E || !E.btn) return;
-      var busy = checking === it.id, lbl = E.btn.querySelector('.sck-ts-lbl');
-      E.btn.hidden = locked;
-      E.btn.disabled = busy || !!checking || same || left === 0 || !answered(it);
-      lbl.textContent = busy ? 'Checking...' : same ? 'Checked' : 'Check answer';
-      E.left.textContent = viewing ? '' : locked || left < 0 ? '' : left === 0 ? (same ? 'No checks left.' : 'No checks left. You can still change your answer.') : plural(left, 'check') + ' left';
+      if (!aside) { if (PROG) PROG.paint(); paintTool(); }
+      if (!E || !E.res) return;
+      if (E.btn) paintBtn(it, E);
       var tone = '', head = '', body = checkNote[it.id] || '';
       if (!body && c && (same || locked)) { tone = c.status; head = (CK_WORDS[c.status] || ['', ''])[1]; body = ckMessage(c); if (locked && !viewing) body += (body ? '\n' : '') + 'This one is done, so it is locked.'; }
-      else if (!body && c && c.status) body = ('Last check: ' + (CK_WORDS[c.status] || ['', ''])[1] + ' ' + ckMessage(c)).trim() + '\nYou changed your answer after that.' + (left === 0 || viewing ? '' : ' Check it again when you are ready.');
+      else if (!body && c && c.status) body = ('Last check: ' + (CK_WORDS[c.status] || ['', ''])[1] + ' ' + ckMessage(c)).trim() + '\nYou changed your answer after that.' + (viewing ? '' : left === 0 ? ' You have no checks left, but you can still change it.' : ' Check it again when you are ready.');
       // the message may already start with the same words
       if (head && body && body.toLowerCase().replace(/[^a-z]/g, '').indexOf(head.toLowerCase().replace(/[^a-z]/g, '')) === 0) head = '';
       var key = tone + '|' + head + '|' + body + (tone ? JSON.stringify([c.rubric, c.tips]) : '');
@@ -754,6 +783,7 @@
       tx.appendChild(document.createTextNode(body));
       if (QX && tone) QX.told(tx, c);
       E.res.appendChild(tx);
+      if (tone && view && view.fit && (it.graph || it.table)) view.fit();   // a result of two lines: the graph gives it the room
     }
     // c = the result to show on the answer now, or null for none
     function paintMarks(it, c, locked) {
@@ -777,11 +807,13 @@
       if (checking || submitted || !app || !it.check || isLocked(it) || ckSame(it) || ckLeft(it) === 0 || !answered(it)) return;
       checking = it.id; checkTries = 0;
       delete checkNote[it.id];
-      paintCheck(it);
+      paintCheck(it); paintOthers();
       say('Checking.');
       sendCheck(it, String(answers[it.id] || ''));
     }
-    function checkFailed(it, words) { checking = ''; checkNote[it.id] = words; paintCheck(it); if (items[cur] && items[cur] !== it) paintCheck(items[cur]); showCheck(it); say(words); }
+    function checkFailed(it, words) { checking = ''; checkNote[it.id] = words; paintCheck(it); if (items[cur] && items[cur] !== it) paintCheck(items[cur]); paintOthers(); showCheck(it); say(words); }
+    // one check at a time: the other questions' buttons wait too (all questions on one page)
+    function paintOthers() { if (all) items.forEach(function (x) { if (shown(x)) inQ(x, function () { if (checkEls && checkEls.btn) paintBtn(x, checkEls); }); }); }
     // The result (or the hint) under a tall question: scrolled into view above the bottom bar. Not while the student is typing on.
     function showCheck(it, node) {
       var E = checkEls && checkEls.it === it && items[cur] === it ? checkEls : null, foot = app && app.querySelector('.sck-ts-foot');
@@ -840,12 +872,14 @@
         c.locked = r.status === 'correct';
       }
       // Right: that answer is kept on the sheet and can't change any more, so the page shows the same one.
-      if (c.locked && trimmed(answers[it.id]) !== trimmed(sent)) { answers[it.id] = sent; if (items[cur] === it && area) redraw(); }
+      if (c.locked && trimmed(answers[it.id]) !== trimmed(sent)) { answers[it.id] = sent; if (shown(it)) inQ(it, redraw); }
       if (items[cur]) paintCheck(items[cur]);
+      if (all) { paintCheck(it); paintOthers(); }
       if (c.locked || ckSame(it)) showCheck(it);
       if (items[cur] === it) say(((CK_WORDS[c.status] || ['', ''])[1] + ' ' + c.message).trim());
-      if (PROG) PROG.checked(it, wins, was, r.status, checkEls && checkEls.it === it && checkEls.btn ? checkEls.btn.parentNode : null);
+      if (PROG) PROG.checked(it, wins, was, r.status, all && blocks[it.id] ? blocks[it.id].els && blocks[it.id].els.btn && blocks[it.id].els.btn.parentNode : checkEls && checkEls.it === it && checkEls.btn ? checkEls.btn.parentNode : null);
       if (LEVELS) LEVELS.news();
+      if (all) later(it);
     }
     function retry() {
       dirty = true; saveFails++; notIn = false;
@@ -975,7 +1009,8 @@
       focusMode(true);
       root.innerHTML = '';
       teacherBar();
-      app = el('div', 'sck-ts-app');
+      all = canAll() && wantAll(); blocks = {};
+      app = el('div', 'sck-ts-app' + (all ? ' allq' : ''));
       applyOpt();
       sayEl = el('div', 'sck-ts-sr'); sayEl.setAttribute('aria-live', 'assertive'); app.appendChild(sayEl);
       bar = el('div', 'sck-ts-bar');
@@ -995,6 +1030,12 @@
         bmBtn = button('Bookmark', 'tool', 'flag');
         bmBtn.addEventListener('click', function () { var id = items[cur].id; bm[id] = !bm[id]; paintBar(); changed(); say(bm[id] ? 'Bookmarked.' : 'Bookmark removed.'); });
         navs.appendChild(bmBtn);
+      }
+      allBtn = null;
+      if (canAll()) {
+        allBtn = button(all ? 'One at a time' : 'All questions', 'soft allbtn', all ? 'next' : 'lines');
+        allBtn.title = all ? 'Show one question at a time' : 'Show every question on one page, and scroll';
+        allBtn.addEventListener('click', function () { setAll(!all); });
       }
       bar.appendChild(navs);
       var tset = el('div', 'sck-ts-toolset');
@@ -1044,8 +1085,16 @@
       app.appendChild(bar);
       help = el('div', 'sck-ts-help'); help.hidden = true; app.appendChild(help);
       if (viewing) app.appendChild(el('div', 'sck-ts-viewbar', 'This is your work. The assignment is closed, so nothing can be changed.'));
-      var strip = PROG && !embed && !viewing ? PROG.bar() : null;
-      if (strip) app.appendChild(strip);
+      var strip = PROG && !embed && !viewing ? PROG.bar(checkTool() && checkTop.box) : (checkTop = null);
+      stripEl = strip;
+      if (allBtn) { if (strip) strip.appendChild(allBtn); else navs.appendChild(allBtn); }
+      if (strip) {
+        app.appendChild(strip);
+        // it stays under the tools when a long question scrolls
+        var under = function () { if (bar && strip.isConnected) { help.style.top = bar.offsetHeight + 'px'; strip.style.top = bar.offsetHeight + helpTall() + 'px'; document.documentElement.style.scrollPaddingTop = bar.offsetHeight + strip.offsetHeight + helpTall() + 8 + 'px'; } };   // and Tab never lands behind it
+        underBars = under;
+        if (window.ResizeObserver) { var ro = new ResizeObserver(under); ro.observe(bar); ro.observe(strip); ro.observe(help); } else setTimeout(under, 0);
+      }
       if (fixing) {
         var fb = el('div', 'sck-ts-fixbar');
         fb.appendChild(el('b', null, 'Fixing ' + plural(items.filter(function (x) { return !isNote(x); }).length, 'missed question') + '.'));
@@ -1053,6 +1102,10 @@
         app.appendChild(fb);
       }
       stage = el('div', 'sck-ts-stage');
+      // All questions on one page: whatever a student touches or tabs to is the current question, before anything else hears of it
+      ['pointerdown', 'focusin', 'click', 'input', 'change', 'keydown', 'dragenter'].forEach(function (n) { stage.addEventListener(n, function (e) { useAt(e.target); }, true); });
+      // a table or graph that waited while its question was typed in
+      stage.addEventListener('focusout', function () { if (all && Object.keys(laterIds).length) { clearTimeout(laterT); laterT = setTimeout(laterNow, 200); } });
       middle = stage; qpane = null;
       // an article or simulations too: the video becomes one of the tabs on the left (test-side.js)
       leftSide = !embed && T.side && window.SCK_SIDE ? SCK_SIDE.make({ id: A.id, side: T.side, video: T.video, ask: api.ask, big: bigPicture }) : null;
@@ -1082,6 +1135,8 @@
       setStatus(viewing ? 'Closed. You can look at everything.' : preview ? 'Preview: answers are not saved.' : fixing ? 'Your fixes save as you go.' : savedAt ? 'All answers saved ' + api.clock(savedAt) : 'Your answers save as you go.', preview ? '' : 'ok');
       blockCopyPaste();
       render();
+      // back where the student was, on one page too (again once the bars and pictures have their size)
+      if (all && cur > 0) { toQ(cur); setTimeout(function () { if (all && app && stage.isConnected) toQ(cur); }, 60); }
       stopClock();
       if (keptBack) { keptBack = false; dirty = true; setStatus('The answers you typed before are back. Saving...', ''); saveTimer = setTimeout(saveNow, 500); }
       if (viewing) return;
@@ -1095,6 +1150,7 @@
     function videoBeside(vid) {
       var split = el('div', 'sck-ts-split'), vp = el('div', 'sck-ts-vpane'), grip = el('div', 'sck-ts-vgrip');
       qpane = el('div', 'sck-ts-qpane');
+      qpane.addEventListener('scroll', spySoon, { passive: true });
       vp.appendChild(vid);
       vp.setAttribute('role', 'region'); vp.setAttribute('aria-label', leftSide ? 'Beside the questions' : 'Video');
       qpane.appendChild(stage);
@@ -1130,7 +1186,7 @@
       if (viewing) { if (cur < items.length - 1) go(cur + 1); else questionList(); return; }
       if (LEVELS && items[cur + 1] && LEVELS.stop(items[cur + 1])) return;
       var goOn = function () { if (cur >= items.length - 1) endReached(); else go(cur + 1); };
-      if (T.skipAlert && it && !answered(it)) {
+      if (T.skipAlert && it && !answered(it) && !all) {
         modal('Skip this question?', 'You haven\'t answered question ' + qNo(cur) + '.' + (T.noBack ? ' You can\'t come back to it later.' : ' You can come back to it before you submit.'),
           [{ label: 'Stay and answer' }, { label: 'Skip it', cls: 'go', go: goOn }]);
         return;
@@ -1143,6 +1199,7 @@
     }
     function endReached() { if (T.noBack) submitDialog(); else showReview(); }
     function go(k) {
+      if (all && k >= 0 && k < items.length && !(LEVELS && !viewing && LEVELS.locked(items[k]))) { goAll(k); return; }
       if (k < 0 || k >= items.length || k === cur) return;
       if (T.noBack && k < cur) return;
       if (LEVELS && !viewing && LEVELS.stop(items[k])) { if (cur < 0) { cur = k; while (cur > 0 && LEVELS.locked(items[cur])) cur--; bar.classList.remove('reviewing'); render(); } return; }
@@ -1171,26 +1228,191 @@
         l.textContent = viewing && cur === items.length - 1 ? 'All questions' : cur === items.length - 1 ? (T.noBack ? 'Submit' : 'Review answers') : 'Next';
       });
       if (bmBtn) { bmBtn.setAttribute('aria-pressed', bm[it.id] ? 'true' : 'false'); bmBtn.querySelector('.sck-ts-lbl').textContent = bm[it.id] ? 'Bookmarked' : 'Bookmark'; }
-      var head = stage && stage.querySelector('.sck-ts-qhead'), fm = head && head.querySelector('.sck-ts-flagmark');
+      var art = artNow(), head = art && art.querySelector('.sck-ts-qhead'), fm = head && head.querySelector('.sck-ts-flagmark');
       if (head && bm[it.id] && !fm) { fm = el('span', 'sck-ts-flagmark'); fm.innerHTML = ICON.flag; fm.setAttribute('aria-label', 'Bookmarked'); head.appendChild(fm); }
       if (fm && !bm[it.id]) fm.parentNode.removeChild(fm);
     }
 
+    /* ---------------- all questions on one page (Classwork, 2026-12-23) ---------------- */
+    // Donny: "For classwork I want to give students the option to display one question at a time or all questions with a scroller." One at a time is
+    // where everyone starts; the button in the bar switches, and this device remembers. A Test, a one-way assignment and the editor never have it.
+    // Every question is drawn once in its own card. The current one (outlined) is the one touched last, or the one scrolled to: the tools and
+    // Check at the top are about it. A result that comes back for another question paints that question's own card (inQ).
+    function canAll() { return T.label === 'Classwork' && !T.noBack && !embed && items.length > 1; }
+    function wantAll() { try { return localStorage.getItem('ps8-question-view') === 'all'; } catch (e) { return false; } }
+    function qId(it) { return 'sckTsQ' + (all ? items.indexOf(it) : ''); }
+    function shown(it) { return !!it && (all ? !!blocks[it.id] || items[cur] === it && !!area : items[cur] === it && !!area); }
+    function artNow() { var it = items[cur]; return all ? it && blocks[it.id] ? blocks[it.id].art : null : stage && stage.querySelector('.sck-ts-q'); }
+    // fn with another question as the current one, only while it runs
+    function inQ(it, fn) {
+      it = byId[it.id] || it;
+      if (!all || items[cur] === it) return fn();
+      var b = blocks[it.id], was = [cur, area, view, checkEls, aside];
+      if (!b) return;
+      cur = b.k; area = b.area; view = b.view; checkEls = b.els; aside = true;
+      try { return fn(); } finally { b.area = area; b.view = view; b.els = checkEls; cur = was[0]; area = was[1]; view = was[2]; checkEls = was[3]; aside = was[4]; }
+    }
+    function use(k) {
+      var it = items[k], b = it && blocks[it.id], old = items[cur];
+      if (!b || (k === cur && area === b.area)) return;
+      if (old && old !== it && old.kind === 'draw') DP.leave(old);
+      if (speaking) stopReading();
+      if (SAY) SAY.stop();
+      Array.prototype.forEach.call(stage.querySelectorAll('.sck-ts-q.now'), function (x) { x.classList.remove('now'); });
+      cur = k; area = b.area; view = b.view; checkEls = b.els;
+      b.art.classList.add('now');
+      paintBar(); paintTool();
+      if (PROG) PROG.paint();
+    }
+    function useAt(node) {
+      var art = all && node && node.closest ? node.closest('.sck-ts-q') : null;
+      if (art && art._q && blocks[art._q.id] && art !== artNow()) use(blocks[art._q.id].k);
+    }
+    // The room between the bars, where a question is read
+    function roomTop() { return qpane ? qpane.getBoundingClientRect().top : bar.offsetHeight + (stripEl ? stripEl.offsetHeight : 0) + helpTall(); }
+    function helpTall() { return all && help && !help.hidden ? help.offsetHeight : 0; }
+    function roomEnd() { var foot = app.querySelector('.sck-ts-foot'); return qpane ? qpane.getBoundingClientRect().bottom : window.innerHeight - (foot ? foot.offsetHeight : 0); }
+    function roomTall() { return app ? roomEnd() - roomTop() : window.innerHeight; }
+    function toQ(k) {
+      var b = items[k] && blocks[items[k].id];
+      if (!b) return;
+      spyOff = Date.now() + 350;
+      var over = b.art.previousElementSibling, first = over && over.classList.contains('part') ? over : b.art;
+      (qpane || window).scrollBy({ left: 0, top: first.getBoundingClientRect().top - roomTop() - 8, behavior: 'instant' });
+    }
+    function goAll(k) {
+      setTool(tool === 'cross' || tool === 'hl' || tool === 'pad' ? tool : '');
+      bar.classList.remove('reviewing');
+      if (!stage.querySelector('.sck-ts-q')) { cur = k; render(); } else use(k);
+      toQ(k);
+      changed(true);
+      if (PROG) PROG.paint();
+      if (LEVELS) LEVELS.news();
+      var h = artNow() && artNow().querySelector('.sck-ts-qtext');
+      if (h) h.focus({ preventScroll: true });
+    }
+    // Scrolling moves the current question along: the one at a line that goes from the top of the room to its bottom as the page does. Not while a
+    // box in a question still on the screen is typed in, and not while the page reads aloud or listens.
+    function spySoon() { if (all && !spyT) spyT = setTimeout(function () { spyT = 0; spy(); }, 90); }
+    function spy() {
+      if (!all || !app || submitted && !viewing || !area || Date.now() < spyOff || speaking || SAY && SAY.on() || document.querySelector('.sck-ts-modal')) return;
+      var top = roomTop(), end = roomEnd(), roll = qpane || document.scrollingElement, far = roll.scrollHeight - roll.clientHeight, line = top + (end - top) * Math.max(0.08, Math.min(0.92, far > 0 ? roll.scrollTop / far : 0));
+      var on = document.activeElement, now = artNow(), best = -1, gap = 1e9;
+      if (now && on && now.contains(on) && on.matches('textarea, select, input:not([type=radio]):not([type=checkbox])')) { var r0 = now.getBoundingClientRect(); if (r0.bottom > top + 40 && r0.top < end - 40) return; }
+      items.forEach(function (it) { var b = blocks[it.id]; if (!b) return; var r = b.art.getBoundingClientRect(), d = r.top > line ? r.top - line : r.bottom < line ? line - r.bottom : 0; if (d < gap) { gap = d; best = b.k; } });
+      if (best !== -1) use(best);
+    }
+    window.addEventListener('scroll', spySoon, { passive: true });
+    function setAll(on) {
+      var k = Math.max(0, cur), it = items[k];
+      try { localStorage.setItem('ps8-question-view', on ? 'all' : 'one'); } catch (e) { /* this visit only */ }
+      if (it && it.kind === 'draw') DP.leave(it);
+      if (speaking) stopReading();
+      if (SAY) SAY.stop();
+      all = on; blocks = {}; area = view = checkEls = null;
+      app.classList.toggle('allq', on);
+      if (underBars) underBars();
+      allBtn.querySelector('svg').outerHTML = ICON[on ? 'next' : 'lines'];
+      allBtn.querySelector('.sck-ts-lbl').textContent = on ? 'One at a time' : 'All questions';
+      allBtn.title = on ? 'Show one question at a time' : 'Show every question on one page, and scroll';
+      render();
+      if (on) toQ(k); else { window.scrollTo({ left: 0, top: 0, behavior: 'instant' }); if (qpane) qpane.scrollTop = 0; }
+      say(on ? 'All questions are on one page now.' : 'One question at a time now.');
+    }
+    function renderAll() {
+      var at = Math.max(0, cur);
+      padGone();
+      stage.innerHTML = ''; blocks = {};
+      stage.classList.toggle('wide', items.some(wideQ));
+      aside = true;
+      try { items.forEach(function (it, k) { drawAt(k, null); }); } finally { aside = false; }
+      var end = el('div', 'sck-ts-allend'), done = button(viewing ? 'See the list of questions' : 'Review answers', 'go');
+      done.addEventListener('click', function () { if (viewing) questionList(); else endReached(); });
+      end.appendChild(el('span', null, 'That\'s the last question.')); end.appendChild(done);
+      stage.appendChild(end);
+      cur = -1; area = view = checkEls = null;
+      while (at > 0 && !blocks[items[at].id]) at--;
+      use(at);
+      if (mag) magRefresh();
+    }
+    // Question k's card, before another card. A locked level is one line that says so.
+    function drawAt(k, before) {
+      var it = items[k], up = items[k - 1], n = LEVELS && !viewing && LEVELS.locked(it) ? LEVELS.of(it) : -1;
+      if (n !== -1) {
+        if (up && LEVELS.of(up) === n) return;
+        var c = el('div', 'sck-ts-lockq'), b = button('What opens it?', 'soft');
+        c._k = k; c.appendChild(LEVELS.head(it)); b.addEventListener('click', function () { LEVELS.stop(it); }); c.appendChild(b);
+        stage.insertBefore(c, before);
+        return;
+      }
+      cur = k; area = view = checkEls = null;
+      // on one page a part's name is a strip over its first question, like in a Self-Check
+      if (it.section && (!up || up.section !== it.section) && !stage.querySelector('[data-part="' + k + '"]')) {
+        var part = el('div', 'sck-ts-section part', it.section);
+        part.setAttribute('data-part', k);
+        stage.insertBefore(part, before);
+      }
+      var art = drawOne(it, before);
+      blocks[it.id] = { k: k, art: art, area: area, view: view, els: checkEls };
+    }
+    // The same for a card added later (a level that opened, a graph with new numbers)
+    function drawLate(k, before) {
+      var was = [cur, area, view, checkEls];
+      aside = true;
+      try { drawAt(k, before); } finally { aside = false; cur = was[0]; area = was[1]; view = was[2]; checkEls = was[3]; }
+    }
+    // A moment after an answer changed: the tables and graphs that use its numbers, and the levels it opened
+    function later(it) {
+      laterIds[it.id] = true;
+      clearTimeout(laterT);
+      laterT = setTimeout(laterNow, 450);
+    }
+    function laterNow() {
+        // never in the middle of a press, or while the page is reading or listening
+        if (all && app && (downAt || speaking || SAY && SAY.on())) { clearTimeout(laterT); laterT = setTimeout(laterNow, 400); return; }
+        var ids = laterIds; laterIds = {};
+        if (!all || !app || !stage.querySelector('.sck-ts-q')) return;
+        items.forEach(function (x) {
+          var b = blocks[x.id];
+          if (!b || !x.srcs || !Object.keys(x.srcs).some(function (id) { return ids[id] && id !== x.id; })) return;
+          if (b.art.contains(document.activeElement) && document.activeElement.matches('input, textarea, select')) { Object.assign(laterIds, ids); return; }
+          var here = items[cur] === x, can = 'button, a[href], input, textarea, select, [tabindex]', held = b.art.contains(document.activeElement) ? Array.prototype.indexOf.call(b.art.querySelectorAll(can), document.activeElement) : -1;
+          drawLate(b.k, b.art); b.art.remove();
+          if (here) { area = null; use(b.k); }
+          held = held !== -1 && blocks[x.id].art.querySelectorAll(can)[held];   // the keyboard stays where it was
+          if (held) held.focus({ preventScroll: true });
+        });
+        Array.prototype.forEach.call(stage.querySelectorAll('.sck-ts-lockq'), function (c) {
+          var k = c._k, n = LEVELS.of(items[k]);
+          if (LEVELS.locked(items[k])) return;
+          for (; k < items.length && LEVELS.of(items[k]) === n; k++) drawLate(k, c);
+          c.remove();
+        });
+        fitPics();
+    }
+
     /* ---------------- one question ---------------- */
+    function wideQ(it) { return !!(it.side || it.sideVideo || it.show || it.graph) || (QK(it) && it.kind !== 'dropdown') || it.kind === 'stars' || it.kind === 'draw'; }
     function render() {
+      if (all) { renderAll(); return; }
       var it = items[cur];
       if (!it) return;
       paintBar();
       stage.innerHTML = '';
+      stage.classList.toggle('wide', wideQ(it));
+      drawOne(it, null);
+      if (mag) magRefresh();
+    }
+    function drawOne(it, before) {
       var art = el('article', 'sck-ts-q sck-ts-k-' + it.kind);
       art.setAttribute('aria-label', isNote(it) ? 'Reading' : fixing ? qOf(cur) : 'Question ' + qNo(cur) + ' of ' + qCount());
-      if (it.section) art.appendChild(el('div', 'sck-ts-section', it.section));
+      if (it.section && !all) art.appendChild(el('div', 'sck-ts-section', it.section));
       var head = el('div', 'sck-ts-qhead');
       if (!isNote(it)) head.appendChild(el('span', 'sck-ts-num', String(qNo(cur))));
       else head.appendChild(el('span', 'sck-ts-readchip', 'Read'));
       var qt = el('div', 'sck-ts-qtext');
       qt.tabIndex = -1;
-      qt.id = 'sckTsQ';
+      qt.id = qId(it); art._q = it;
       drawWords(qt, it);
       head.appendChild(qt);
       if (settings.showPoints && it.points != null && !isNote(it)) head.appendChild(el('span', 'sck-ts-pts', pts(it.points)));
@@ -1203,14 +1425,14 @@
       if (sideEl) art.classList.add('has-fig');
       // Donny's rule: a one or two word answer sits beside its question (test-progress.css)
       else if (it.kind === 'short' && T.label === 'Classwork') art.classList.add('sidebox');
-      stage.classList.toggle('wide', !!(it.side || it.sideVideo || it.show || it.graph) || (QK(it) && it.kind !== 'dropdown') || it.kind === 'stars');
       if (sideEl && isNote(it)) { art.appendChild(sideEl); art.appendChild(area); } else art.appendChild(sideEl ? QKINDS.layout(it, area, sideEl) : area);
-      stage.appendChild(art);
+      if (all) Array.prototype.forEach.call(art.querySelectorAll('iframe'), function (f) { f.loading = 'lazy'; });
+      stage.insertBefore(art, before);
       fillArea(it);
       if (hl[it.id + '@']) hlPaintArea(art, it);
-      if (pads[it.id] || tool === 'pad') padFor(art, it); else padGone();
-      if (mag) magRefresh();
-      Array.prototype.forEach.call(art.querySelectorAll('img'), function (im) { if (!im.complete) im.addEventListener('load', fitPics); });
+      if (pads[it.id] || tool === 'pad') padFor(art, it); else if (!all) padGone();
+      Array.prototype.forEach.call(art.querySelectorAll('img'), function (im) { if (!im.complete) im.addEventListener('load', function () { if (shown(it)) inQ(it, fitOne); }); });
+      return art;
     }
     function fillArea(it) {
       area.innerHTML = '';
@@ -1218,12 +1440,13 @@
       if (QX) { QX.left(); QX.add(it, area); }
       var row = checkRow(it);
       if (row) area.appendChild(row);
+      if (all && blocks[it.id]) { var b = blocks[it.id]; b.area = area; b.view = view; b.els = checkEls; }
       paintCheck(it);
-      fitPics();
+      fitOne();
     }
     // Only the answers drawn again (a pick, a cross out): the rest of the question stays, so a video beside it keeps playing.
     function redraw() {
-      var it = items[cur], art = stage && stage.querySelector('.sck-ts-q');
+      var it = items[cur], art = artNow();
       if (!it) return;
       if (!area || !art || !art.contains(area)) { render(); return; }
       if (view && view.keep) return;   // a game would start over
@@ -1233,7 +1456,12 @@
     }
     // PICTURE CHOICES that fit: the pictures take the room between the question and the bottom bar, in the number of columns that
     // makes them biggest (or the teacher's Choice layout).
-    function fitPics() { fitChoices(); fitBig(); if (view && view.fit && (items[cur].kind === 'draw' || items[cur].graph || items[cur].table)) view.fit(); }
+    function fitPics() {
+      if (!all || aside) { fitOne(); return; }
+      cancelAnimationFrame(fitT);
+      fitT = requestAnimationFrame(function () { items.forEach(function (it) { if (shown(it)) inQ(it, fitOne); }); });
+    }
+    function fitOne() { if (!items[cur]) return; fitChoices(); fitBig(); if (view && view.fit && (items[cur].kind === 'draw' || items[cur].graph || items[cur].table)) view.fit(); }
     // One big picture (labels, or beside the answers) gets smaller until the question fits the screen, with room for a check's result.
     function fitBig() {
       var it = items[cur], art = area && area.isConnected && area.closest('.sck-ts-q'), im = art && art.querySelector('.qk-limg, .sck-ts-lpic img, .qk-fig img');
@@ -1242,8 +1470,8 @@
       most(0);
       var work = T.label === 'Classwork', zoom = Number(opt.zoom) || 1, foot = app && app.querySelector('.sck-ts-foot'), was = im.getBoundingClientRect().height;
       var over = function () {
-        var end = art.getBoundingClientRect().bottom + (work ? 13 : 6) * zoom + (checkEls && checkEls.res && !checkEls.res.textContent && !isLocked(it) ? 48 * zoom : 0);
-        return qpane ? end + qpane.scrollTop - qpane.getBoundingClientRect().bottom : end + window.scrollY - (window.innerHeight - (foot ? foot.offsetHeight : 0));
+        var box = art.getBoundingClientRect(), end = box.bottom + (work ? 13 : 6) * zoom + (checkEls && checkEls.res && !checkEls.res.textContent && !isLocked(it) ? 48 * zoom : 0);
+        return all ? end - box.top - roomTall() : qpane ? end + qpane.scrollTop - qpane.getBoundingClientRect().bottom : end + window.scrollY - (window.innerHeight - (foot ? foot.offsetHeight : 0));
       };
       var much = over();
       if (much <= 0) return;
@@ -1257,6 +1485,7 @@
       if (!pics.length) return;
       var zoom = Number(opt.zoom) || 1, foot = app && app.querySelector('.sck-ts-foot'), top = list.getBoundingClientRect().top + (qpane ? qpane.scrollTop : window.scrollY);
       var home = qpane ? qpane.getBoundingClientRect() : { top: 0, bottom: window.innerHeight - (foot ? foot.offsetHeight : 0) };
+      if (all) { home = { top: 0, bottom: roomTall() }; top = list.getBoundingClientRect().top - list.closest('.sck-ts-q').getBoundingClientRect().top + 8; }
       if (window.matchMedia('(max-width: 899px)').matches && list.closest('.qk-cols')) top = Math.min(top, home.top + 160);
       var below = checkEls && checkEls.it === it ? area.querySelector('.sck-ts-checks').offsetHeight + 12 + (checkEls.res && !checkEls.res.textContent ? 48 : 0) : 0;
       var H = (home.bottom - top) / zoom - below - 34, wide = list.clientWidth;
@@ -1278,6 +1507,7 @@
       delete checkNote[it.id];
       if (!preview) changed();
       paintCheck(it);
+      if (all) later(it);
     }
 
     // The question's words, with the student's highlights.
@@ -1379,7 +1609,9 @@
     }
     function highlightSelection() {
       if (tool !== 'hl') return;
-      var sel = window.getSelection(), box = stage.querySelector('.sck-ts-qtext'), art = stage.querySelector('.sck-ts-q'), it = items[cur];
+      var sel = window.getSelection();
+      if (all && sel && sel.anchorNode) useAt(sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentNode);
+      var art = artNow(), box = art && art.querySelector('.sck-ts-qtext'), it = items[cur];
       if (!sel || sel.isCollapsed || !art || !it) return;
       if (box && box.contains(sel.anchorNode) && box.contains(sel.focusNode)) {
         var a = offsetIn(box, sel.anchorNode, sel.anchorOffset), b = offsetIn(box, sel.focusNode, sel.focusOffset);
@@ -1423,7 +1655,7 @@
         var multi = !!it.multi, list = el('div', 'sck-ts-choices' + (it.choices.every(function (c) { return c.img; }) ? ' pics' : '') + (Number(it.cols) > 1 ? ' cols' : ''));
         if (Number(it.cols)) list.style.setProperty('--ts-c', String(it.cols));
         list.setAttribute('role', multi ? 'group' : 'radiogroup');
-        list.setAttribute('aria-labelledby', 'sckTsQ');
+        list.setAttribute('aria-labelledby', qId(it));
         if (multi) area.appendChild(el('p', 'sck-ts-hint', 'Select all that apply.'));
         var order = choiceOrder(it), xs = cross[it.id] || [];
         order.forEach(function (n, pos) {
@@ -1463,7 +1695,7 @@
             if (multi) { var i = cur2.indexOf(n); if (i === -1) cur2.push(n); else cur2.splice(i, 1); cur2.sort(function (x, y) { return x - y; }); setAnswer(it, cur2.join(',')); }
             else setAnswer(it, String(n));
             redraw();
-            var again = stage.querySelectorAll('.sck-ts-choice')[pos];
+            var again = area && area.querySelectorAll('.sck-ts-choice')[pos];
             if (again) again.focus();
           });
           list.appendChild(b);
@@ -1481,7 +1713,7 @@
       truefalse: function (it, area) {
         var list = el('div', 'sck-ts-tf');
         list.setAttribute('role', 'radiogroup');
-        list.setAttribute('aria-labelledby', 'sckTsQ');
+        list.setAttribute('aria-labelledby', qId(it));
         ['True', 'False'].forEach(function (w, k) {
           var b = el('button', 'sck-ts-choice tf');
           b.type = 'button'; b.setAttribute('role', 'radio');
@@ -1489,7 +1721,7 @@
           b.setAttribute('aria-checked', on ? 'true' : 'false');
           b.appendChild(el('span', 'sck-ts-letter', w.charAt(0)));
           b.appendChild(el('span', 'sck-ts-ctext', w));
-          b.addEventListener('click', function () { setAnswer(it, String(k + 1)); redraw(); var again = stage.querySelectorAll('.sck-ts-choice')[k]; if (again) again.focus(); });
+          b.addEventListener('click', function () { setAnswer(it, String(k + 1)); redraw(); var again = area && area.querySelectorAll('.sck-ts-choice')[k]; if (again) again.focus(); });
           list.appendChild(b);
         });
         area.appendChild(list);
@@ -1502,11 +1734,11 @@
         var tb = el('tbody');
         it.grid.forEach(function (rowText, r) {
           var tr = el('tr'), th = el('th', null, rowText);
-          th.scope = 'row'; th.id = 'sckTsG' + r;
+          th.scope = 'row'; th.id = qId(it) + 'G' + r;
           tr.appendChild(th);
           it.choices.forEach(function (c, j) {
             var td = el('td'), lab = el('label'), inp = el('input');
-            inp.type = 'radio'; inp.name = 'sckTsGrid' + r; inp.value = String(j + 1);
+            inp.type = 'radio'; inp.name = qId(it) + 'Grid' + r; inp.value = String(j + 1);
             inp.checked = now0[r] === String(j + 1);
             inp.setAttribute('aria-label', rowText + ': ' + c.t);
             inp.addEventListener('change', function () {
@@ -1530,7 +1762,7 @@
         if (it.numberQ) inp.inputMode = 'decimal';
         inp.value = answers[it.id] || '';
         inp.placeholder = 'Type your answer';
-        inp.setAttribute('aria-labelledby', 'sckTsQ');
+        inp.setAttribute('aria-labelledby', qId(it));
         inp.addEventListener('input', function () { setAnswer(it, inp.value); });
         inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); nextPressed(); } });
         inp.spellcheck = false;
@@ -1543,7 +1775,7 @@
         box.value = answers[it.id] || '';
         box.placeholder = 'Type your answer here';
         box.spellcheck = false;
-        box.setAttribute('aria-labelledby', 'sckTsQ');
+        box.setAttribute('aria-labelledby', qId(it));
         var count = el('div', 'sck-ts-count');
         var words = function () { var n = (box.value.trim().match(/\S+/g) || []).length; count.textContent = plural(n, 'word'); };
         box.addEventListener('input', function () { setAnswer(it, box.value); words(); });
@@ -1607,42 +1839,48 @@
       }
       if (k === 'pad') {
         help.appendChild(DP.scratchBar(function () { return pads[items[cur].id]; }));   // the drawing pad's tools (assets/pad.js)
-        var art = stage.querySelector('.sck-ts-q');
-        if (art) padFor(art, items[cur]);
+        var art = artNow();
+        if (all) items.forEach(function (x) { if (blocks[x.id]) padFor(blocks[x.id].art, x); });
+        else if (art) padFor(art, items[cur]);
       }
     }
 
     // The scratch pad: a drawing layer over the whole page below the toolbar, one drawing per question, kept while the page is open.
     // Points are kept from the page's middle, so a drawing stays by the question when the window is
     // resized. The bar, the bottom bar and the side arrows sit above it and still work.
-    var padCv = null, padRO = null;
+    // All questions on one page: each card has its own layer, as big as the card (and the edge the page has over a question, so a
+    // drawing stays where it was in either view).
+    var padLayers = [];
     function padFor(art, it) {
-      var p = pads[it.id] = pads[it.id] || { strokes: [] };
-      padGone();
-      var cv = padCv = el('canvas', 'sck-ts-pad');
+      var p = pads[it.id] = pads[it.id] || { strokes: [] }, one = !all, words = art.querySelector('.sck-ts-qhead'), lead = one ? 0 : parseFloat(getComputedStyle(stage).paddingTop) || 0;
+      padGone(one ? null : art);
+      var cv = el('canvas', 'sck-ts-pad');
       cv.setAttribute('aria-hidden', 'true');
-      var home = qpane || app;   // beside a video, only the questions' side
+      var home = one ? qpane || app : art;   // beside a video, only the questions' side
       home.appendChild(cv);
-      var ctx = cv.getContext('2d'), drawing = null, mid = 0;
+      var ctx = cv.getContext('2d'), drawing = null, res = 1;
+      function big() { return Number(opt.zoom) || 1; }   // one question: the layer is over the page, which isn't zoomed; a card's layer is zoomed with it
       DP.scratchReady(ctx);
       function size() {
-        if (padCv !== cv) return;
-        var top = stage.offsetTop, w = home.clientWidth, d = window.devicePixelRatio || 1;
+        if (!cv.isConnected) return;
+        var top = one ? stage.getBoundingClientRect().top - home.getBoundingClientRect().top + home.scrollTop : -lead, w = home.clientWidth, d = (window.devicePixelRatio || 1) * (one ? 1 : big());
         cv.style.height = '0';   // measured without itself, so it can get shorter again
-        var h = Math.max(home.scrollHeight, qpane ? home.clientHeight : window.innerHeight) - top;
+        var h = one ? Math.max(home.scrollHeight, qpane ? home.clientHeight : window.innerHeight) - top : home.clientHeight + 2 * lead;
         cv.style.top = top + 'px';
         cv.width = Math.max(1, Math.round(w * d)); cv.height = Math.max(1, Math.round(h * d));
         cv.style.width = w + 'px'; cv.style.height = h + 'px';
-        mid = w / 2;
-        ctx.setTransform(d, 0, 0, d, 0, 0);
+        res = d * (one ? big() : 1);
         p.draw();
       }
       p.draw = function () {
-        if (padCv !== cv) return;
+        if (!cv.isConnected) return;
+        var r = cv.getBoundingClientRect(), h = words.getBoundingClientRect();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, cv.width, cv.height);
-        DP.scratchInk(ctx, p.strokes, mid);
+        ctx.setTransform(res, 0, 0, res, (h.left - r.left) / big() * res, (h.top - r.top) / big() * res);
+        DP.scratchInk(ctx, p.strokes, 0);
       };
-      function at(e) { var r = cv.getBoundingClientRect(); return [e.clientX - r.left - mid, e.clientY - r.top]; }
+      function at(e) { var h = words.getBoundingClientRect(); return [(e.clientX - h.left) / big(), (e.clientY - h.top) / big()]; }
       cv.addEventListener('pointerdown', function (e) {
         if (tool !== 'pad' || e.button > 0) return;
         e.preventDefault();
@@ -1653,17 +1891,24 @@
       cv.addEventListener('pointermove', function (e) { if (!drawing) return; drawing.pts.push(at(e)); p.draw(); });
       ['pointerup', 'pointercancel'].forEach(function (n) { cv.addEventListener(n, function () { drawing = null; }); });
       // the page can grow after it is drawn (pictures loading, the help bar opening)
-      if (window.ResizeObserver) { padRO = new ResizeObserver(function () { size(); }); padRO.observe(home); padRO.observe(stage); }
+      var ro = window.ResizeObserver ? new ResizeObserver(function () { size(); }) : null;
+      if (ro) { ro.observe(home); if (one) ro.observe(stage); }
+      padLayers.push({ cv: cv, ro: ro, art: art });
       size();
       p.size = size;
     }
-    function padGone() {
-      if (padRO) { padRO.disconnect(); padRO = null; }
-      if (padCv && padCv.parentNode) padCv.parentNode.removeChild(padCv);
-      padCv = null;
+    function padGone(art) {   // one card's layer, or every one
+      padLayers = padLayers.filter(function (x) {
+        if (art && x.art !== art) return true;
+        if (x.ro) x.ro.disconnect();
+        x.cv.remove();
+        return false;
+      });
     }
     function padOff() { /* drawings stay; the layer just stops taking clicks (CSS: .tool-pad) */ }
-    window.addEventListener('resize', function () { if (!items[cur]) return; var p = pads[items[cur].id]; if (p && p.size) p.size(); });
+    window.addEventListener('pointerdown', function () { downAt = true; }, true);
+    ['pointerup', 'pointercancel', 'dragend'].forEach(function (n) { window.addEventListener(n, function () { downAt = false; }, true); });
+    window.addEventListener('resize', function () { Object.keys(pads).forEach(function (id) { if (pads[id].size) pads[id].size(); }); });
 
     // The line reader: a clear band across the screen with the rest shaded. Drag it from anywhere (the
     // handles at either side, or the shaded part), or use the arrow keys on a handle; plus and minus
@@ -1748,8 +1993,9 @@
       app.appendChild(lens);
       mag = { lens: lens, inner: inner, k: 2 };
       mag.move = function (e) {
-        var art = stage.querySelector('.sck-ts-q');
+        var art = all ? e.target.closest && e.target.closest('.sck-ts-q') || mag.art : artNow();
         if (!art) return;
+        if (all && art !== mag.art) magRefresh(art);
         var r = art.getBoundingClientRect(), W = lens.offsetWidth, H = lens.offsetHeight;
         lens.style.visibility = 'visible';
         // centered on the pointer, so the big words sit right over the words they show
@@ -1769,9 +2015,9 @@
       mag.hide();
       magRefresh();
     }
-    function magRefresh() {
+    function magRefresh(over) {
       if (!mag) return;
-      var art = stage.querySelector('.sck-ts-q');
+      var art = mag.art = over && over.nodeType ? over : artNow();
       mag.inner.innerHTML = '';
       if (!art) return;
       var copy = art.cloneNode(true);
@@ -1918,13 +2164,14 @@
     // Tables and graphs draw from other questions' answers (question-tables.js)
     function overFoot(box) {
       var z = Number(opt.zoom) || 1, foot = app && app.querySelector('.sck-ts-foot'), end = (box.closest('.sck-ts-q') || box).getBoundingClientRect().bottom + 12 * z;
+      if (all) return end - (box.closest('.sck-ts-q') || box).getBoundingClientRect().top - roomTall();
       return qpane ? end + qpane.scrollTop - qpane.getBoundingClientRect().bottom : end + window.scrollY - (window.innerHeight - (foot ? foot.offsetHeight : 0));
     }
     function tableCtx(c) {
       c.answer = function (id) { return String(answers[id] || ''); };
       c.no = function (id) { for (var k = 0; k < items.length; k++) if (items[k].id === id) return qNo(k); return 0; };
       c.tint = function (id) { return QTABLES.tint(items, id); };
-      c.over = function (box) { var it = items[cur]; return overFoot(box) + (checkEls && checkEls.res && !checkEls.res.textContent && !isLocked(it) ? 62 * (Number(opt.zoom) || 1) : 0); };
+      c.over = function (box) { var it = items[cur]; return overFoot(box) + (checkEls && checkEls.res && !checkEls.res.textContent && !isLocked(it) ? 66 * (Number(opt.zoom) || 1) : 0); };
       c.zoom = function () { return Number(opt.zoom) || 1; };
       c.fits = true;
       return c;
@@ -1971,7 +2218,7 @@
       busy: function () { return inflight || upflight; }, sending: function (on) { upflight = on; },
       gone: function () { return !app || submitted && !drawEnding; },
       closed: function () { var it = items[cur]; return submitted && !drawEnding || !!it && it.kind === 'draw' && isLocked(it); },
-      saved: function (qid, link) { answers[qid] = link; },
+      saved: function (qid, link) { answers[qid] = link; if (all) items.forEach(function (x) { if (x.id === qid) later(x); }); },
       paused: function () { showPaused(); },
       over: overFoot,
       zoom: function () { return Number(opt.zoom) || 1; }, help: function () { return help; },
@@ -1993,8 +2240,8 @@
       t.appendChild(el('span', 'sck-ts-tstate', isNote(it) ? 'Reading' : isLocked(it) && !viewing ? 'Right, locked' : answered(it) ? 'Answered' : 'Not answered'));
       if (bm[it.id]) { var f = el('i', 'sck-ts-tflag'); f.innerHTML = ICON.flag; t.appendChild(f); }
       t.setAttribute('aria-label', qName(k) + (isNote(it) ? '' : ', ' + (isLocked(it) && !viewing ? 'right and locked' : answered(it) ? 'answered' : 'not answered')) + (bm[it.id] ? ', bookmarked' : '') + (k === cur ? ', you are here' : ''));
-      if (PROG && !viewing) PROG.tile(it, t);
-      if (LEVELS && !viewing && LEVELS.locked(it)) { t.classList.add('open'); t.querySelector('.sck-ts-tstate').textContent = 'Locked'; t.setAttribute('aria-label', qName(k) + ', locked level'); }
+      if (PROG) PROG.tile(it, t, viewing);
+      if (LEVELS && !viewing && LEVELS.locked(it)) { t.classList.add('open'); t.querySelector('.sck-ts-tstate').textContent = 'Locked'; if (t.querySelector('.sck-tpleft')) t.querySelector('.sck-tpleft').remove(); t.setAttribute('aria-label', qName(k) + ', locked level'); }
       t.addEventListener('click', function () { onPick(k); });
       return t;
     }
@@ -2003,7 +2250,7 @@
       var n = answeredCount();
       l.appendChild(el('span', 'done', plural(n, 'answered', 'answered')));
       l.appendChild(el('span', 'open', (qCount() - n) + ' not answered'));
-      if (PROG && !viewing) PROG.counts(l);
+      if (PROG) PROG.counts(l);
       var b = items.filter(function (it) { return bm[it.id]; }).length;
       if (b) l.appendChild(el('span', 'flag', plural(b, 'bookmarked', 'bookmarked')));
       return l;
@@ -2024,7 +2271,8 @@
       setTool('');
       if (mag) toggleMag();
       padGone();
-      stage.innerHTML = ''; area = null; view = null; checkEls = null;
+      stage.innerHTML = ''; area = null; view = null; checkEls = null; blocks = {};
+      paintTool();
       stage.classList.remove('wide');
       if (speaking) stopReading();
       backBtns.concat(nextBtns).forEach(function (b) { b.hidden = true; });

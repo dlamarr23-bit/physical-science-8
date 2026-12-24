@@ -745,7 +745,7 @@ window.addEventListener("pagehide", function () { if (S && !S.locked) flushDrawi
     });
   }
   // The paper is as big as fits above the bottom bar, so nothing scrolls on a Chromebook (assessments/pad-adapter.css puts the
-  // tools beside it when there is room).
+  // tools in a row over it).
   var LEAST = 220, EMBED_H = 400;
   function fit(i) {
     var P = pads[i], s = spots[i];

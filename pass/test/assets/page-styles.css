@@ -56,7 +56,7 @@ html.night .sck-ts :is(.sck-ts-cap, .sck-ts-dstate){ color:var(--ink-soft); }
 html.night .sck-ts :is(.sck-rich, .rich, .qk-panel, .sck-ts-gc) a{ color:var(--ts-blue); }
 html:is(.night, [data-style]) .sck-ts :is(input, textarea)::placeholder{ color:var(--ink-soft); opacity:1; }
 html:is(.night, [data-style]) .sck-ts .sck-ts-lbox.sck-ts-lbox::placeholder{ color:#4d5566; }
-html.night .sck-ts-status.ok::before{ color:var(--ts-pick); }
+html.night .sck-ts-app:not([data-contrast="gray"], [data-contrast="rose"]) .sck-ts-status.ok::before{ color:#5fd18f; }
 html.night .sck-ts-ckey.eq, html.night .sck-ts .sck-ts-btn.go{ --ts-go:#1f6b45; }
 html.night .sck-ts-done:not(.paused) .sck-ts-doneicon{ background:#1f6b45; }
 /* light gray and rose (Display options) on a dark page: their own light set of warning and mark colors */
@@ -78,7 +78,7 @@ html.has-styles .sck-ts .sck-ts-app[data-contrast="reverse"]{ --x-cardlo:0.65; -
 html.has-styles .sck-ts .sck-ts-app[data-contrast="blue"]{ --x-cardlo:0.77; --x-cardhi:1; --x-introlo:0.77; --x-introhi:1; --x-striplo:0.77; --x-striphi:1; --x-thlo:0.77; --x-thhi:1; --x-fieldlo:0.77; --x-fieldhi:1; }
 html.has-styles :is(.sck-ts, .sck-ts-app){ --c-lo:var(--x-cardlo); --c-hi:var(--x-cardhi); }
 html[data-style] .sck-ts :is(.sck-ts-intro, .qk-panel){ --c-lo:var(--x-introlo); --c-hi:var(--x-introhi); }
-html[data-style] .sck-ts :is(.qk-ghead, .sck-ts-section, .sck-ts-type){ --c-lo:var(--x-striplo); --c-hi:var(--x-striphi); }
+html[data-style] .sck-ts :is(.qk-ghead, .sck-ts-section, .sck-ts-type, .tsd-art h3){ --c-lo:var(--x-striplo); --c-hi:var(--x-striphi); }
 html[data-style] .sck-ts .qk-panel .sck-table td{ --c-lo:var(--x-cardlo); --c-hi:var(--x-cardhi); }
 html[data-style] .sck-ts .sck-table th{ --c-lo:var(--x-thlo); --c-hi:var(--x-thhi); }
 html[data-style] .sck-ts :is(.sck-ts-choice, .qk-opt):not([aria-checked="true"], .ck-ok, .ck-no, .ck-part, :hover){ --c-lo:var(--x-fieldlo); --c-hi:var(--x-fieldhi); }
@@ -112,12 +112,12 @@ html[data-style] .sck-ts .sck-ts-app:not([data-contrast="default"]){ --ts-bg:var
   --x-strip:var(--paper-soft); --x-stripink:var(--ink); --x-intro:var(--paper-soft); --x-introink:var(--ink); --x-th:var(--paper-soft); --x-think:var(--ink); --x-fb:var(--paper-soft); --x-fbink:var(--ink); }
 
 /* small words on a pale green, and the letter of a marked choice: a little more contrast than the page has by day */
-html[data-style]:not(.night) .sck-ts-app[data-contrast="default"] .sck-ts-bar .sck-ts-btn[aria-pressed="true"]{ color:#14663a; }
-html[data-style].night .sck-ts-app[data-contrast="default"] .sck-ts-bar .sck-ts-btn[aria-pressed="true"]{ color:#9be3bb; }
+html[data-style]:not(.night) .sck-ts-app[data-contrast="default"] .sck-ts-bar .sck-ts-btn[aria-pressed="true"]{ color:#1a45c0; }
+html[data-style].night .sck-ts-app[data-contrast="default"] .sck-ts-bar .sck-ts-btn[aria-pressed="true"]{ color:#c3d2ff; }
 html[data-style]:not(.night) .sck-ts .sck-ts-app[data-contrast="default"] .sck-ts-choice:is(.ck-ok, .ck-no, .ck-part) :is(.sck-ts-letter, .sck-ts-box),
 .sck-ts .sck-ts-app:is([data-contrast="gray"], [data-contrast="rose"]) .sck-ts-choice:is(.ck-ok, .ck-no, .ck-part) :is(.sck-ts-letter, .sck-ts-box){ color:#fff; }
 /* the page's see-through colors at night, made solid so a style's pattern can't show through behind words */
-html[data-style].night .sck-ts{ --ts-warn-bg:color-mix(in srgb, #f2b33d 16%, var(--paper)); --ts-red-bg:color-mix(in srgb, #dc5050 18%, var(--paper)); --ts-pick-bg:color-mix(in srgb, #3cbe6e 14%, var(--paper)); }
+html[data-style].night .sck-ts{ --ts-warn-bg:color-mix(in srgb, #f2b33d 16%, var(--paper)); --ts-red-bg:color-mix(in srgb, #dc5050 18%, var(--paper)); --ts-pick-bg:color-mix(in srgb, #5078f0 26%, var(--paper)); }
 
 /* ---------- cards: the start screen, a question, review, results, dialogs, the tool windows ---------- */
 html[data-style] :is(.sck-ts-start, .sck-ts-done, .sck-ts-q, .sck-ts-review, .sck-ts-mcard, .sck-ts-lockcard, .sck-ts-breakcard, .sck-ts-float){ color:var(--ink); border:var(--x-bw) solid var(--x-edge); border-radius:var(--x-r); }
@@ -168,7 +168,7 @@ html[data-style] .sck-ts .sck-table tr:first-child td{ background:var(--paper-so
 html[data-style] .sck-ts :is(.sck-ts-hintbox, .sck-ts-checkres, .qk-panel, .qk-bank, .qk-group, .qk-place, .qk-chip, .qk-omain, .qk-mv, .qk-keep, .qk-left, .qk-away, .qk-frame){ border-radius:var(--x-rs); }
 html[data-style] .sck-ts .qk :is(.qk-chip, .qk-omain):not(.used, .picked, .qk-ok, .qk-no, :hover){ border-color:var(--x-edge); }
 html[data-style] .sck-ts .qk-ord:is(.qk-ok, .qk-no) .qk-omain{ border-color:var(--t); }
-html[data-style] .sck-ts .qk-ord.picked .qk-omain{ border-color:var(--qk-blue); }
+html[data-style] .sck-ts .qk-ord.picked .qk-omain{ border-color:var(--qk-pick); }
 html[data-style] .sck-ts .qk-ghead{ background:var(--x-strip); color:var(--x-stripink); font-family:var(--s-head); font-size:calc(1rem * var(--x-hs)); font-weight:var(--x-hw); }
 html[data-style] .sck-ts .qk-panel{ background:var(--x-intro); color:var(--x-introink); border:var(--x-bs) solid var(--x-edge); }
 html[data-style] .sck-ts .qk-panel a{ color:inherit; }
@@ -194,3 +194,38 @@ html[data-style="comic"] .sck-ts{ font-weight:700; }
 html[data-style="garland"] body.sck-ts-focus{ background-position:0 54px; }
 html[data-style] body.sck-ts-focus{ background-attachment:fixed; }
 @media print{ html[data-style] body{ background:none; } }
+
+/* ---------- THE OLD SELF-CHECK LOOK (Donny, 2026-12-23: "I want the new format to match the old format better. Google Docs are not really matching the style") ----------
+   Classwork only (html.classwork, with or without the Style list). A Doc's headings and a part's name are the style's own strip, the question is bold, and Check sits in the dark bar under the
+   answer, on the right, in the style's own button color. --o-... = the old look's colors: Classic's own here, every other style's from styles-colors.css. */
+html.classwork .sck-ts-app{ --o-strip:#c9daf8; --o-stripink:#111; --o-edge:#111; --o-bar:#111; --o-barink:#fff; --o-btn:#fff; --o-btnink:#111; --o-btnline:#fff; --o-abtn:#1b4587; --o-abtnink:#fff; --o-r:0px; --o-bw:2px; }
+html.classwork.night .sck-ts-app{ --o-strip:#223a63; --o-stripink:#eef3ff; --o-edge:#8fb3ff; --o-bar:#000; --o-barink:#fff; --o-btn:#e8ebf2; --o-btnink:#111; --o-btnline:#e8ebf2; --o-abtn:#2f62b5; }
+html.classwork[data-style] .sck-ts-app{ --o-strip:var(--x-strip); --o-stripink:var(--x-stripink); --o-edge:var(--x-edge); --o-bar:var(--x-fb); --o-barink:var(--x-fbink); --o-btn:var(--x-btn); --o-btnink:var(--x-btnink); --o-btnline:var(--x-btnline); --o-abtn:var(--x-abtn); --o-abtnink:var(--x-abtnink); --o-r:min(var(--s-stripr, var(--s-r)), 22px); --o-bw:var(--x-bw); }
+html.classwork .sck-ts .sck-ts-app:not([data-contrast="default"]){ --o-strip:var(--paper-soft); --o-stripink:var(--ink); --o-edge:var(--line); --o-bar:var(--paper-soft); --o-barink:var(--ink); --o-btn:var(--ink); --o-btnink:var(--paper); --o-btnline:var(--ink); --o-abtn:var(--ink); --o-abtnink:var(--paper); }
+/* the Google Doc */
+html.classwork .tsd-art h3{ padding:7px 13px; font-family:var(--s-head, inherit); font-size:calc(1.08rem * var(--x-hs, 1)); font-weight:var(--x-hw, 700); text-transform:var(--s-headcase, none); letter-spacing:var(--s-headls, normal); color:var(--o-stripink); background:var(--o-strip); border:var(--o-bw) solid var(--o-edge); border-radius:var(--o-r); }
+html.classwork:not([data-style]) .tsd-art h3{ border-width:2px 0; }
+html[data-style] .tsd-art .arttitle{ font-family:var(--s-head); font-size:calc(1.55rem * var(--x-hs)); font-weight:var(--x-hw); text-transform:var(--s-headcase, none); letter-spacing:var(--s-headls, normal); }
+html.classwork .tsd-art .artgo a{ color:var(--o-abtnink); background:var(--o-abtn); border:1.5px solid var(--o-edge); border-radius:min(var(--s-btnr, 6px), 17px); }
+html.classwork .tsd-art th{ color:var(--x-think, inherit); background:var(--x-th, var(--td-blue2)); }
+html[data-style] .tsd-panel.scrolls{ border:var(--x-bw) solid var(--x-edge); border-radius:var(--x-r); }
+/* a part's name */
+html.classwork .sck-ts-section{ display:table; max-width:100%; padding:5px 13px; font-size:calc(1rem * var(--x-hs, 1)); color:var(--o-stripink); background:var(--o-strip); border:var(--o-bw) solid var(--o-edge); border-radius:var(--o-r); }
+html.classwork:not([data-style]) .sck-ts-section{ display:block; border-width:2px 0; }
+html.classwork .sck-ts-section.part{ align-self:flex-start; margin:6px 0 -2px; font-size:calc(1.12rem * var(--x-hs, 1)); box-shadow:var(--s-shadow, none); }
+html.classwork:not([data-style]) .sck-ts-section.part{ align-self:stretch; }
+html[data-style="memphis"] :is(.sck-ts-section, .tsd-art h3, .tsd-art .arttitle){ text-transform:uppercase; }
+/* the question, and the bar under its answer */
+html.classwork .sck-ts-q .sck-ts-qtext{ font-weight:700; }
+html.classwork .sck-ts-checks{ margin-top:8px; padding-top:0; border-top:0; }
+html.classwork .sck-ts-checkrow{ padding:5px 7px 5px 9px; color:var(--o-barink); background:var(--o-bar); border-radius:min(var(--s-ri, 0px), 10px); }
+html.classwork .sck-ts-app:not([data-contrast="default"]) .sck-ts-checkrow{ border:1.5px solid var(--line); }
+html.classwork .sck-ts-checkrow .sck-ts-btn{ min-height:36px; }
+html.classwork .sck-ts .sck-ts-checkrow .sck-ts-btn.go{ order:9; margin-left:auto; color:var(--o-btnink); background:var(--o-btn); border:2px solid var(--o-btnline); border-radius:min(var(--s-btnr, 6px), 17px); }
+html.classwork .sck-ts-checkrow .sck-ts-btn.go:disabled{ opacity:.62; }
+html.classwork .sck-ts-checkrow .sck-ts-checkleft{ order:8; margin-left:auto; color:var(--o-barink); }
+html.classwork .sck-ts-checkrow .sck-ts-checkleft:not(:empty) ~ .sck-ts-btn.go, html.classwork .sck-ts-checkrow:has(.sck-ts-checkleft:not(:empty)) .sck-ts-btn.go{ margin-left:0; }
+html.classwork .sck-ts-checkrow .sck-dp{ order:7; flex:1 1 130px; min-width:0; margin:0; text-align:right; font-size:.86rem; line-height:1.2; color:var(--o-barink); } html.classwork .sck-ts-checkrow .sck-dp.said{ order:10; flex:1 1 100%; text-align:left; font-size:.92rem; line-height:1.4; } html.classwork .sck-ts-checkrow .sck-dplink{ min-height:26px; padding:1px 2px; } html.classwork .sck-ts-checkrow .sck-dplink{ color:var(--o-barink); }
+html.classwork .sck-ts-checkrow .sck-dpreply{ color:var(--ink); }
+html.classwork .sck-ts-checkrow :is(button, a):focus-visible{ outline:3px solid var(--o-barink); outline-offset:-1px; box-shadow:0 0 0 3px var(--o-bar); }
+html.classwork .sck-ts-checkrow .winpop{ right:20px; left:auto; } html.classwork .sck-ts-checkrow .confetti{ right:60px; left:auto; }

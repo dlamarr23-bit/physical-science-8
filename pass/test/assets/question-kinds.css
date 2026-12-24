@@ -1,6 +1,6 @@
 /* QUESTION KINDS (2026-12-22): the look of question-kinds.js, on the student page and in the teacher's editor. Colors come from
    the page (Display options change them), with a plain color for a page that has none. Right and wrong always have a mark too. */
-.qk, .qk-side, .qk-tip, .qk-ghost, .qk-video{ --qk-blue:var(--ts-blue, #1d4ed8); --qk-blue-bg:var(--ts-blue-bg, #e7efff); --qk-pick:var(--ts-pick, #1a7f45); --qk-pick-bg:var(--ts-pick-bg, #e4f5ea);
+.qk, .qk-side, .qk-tip, .qk-ghost, .qk-video{ --qk-blue:var(--ts-blue, #1d4ed8); --qk-blue-bg:var(--ts-blue-bg, #e7efff); --qk-pick:var(--ts-pick, #1d4ed8); --qk-pick-bg:var(--ts-pick-bg, #dfe9ff);
   --qk-ink:var(--ink, #1b1f2a); --qk-soft:var(--ink-soft, #4d5566); --qk-paper:var(--paper, #fff); --qk-paper2:var(--paper-soft, #f5f6fa); --qk-line:var(--line, #cfd5e1); --qk-edge:var(--ink-soft, #6b7385);
   --qk-ok:#1a7f45; --qk-ok-bg:#e0f4e7; --qk-no:#b3261e; --qk-no-bg:#fbe5e3; --qk-part:#8a5a00; --qk-part-bg:#fdf0d3; box-sizing:border-box; }
 html.night .qk, html.night .qk-ghost, .sck-ts-app[data-contrast="reverse"] .qk, .sck-ts-app[data-contrast="blue"] .qk{ --qk-ok:#7be0a5; --qk-ok-bg:#123a24; --qk-no:#ffb0a8; --qk-no-bg:#4a1713; --qk-part:#ffd57a; --qk-part-bg:#4a3608; }
@@ -23,7 +23,7 @@ html.night .qk, html.night .qk-ghost, .sck-ts-app[data-contrast="reverse"] .qk, 
 /* a used word leaves its spot, so nothing else in the bank moves */
 .qk-chip.used{ background:transparent; border-style:dashed; border-color:var(--qk-line); }
 .qk-chip.used > *{ visibility:hidden; }
-.qk-chip.picked, .qk-place.picked, .qk-ord.picked .qk-omain{ border-color:var(--qk-blue); background:var(--qk-blue-bg); box-shadow:0 0 0 2px var(--qk-blue); }
+.qk-chip.picked, .qk-place.picked, .qk-ord.picked .qk-omain{ border-color:var(--qk-pick); background:var(--qk-pick-bg); box-shadow:0 0 0 2px var(--qk-pick); }
 .qk button:focus-visible, .qk select:focus-visible{ outline:3px solid var(--qk-blue); outline-offset:2px; }
 .qk-lift{ opacity:.35; }
 .qk-dragging, .qk-dragging *{ cursor:grabbing !important; }
@@ -37,7 +37,7 @@ html.night .qk, html.night .qk-ghost, .sck-ts-app[data-contrast="reverse"] .qk, 
 
 /* a place to put one */
 .qk-place{ position:relative; display:inline-flex; align-items:center; justify-content:center; min-height:40px; min-width:72px; padding:3px 8px; vertical-align:middle; font-weight:700; line-height:1.25; text-align:center; background:var(--qk-paper); border:2px dashed var(--qk-edge); border-radius:6px; }
-.qk-place.full{ border-style:solid; border-color:var(--qk-blue); background:var(--qk-blue-bg); touch-action:none; cursor:grab; }
+.qk-place.full{ border-style:solid; border-color:var(--qk-pick); background:var(--qk-pick-bg); touch-action:none; cursor:grab; }
 .qk-picking .qk-place:not(.picked), .qk-picking .qk-group{ border-color:var(--qk-blue); }
 .qk-place.qk-over, .qk-group.qk-over{ border-style:solid; border-color:var(--qk-blue); background:var(--qk-blue-bg); box-shadow:0 0 0 3px var(--qk-blue-bg), 0 0 0 5px var(--qk-blue); }
 .qk-empty{ color:var(--qk-soft); font-weight:700; font-size:.88rem; }

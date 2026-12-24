@@ -1034,6 +1034,7 @@
       if (type === 'note') c.Question = 'Title';
       if (isTb(type)) c[QE_TABLE.CFG] = QE_TABLE.blank(type);
       if (type === 'written') c['Grade by hand'] = 'x';
+      if (work() && type !== 'note') c['Students can check'] = 'x';   // a new Classwork question has Check answer (Donny, 2026-12-23), like an imported one
       return c;
     }
     function add(where) {

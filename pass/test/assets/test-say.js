@@ -6,11 +6,12 @@
   var FIELDS = '.sck-ts-essay, .sck-ts-short, .qk-mixed input.qk-in:not(.num), .qk-mixed textarea.qk-long, textarea.qk-long';
   // ctx: { el, button, on() -> test.say, locked(it), area(), say(text) }
   window.SCK_SAY = function (ctx) {
-    var el = ctx.el, SAY = window.SC_WINS && window.SC_WINS.say, E = null;
+    var el = ctx.el, SAY = window.SC_WINS && window.SC_WINS.say, E = null, each = {};   // each: every question on the page has its own button
     function fields() { var a = ctx.area(); return a ? Array.prototype.slice.call(a.querySelectorAll(FIELDS)) : []; }
     function has(it) { return !!(SAY && ctx.on() && it && !it.numberQ && !ctx.locked(it) && /^(typed|short|mixed)$/.test(it.kind) && fields().length && SAY.can()); }
     function add(it, row, box) {
-      stop(); E = null;
+      if (!E || E.it === it || !E.btn.isConnected) { stop(); E = null; }
+      each[it.id] = null;
       if (!has(it)) return;
       var b = ctx.button('Say it', 'soft'), note = el('p', 'sck-saynote');
       b.classList.add('sck-saybtn');
@@ -18,11 +19,11 @@
       b.title = 'Talk instead of type: your words are typed into the answer';
       b.setAttribute('aria-pressed', 'false');
       note.setAttribute('role', 'status');
-      E = { it: it, btn: b, note: note, last: null, was: '' };
+      var mine = each[it.id] = { it: it, btn: b, note: note, last: null, was: '' };
       b.addEventListener('mousedown', function (e) { e.preventDefault(); });
-      b.addEventListener('click', function () { if (SAY.on()) stop(); else start(); });
+      b.addEventListener('click', function () { if (SAY.on()) stop(); else { E = mine; start(); } });
       row.appendChild(b); box.appendChild(note);
-      fields().forEach(function (f) { f.addEventListener('focus', function () { if (E && !SAY.on()) E.last = f; }); });
+      fields().forEach(function (f) { f.addEventListener('focus', function () { if (!SAY.on()) mine.last = f; }); });
     }
     function start() {
       var mine = E, f = fields();
@@ -46,6 +47,6 @@
       SAY.start();
     }
     function stop() { if (SAY && SAY.on()) SAY.stop(); }
-    return { has: has, add: add, stop: stop, on: function () { return !!(SAY && SAY.on()); }, paint: function (it) { if (E && E.it === it) { var l = ctx.locked(it); E.btn.hidden = l; if (l) { stop(); E.note.textContent = ''; } } } };
+    return { has: has, add: add, stop: stop, on: function () { return !!(SAY && SAY.on()); }, paint: function (it) { var e = each[it.id]; if (e) { var l = ctx.locked(it); e.btn.hidden = l; if (l) { if (E === e) stop(); e.note.textContent = ''; } } } };
   };
 })();

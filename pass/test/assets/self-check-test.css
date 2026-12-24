@@ -9,8 +9,8 @@ body.sck-ts-focus main.sck{ max-width:none; padding:0; }
 body.sck-ts-embed .skip, body.sck-ts-embed .drawer, body.sck-ts-embed .drawer-backdrop, body.sck-ts-embed .feedback-fab{ display:none !important; }
 body.sck-ts-embed .sck-ts-app{ min-height:0; }
 body.sck-ts-embed .sck-ts-btn.exit{ display:none; }
-.sck-ts{ --ts-go:#1f6b45; --ts-warn:#7a4d00; --ts-warn-bg:#fdf1dc; --ts-red:#9b2c2c; --ts-red-bg:#fbe7e7; --ts-blue:#1d4ed8; --ts-blue-bg:#e7efff; --ts-pick:#1a7f45; --ts-pick-bg:#e4f5ea; --ts-flag:#b45309; }
-html.night .sck-ts{ --ts-go:#2f8a5c; --ts-warn:#f5cf7d; --ts-warn-bg:rgba(242,179,61,.16); --ts-red:#f3a6a6; --ts-red-bg:rgba(220,80,80,.18); --ts-blue:#9db8ff; --ts-blue-bg:rgba(80,120,240,.2); --ts-pick:#5fd18f; --ts-pick-bg:rgba(60,190,110,.18); --ts-flag:#f5b25c; }
+.sck-ts{ --ts-go:#1f6b45; --ts-warn:#7a4d00; --ts-warn-bg:#fdf1dc; --ts-red:#9b2c2c; --ts-red-bg:#fbe7e7; --ts-blue:#1d4ed8; --ts-blue-bg:#e7efff; --ts-pick:#1d4ed8; --ts-pick-bg:#dfe9ff; --ts-flag:#b45309; }   /* picked and answered = blue: green, yellow and red only ever mean a checked answer */
+html.night .sck-ts{ --ts-go:#2f8a5c; --ts-warn:#f5cf7d; --ts-warn-bg:rgba(242,179,61,.16); --ts-red:#f3a6a6; --ts-red-bg:rgba(220,80,80,.18); --ts-blue:#9db8ff; --ts-blue-bg:rgba(80,120,240,.2); --ts-pick:#9db8ff; --ts-pick-bg:rgba(80,120,240,.26); --ts-flag:#f5b25c; }
 .sck-ts-sr{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 
 /* buttons */

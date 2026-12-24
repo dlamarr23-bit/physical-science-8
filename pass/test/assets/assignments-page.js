@@ -2112,7 +2112,7 @@
       var work = labelOf(a) === 'Classwork', b4 = '', b5 = '';
       ['tsChecks', 'tsFix', 'tsFixAt', 'tsVideo', 'tsVideoWidth', 'tsStyles', 'tsVideoName', 'tsArticle', 'tsArticleName', 'tsSim', 'tsSimName', 'tsSim2', 'tsSim2Name', 'tsWay', 'tsLateMail'].forEach(function (k) { used[k] = 1; });
       if (work) {
-        var marked = D(id).q ? D(id).q.rows.filter(function (x) { return /^(x|yes|y|true)$/i.test(cell(D(id).q, x, 'Students can check').trim()); }).length : 0;
+        var marked = D(id).q ? D(id).q.rows.filter(function (x) { return /^(x|yes|y|true)$/i.test(cell(D(id).q, x, 'Students can check').trim()) && !/^(note|look|draw|upload|stars|other)$/.test(gfKindOf(D(id).q, x)) && !(gfKindOf(D(id).q, x) === 'written' && gfHand(D(id).q, x)); }).length : 0;
         b4 += '<div class="nums">' + numIn(id, 'tsChecks', 'Checks per question', '0 = as many as they want') + '</div>';
         b4 += '<p class="why">' + (marked ? plural(marked, 'question') + (marked === 1 ? ' has' : ' have') + ' a Check answer button. ' : 'No question has a Check answer button yet. ') + 'Pick which ones on the <button class="b link sm" type="button" data-act="tab" data-v="questions">Questions tab</button>. Students see right or not yet, never the right answer.</p>';
         b4 += tg(id, 'tsFix', 'Reopen under the score below', 'A student under this score can fix the questions they missed and turn it in again. A fixed question earns full credit, and a grade never goes down.');
@@ -2566,7 +2566,7 @@
       r.refused = false;
       if (h === 'Answer type') r.kind = '';
       var s = qs(id);
-      if (h === 'Students can check') s.intro = true;   // the ready-made directions say if there is a Check answer button
+      if (/^(Students can check|Answer type|Right choice|Grade by hand|Idea \d+ key words)$/.test(h)) s.intro = true;   // the ready-made directions say if there is a Check answer button
       s.seq++;
       if (s.dirty.indexOf(r) === -1) s.dirty.push(r);
       tryLast = {};
@@ -2616,6 +2616,7 @@
       Object.keys(cells).forEach(function (k) { var h = hd(Q, k); c[h] = String(cells[k] == null ? '' : cells[k]); if (Q.head.indexOf(h) === -1 && h !== idH) Q.head.push(h); });
       if (!c[idH]) do { c[idH] = 'q' + Math.random().toString(36).slice(2, 8); } while (rowOf(id, c[idH]));
       var r = { row: 0, id: c[idH], was: '', kind: '', cells: c, problems: [], dirty: {} }, s = qs(id);
+      if (c[hd(Q, 'Students can check')]) s.intro = true;
       Object.keys(c).forEach(function (k) { r.dirty[k] = c[k]; });
       Q.rows.splice(at == null ? Q.rows.length : at, 0, r);
       if (s.timer) flushQ(id);
@@ -2631,6 +2632,7 @@
       if (s.timer) flushQ(id);
       s.seq++;
       Q.rows.splice(i, 1); s.gone.push(r); r.dropped = true;
+      if (cell(Q, r, 'Students can check').trim()) s.intro = true;   // maybe the last one with a Check answer button
       line(id, function () {
         var end = function () { s.gone = s.gone.filter(function (y) { return y !== r; }); };
         if (!r.row) { end(); return null; }
@@ -3942,7 +3944,7 @@
         var swap = Object.keys(got);
         var rows = conv.rows.map(function (r) {
           var c = {};
-          Object.keys(r.cells).forEach(function (k) { var v = String(r.cells[k]); swap.forEach(function (u) { if (v.indexOf(u) !== -1) v = v.split(u).join(got[u]); }); c[k] = v; });
+          if (label === 'Classwork') c['Students can check'] = 'x'; Object.keys(r.cells).forEach(function (k) { var v = String(r.cells[k]); swap.forEach(function (u) { if (v.indexOf(u) !== -1) v = v.split(u).join(got[u]); }); c[k] = v; });
           return c;
         });
         var at = 0;
