@@ -126,7 +126,7 @@
     });
     box.addEventListener('fullscreenchange', sized);
     bar.appendChild(full);
-    bar.appendChild(opener(x.link, 'qk-vopen', 'Open in new tab'));
+    bar.appendChild(opener(x.link, 'qk-vopen', 'Open in a small window'));
     box.appendChild(bar);
 
     /* the words */

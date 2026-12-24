@@ -37,6 +37,17 @@
   .sck-ts-bar .sck-st label.stylepick{ position:relative; width:36px; padding:0; justify-content:center; overflow:hidden; }
   .sck-ts-bar .sck-st label.stylepick select{ position:absolute; inset:0; width:100%; max-width:none; height:100%; padding:0; opacity:0; }
 }
+/* The GoGuardian button as well (it keeps its name wherever the tools keep theirs): the Style list is its picture only, and with the clock on so are Display, Help and Exit */
+@media (max-width:1620px) and (min-width:1301px){
+  .sck-ts-bar:has(.gg):has(.sck-st):has(.sck-ts-toolset > :nth-child(7)) .sck-st label.stylepick{ position:relative; width:36px; padding:0; justify-content:center; overflow:hidden; }
+  .sck-ts-bar:has(.gg):has(.sck-st):has(.sck-ts-toolset > :nth-child(7)) .sck-st label.stylepick select{ position:absolute; inset:0; width:100%; max-width:none; height:100%; padding:0; opacity:0; }
+  .sck-ts-bar:has(.gg):has(.sck-st):has(.sck-ts-toolset > :nth-child(7)):has(.sck-ts-timer:not([hidden])) .sck-ts-ends .sck-ts-btn:is(.tool, .exit):not(.gg){ min-width:34px; height:38px; padding:0 5px; justify-content:center; }
+  .sck-ts-bar:has(.gg):has(.sck-st):has(.sck-ts-toolset > :nth-child(7)):has(.sck-ts-timer:not([hidden])) .sck-ts-ends .sck-ts-btn:is(.tool, .exit):not(.gg) .sck-ts-lbl{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+}
+@media (max-width:1100px) and (min-width:901px){
+  .sck-ts-bar:has(.gg):has(.sck-st):has(.sck-ts-toolset > :nth-child(7)) .sck-ts-btn:is(.tool, .exit){ min-width:34px; padding:0 5px; }
+  .sck-ts-bar:has(.gg):has(.sck-st):has(.sck-ts-toolset > :nth-child(7)) :is(.sck-ts-navs, .sck-ts-toolset, .sck-ts-ends){ gap:4px; }
+}
 /* Every tool AND Help: the two small arrows make room (the big ones at the sides and Back / Next at the bottom do the same). */
 @media (max-width:1620px) and (min-width:721px){
   .sck-ts-bar:has(.sck-ts-ends .help):has(.sck-ts-toolset > :nth-child(7)) .sck-ts-btn.nav{ display:none; }
@@ -229,3 +240,13 @@ html.classwork .sck-ts-checkrow .sck-dp{ order:7; flex:1 1 130px; min-width:0; m
 html.classwork .sck-ts-checkrow .sck-dpreply{ color:var(--ink); }
 html.classwork .sck-ts-checkrow :is(button, a):focus-visible{ outline:3px solid var(--o-barink); outline-offset:-1px; box-shadow:0 0 0 3px var(--o-bar); }
 html.classwork .sck-ts-checkrow .winpop{ right:20px; left:auto; } html.classwork .sck-ts-checkrow .confetti{ right:60px; left:auto; }
+/* Beside a video or an article the Check row stays on one line in the wide-lettered styles too */
+html.classwork .sck-ts-qpane .sck-ts-checkrow{ gap:6px; }
+html.classwork .sck-ts-qpane .sck-ts-checkrow .sck-ts-btn{ padding-left:9px; padding-right:9px; }
+html.classwork .sck-ts-qpane .sck-ts-checkrow .sck-dp:not(.said){ flex-basis:120px; font-size:.8rem; line-height:1.15; }
+/* Six tools and GoGuardian are as wide as seven tools: the same tight spacing */
+@media (max-width:1620px) and (min-width:1301px){
+  .sck-ts-bar:has(.gg):has(.sck-st):has(.sck-ts-toolset > :nth-child(6)){ gap:4px 6px; }
+  .sck-ts-bar:has(.gg):has(.sck-st):has(.sck-ts-toolset > :nth-child(6)) :is(.sck-ts-navs, .sck-ts-toolset, .sck-ts-ends){ gap:3px; }
+  .sck-ts-bar:has(.gg):has(.sck-st):has(.sck-ts-toolset > :nth-child(6)) .sck-ts-btn.tool{ padding:3px 4px; min-width:48px; font-size:.7rem; }
+}

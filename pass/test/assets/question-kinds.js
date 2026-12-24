@@ -29,6 +29,8 @@
     up: SVG('M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z'),
     down: SVG('M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z'),
     check: SVG('M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z'),
+    big: SVG('M5 5h5v2H7v3H5zm9 0h5v5h-2V7h-3zM5 14h2v3h3v2H5zm12 0h2v5h-5v-2h3z'),
+    small: SVG('M8 5h2v5H5V8h3zm6 0h2v3h3v2h-5zm-9 9h5v5H8v-3H5zm9 0h5v2h-3v3h-2z'),
     out: SVG('M19 19H5V5h6V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6h-2zM14 3v2h3.6l-9.8 9.8 1.4 1.4L19 6.4V10h2V3z')
   };
   var LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', GAP = /_{3,}/, DRAG_PX = 6;
@@ -765,12 +767,106 @@
     }
     v.src = x.src;
     frame.appendChild(v);
-    box.appendChild(frame); box.appendChild(opener(x.link, 'qk-vopen', (sim ? 'Simulation' : 'Video') + ' not showing? Open it in a new tab'));
+    box.appendChild(frame);
+    var row = el('div', 'qk-vrow');
+    row.appendChild(bigger(box, sim ? 'simulation' : 'video'));
+    row.appendChild(opener(x.link, 'qk-vopen', (sim ? 'Simulation' : 'Video') + ' not showing? Open it in a small window'));
+    box.appendChild(row);
     return box;
   }
-  // A button that opens the video in a new tab and tells the page, so it doesn't count as leaving
+  /* MAKE IT BIGGER (2026-12-23): the same video or simulation fills this page, so nobody leaves full screen and it never starts over (a frame
+     that moves on the page would). A popover: nothing on the page is above it, and it closes when the page puts a message up. */
+  function bigger(box, what) {
+    var b = el('button', 'qk-vopen qk-vbig'), on = false, watch = null;
+    b.type = 'button';
+    function face() { b.innerHTML = on ? ICON.small : ICON.big; b.appendChild(document.createTextNode(on ? 'Make it smaller' : 'Make it bigger')); b.title = on ? 'Back to its place on the page' : 'Fill the page with this ' + what; }
+    function esc(e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); set(false); } }
+    function set(want) {
+      if (want === on) return;
+      if (want && (!box.showPopover || !box.isConnected)) return;
+      on = want;
+      if (on) {
+        box.setAttribute('popover', 'manual'); box.classList.add('big'); box.showPopover();
+        document.addEventListener('keydown', esc, true);
+        watch = new MutationObserver(function (l) { if (!box.isConnected || l.some(function (m) { return [].some.call(m.addedNodes, function (n) { return n.nodeType === 1 && (/dialog/.test(n.getAttribute('role') || '') || !!n.querySelector('[role*="dialog"]')); }); })) set(false); });
+        watch.observe(document.body, { childList: true, subtree: true });
+      } else {
+        watch.disconnect(); watch = null;
+        document.removeEventListener('keydown', esc, true);
+        if (box.isConnected) box.hidePopover();
+        box.classList.remove('big'); box.removeAttribute('popover');
+      }
+      face();
+      if (box.isConnected) b.focus({ preventScroll: true });
+    }
+    face();
+    b.addEventListener('click', function () { set(!on); });
+    if (!box.showPopover) b.hidden = true;   // an old browser: the small window is still there
+    return b;
+  }
+  /* A LINK TO A VIDEO OR A SIMULATION OPENS ON THIS PAGE (2026-12-23, Donny: the Watch button of a Doc went to a new tab). host = the page's own box, so
+     being in the video still counts as being on the page. false = this link can't show here (a website, BrainPOP): open it another way. */
+  var shutNow = null;
+  function shutHere() { if (shutNow) shutNow(); }
+  // clock() = the time left, shown in its bar
+  function openHere(link, host, name, clock) {
+    var x = videoOf(link);
+    if (!x || !/^(yt|drive|file|sim)$/.test(x.kind) || !host) return false;
+    var back = document.activeElement, pop = el('div', 'qk-pop'), bar = el('div', 'qk-popbar'), shut = el('button', 'qk-popx', 'Close'), box = embed(link), watch;
+    if (!pop.showPopover || !box) return false;
+    shutHere();
+    [].forEach.call(document.querySelectorAll('video'), function (v) { try { v.pause(); } catch (e) { /* fine */ } });
+    pop.setAttribute('popover', 'manual'); pop.setAttribute('aria-label', x.kind === 'sim' ? 'Simulation' : 'Video'); pop.setAttribute('role', 'group');
+    shut.type = 'button';
+    bar.appendChild(el('b', 'qk-popname', String(name || '').replace(/\s+/g, ' ').trim().slice(0, 90) || (x.kind === 'sim' ? 'Simulation' : 'Video')));
+    var left = el('span', 'qk-popclock'), tick = clock && setInterval(time, 500);
+    function time() { var t = clock ? clock() : ''; if (left.textContent !== t) left.textContent = t; }
+    time();
+    bar.appendChild(left);
+    bar.appendChild(shut);
+    pop.appendChild(bar); pop.appendChild(box);
+    // mine: the student closed it, so the keyboard goes back to the link. A message or a cover has the keyboard already.
+    function done(mine) {
+      if (!pop) return;
+      shutNow = null; clearInterval(tick);
+      watch.disconnect(); document.removeEventListener('keydown', key, true);
+      var p = pop; pop = null;
+      if (p.parentNode) p.parentNode.removeChild(p);
+      if (mine === true && back && back.isConnected && back.focus) back.focus({ preventScroll: true });
+    }
+    // Keys stay here, so the page behind doesn't move to another question
+    function key(e) { if (e.key === 'Escape') { if (pop.querySelector('.full')) return; e.preventDefault(); e.stopPropagation(); done(true); } }
+    pop.addEventListener('keydown', function (e) { e.stopPropagation(); });
+    shut.addEventListener('click', function () { done(true); });
+    shutNow = done;
+    host.appendChild(pop);
+    pop.showPopover();
+    document.addEventListener('keydown', key, true);
+    // the page puts a message up (time is up, a pause, a cover): it must be seen
+    watch = new MutationObserver(function (l) { if (!pop.isConnected || l.some(function (m) { return [].some.call(m.addedNodes, function (n) { return n.nodeType === 1 && (/dialog/.test(n.getAttribute('role') || '') || !!n.querySelector('[role*="dialog"]')); }); })) done(); });
+    watch.observe(document.body, { childList: true, subtree: true });
+    shut.focus({ preventScroll: true });
+    return true;
+  }
+  /* A link that has to leave the page (BrainPOP, a page the teacher linked): its own small window, with no tabs and no toolbar. Gives the window, or null
+     when the browser says no (then the link opens the usual way). */
+  var outWin = null;
+  function openOut(link) {
+    var sw = screen.availWidth || 1366, sh = screen.availHeight || 700, w = Math.min(1100, sw - 60), h = Math.min(760, sh - 60), win = null;
+    try { if (outWin && !outWin.closed) outWin.close(); } catch (e) { /* gone */ }
+    try { win = window.open(link, '_blank', 'popup=yes,width=' + w + ',height=' + h + ',left=' + Math.round((sw - w) / 2) + ',top=' + Math.round((sh - h) / 2)); } catch (e) { /* no */ }
+    if (win) { try { win.opener = null; } catch (e) { /* fine */ } }
+    outWin = win;
+    return win;
+  }
+  // A button that opens the video in its own small window and tells the page, so it doesn't count as leaving
   function opener(link, cls, words) {
-    var a = el('a', cls), tell = function () { a.dispatchEvent(new CustomEvent('qk-video-open', { bubbles: true, detail: { link: link } })); };
+    var a = el('a', cls), tell = function (e) {
+      if (e.button === 2) return;
+      var win = e.type === 'click' && !e.ctrlKey && !e.metaKey && !e.shiftKey ? openOut(link) : null;
+      if (win) e.preventDefault();
+      a.dispatchEvent(new CustomEvent('qk-video-open', { bubbles: true, detail: { link: link, win: win } }));
+    };
     a.href = link; a.target = '_blank'; a.rel = 'noopener';
     a.innerHTML = ICON.out;
     a.appendChild(document.createTextNode(words));
@@ -831,5 +927,5 @@
   }
 
   var draw = { match: match, sort: sort, dragwords: dragwords, labeldrag: labeldrag, order: order, mixed: mixedKind, dropdown: dropdown };
-  window.QKINDS = { draw: draw, kinds: Object.keys(draw), lead: lead, embed: embed, linkSay: linkSay, side: side, layout: layout, words: words, right: right, answered: answered, speak: speak };
+  window.QKINDS = { draw: draw, kinds: Object.keys(draw), lead: lead, embed: embed, openOut: openOut, openHere: openHere, shutHere: shutHere, linkSay: linkSay, side: side, layout: layout, words: words, right: right, answered: answered, speak: speak };
 })();

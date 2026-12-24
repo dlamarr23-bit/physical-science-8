@@ -34,8 +34,8 @@
           var h = n.getAttribute('href') || '';
           if (!/^https?:\/\/[^\s"'<>\\]+$/i.test(h)) { copy(n, b); return; }
           x.href = h; x.target = '_blank'; x.rel = 'noopener noreferrer';
-          // the teacher put this link here, so opening it isn't leaving (the page listens for this event, as for a video's own link)
-          ['click', 'auxclick'].forEach(function (e) { x.addEventListener(e, function (ev) { if (ev.button === 2) return; x.dispatchEvent(new CustomEvent('qk-video-open', { bubbles: true, detail: { link: h } })); }); });
+          // the teacher put this link here, so opening it isn't leaving. A plain click is the page's own (self-check-test.js, HIS LINKS); this is the middle button
+          x.addEventListener('auxclick', function (ev) { if (ev.button !== 2) x.dispatchEvent(new CustomEvent('qk-video-open', { bubbles: true, detail: { link: h } })); });
         }
         if (t === 'h3') { x.id = 'tsd-h' + heads++; x.tabIndex = -1; }
         if (t === 'ol' && Number(n.getAttribute('start')) > 1) x.start = Number(n.getAttribute('start'));

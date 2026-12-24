@@ -1,6 +1,6 @@
 /* QUESTION KINDS (2026-12-22): the look of question-kinds.js, on the student page and in the teacher's editor. Colors come from
    the page (Display options change them), with a plain color for a page that has none. Right and wrong always have a mark too. */
-.qk, .qk-side, .qk-tip, .qk-ghost, .qk-video{ --qk-blue:var(--ts-blue, #1d4ed8); --qk-blue-bg:var(--ts-blue-bg, #e7efff); --qk-pick:var(--ts-pick, #1d4ed8); --qk-pick-bg:var(--ts-pick-bg, #dfe9ff);
+.qk, .qk-side, .qk-tip, .qk-ghost, .qk-video, .qk-pop{ --qk-blue:var(--ts-blue, #1d4ed8); --qk-blue-bg:var(--ts-blue-bg, #e7efff); --qk-pick:var(--ts-pick, #1d4ed8); --qk-pick-bg:var(--ts-pick-bg, #dfe9ff);
   --qk-ink:var(--ink, #1b1f2a); --qk-soft:var(--ink-soft, #4d5566); --qk-paper:var(--paper, #fff); --qk-paper2:var(--paper-soft, #f5f6fa); --qk-line:var(--line, #cfd5e1); --qk-edge:var(--ink-soft, #6b7385);
   --qk-ok:#1a7f45; --qk-ok-bg:#e0f4e7; --qk-no:#b3261e; --qk-no-bg:#fbe5e3; --qk-part:#8a5a00; --qk-part-bg:#fdf0d3; box-sizing:border-box; }
 html.night .qk, html.night .qk-ghost, .sck-ts-app[data-contrast="reverse"] .qk, .sck-ts-app[data-contrast="blue"] .qk{ --qk-ok:#7be0a5; --qk-ok-bg:#123a24; --qk-no:#ffb0a8; --qk-no-bg:#4a1713; --qk-part:#ffd57a; --qk-part-bg:#4a3608; }
@@ -159,6 +159,21 @@ html.night .qk, html.night .qk-ghost, .sck-ts-app[data-contrast="reverse"] .qk, 
 .qk-video.site .qk-frame{ aspect-ratio:auto; height:min(520px, 68vh); background:var(--qk-paper2); border:1px solid var(--qk-line); }
 .qk-frame :is(iframe, video){ position:absolute; inset:0; width:100%; height:100%; border:0; }
 .qk-vopen{ display:inline-flex; align-items:center; gap:5px; min-height:32px; margin-top:4px; padding:3px 10px; font-size:.82rem; font-weight:700; color:var(--qk-ink); background:var(--qk-paper); border:1.5px solid var(--qk-line); border-radius:5px; text-decoration:none; }
+.qk-vrow{ display:flex; flex-wrap:wrap; gap:2px 8px; flex:none; }
+.qk-vopen{ font-family:inherit; cursor:pointer; } .qk-vopen[hidden]{ display:none; }
+.qk-video.big{ position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none; margin:0; padding:6px 10px 8px; border:0; overflow:hidden; display:flex; flex-direction:column; align-items:stretch; background:var(--qk-paper); color:var(--qk-ink); }
+.qk-video.big .qk-frame, .sck-ts-app .qk-video.big.site .qk-frame{ flex:1 1 0; width:100%; height:auto; min-height:0; max-height:none; aspect-ratio:auto; margin:0; }
+.qk-video.big .qk-vrow{ justify-content:center; } .qk-video.big .qk-vbig{ min-height:38px; font-size:1rem; }
+/* a video or simulation opened from a link: over the page, never a new tab */
+.qk-pop{ position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none; margin:0; padding:8px 12px; border:0; overflow:hidden; box-sizing:border-box; display:flex; flex-direction:column; gap:6px; background:var(--qk-paper); color:var(--qk-ink); }
+.qk-popbar{ flex:none; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.qk-popname{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:1.05rem; }
+.qk-popclock{ flex:none; margin-left:auto; font-weight:800; font-variant-numeric:tabular-nums; }
+.qk-popx{ flex:none; min-height:38px; padding:4px 20px; font:inherit; font-weight:700; color:var(--qk-paper); background:var(--qk-blue); border:2px solid var(--qk-blue); border-radius:6px; cursor:pointer; }
+.qk-popx:focus-visible{ outline:3px solid var(--qk-ink); outline-offset:2px; }
+.qk-pop > .qk-video{ flex:1 1 0; min-height:0; width:100%; max-width:none; max-height:none; margin:0; display:flex; flex-direction:column; }
+.qk-pop > .qk-video:not(.full) .qk-frame, .sck-ts-app .qk-pop > .qk-video.site .qk-frame{ flex:1 1 0; width:100%; height:auto; min-height:0; max-height:none; aspect-ratio:auto; margin:0; }
+.qk-pop .qk-vbig{ display:none; } .qk-pop .qk-vrow{ justify-content:center; }
 .qk-vopen:hover{ border-color:var(--qk-ink); }
 .qk-vopen svg{ width:15px; height:15px; fill:currentColor; }
 /* a site that only works in its own tab (BrainPOP) */

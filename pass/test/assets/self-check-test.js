@@ -19,6 +19,7 @@
   var ICON = {
     list: SVG('M3 5h2v2H3zm4 0h14v2H7zM3 11h2v2H3zm4 0h14v2H7zm-4 6h2v2H3zm4 0h14v2H7z'),
     back: SVG('M15.4 7.4 14 6l-6 6 6 6 1.4-1.4-4.6-4.6z'),
+    chat: SVG('M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 9h12v2H6V9zm8 5H6v-2h8v2zm4-6H6V6h12v2z'),
     next: SVG('M8.6 16.6 10 18l6-6-6-6-1.4 1.4 4.6 4.6z'),
     flag: SVG('M6 3h2v18H6zm3 1h10l-2.5 4L19 12H9z'),
     cross: SVG('M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6z'),
@@ -232,12 +233,19 @@
       SESSION.keep(keptKey(), out);
     }
     function keepNow() { if (T.label === 'Classwork' && SESSION) keepAnswers(); }
+    // The words typed since the last save, when the work pauses: this page puts them back once the teacher lets the student in
+    var held = null;
+    function heldNow() {
+      held = {};
+      items.forEach(function (it) { var v = String(answers[it.id] || ''), w = String(savedA[it.id] || ''); if (!/^(draw|upload|note)$/.test(it.kind) && v !== w) held[it.id] = { v: v, w: w }; });
+    }
     // Put back when the sheet still has what it had then (or nothing): newer work from another device wins.
     function keptAnswers() {
       if (!keptDue) return;
       keptDue = false;   // once for each time the answers came from the sheet
       if (preview || !SESSION || !st.started || (st.sub && !fixing) || !A.open) return;
       var k = SESSION.take(keptKey());
+      if (held) { k = Object.assign(k || {}, held); held = null; }
       items.forEach(function (it) {
         var x = k && k[it.id], now = String(answers[it.id] || '');
         if (!x || isLocked(it) || x.v === now || (now && now !== x.w)) return;
@@ -388,6 +396,7 @@
       var rules = [];
       if (T.minutes) rules.push('The clock starts when you press Start and keeps running if you leave the page.');
       if (T.leave !== 'off') rules.push((T.free ? '' : W('The test opens full screen, and it stays covered until it is full screen again. ')) + W('If you leave the test page') + (T.free ? '' : ' or put it side by side with something else') + ', your teacher can see it' + (T.leave === 'pause' ? ', and after ' + plural(T.leaveMax, 'time') + W(' your test pauses.') : '.'));
+      if (T.leave !== 'off') rules.push('Using the GoGuardian button at the top doesn\'t count as leaving.');
       if (T.oneSitting) rules.push(W('Finish in one sitting: if you close or reload the page, your test pauses until your teacher lets you back in.'));
       if (T.noBack) rules.push('You can\'t go back to a question once you move on.');
       if (rules.length) { var ul = el('ul', 'sck-ts-rules'); rules.forEach(function (r) { ul.appendChild(el('li', null, r)); }); card.appendChild(ul); }
@@ -485,7 +494,7 @@
       if (act && !act.isActive) return;
       try {
         fullAsking = true;
-        d.requestFullscreen().then(function () { fullAsking = false; lockCheck(); }, function () { fullAsking = false; if (act) lockBlocked = true; lockCheck(); });
+        d.requestFullscreen().then(function () { fullAsking = false; outCover = outOpen(); lockCheck(); }, function () { fullAsking = false; if (act) lockBlocked = true; lockCheck(); });
       } catch (e) { fullAsking = false; lockBlocked = true; lockCheck(); }
     }
     function leaveFull() { try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {}); } catch (e) { /* fine */ } }
@@ -495,6 +504,67 @@
       if (!sw || !sh || !w || !h || isFull()) return false;
       return (w / h) / (sw / sh) < LOCK_NARROW;
     }
+    // THE GOGUARDIAN BUTTON (2026-12-23, Donny: "a way for students to access goguardian while in ... full screen without getting an alert"). The chat opens from
+    // the icon in the Chromebook's own bar, which full screen hides. The button leaves full screen, covers the questions and says where to click. For
+    // GG_MS nothing counts as leaving; after that, being away counts like always. The teacher sees how often and how long.
+    // VISITS: each time in GoGuardian (k g) or in a link's own window (k w) goes along with the saves, never as a write of its own (two writes at
+    // once could put an older answer back). One that was sent and is over is dropped; the server knows each by when it began.
+    // (kept for this student's own try, T.seed; the sheet's clock; a save would end a break, so what happens in one waits for its end)
+    var visits = [], vKey = '', vBorn = Date.now();
+    function visitRead() {
+      var k = 'ps8-visits:' + A.id + ':' + (T.seed || '');
+      if (k === vKey) return;
+      vKey = k; visits = [];
+      try { visits = JSON.parse(sessionStorage.getItem(k) || '[]') || []; } catch (e) { visits = []; }
+      // the page was loaded again in the middle of one: it lasted until then
+      visits.forEach(function (v) { if (v.o) { if (v.k === 'g') v.ms = Math.max(0, Math.min(now() - (Date.now() - vBorn) - v.at, 3600000)); delete v.o; } });
+    }
+    function visitKeep() { try { sessionStorage.setItem(vKey, JSON.stringify(visits)); } catch (e) { /* this page only */ } }
+    function visitNew(k) { if (!inTest() || T.leave === 'off') return null; visitRead(); var v = { k: k, at: now(), ms: 0, o: 1 }; visits.push(v); visitKeep(); if (!onBreak) changed(true); return v; }
+    function visitSet(v, ms, over) { if (!v) return; v.ms = ms; if (over) delete v.o; if (visits.indexOf(v) === -1) visits.push(v); visitKeep(); if (inTest() && !onBreak) changed(true); }
+    function visitsSent(l) { if (!l || !l.length) return; visits = visits.filter(function (v) { return v.o || !l.some(function (x) { return x.at === v.at && x.ms === v.ms; }); }); visitKeep(); }
+    var GG_MS = 3 * 60000, ggSeen = null, ggAt = 0, ggLeft = null, ggBtn = null, tellBox = null;
+    function ggOn() { return !!ggAt && Date.now() - ggAt < GG_MS; }
+    function ggOpen() {
+      if (!(inTest() || inPreview()) || ggAt) return;
+      if (speaking) stopReading();
+      if (SAY) SAY.stop();
+      tellHide();
+      ggAt = Date.now();
+      ggSeen = visitNew('g');
+      saveNow();
+      leaveFull();
+      lockCheck();
+    }
+    function ggBack() {
+      visitSet(ggSeen, Date.now() - ggAt, true); ggSeen = null;
+      ggAt = 0; lockHide(); startFull();
+      setTimeout(lockCheck, 400);
+    }
+    function ggPaint() {
+      if (!ggLeft) return;
+      var s = Math.ceil((GG_MS - (Date.now() - ggAt)) / 1000), t = s > 0 ? 'You have ' + mmss(s) + ' for this.' : 'Your time for this is up. Go back now.';
+      if (ggLeft.textContent !== t) ggLeft.textContent = t;
+      ggLeft.classList.toggle('late', s <= 0);
+    }
+    // Live now > Check GoGuardian: the page hears of it with its next save
+    function told(at) {
+      var k = 'ps8-told:' + A.id;
+      try { if (Number(sessionStorage.getItem(k)) >= at) return; sessionStorage.setItem(k, String(at)); } catch (e) { if (told.at >= at) return; }
+      told.at = at;
+      if (!app || ggAt) return;
+      tellHide();
+      tellBox = el('div', 'sck-ts-tell');
+      tellBox.setAttribute('role', 'status');
+      tellBox.insertAdjacentHTML('afterbegin', ICON.chat);
+      tellBox.appendChild(el('span', null, 'Your teacher sent you a GoGuardian message.' + (ggBtn ? '' : ' Click its icon at the bottom of your screen.')));
+      if (ggBtn) { var o = button('Open GoGuardian', 'go small'); o.addEventListener('click', ggOpen); tellBox.appendChild(o); }
+      var x = button(ggBtn ? 'Not now' : 'OK', 'soft small'); x.addEventListener('click', tellHide); tellBox.appendChild(x);
+      app.appendChild(tellBox);
+      if (ggBtn) ggBtn.classList.add('told');
+    }
+    function tellHide() { if (tellBox) tellBox.remove(); tellBox = null; if (ggBtn) ggBtn.classList.remove('told'); }
+
     function lockShow(why) {
       if (lockBox && lockWhy === why) return;
       lockHide();
@@ -502,30 +572,39 @@
       lockBox = el('div', 'sck-ts sck-ts-lock ' + why);
       lockBox.setAttribute('role', 'dialog'); lockBox.setAttribute('aria-modal', 'true'); lockBox.setAttribute('aria-labelledby', 'sckTsLock');
       var card = el('div', 'sck-ts-lockcard');
-      var ic = el('div', 'sck-ts-doneicon'); ic.innerHTML = why === 'side' ? ICON.warn : ICON.lock; card.appendChild(ic);
-      var h = el('h2', null, why === 'side' ? W('Your test is side by side with something else') : W('Your test is out of full screen')); h.id = 'sckTsLock';
+      var ic = el('div', 'sck-ts-doneicon'); ic.innerHTML = why === 'side' ? ICON.warn : why === 'gg' ? ICON.chat : ICON.lock; card.appendChild(ic);
+      var h = el('h2', null, why === 'gg' ? 'Check GoGuardian' : why === 'out' ? 'It opened in its own window' : why === 'side' ? W('Your test is side by side with something else') : W('Your test is out of full screen')); h.id = 'sckTsLock';
       card.appendChild(h);
-      if (why === 'side') {
+      if (why === 'gg') {
+        var ol = el('ol', 'sck-ts-ggsteps');
+        ['Click the GoGuardian icon at the bottom of your screen.', 'Read the message. Write back if you need to.', 'Click the button below when you are done.'].forEach(function (t) { ol.appendChild(el('li', null, t)); });
+        card.appendChild(ol);
+        card.appendChild(el('p', null, 'This doesn\'t count as leaving. Your teacher can see that you used it.' + (endAt ? ' Your clock keeps running.' : '')));
+        ggLeft = el('p', 'sck-ts-ggleft'); card.appendChild(ggLeft); ggPaint();
+      } else if (why === 'out') card.appendChild(el('p', null, 'Opening it doesn\'t count as leaving. When you are done, close that window, then click here.'));
+      else if (why === 'side') {
         card.appendChild(el('p', null, W('Close the other page or side panel so your test fills the screen. This counts as leaving the test page, and your teacher can see it.')));
         if (fullCan()) card.appendChild(el('p', null, 'Or click anywhere here to go back to full screen.'));
       } else card.appendChild(el('p', null, 'Click anywhere, tap, or press any key to go back to it.'));
-      var b = button(fullCan() ? W('Back to my test') : 'I closed it', 'go');
-      b.addEventListener('click', function () { startFull(); setTimeout(lockCheck, 300); });
+      var b = button(fullCan() || why === 'gg' ? W('Back to my test') : 'I closed it', 'go');
+      b.addEventListener('click', function () { if (ggAt) { ggBack(); return; } startFull(); setTimeout(lockCheck, 300); });
       card.appendChild(b);
       lockBox.appendChild(card);
       document.body.appendChild(lockBox);
       if (document.activeElement && document.activeElement.blur && lockBox.contains(document.activeElement) === false) document.activeElement.blur();
       try { b.focus({ preventScroll: true }); } catch (e) { b.focus(); }
     }
-    function lockHide() { if (lockBox && lockBox.parentNode) lockBox.parentNode.removeChild(lockBox); lockBox = null; lockWhy = ''; }
+    function lockHide() { if (lockBox && lockBox.parentNode) lockBox.parentNode.removeChild(lockBox); lockBox = null; lockWhy = ''; ggLeft = null; }
     function lockCheck() {
+      if (ggAt && (inTest() || inPreview())) { lockShow('gg'); return; }
       if (!lockOn()) { lockHide(); return; }
-      if (narrowNow) lockShow('side');
+      if (outCover && !(outUntil && Date.now() >= outUntil) && fullCan() && !isFull()) lockShow('out');
+      else if (narrowNow) lockShow('side');
       else if (fullCan() && !isFull()) lockShow('full');
       else lockHide();
     }
     // Any click, tap or key while the test is out of full screen puts it back.
-    function lockTap(e) { if (lockOn() && fullCan() && !isFull() && !(e.type === 'keydown' && e.key === 'Escape')) startFull(); }
+    function lockTap(e) { if (!ggAt && lockOn() && fullCan() && !isFull() && !(e.type === 'keydown' && e.key === 'Escape')) startFull(); }
     document.addEventListener('pointerdown', lockTap, true);
     document.addEventListener('keydown', lockTap, true);
     document.addEventListener('fullscreenchange', lockCheck);
@@ -534,18 +613,48 @@
     // of this page has the keyboard. (activeElement stays the frame in another window too, so it can't tell.)
     // "Video not showing? Open it in a new tab" is the teacher's own way out, so it doesn't count as leaving for 20 minutes, or
     // until they come back.
-    var OUT_MS = 20 * 60000, outUntil = 0, outGone = false;
-    document.addEventListener('qk-video-open', function (e) { outUntil = Date.now() + (e.detail && e.detail.ms || OUT_MS); outGone = false; });
+    // It opens in its own small window (QKINDS.openOut). A student may go back and forth until that window is closed.
+    var OUT_MS = 20 * 60000, outUntil = 0, outGone = false, outPage = null;
+    // outCover: something did open, so the cover says that. outOdd: some sites make their window say it is closed when it isn't (the student is still in it).
+    // outSeen, outAway: the visit the teacher sees, and since when the student is there now.
+    var outCover = false, outOdd = false, outSeen = null, outAway = 0;
+    document.addEventListener('qk-video-open', function (e) {
+      var d = e.detail || {}, till = Date.now() + (d.ms || OUT_MS), win = d.win || null;
+      if (!d.link && (outOpen() || outOdd)) { outUntil = Math.max(outUntil, till); return; }   // a file or microphone box while a window is open
+      outUntil = till; outGone = false; outPage = win; outOdd = false;
+      if (!d.link) return;
+      outCover = true;
+      if (!outSeen || now() - outSeen.at > 1000) { if (outSeen) visitSet(outSeen, outSeen.ms, true); outSeen = visitNew('w'); }   // one click can say it twice
+      if (win) setTimeout(function () { if (outPage === win && !outOpen() && stillAway()) outOdd = true; }, 1500);
+    });
+    function outOpen() { try { return !!outPage && !outPage.closed; } catch (e) { return false; } }
+    // HIS LINKS (a question's words, the article, Help): a video or a simulation plays right on this page; anything else gets its own small window, not counted
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('a[target="_blank"]');
+      if (!a || e.defaultPrevented || !app || !app.contains(a) || a.closest('.qk-video') || e.button || !/^https?:$/.test(a.protocol) || a.hasAttribute('download') || !(window.QKINDS && QKINDS.openOut)) return;
+      var odd = e.ctrlKey || e.metaKey || e.shiftKey;
+      if (!odd && QKINDS.openHere(a.href, app, a.textContent, function () { return timerEl && !timerEl.hidden && !timeHidden ? timerEl.querySelector('.sck-ts-time').textContent : ''; })) { e.preventDefault(); if (speaking) stopReading(); if (SAY) SAY.stop(); return; }
+      if (embed || submitted) return;
+      var w = odd ? null : QKINDS.openOut(a.href);
+      if (w) e.preventDefault();
+      document.dispatchEvent(new CustomEvent('qk-video-open', { detail: { link: a.href, win: w } }));
+    });
     function videoHere() { return !!app && !!app.querySelector('.qk-video'); }
     function inTest() { return !!app && app.parentNode && !submitted && !preview; }
     function inPreview() { return preview && !embed && !!app && app.parentNode && !submitted; }
-    function goneAway() { if (outUntil && Date.now() < outUntil) { outGone = true; return; } if ((inTest() || inPreview()) && T.leave !== 'off' && !awayAt) awayAt = Date.now(); }
+    function goneAway() { if (ggOn()) return; if (outUntil && Date.now() < outUntil) { outGone = true; if (!outAway) outAway = Date.now(); return; } if ((inTest() || inPreview()) && T.leave !== 'off' && !awayAt) awayAt = Date.now(); }
     // Still away: the tab is hidden, the page has no focus (another window, the address bar, the other side of a split
     // screen), or the test is side by side with something.
     function stillAway() { return document.visibilityState === 'hidden' || !document.hasFocus() || narrowNow; }
     var leftN = 0;
     function cameBack() {
-      if (outGone && !stillAway()) { outGone = false; outUntil = 0; }
+      if (outAway && !stillAway()) { if (outSeen) visitSet(outSeen, outSeen.ms + Math.max(0, Math.min(Date.now(), outUntil) - outAway)); outAway = 0; }
+      if (outGone && !stillAway() && !outOpen() && !(outOdd && Date.now() < outUntil)) {
+        outGone = false; outUntil = 0; outPage = null; outOdd = false;
+        if (outSeen) visitSet(outSeen, outSeen.ms, true);
+        outSeen = null;
+        if (isFull()) outCover = false;
+      }
       if (!awayAt || stillAway()) return;
       var ms = Date.now() - awayAt;
       awayAt = 0;
@@ -566,23 +675,33 @@
       if (!inTest() || ms < 5000) return;
       saveNow();
       if (fixing || onBreak) return;   // leaving isn't counted then, so nothing to say
+      sendLeft(ms, Date.now());
+    }
+    // Never at the same time as a save: both write the student's row
+    var leaving = false;
+    function sendLeft(ms, since) {
+      if ((inflight || upflight || leaving) && Date.now() - since < 15000) { setTimeout(function () { sendLeft(ms, since); }, 300); return; }
+      if (!inTest()) return;
+      leaving = true;
       api.ask('checkTestLeft', { id: A.id, ms: ms }).then(function (r) {
-        if (!r || !r.ok) return;
-        if (r.paused) { showPaused('left'); return; }
+        leaving = false;
+        if (!r || !r.ok || !inTest()) return;
+        if (r.paused) { heldNow(); showPaused('left'); return; }
         if (!r.left) return;   // not counted
         if (warned) warned.close();
         var body = el('div');
         body.appendChild(el('p', null, W('You left the test page for ') + mmss(ms / 1000) + '. Your teacher can see that you left (' + plural(r.left, 'time') + ').'));
         body.appendChild(el('p', null, T.leave === 'pause' ? 'Stay on this page until you submit. After ' + plural(r.max, 'time') + W(', your test pauses and your teacher has to let you back in.') : 'Stay on this page until you submit.'));
         warned = modal(W('You left the test page'), body, [{ label: W('Back to my test'), cls: 'go', go: function () { startFull(); } }], { alert: true });
-      });
+      }, function () { leaving = false; });
     }
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') { goneAway(); saveNow(); } else cameBack(); });
     window.addEventListener('blur', function () { setTimeout(function () { if (!document.hasFocus()) goneAway(); }, 200); });
     window.addEventListener('focus', cameBack);
     // The browser doesn't always say when focus moves (Chrome's split view may not), so the page also looks for itself.
     setInterval(function () {
-      if (!(inTest() || inPreview()) || T.leave === 'off') { narrowNow = false; narrowSince = 0; lockHide(); return; }
+      if (!(inTest() || inPreview()) || T.leave === 'off') { narrowNow = false; narrowSince = 0; if (ggAt) visitSet(ggSeen, Date.now() - ggAt, true); ggSeen = null; ggAt = 0; lockHide(); return; }
+      if (ggAt) ggPaint();
       var n = !T.free && narrowTest(), was = narrowNow;
       if (!n) narrowSince = 0; else if (!narrowSince) narrowSince = Date.now();
       narrowNow = n && Date.now() - narrowSince >= LOCK_NARROW_MS;
@@ -608,7 +727,7 @@
         if (v !== verMine) { verWant = true; verTry(); }
       }, function () { /* no internet right now: asked again later */ });
     }
-    function verQuiet() { return !dirty && !submitting && !checking && !(window.QTABLES && QTABLES.busy()) && !videoHere() && !(QX && (QX.playing() || QX.waiting())) && !inflight && !upflight && !drawWaiting() && !speaking && !(SAY && SAY.on()) && !(SESSION && SESSION.out()) && !document.querySelector('.sck-ts-modal') && Date.now() - lastTouch >= VER_QUIET; }
+    function verQuiet() { return !dirty && !ggAt && !leaving && Date.now() >= outUntil && !submitting && !checking && !(window.QTABLES && QTABLES.busy()) && !videoHere() && !(QX && (QX.playing() || QX.waiting())) && !inflight && !upflight && !drawWaiting() && !speaking && !(SAY && SAY.on()) && !(SESSION && SESSION.out()) && !document.querySelector('.sck-ts-modal') && Date.now() - lastTouch >= VER_QUIET; }
     function verTry() {
       clearTimeout(verTimer);
       if (!verWant) return;
@@ -622,13 +741,14 @@
 
     /* ---------------- saving ---------------- */
     function payload() {
+      visitRead();
       var x = {}, h = {}, b = [];
       Object.keys(cross).forEach(function (k) { if (cross[k] && cross[k].length) x[k] = cross[k]; });
       Object.keys(hl).forEach(function (k) { if (hl[k] && hl[k].length) h[k] = hl[k]; });
       items.forEach(function (it) { if (bm[it.id]) b.push(it.id); });
       var a = {};   // a copy: what is typed while this waits its turn belongs to the next save
       Object.keys(answers).forEach(function (k) { a[k] = answers[k]; });
-      return { id: A.id, answers: a, pos: items[cur] ? items[cur].id : '', bm: b, x: x, hl: h, opt: opt, wc: HELP ? HELP.clicks() : {} };
+      return { id: A.id, answers: a, pos: items[cur] ? items[cur].id : '', bm: b, x: x, hl: h, opt: opt, wc: HELP ? HELP.clicks() : {}, vs: visits.slice(-40).map(function (v) { return { k: v.k, at: v.at, ms: v.ms }; }) };
     }
     // quiet: only the student's place changed (a new question), so the status line stays as it is.
     var notIn = false;   // "Not submitted yet" is on the status line: a save by itself doesn't cover it
@@ -637,7 +757,7 @@
     function saveNow() {
       clearTimeout(saveTimer);
       if (preview || submitted || !app) return;
-      if (inflight || upflight) { saveTimer = setTimeout(saveNow, 800); return; }
+      if (inflight || upflight || leaving) { saveTimer = setTimeout(saveNow, 800); return; }
       if (!dirty) return;
       dirty = false; inflight = true;
       var data = payload();
@@ -655,11 +775,13 @@
     // A save (or a check, which saves too) reached the sheet. true = it also ended the test.
     function saveOk(r, sent) {
       savedA = Object.assign({}, sent.answers);
+      visitsSent(sent.vs);
       if (SESSION && !dirty) SESSION.clear(keptKey());
       saveFails = 0; savedAt = r.saved || Date.now();
       showOffline(false);
       if (r.end && !fixing) endAt = r.end;
       if (r.submitted && !fixing) { finished(r); return true; }
+      if (r.tell) told(r.tell);
       if (DISP) DISP.got(r.dq, items);
       if (QX) QX.saved();
       if (!dirty && !notIn) setStatus('All answers saved ' + api.clock(savedAt), 'ok');
@@ -827,7 +949,7 @@
     function sendCheck(it, sent) {
       clearTimeout(checkTimer);
       if (!app || submitted) { checking = ''; return; }
-      if (inflight || upflight) { checkTimer = setTimeout(function () { sendCheck(it, sent); }, 250); return; }
+      if (inflight || upflight || leaving) { checkTimer = setTimeout(function () { sendCheck(it, sent); }, 250); return; }
       var data = payload();
       data.answers[it.id] = sent;
       data.qid = it.id;
@@ -893,6 +1015,7 @@
     function showOffline(on) {
       if (!app) return;
       if (on && !offline) {
+        if (window.QKINDS && QKINDS.shutHere) QKINDS.shutHere();
         offline = el('div', 'sck-ts-offline');
         offline.setAttribute('role', 'alert');
         offline.appendChild(el('b', null, 'Your answers aren\'t reaching your teacher right now.'));
@@ -944,6 +1067,7 @@
     function takeBreak(on) {
       if (on === onBreak) return;
       onBreak = on;
+      if (!on && visits.length && inTest()) changed(true);
       if (on) {
         saveNow();
         if (speaking) stopReading();
@@ -1076,6 +1200,13 @@
         var ob = button('Display', 'tool', 'eye');
         ob.addEventListener('click', optionsDialog);
         ends.appendChild(ob);
+      }
+      ggBtn = null;
+      if (T.leave !== 'off' && !embed && !viewing) {
+        ggBtn = button('GoGuardian', 'tool gg', 'chat');
+        ggBtn.title = 'Read or answer a GoGuardian message. This doesn\'t count as leaving.';
+        ggBtn.addEventListener('click', ggOpen);
+        ends.appendChild(ggBtn);
       }
       if (SESSION && T.label === 'Classwork' && !embed) ends.appendChild(SESSION.helpLink('sck-ts-btn tool help'));
       var ex = button(viewing ? 'Close' : preview ? 'Leave preview' : 'Exit', 'exit', 'exit');
@@ -2309,6 +2440,7 @@
     }
     function submit(auto) {
       if (submitted) return;
+      if (window.QKINDS && QKINDS.shutHere) QKINDS.shutHere();
       submitted = submitting = true; notIn = false;
       if (SAY) SAY.stop();
       stopClock();
@@ -2340,7 +2472,7 @@
         var t0 = Date.now(), data = null, words = statusEl ? statusEl.textContent : '';
         (function turn() {
           if (!submitting) return;   // that save said the work is in, paused or closed: another screen is up
-          if ((inflight || upflight) && Date.now() - t0 < 30000 && !(endAt && !fixing && now() > endAt + 5000)) { setTimeout(turn, 100); return; }
+          if ((inflight || upflight || leaving) && Date.now() - t0 < 30000 && !(endAt && !fixing && now() > endAt + 5000)) { setTimeout(turn, 100); return; }
           if (Date.now() - t0 > 90) setStatus(words, '');
           send();
         })();
@@ -2678,7 +2810,19 @@
       var per = el('select'); per.setAttribute('aria-label', 'Period');
       var refresh = button('Refresh', 'soft small');
       var when = el('span', 'sck-ts-livewhen');
-      tools0.appendChild(per); tools0.appendChild(refresh); tools0.appendChild(when);
+      tools0.appendChild(per); tools0.appendChild(refresh);
+      var tellAll = button('Check GoGuardian', 'soft small', 'chat');
+      tellAll.title = 'You wrote to the class in GoGuardian? This tells everyone who is working to look at it. It shows on their page with its next save.';
+      tellAll.addEventListener('click', function () { tell(tellAll, { period: chosen }); });
+      tools0.appendChild(tellAll); tools0.appendChild(when);
+      function tell(b, to) {
+        b.disabled = true;
+        api.ask('checkTestTell', Object.assign({ id: A.id }, to)).then(function (r) {
+          if (!r || !r.ok) { b.disabled = false; when.textContent = api.problem(r); return; }
+          var l = b.querySelector('.sck-ts-lbl'), was = l.textContent; l.textContent = 'Told them';
+          setTimeout(function () { l.textContent = was; b.disabled = false; }, 4000);
+        }, function () { b.disabled = false; when.textContent = api.problem(null); });
+      }
       root.appendChild(tools0);
       var sum = el('div', 'sck-ts-livesum'); root.appendChild(sum);
       var wrap = el('div', 'sck-ts-livewrap'); root.appendChild(wrap);
@@ -2748,7 +2892,10 @@
           if (x.brkMin) extra.push(plural(x.brkMin, 'minute') + ' on breaks');
           if (extra.length) tl.appendChild(el('div', 'sck-ts-why', extra.join(', ')));
           tr.appendChild(tl);
-          tr.appendChild(el('td', x.left ? 'warn' : null, x.left ? plural(x.left, 'time') + (x.away ? ' (' + mmss(x.away) + ')' : '') : ''));
+          var lf = el('td', x.left ? 'warn' : null, x.left ? plural(x.left, 'time') + (x.away ? ' (' + mmss(x.away) + ')' : '') : '');
+          if (x.gg) lf.appendChild(el('div', 'sck-ts-why', 'GoGuardian button: ' + plural(x.gg, 'time') + ' (' + mmss(x.ggSecs) + ')'));
+          if (x.win) lf.appendChild(el('div', 'sck-ts-why', 'Opened a link: ' + plural(x.win, 'time') + ' (' + mmss(x.winSecs) + ')'));
+          tr.appendChild(lf);
           var scd = el('td');
           if (x.score != null) {
             scd.appendChild(el('b', null, api.num(x.score) + ' / ' + data.outOf));
@@ -2765,6 +2912,12 @@
           if (done && !(selfRetake && x.att < data.attempts)) act.appendChild(actBtn('Let retake', 'checkTestRetake', x,
             name + ' can take the test again now (attempt ' + (x.att + 1) + '). Their submitted answers stay in their record, and the new attempt becomes their grade.'));
           if (!done && data.minutes !== 0 && T.minutes) act.appendChild(timeBtn(x));
+          if (x.status === 'In progress') {
+            var gt = button('Check GoGuardian', 'small soft');
+            gt.title = 'Tells ' + name + ' to look at your GoGuardian message. It shows on their page with its next save.';
+            gt.addEventListener('click', function () { tell(gt, { code: x.code }); });
+            act.appendChild(gt);
+          }
           act.appendChild(accomBtn(x));
           tr.appendChild(act);
           tb.appendChild(tr);
