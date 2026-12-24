@@ -1,15 +1,15 @@
 /* My tests: the type icons on the list and the picture on the Assign tab (assignments-pictures.js, 2026-12-23) */
 .asg .pic-i{ width:24px; height:24px; vertical-align:middle; margin:-3px 7px -3px 0; }
 .asg .chip .pic-i{ width:18px; height:18px; margin:-2px 0; }
-.asg .gc .att.pic{ max-width:420px; }
-.asg .gc .atticon.pic-b{ width:92px; height:92px; padding:0; border:0; border-right:1px solid #dadce0; background:#e8e2d6; cursor:pointer; overflow:hidden; }
-.asg .pic-b img{ display:block; width:100%; height:100%; object-fit:cover; }
+.asg .gc .att.pic{ max-width:420px; } .asg .gc .att.pic .attx{ flex:1; }
+.asg .gc .atticon.pic-b{ width:92px; height:92px; padding:0; border:0; border-left:1px solid #dadce0; background:#fff; order:2; cursor:pointer; overflow:hidden; }
+.asg .pic-b img{ display:block; width:100%; height:100%; object-fit:contain; }   /* like Classroom: 105 x 70 in a white square, on the right */
 .asg .pic-b:hover img{ opacity:.85; } .asg .pic-b:focus-visible, .asg .pic-t:focus-visible{ outline:3px solid var(--navy2); outline-offset:-3px; }
 .asg .pic-n{ margin:8px 0 0; }
 .asg .dlg.pic-dlg{ width:min(900px, 100%); }
 .asg .pic-grid{ display:grid; grid-template-columns:repeat(7, 1fr); gap:8px; }
 .asg .pic-t{ border:2px solid var(--line); border-radius:10px; background:#fff; color:inherit; font:inherit; font-size:.76rem; font-weight:600; padding:0 0 6px; overflow:hidden; cursor:pointer; min-width:0; }
-.asg .pic-t img{ display:block; width:100%; aspect-ratio:1; object-fit:cover; margin-bottom:5px; background:#e8e2d6; }
+.asg .pic-t img{ display:block; width:100%; aspect-ratio:3/2; object-fit:contain; margin-bottom:5px; background:#fff; }
 .asg .pic-t:hover{ border-color:#9fb4dc; } .asg .pic-t.on{ border-color:var(--navy); background:var(--tint); }
 .asg .pic-auto{ margin:12px 0 0; }
 @media (max-width:760px){ .asg .pic-grid{ grid-template-columns:repeat(4, 1fr); } }

@@ -1,7 +1,7 @@
 /* My tests: a picture for each type of assignment (2026-12-23, Donny: "I want icons to display for the different assignments instead of
    the generic link"). The small icon in front of a name on the list, and on the Assign tab the picture Google Classroom shows beside the
    link, with a box to pick another one (checkLook, kept in the list row's Kit data as look; '' = by itself).
-   The files are the class website's: /assets/type-icons/<key>.png and /assets/previews/<key>-square.jpg (drawn by physical-science-8
+   The files are the class website's: /assets/type-icons/<key>.png and /assets/previews/<key>-card.jpg (drawn by physical-science-8
    app-source/type-pictures). A file that is missing just isn't shown.
    keyFor is the same rule as scPreviewKind in SelfCheck.gs: change both (dev/pictures-types-check.mjs compares them). Buttons carry data-pic. */
 (function () {
@@ -37,7 +37,7 @@
     function key(a) { return keyFor(a.type, a.title, look(a)); }
     function img(k) { return '<img class="pic-i" src="/assets/type-icons/' + k + '.png" width="24" height="24" alt="" data-pic-img>'; }
     function icon(a) { var k = key(a); return img(k).replace('alt=""', 'alt="" title="' + esc(NAME[k]) + '"'); }
-    function big(k) { return '<img src="/assets/previews/' + k + '-square.jpg" alt="" data-pic-img>'; }
+    function big(k) { return '<img src="/assets/previews/' + k + '-card.jpg" alt="" data-pic-img>'; }
     function card(a) {
       var k = key(a);
       return '<div class="att pic"><button type="button" class="atticon pic-b" data-pic="pick" data-id="' + esc(a.id) + '" title="Click to change the picture" aria-label="The picture is ' + esc(NAME[k]) + '. Click to change it">' + big(k) + '</button>' +
