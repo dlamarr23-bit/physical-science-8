@@ -10,7 +10,7 @@
 window.LP_TESTS_VIEW = function(ctx){
   "use strict";
   var FRAME = "/pass/tests/?in=launchpad";
-  var box = null, bar = null, wait = null, frame = null, api = null, mode = "", want = "", job = "", last = "", timer = 0, title0 = document.title;
+  var box = null, bar = null, wait = null, frame = null, api = null, mode = "", want = "", job = "", last = "", timer = 0, stale = false, title0 = document.title;
 
   function el(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
   function button(text, cls, go){ var b = el("button", "lp-btn" + (cls ? " " + cls : ""), text); b.type = "button"; b.addEventListener("click", go); return b; }
@@ -77,7 +77,10 @@ window.LP_TESTS_VIEW = function(ctx){
   function open(path){
     want = path; job = ""; last = idIn(path);
     show("page");
-    if(!signedIn()){ drop(); card(); return; }
+    if(!signedIn()){
+      if(!api){ drop(); card(); return; }
+      ranOut();   // the page he was on may hold typing that isn't saved: it stays, under the yellow bar
+    }
     if(!api){ load("#assignments/" + path); return; }
     say(null);
     api.go(path);
@@ -92,7 +95,7 @@ window.LP_TESTS_VIEW = function(ctx){
   function run(what){
     job = what; want = "";
     show("box");
-    if(!signedIn()){ drop(); setHash("#new/" + what); card(); return; }
+    if(!signedIn()){ if(api) stale = true; else drop(); setHash("#new/" + what); card(); return; }
     if(!api){ load("#assignments"); return; }
     say(null); job = "";
     api.go("");
@@ -117,10 +120,22 @@ window.LP_TESTS_VIEW = function(ctx){
     if(!s.setUp){ msg.textContent = "Tests aren't connected to their web app yet."; return; }
     window.IS8ClassPass.signInButton(spot, msg, function(st){
       if(!st || !st.teacher){ msg.className = "cp-msg bad"; msg.textContent = "That is a student's account. Pick the teacher's."; return; }
-      ctx.signed(); after();
+      signedAgain(); ctx.signed(); after();
     });
   }
+  // it ran out while a test is open: what is on the page stays until he signs in
+  function ranOut(){
+    build(); stale = true;
+    if(!bar.hidden) return;
+    bar.textContent = "";
+    bar.appendChild(el("p", null, "Your sign-in for the tests ran out, so nothing saves until you sign in again."));
+    signIn(bar, function(){});
+    bar.hidden = false;
+  }
+  // signed in from the bar, or from a box somewhere else on the page: the open test reads everything again
+  function signedAgain(){ if(bar) bar.hidden = true; if(stale && api) api.reload(); stale = false; }
   function card(){
+    if(bar) bar.hidden = true;   // one place to sign in at a time
     var c = el("div", "lp-tests-card");
     c.appendChild(el("h2", null, "Sign in to your tests"));
     c.appendChild(el("p", null, "Your tests use your school Google account. You stay signed in on this computer."));
@@ -152,11 +167,8 @@ window.LP_TESTS_VIEW = function(ctx){
       else if(!job && !/^#test\//.test(location.hash)) show("");
     },
     signin: function(){
-      if(frame && api){   // it ran out while a test is open: what is on the page stays until he clicks
-        build(); bar.textContent = "";
-        bar.appendChild(el("p", null, "Your sign-in for the tests ran out, so nothing saves until you sign in again."));
-        signIn(bar, function(){ bar.hidden = true; if(api) api.reload(); });
-        bar.hidden = false;
+      if(frame && api){
+        ranOut();
         if(!mode) ctx.signed();
         return;
       }

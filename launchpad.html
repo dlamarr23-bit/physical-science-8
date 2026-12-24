@@ -367,6 +367,7 @@
   .lp-signin .tp-g{ display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; background:#fff; color:#4285f4; font-weight:800; font-size:13px; }
   .lp-helper.lp-asksign{ border-left:5px solid var(--lp-warnline); }
   .lp-missing{ display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; margin:12px 0 0; padding:8px 12px; border-radius:8px; background:var(--lp-strip); font-size:14px; }
+  .lp-testerr{ border-left:5px solid var(--lp-warnline); }
   .lp-missing[hidden]{ display:none; } .lp-missing b{ flex:0 1 auto; }
   /* a test's row: the tick box, Open / Closed, its due date, Google Classroom, and what needs a fix */
   .lp-tick, .lp-tick-off{ flex:none; width:17px; height:17px; margin:0; } .lp-tick{ cursor:pointer; accent-color:var(--lp-btn); }
@@ -460,6 +461,7 @@
     <p class="lp-codesum" id="lpCodeSum" role="status"></p>
     <div class="lp-helper" id="lpHelper" hidden></div>
     <div class="lp-helper lp-asksign" id="lpTestSign" hidden></div>
+    <div class="lp-missing lp-testerr" id="lpTestErr" role="alert" hidden></div>
     <div class="lp-metrics" id="lpMetrics" hidden></div>
     <div class="lp-missing" id="lpMissing" role="status" hidden></div>
     <div id="lpList"></div>
@@ -614,7 +616,7 @@ document.addEventListener("DOMContentLoaded", function(){
   function status(text, bad){ var s = $("lpStatus"); s.className = "cp-msg" + (bad ? " bad" : ""); s.textContent = text || ""; }
   function locked(){
     var wasIn = loaded, inStudent = Boolean(window.PS8Pass.studentView && window.PS8Pass.studentView());
-    items = []; base = 0; loaded = false; T.by = {}; T.all = null; sel = {};
+    items = []; base = 0; loaded = false; T.by = {}; T.all = null; T.err = ""; sel = {};
     if(wasIn || inStudent) tv.lock();   // an open test needs only its own sign-in, so an emailed link works before this page's
     clearMetrics();   // completion numbers live only in memory, and only for the teacher
     if(typeof closePanel === "function" && panelFor) closePanel();
@@ -637,10 +639,7 @@ document.addEventListener("DOMContentLoaded", function(){
     $("lpLocked").hidden = true;
     status("Opening your list...");
     window.PS8Pass.ask({type: "launchpad"}).then(function(d){
-      var got = Array.isArray(d.items) ? d.items : [];
-      base = d.saved || 0;
-      kindLook = d.kinds && typeof d.kinds === "object" && !Array.isArray(d.kinds) ? d.kinds : {};
-      items = flat(topics(base < ORDER_SINCE ? newestFirst(got) : got));
+      take(d);
       loaded = true;
       status("");
       $("lpMain").hidden = false;
@@ -655,6 +654,12 @@ document.addEventListener("DOMContentLoaded", function(){
       status(err.message + " Reload the page to try again.", true);
     }).then(function(){ loading = false; });
   }
+  function take(d){
+    var got = Array.isArray(d.items) ? d.items : [];
+    base = d.saved || 0;
+    kindLook = d.kinds && typeof d.kinds === "object" && !Array.isArray(d.kinds) ? d.kinds : {};
+    items = flat(topics(base < ORDER_SINCE ? newestFirst(got) : got));
+  }
   function look(v){ if(v && v.teacher){ if(!loaded) load(); } else locked(); }
   $("lpSignIn").addEventListener("click", function(){
     if(window.PS8Pass.studentView && window.PS8Pass.studentView()) window.PS8Pass.setStudentView(false);
@@ -662,28 +667,47 @@ document.addEventListener("DOMContentLoaded", function(){
   });
   // (the first look comes at the end of this script, once everything it needs is there)
 
-  /* ---------- saving: the whole list goes each time ---------- */
-  var saveBusy = null;   // one save at a time: the page saves by itself too (change, below), and two at once would look like another device
-  function idle(){ return saveBusy ? saveBusy.then(idle) : Promise.resolve(); }
-  function save(next, kinds){
-    if(saveBusy) return idle().then(function(){ return save(next, kinds); });
-    var p = saveNow(next, kinds), done = function(){ saveBusy = null; };
-    saveBusy = p.then(done, done);
-    return p;
+  /* ---------- saving: the whole list goes each time ----------
+     A save is a change to make, not a finished list: fn(items) -> the new list (null: nothing to save), kinds(kindLook) -> the new badges.
+     It is worked out when its turn comes, from the list as it is by then, so a save never undoes the one before it (the page saves by
+     itself too: change, below). The list changed in another tab or on another device: it is read again and the change is made to that. */
+  var saves = Promise.resolve();   // one at a time
+  function inTurn(fn){ var p = saves.then(fn); saves = p.catch(function(){}); return p; }
+  function save(fn, kinds){ return inTurn(function(){ return saveNow(fn, kinds, false); }); }
+  // the list as the site has it now, if someone else saved it since. true = it was newer
+  function reread(){
+    return window.PS8Pass.ask({type: "launchpad"}).then(function(d){
+      if(!loaded || !((d.saved || 0) > base)) return false;
+      take(d); draw();
+      return true;
+    });
   }
-  function saveNow(next, kinds){
+  function saveNow(fn, kinds, again){
+    if(!loaded) return Promise.reject(new Error("Your list isn't open. Reload this page, then try again."));
+    var next, newKinds;
+    try { next = fn(items); newKinds = kinds ? kinds(kindLook) : null; } catch(e){ return Promise.reject(e); }
+    if(!next) return Promise.resolve();
     var msg = {type: "saveLaunchpad", items: next, base: base};
-    if(kinds) msg.kinds = kinds;   // left out: the saved badges stay as they are
-    return window.PS8Pass.ask(msg).then(function(d){
+    if(kinds) msg.kinds = newKinds;   // left out: the saved badges stay as they are
+    return window.PS8Pass.ask(msg).catch(function(err){
+      if(err.status !== 409 || again) throw err;
+      return reread().catch(function(){ return false; }).then(function(newer){ if(!newer) throw err; return {redo: true}; });
+    }).then(function(d){
+      if(d.redo) return saveNow(fn, kinds, true);
       if(!loaded) return;
       items = next;
-      if(kinds) kindLook = kinds;
+      if(kinds) kindLook = newKinds;
       base = d.saved || base;
       draw();
       checkCodes(false);
       if(next.some(function(o){ return isTest(o) && !metrics[o.id]; })) refreshTests();
     });
   }
+  // back to this tab: another one may have changed the list (Copy from Pear ends in a tab of its own)
+  document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState !== "visible" || !loaded || work) return;
+    inTurn(function(){ return loaded && !work ? reread() : false; }).then(function(newer){ if(newer){ checkCodes(false); refreshTests(); readTests(); } }, function(){ /* the next save reads it */ });
+  });
 
   /* ---------- is each sheet's code the newest? ---------- */
   var NEED = "Needs update";
@@ -2008,14 +2032,15 @@ document.addEventListener("DOMContentLoaded", function(){
     back.addEventListener("click", function(){ abbr = def.abbr; color = def.color; letters = false; inp.value = abbr; show(); });
     no.addEventListener("click", function(){ closeKindEditor(true); });
     ok.addEventListener("click", function(){
-      var next = {};
-      Object.keys(kindLook).forEach(function(k){ next[k] = kindLook[k]; });
-      if(abbr === def.abbr && color === def.color) next[kind] = {}; else next[kind] = {abbr: abbr, color: color};
-      if(letters) next[kind].show = "letters";
-      if(!Object.keys(next[kind]).length) delete next[kind];
       ok.disabled = back.disabled = no.disabled = true; ok.textContent = "Saving...";
       err.hidden = true;
-      save(items, next).then(function(){ closeKindEditor(false); }, function(e){
+      save(function(now){ return now; }, function(looks){
+        var next = Object.assign({}, looks);
+        if(abbr === def.abbr && color === def.color) next[kind] = {}; else next[kind] = {abbr: abbr, color: color};
+        if(letters) next[kind].show = "letters";
+        if(!Object.keys(next[kind]).length) delete next[kind];
+        return next;
+      }).then(function(){ closeKindEditor(false); }, function(e){
         ok.disabled = back.disabled = no.disabled = false; ok.textContent = "Save";
         err.textContent = "Not saved: " + e.message; err.hidden = false;
       });
@@ -2691,7 +2716,7 @@ document.addEventListener("DOMContentLoaded", function(){
     drawHelper();
     chips(codeSummary().need);
     drawMetricsBar();
-    drawSign(); drawMissing(); drawBulk();
+    drawSign(); drawTestErr(); drawMissing(); drawBulk();
     var q = $("lpQ").value.trim().toLowerCase(), list = $("lpList");
     // a redraw keeps the focus where it was (the button with the same data-focus), and the open menu with its row
     var act = document.activeElement, keep = act && list.contains(act) && act.dataset ? act.dataset.focus : "";
@@ -2753,13 +2778,15 @@ document.addEventListener("DOMContentLoaded", function(){
   var shifting = false;
   function shiftTopic(u, name, toEnd){
     if(shifting) return;
-    var t = topics(items), i = t.order.indexOf(u);
-    if(i === -1) return;
-    t.order.splice(i, 1);
-    if(toEnd) t.order.push(u); else t.order.unshift(u);
     shifting = true;
     status(toEnd ? "Moving " + name + " to the bottom..." : "Putting " + name + " back on top...");
-    save(flat(t)).then(function(){
+    save(function(now){
+      var t = topics(now), i = t.order.indexOf(u);
+      if(i === -1) return null;
+      t.order.splice(i, 1);
+      if(toEnd) t.order.push(u); else t.order.unshift(u);
+      return flat(t);
+    }).then(function(){
       shifting = false;
       draw();
       if(!toEnd){ status(name + " is back on top."); return; }
@@ -2838,6 +2865,21 @@ document.addEventListener("DOMContentLoaded", function(){
     next[i] = next[j]; next[j] = a;
     moved1(next);
   }
+  // the cards as they are now, in the order he made. A card that came on meanwhile keeps its place in its topic; one that went stays gone
+  function inOrder(now, order){
+    var by = {}, last = {}, out;
+    now.forEach(function(a){ by[a.id] = a; });
+    out = order.filter(function(a){ return by[a.id]; }).map(function(a){ return by[a.id]; });
+    now.forEach(function(a){
+      var u = a.unit || "", at = -1;
+      if(!out.some(function(o){ return o.id === a.id; })){
+        if(last[u]) out.forEach(function(o, i){ if(o.id === last[u]) at = i; });
+        if(at === -1) out = place(out, a); else out.splice(at + 1, 0, a);
+      }
+      last[u] = a.id;
+    });
+    return flat(topics(out));
+  }
   function startArranging(){
     if(!loaded || items.length < 2) return;
     var old = document.querySelector(".cp-dlg-back");
@@ -2845,7 +2887,7 @@ document.addEventListener("DOMContentLoaded", function(){
     if(panelFor) closePanel();
     work = items.slice(); moved = false;
     document.body.classList.add("lp-arranging");
-    ["lpQ", "lpAdd", "lpOrder", "lpImport", "lpChips", "lpCodeSum", "lpHelper", "lpTestSign", "lpMetrics", "lpMissing", "lpBulk", "lpFoot"].forEach(function(id){ $(id).style.display = "none"; });
+    ["lpQ", "lpAdd", "lpOrder", "lpImport", "lpChips", "lpCodeSum", "lpHelper", "lpTestSign", "lpTestErr", "lpMetrics", "lpMissing", "lpBulk", "lpFoot"].forEach(function(id){ $(id).style.display = "none"; });
     $("lpArrange").hidden = false; $("lpOrderCancel").textContent = "Cancel";
     $("lpOrderMsg").textContent = "";
     draw();
@@ -2854,7 +2896,7 @@ document.addEventListener("DOMContentLoaded", function(){
     if(!work) return;
     work = null; moved = false; drag = null;
     document.body.classList.remove("lp-arranging");
-    ["lpQ", "lpAdd", "lpOrder", "lpImport", "lpChips", "lpCodeSum", "lpHelper", "lpTestSign", "lpMetrics", "lpMissing", "lpBulk", "lpFoot"].forEach(function(id){ $(id).style.display = ""; });
+    ["lpQ", "lpAdd", "lpOrder", "lpImport", "lpChips", "lpCodeSum", "lpHelper", "lpTestSign", "lpTestErr", "lpMetrics", "lpMissing", "lpBulk", "lpFoot"].forEach(function(id){ $(id).style.display = ""; });
     $("lpArrange").hidden = true;
     if(loaded){ draw(); readTests(); }
   }
@@ -2866,10 +2908,10 @@ document.addEventListener("DOMContentLoaded", function(){
   });
   $("lpOrderSave").addEventListener("click", function(){
     if(!moved){ stopArranging(); return; }
-    var go = $("lpOrderSave"), no = $("lpOrderCancel"), msg = $("lpOrderMsg");
+    var go = $("lpOrderSave"), no = $("lpOrderCancel"), msg = $("lpOrderMsg"), order = work.slice();
     go.disabled = no.disabled = true;
     msg.className = "cp-msg"; msg.textContent = "Saving...";
-    save(work.slice()).then(function(){
+    save(function(now){ return inOrder(now, order); }).then(function(){
       stopArranging();
       status("The new order is saved.");
       setTimeout(function(){ if($("lpStatus").textContent === "The new order is saved.") status(""); }, 4000);
@@ -3060,13 +3102,10 @@ document.addEventListener("DOMContentLoaded", function(){
     x.addEventListener("click", close);
     back.addEventListener("click", function(e){ if(e.target === back) close(); });
     function bad(text, focus){ msg.className = "cp-msg bad"; msg.textContent = text; if(focus) focus.focus(); }
-    function send(next, word){
-      go.disabled = true; if(del) del.disabled = true;
-      msg.className = "cp-msg"; msg.textContent = word;
-      save(next).then(close, function(err){
-        go.disabled = false; if(del) del.disabled = false;
-        bad(err.message);
-      });
+    function hold(on, word){ go.disabled = on; if(del) del.disabled = on; if(on){ msg.className = "cp-msg"; msg.textContent = word; } }
+    function send(fn){
+      hold(true, "Saving...");
+      save(fn).then(close, function(err){ hold(false); bad(err.message); });
     }
     box.addEventListener("submit", function(e){
       e.preventDefault();
@@ -3087,29 +3126,38 @@ document.addEventListener("DOMContentLoaded", function(){
       if(a.tg !== undefined) it.tg = a.tg;
       // the same assignment can't go on twice
       // (a card that was already a duplicate can still be edited; only a new match stops it)
-      var was = editing ? twins(a, items) : [];
-      var dup = twins(it, items).filter(function(o){ return was.indexOf(o) === -1; });
-      if(dup.length){
+      function already(now){
+        var was = editing ? twins(a, now) : [], dup = twins(it, now).filter(function(o){ return was.indexOf(o) === -1; });
+        if(!dup.length) return null;
         var bySheet = dup.some(function(o){ return o.sheet && o.sheet === sheet; });
-        return bad("This is already on the Launchpad as " + named(dup[0]) + " (same " + (bySheet ? "results sheet" : "student link") + "). Edit that card instead.", bySheet ? fSheet : fLink);
+        return ["This is already on the Launchpad as " + named(dup[0]) + " (same " + (bySheet ? "results sheet" : "student link") + "). Edit that card instead.", bySheet ? fSheet : fLink];
       }
-      // same topic: it keeps its place; a new card or a new topic for it: first in that topic
-      var next = editing && (a.unit || "") === it.unit ? items.map(function(o){ return o.id === a.id ? it : o; })
-        : place(items.filter(function(o){ return o.id !== a.id; }), it);
+      var twice = already(items);
+      if(twice) return bad(twice[0], twice[1]);
+      // the card as it is when it saves, with what he changed here (its name or unit may have changed in the tests while the form was open).
+      // Same topic: it keeps its place; a new card or a new topic for it: first in that topic
+      function put(now){
+        var cur = editing ? now.filter(function(o){ return o.id === a.id; })[0] : null, dup = already(now), card;
+        if(dup) throw new Error(dup[0]);
+        if(!editing) return place(now, it);
+        if(!cur) throw new Error("This card isn't on the list any more. It was taken off in another tab or on another device.");
+        card = Object.assign({}, cur);
+        ["title", "kind", "unit", "link", "sheet", "date", "script", "tg"].forEach(function(k){ if((it[k] || "") !== (a[k] || "") || (k === "tg" && it.tg !== a.tg)){ if(it[k] === undefined) delete card[k]; else card[k] = it[k]; } });
+        return (cur.unit || "") === (card.unit || "") ? now.map(function(o){ return o.id === a.id ? card : o; }) : place(now.filter(function(o){ return o.id !== a.id; }), card);
+      }
       // a test's name, unit and label are the test's own too: it changes first, then its card
-      var t = editing && testId(link) === testId(a.link) ? testOf(a) : null, set = {};
-      if(t){
-        if(it.title !== a.title) it.title = set.title = it.title.slice(0, 150).trim();
-        if(it.unit !== (a.unit || "")) set.group = it.tg = it.unit;
-        if((it.kind === "Test" || it.kind === "Classwork") && it.kind !== testLabel(t)) set.type = it.kind === "Test" ? "" : it.kind;
-        if(Object.keys(set).length){
-          go.disabled = true; if(del) del.disabled = true;
-          msg.className = "cp-msg"; msg.textContent = "Saving...";
-          editTests([t.id], set).then(function(){ T.rev++; send(next, "Saving..."); }, function(err){ go.disabled = false; if(del) del.disabled = false; bad("Not saved: " + err.message); });
-          return;
+      var id = editing && testId(link) === testId(a.link) ? testId(link) : "";
+      if(!id || (it.title === a.title && it.unit === (a.unit || "") && it.kind === (a.kind || ""))) return send(put);
+      hold(true, "Saving...");
+      needTests(id).then(function(){
+        var t = T.by[id], set = {};
+        if(t){   // not there: the test itself was deleted, so only its card is left to change
+          if(it.title !== a.title) it.title = set.title = it.title.slice(0, 150).trim();
+          if(it.unit !== (a.unit || "")) set.group = it.tg = it.unit;
+          if((it.kind === "Test" || it.kind === "Classwork") && it.kind !== a.kind && it.kind !== testLabel(t)) set.type = it.kind === "Test" ? "" : it.kind;
         }
-      }
-      send(next, "Saving...");
+        return Object.keys(set).length ? editTests([id], set) : null;
+      }).then(function(){ T.rev++; send(put); }, function(err){ hold(false); bad("Not saved: " + err.message); });
     });
     if(del) del.addEventListener("click", function(){ close(); deleteBox(a); });
   }
@@ -3169,7 +3217,7 @@ document.addEventListener("DOMContentLoaded", function(){
         T.rev++; delete T.by[t]; if(T.all) T.all = T.all.filter(function(x){ return x.id !== t; }); delete sel[t];
         inRoom = Boolean(r.kept && r.kept.length); note = (r.problems || []).map(function(p){ return cleanText(p, 300); }).join(" ");
       }) : Promise.resolve()).then(function(){
-        return save(items.filter(function(o){ return out.indexOf(o.id) === -1; })).catch(function(err){
+        return save(function(now){ return now.filter(function(o){ return out.indexOf(o.id) === -1 && !(everywhere && testId(o.link) === t); }); }).catch(function(err){
           throw new Error((everywhere ? "The " + word + " is deleted, but its card is still here. " : "") + err.message);
         });
       }).then(function(){
@@ -3181,7 +3229,7 @@ document.addEventListener("DOMContentLoaded", function(){
         undoBar((everywhere ? 'Deleted "' : 'Took "') + a.title + (everywhere ? '".' : '" off the Launchpad.') + (inRoom ? " It is still in Google Classroom." : ""), function(){
           return (everywhere ? testsAsk("checkUndelete", {id: t}) : Promise.resolve()).then(function(){
             keepList(NOCARD, kept(NOCARD).filter(function(id){ return id !== t; }));
-            return save(putBack(items, before, out)).then(function(){ T.rev++; readTests(); });
+            return save(function(now){ return putBack(now, before, out); }).then(function(){ T.rev++; readTests(); });
           });
         });
       }, function(err){ hold(false); msg.className = "cp-msg bad"; msg.textContent = err.message; });
@@ -3211,7 +3259,7 @@ document.addEventListener("DOMContentLoaded", function(){
      T.by = every test as the tests program has it (checkList). Who wins: the tests program for title, due and open; this list for the order.
      A unit can change on either side. The card keeps the unit the test had when the two last agreed (tg): a test whose unit is not that any
      more was moved in the tests program, so its card follows. A card moved here changes the test first, then the list. */
-  var T = {by: {}, all: null, rev: 0, busy: false, again: false, err: ""}, sel = {}, chain = Promise.resolve();
+  var T = {by: {}, all: null, rev: 0, busy: false, again: false, err: ""}, sel = {};
   var MADE = "ps8-lp-made", NOCARD = "ps8-lp-nocard";   // this browser: new tests still to get a card; tests he doesn't want on the list
   function kept(key){ try { var l = JSON.parse(localStorage.getItem(key) || "[]"); return Array.isArray(l) ? l : []; } catch(e){ return []; } }
   function keepList(key, l){ try { if(l.length) localStorage.setItem(key, JSON.stringify(l)); else localStorage.removeItem(key); } catch(e){ /* this visit only */ } }
@@ -3220,11 +3268,9 @@ document.addEventListener("DOMContentLoaded", function(){
   function unitCut(u){ return cleanText(u, 60).trim(); }
   function testTitle(t){ return cleanText(t.title, 200).replace(/^'/, "").trim(); }
   function testLabel(t){ return /^classwork$/i.test(String(t.type || "").trim()) ? "Classwork" : "Test"; }
-  // a change to the list by the page itself: after any save on its way, on the list as it is by then. fn(items) -> the new list, or null
+  // a change to the list by the page itself (see save): not while Change order is open
   function change(fn){
-    var p = chain.then(idle).then(function(){ if(!loaded || work) throw new Error("busy"); var next = fn(items); return next ? save(next) : null; });
-    chain = p.catch(function(){});
-    return p;
+    return save(function(now){ if(work){ var e = new Error("Finish Change order first, then try again."); e.code = "BUSY"; throw e; } return fn(now); });
   }
   function readTests(){
     if(!loaded || !tv.signedIn()) return;
@@ -3234,12 +3280,34 @@ document.addEventListener("DOMContentLoaded", function(){
     testsAsk("checkList", {}).then(function(r){
       if(!loaded) return;
       if(rev !== T.rev){ T.again = true; return; }   // something was changed here while it answered: ask again
-      T.all = Array.isArray(r.list) ? r.list.filter(function(t){ return t && t.id; }) : [];
-      T.by = {}; T.err = "";
-      T.all.forEach(function(t){ T.by[t.id] = t; });
-      Object.keys(sel).forEach(function(id){ if(!T.by[id]) delete sel[id]; });
-      followTests(); giveCards(); drawSoon();
-    }, function(err){ T.err = err.message; drawSoon(); }).then(function(){ T.busy = false; if(T.again){ T.again = false; readTests(); } });
+      takeTests(r);
+    }, function(err){ T.err = err.message; }).then(function(){ T.busy = false; if(T.again){ T.again = false; readTests(); } drawSoon(); });
+  }
+  function takeTests(r){
+    T.all = Array.isArray(r.list) ? r.list.filter(function(t){ return t && t.id; }) : [];
+    T.by = {}; T.err = "";
+    T.all.forEach(function(t){ T.by[t.id] = t; });
+    Object.keys(sel).forEach(function(id){ if(!T.by[id]) delete sel[id]; });
+    followTests(); giveCards();
+  }
+  // before a card's name, unit or label changes: its test has to be known, or only the card would change
+  function needTests(id){
+    if(T.by[id] || (T.all && !T.err)) return Promise.resolve();
+    return testsAsk("checkList", {}).then(function(r){ if(loaded){ takeTests(r); drawSoon(); } });
+  }
+  // the tests' list couldn't be read: their rows have no Open / Closed, due date or Classroom state, so it says why
+  var errSig = "";
+  function drawTestErr(){
+    var box = $("lpTestErr"), show = Boolean(T.err && tv.signedIn()), sig = show ? [T.err, T.busy, Boolean(T.all)].join("|") : "";
+    box.hidden = !show;
+    if(sig === errSig) return;   // said once, and a button that is there stays
+    errSig = sig; box.textContent = "";
+    if(!show) return;
+    box.appendChild(el("b", null, "Your tests couldn't be read."));
+    box.appendChild(el("span", null, T.err + " " + (T.all ? "What their rows say may be old." : "Until they are, their rows don't show Open or Closed, due dates or Classroom.")));
+    var again = btn(T.busy ? "Trying..." : "Try again", "", function(){ again.disabled = true; again.textContent = "Trying..."; errSig = "again"; readTests(); });
+    again.disabled = T.busy;
+    box.appendChild(again);
   }
   // the cards take what changed in the tests program
   function followTests(){
@@ -3276,7 +3344,7 @@ document.addEventListener("DOMContentLoaded", function(){
       });
       return any ? next : null;
     }).then(function(){ keepList(MADE, kept(MADE).filter(function(id){ return ids.indexOf(id) === -1; })); keepList(NOCARD, kept(NOCARD).filter(function(id){ return ids.indexOf(id) === -1; })); drawSoon(); },
-      function(err){ if(err.message !== "busy") bar("The new one isn't on this list yet: " + err.message, null, true); });
+      function(err){ if(err.code !== "BUSY") bar("The new one isn't on this list yet: " + err.message, null, true); });
   }
   function noCard(){
     var made = kept(MADE);
@@ -3515,7 +3583,7 @@ document.addEventListener("DOMContentLoaded", function(){
     T.rev++;
     if(cards.some(function(a){ return a.id === panelFor; })) closePanel();
     return change(function(now){ return cards.length ? now.filter(function(a){ return ids.indexOf(testId(a.link)) === -1; }) : null; })
-      .catch(function(err){ if(err.message !== "busy") bar("Deleted, but the card is still here: " + err.message, null, true); }).then(function(){ draw(); });
+      .catch(function(err){ if(err.code !== "BUSY") bar("Deleted, but the card is still here: " + err.message, null, true); }).then(function(){ draw(); });
   }
   function madeOnes(ids){
     keepList(MADE, kept(MADE).concat(ids.filter(function(id){ return kept(MADE).indexOf(id) === -1; })));
@@ -3625,9 +3693,9 @@ document.addEventListener("DOMContentLoaded", function(){
       if(!add.length) return status("Everything in " + file.name + " is already here.");
       status("Saving...");
       var ids = add.map(function(a){ return a.id; });
-      save(add.reduceRight(place, items)).then(function(){
+      save(function(now){ return add.filter(function(a){ return !twins(a, now).length; }).reduceRight(place, now); }).then(function(){
         status("");
-        undoBar("Added " + plural(add.length, "assignment") + " from " + file.name + ".", function(){ return save(items.filter(function(a){ return ids.indexOf(a.id) === -1; })); });
+        undoBar("Added " + plural(add.length, "assignment") + " from " + file.name + ".", function(){ return save(function(now){ return now.filter(function(a){ return ids.indexOf(a.id) === -1; }); }); });
       }, function(err){ status(err.message, true); });
     }, function(){ status("That file could not be read.", true); });
   });
