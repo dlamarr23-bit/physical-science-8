@@ -1611,7 +1611,7 @@
       if (x.k === 'num') return isNum(x.a) && isNum(x.b) ? '' : 'Box ' + n + ' needs its smallest and largest number';
       return src(x.a) && src(x.b) && x.a !== x.b ? '' : 'Box ' + n + ' needs two other boxes with numbers to subtract';
     }
-    function gfRuleSay(x) { return x.k === 'any' ? 'any' : x.k === 'num' ? x.a + ' to ' + x.b : x.a + ' \u2212 ' + x.b; }
+    function gfRuleSay(x) { return x.k === 'any' ? 'any' : x.k === 'num' ? x.a + (/^-|-/.test(x.a + x.b) ? ' to ' : '-') + x.b : x.a + '\u00a0\u2212\u00a0' + x.b; }
     function gfLabelPic(Q, r, mode) {
       var v = cell(Q, r, 'Picture (Drive or https link)').trim(), bx = gfBoxes(Q, r), ed = mode === 'edit';
       if (!v) return '';

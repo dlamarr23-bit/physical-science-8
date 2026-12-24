@@ -547,7 +547,7 @@
       } else if (k === 'draw') h = (it.img ? '<img class="qe-dpic" src="' + esc(it.img) + '" alt="">' : '') + '<div class="qe-soft tall">Students draw here</div>';
       else if (k === 'label') {
         if (!it.img || !it.boxes.length) h = (it.img ? '<img class="qe-dpic" src="' + esc(it.img) + '" alt="">' : '') + '<div class="qe-soft">' + (it.img ? 'No boxes on the picture yet' : 'The picture students label goes here') + '</div>';
-        else { var ru = C.rules.read(Q(), r).by; h = '<div class="qe-lpic"><img src="' + esc(it.img) + '" alt="Picture to label">' + it.boxes.map(function (b, j) { var a = ru[j + 1] ? C.rules.say(ru[j + 1]) : C.chips(get(r, 'Idea ' + (j + 1) + ' key words'))[0] || ''; return '<div class="qe-lbox look' + (key && a ? ' right' : '') + '" style="' + boxCss(b) + '">' + (key ? '<b>' + (j + 1) + '</b> ' + esc(a) : '<textarea rows="1" aria-label="Label ' + (j + 1) + '" placeholder="' + (j + 1) + '"></textarea>') + '</div>'; }).join('') + '</div>' + (it.imgCaption ? '<p class="qe-cap">' + esc(it.imgCaption) + '</p>' : ''); }
+        else { var ru = C.rules.read(Q(), r).by; h = '<div class="qe-lpic' + (Object.keys(ru).length ? ' cells' : '') + '"><img src="' + esc(it.img) + '" alt="Picture to label">' + it.boxes.map(function (b, j) { var a = ru[j + 1] ? C.rules.say(ru[j + 1]) : C.chips(get(r, 'Idea ' + (j + 1) + ' key words'))[0] || ''; return '<div class="qe-lbox look' + (key && a ? ' right' : '') + '" style="' + boxCss(b) + '">' + (key ? '<b>' + (j + 1) + '</b> ' + esc(a) : '<textarea rows="1" aria-label="Label ' + (j + 1) + '" placeholder="' + (j + 1) + '"></textarea>') + '</div>'; }).join('') + '</div>' + (it.imgCaption ? '<p class="qe-cap">' + esc(it.imgCaption) + '</p>' : ''); }
       } else if (k === 'other') h = '<div class="qe-soft">Assignments can\'t use this kind of question. Click it and pick another kind.</div>';
       area.innerHTML = h;
       return area;
@@ -1721,7 +1721,7 @@
     function onPic(e) {
       var im = e.target, w = im.nodeName === 'IMG' && im.closest('.qe-lpic'), n = Number(im.dataset.again) || 0, s = im.getAttribute && im.getAttribute('src') || '';
       if (im.nodeName !== 'IMG') return;
-      if (w && !w._pl && window.PIC_LABELS) { w._pl = true; PIC_LABELS({ wrap: w, img: im, nodes: Array.prototype.slice.call(w.querySelectorAll('.qe-lbox.look')), maxH: w.classList.contains('edit') ? 460 : 400, minW: 34, minH: 24 }); }
+      if (w && !w._pl && window.PIC_LABELS) { w._pl = true; PIC_LABELS({ wrap: w, img: im, nodes: Array.prototype.slice.call(w.querySelectorAll('.qe-lbox.look')), maxH: w.classList.contains('edit') ? 460 : 400, minW: 34, minH: 24, cells: w.classList.contains('cells') }); }
       im.classList.toggle('qe-nopic', e.type === 'error');
       if (e.type !== 'error') return;
       if (!im.alt) im.alt = 'This picture is not showing here.';

@@ -2,15 +2,17 @@
    teacher's editor. Every picture gets a real size (a small one, or an SVG that has none, is drawn big enough to work on), and
    every box fits its words: the longest word on one line, never cut, centered on its spot, inside the picture, and not on top of
    another box when there is room.
-     PIC_LABELS({ wrap, img, holder, nodes, boxes, reserve | maxH, minW, minH }) -> refit()
+     PIC_LABELS({ wrap, img, holder, nodes, boxes, reserve | maxH, minW, minH, cells }) -> refit()
        wrap    the box around the picture (position: relative), holder  what its width comes from (else wrap's parent)
        nodes   one element per box: a button, words, or one with a textarea to type in
        boxes   [{ x, y, w, h }] in % of the picture (left out: read from each node's own left, top, width, height)
        reserve how much of the screen's height other things need; or maxH, the most the picture may take
+       cells   true for a table to fill in: the picture stays big enough for its rows, and the words get small enough that a
+               box stays in its own cell (it still grows for a long answer), so the headings are never covered
    wrap.plMost(h) = the picture at most h px high from now on (0 = as above): the student page's way to make the question fit.
    refit() after the words in a box change (typing is noticed by itself). */
 (function () {
-  var WORK = 640, GAP = 3;   // a picture smaller than WORK px wide is drawn up to that wide
+  var WORK = 640, GAP = 3, ROW = 20;   // ROW: the lowest a box of a table gets, in px; a picture smaller than WORK px wide is drawn up to that wide
   function px(v) { return parseFloat(v) || 0; }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
@@ -43,11 +45,16 @@
       var zoom = wrap.offsetWidth ? wrap.getBoundingClientRect().width / wrap.offsetWidth || 1 : 1;
       var nw = img.naturalWidth, nh = img.naturalHeight, tall = o.maxH || Math.max(180, window.innerHeight / zoom - (o.reserve || 280));
       if (most) tall = Math.min(tall, most);
+      if (o.cells) tall = Math.max(tall, ROW * 100 / boxes.reduce(function (m, b) { return Math.min(m, b.h || 10); }, 100));
       if (!nw || !nh) { nw = 480; nh = 270; }   // still loading, or it can't be shown: the boxes still work
       var W = Math.floor(Math.min(room, tall * nw / nh, Math.max(nw, WORK))), H = Math.round(W * nh / nw);
       wrap.style.width = W + 'px'; img.style.width = W + 'px'; img.style.height = H + 'px';
       var all = nodes.map(function (node, k) {
-        var b = boxes[k], s = sizer(node), w0 = Math.max(o.minW || 0, b.w * W / 100), h0 = Math.max(o.minH || 0, (b.h || 10) * H / 100), r = { cx: (Number(b.x) + b.w / 2) * W / 100, cy: (Number(b.y) + (b.h || 10) / 2) * H / 100 };
+        var b = boxes[k];
+        if (o.cells) { node.style.minHeight = '0'; node.style.padding = '0 4px'; node.style.lineHeight = '1.2'; node.style.fontSize = clamp(((b.h || 10) * H / 100 - 5) / 1.2, 11.5, 14.7) + 'px'; }
+        var s = sizer(node), w0 = Math.max(o.cells ? 0 : o.minW || 0, b.w * W / 100);
+        if (o.cells && s.most > w0) { node.style.fontSize = Math.max(9.5, parseFloat(node.style.fontSize) * (w0 - 16) / Math.max(1, s.most - 15)) + 'px'; s = sizer(node); }   // a long name: smaller first
+        var h0 = Math.max(o.cells ? 0 : o.minH || 0, (b.h || 10) * H / 100), r = { cx: (Number(b.x) + b.w / 2) * W / 100, cy: (Number(b.y) + (b.h || 10) / 2) * H / 100 };
         r.size = function (wish) { r.w = Math.min(W - 2, Math.max(w0, s.least, Math.min(s.most, wish))); var tall1 = s.need(r.w); r.h = Math.min(H - 2, Math.max(h0, tall1)); r.gap = Math.max(0, (r.h - tall1) / 2); };
         r.type = s.type;
         r.slim = function () { var w = r.w; r.size(0); return r.w < w; };

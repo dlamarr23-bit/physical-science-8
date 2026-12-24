@@ -2333,7 +2333,7 @@
           wrap.appendChild(t);
         });
         area.appendChild(wrap);
-        if (window.PIC_LABELS) PIC_LABELS({ wrap: wrap, img: im, holder: area, nodes: Array.prototype.slice.call(wrap.querySelectorAll('.sck-ts-lbox')), boxes: bx, reserve: it.check || it.hint ? 374 : 270, minW: 56, minH: 30 });
+        if (window.PIC_LABELS) PIC_LABELS({ wrap: wrap, img: im, holder: area, nodes: Array.prototype.slice.call(wrap.querySelectorAll('.sck-ts-lbox')), boxes: bx, reserve: it.check || it.hint ? 374 : 270, minW: 56, minH: 30, cells: !!it.fill });
         if (it.imgCaption) area.appendChild(el('p', 'sck-ts-cap', it.imgCaption));
       } else {
         var list = el('div', 'sck-ts-llist');
