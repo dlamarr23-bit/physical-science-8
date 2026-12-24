@@ -3,14 +3,19 @@
    in the list. The view is a frame of /pass/tests/?in=launchpad (class-tools assessments/web/tests/, its in-launchpad.js is the other
    side of this), so the two pages' styles never clash. It stays loaded once opened, so the next test opens at once.
    Address: /launchpad#test/<id>/<tab>. The history is this page's: the frame only ever replaces its own address.
+   An old assignment (a Review Game, Video Check, Live Lesson or Escape Room, whose questions live in its own Google Sheet) opens the same way in
+   its editor: /launchpad#sheet/<card id>, with the frame at #sheet/<Google Sheet id>. The card id is only known once the list is read, so that
+   address waits for it (listed).
    Boxes: the same frame with only a box showing over the Launchpad (+ New, Recently deleted, a new school year). #new/<which> opens one.
    Google can't sign in inside a frame, so the sign-in for the tests happens here and comes back to the same address (test-pass.js).
    launchpad.html calls LP_TESTS_VIEW(ctx) once. ctx: back(id), made(ids), deleted(ids), units(), carded(id), titleOf(id), toast(text, undo, bad),
-   signed() (the tests' sign-in changed), student() (student view is on). */
+   signed() (the tests' sign-in changed), student() (student view is on), loaded() (the list is read), sheetCard(card or sheet id) (an old
+   assignment's {id, sheet, test}), sheetInfo(sheet id) (its {title, kind, link}). Here an old assignment's path is "sheet/<sheet id>". */
 window.LP_TESTS_VIEW = function(ctx){
   "use strict";
   var FRAME = "/pass/tests/?in=launchpad";
   var box = null, bar = null, wait = null, frame = null, api = null, mode = "", want = "", job = "", last = "", timer = 0, stale = false, title0 = document.title;
+  var card0 = "", started = false;   // card0: the open old assignment's card
 
   function el(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
   function button(text, cls, go){ var b = el("button", "lp-btn" + (cls ? " " + cls : ""), text); b.type = "button"; b.addEventListener("click", go); return b; }
@@ -73,7 +78,15 @@ window.LP_TESTS_VIEW = function(ctx){
     if(location.hash === h) return;
     try { history[push ? "pushState" : "replaceState"](null, "", h || location.pathname + location.search); } catch(e){ /* the address stays as it was */ }
   }
-  function idIn(path){ return String(path || "").split("/")[0]; }
+  function isSheet(path){ return /^sheet\//.test(path || ""); }
+  function idIn(path){ return String(path || "").split("/").slice(0, isSheet(path) ? 2 : 1).join("/"); }
+  // a path as this page's address
+  function addr(path){ return isSheet(path) ? "#sheet/" + card0 + path.slice(idIn(path).length) : "#test/" + path; }
+  // the frame to a path. An old assignment's address is written straight into the frame (only the part after # changes, so nothing reloads)
+  function goTo(path){
+    if(isSheet(path)) frame.contentWindow.location.replace(FRAME + "#" + path);
+    else api.go(path);
+  }
   function open(path){
     want = path; job = ""; last = idIn(path);
     show("page");
@@ -81,13 +94,13 @@ window.LP_TESTS_VIEW = function(ctx){
       if(!api){ drop(); card(); return; }
       ranOut();   // the page he was on may hold typing that isn't saved: it stays, under the yellow bar
     }
-    if(!api){ load("#assignments/" + path); return; }
+    if(!api){ load(isSheet(path) ? "#" + path : "#assignments/" + path); return; }
     say(null);
-    api.go(path);
+    goTo(path);
   }
   function leave(){
     want = ""; job = "";
-    if(/^#(test|new)\//.test(location.hash)) setHash("", true);
+    if(/^#(test|new|sheet)\//.test(location.hash)) setHash("", true);
     if(api) api.go(""); else drop();
     show("");
   }
@@ -102,11 +115,26 @@ window.LP_TESTS_VIEW = function(ctx){
     setTimeout(function(){ api.run(what); }, 0);
   }
   function route(){
-    var h = location.hash, m = /^#test\/([a-z0-9]{4,20}(?:\/[\w%.~-]+){0,3})\/?$/.exec(h), n = /^#new\/([a-z]+)$/.exec(h);
+    var h = location.hash, m = /^#test\/([a-z0-9]{4,20}(?:\/[\w%.~-]+){0,3})\/?$/.exec(h), n = /^#new\/([a-z]+)$/.exec(h), s = /^#sheet\/([\w-]{6,100})((?:\/[\w%.~-]+){0,3})\/?$/.exec(h);
     if(ctx.student()) return;
+    if(s){ toSheet(s[1], s[2]); return; }
     if(m){ if(m[1] !== want || mode !== "page") open(m[1]); }
     else if(n){ setHash(""); run(n[1]); }
     else if(mode === "page"){ want = ""; if(api) api.go(""); else drop(); show(""); }
+  }
+  function toSheet(id, tab){
+    if(!started || !ctx.loaded()) return;   // listed() or start() comes back to it
+    var c = ctx.sheetCard(id);
+    if(!c){
+      want = ""; setHash(""); if(mode === "page"){ if(api) api.go(""); else drop(); show(""); }
+      ctx.toast("That assignment isn't on this list any more.", null, true);
+      return;
+    }
+    if(c.test){ setHash("#test/" + c.test + "/questions"); route(); return; }   // it was brought into the new format since
+    card0 = c.id;
+    var path = "sheet/" + c.sheet + tab;
+    setHash(addr(path));
+    if(path !== want || mode !== "page") open(path);
   }
   window.addEventListener("hashchange", route);
 
@@ -138,7 +166,7 @@ window.LP_TESTS_VIEW = function(ctx){
     if(bar) bar.hidden = true;   // one place to sign in at a time
     var c = el("div", "lp-tests-card");
     c.appendChild(el("h2", null, "Sign in to your tests"));
-    c.appendChild(el("p", null, "Your tests use your school Google account. You stay signed in on this computer."));
+    c.appendChild(el("p", null, (isSheet(want) ? "Changing this assignment's questions uses" : "Your tests use") + " your school Google account. You stay signed in on this computer."));
     signIn(c, function(){ if(job) run(job); else if(want) open(want); else show(""); });
     c.appendChild(button("‹ Launchpad", "alt", leave));
     say(c);
@@ -150,7 +178,7 @@ window.LP_TESTS_VIEW = function(ctx){
       clearTimeout(timer); api = a;
       if(mode) say(null);
       if(job){ var j = job; job = ""; api.run(j); }
-      else if(want) api.go(want);
+      else if(want) goTo(want);
       else show("");
       if(mode) frame.focus();
     },
@@ -158,13 +186,15 @@ window.LP_TESTS_VIEW = function(ctx){
     at: function(path, how, boxed){
       if(path){
         want = path; last = idIn(path);
-        setHash("#test/" + path, how === "push");
+        if(isSheet(path)){ var c = ctx.sheetCard(card0); if(!c || c.sheet !== last.slice(6)){ c = ctx.sheetCard(last.slice(6)); card0 = c ? c.id : last.slice(6); } }
+        setHash(addr(path), how === "push");
         if(mode !== "page") show("page"); else document.title = (ctx.titleOf(last) || "Test") + " · Launchpad";
         return;
       }
+      if(how !== "push" && mode === "page" && isSheet(want)) return;   // an old assignment's editor, or a box over it: not the tests page's list
       if(how === "push"){ want = ""; setHash("", true); }
       if(boxed) show("box");
-      else if(!job && !/^#test\//.test(location.hash)) show("");
+      else if(!job && !/^#(test|sheet)\//.test(location.hash)) show("");
     },
     signin: function(){
       if(frame && api){
@@ -178,6 +208,7 @@ window.LP_TESTS_VIEW = function(ctx){
     toast: function(text, undo, bad){ ctx.toast(text, undo, bad); return true; },
     made: function(id){ ctx.made([id]); },
     deleted: function(ids){ ctx.deleted(ids); },
+    sheetInfo: function(id){ return ctx.sheetInfo(id); },   // {title, kind, link}: what the old assignment's editor shows and previews; null = not on the list
     units: function(){ return ctx.units(); },
     carded: function(id){ return ctx.carded(id); }
   };
@@ -185,12 +216,13 @@ window.LP_TESTS_VIEW = function(ctx){
   return {
     // once at the start: reads Google's answer if there is one (that puts the place back in the address), then opens what the address says
     start: function(){
-      var go = function(){ ctx.signed(); route(); };
+      var go = function(){ started = true; ctx.signed(); route(); };
       if(window.IS8ClassPass) window.IS8ClassPass.ready(go); else go();
     },
+    listed: function(){ if(/^#sheet\//.test(location.hash)) route(); },   // the list is read
     run: run, signIn: signIn, signedIn: signedIn, who: who,
     isOpen: function(){ return Boolean(mode); },
     // the site's teacher signed out, or student view: nothing of the tests stays on the page
-    lock: function(){ drop(); want = job = ""; if(bar) bar.hidden = true; if(mode){ if(/^#(test|new)\//.test(location.hash)) setHash(""); show(""); } }
+    lock: function(){ drop(); want = job = ""; if(bar) bar.hidden = true; if(mode){ if(/^#(test|new|sheet)\//.test(location.hash)) setHash(""); show(""); } }
   };
 };
