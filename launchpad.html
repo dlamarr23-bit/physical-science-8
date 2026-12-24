@@ -3631,7 +3631,7 @@ document.addEventListener("DOMContentLoaded", function(){
 
   /* ---------- what a test's row says ---------- */
   function fixes(t){   // how many questions aren't finished, from what the tests program found last (like My tests' list did)
-    var s = String(t.status || ""), i = s.indexOf(" Problems: ");
+    var s = " " + String(t.status || ""), i = s.indexOf(" Problems: ");
     return i === -1 ? (/problem|could not|no questions/i.test(s) && !/look good/i.test(s) ? 1 : 0) : s.slice(i + 11).split(" | ").filter(function(x){ return x.trim(); }).length;
   }
   function dueWords(t){
