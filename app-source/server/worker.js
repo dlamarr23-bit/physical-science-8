@@ -768,7 +768,8 @@ const LP_DATE = /^\d{4}-\d{2}-\d{2}$/;
 // A card may keep its sheet's Script ID (2026-11-10), for Update now on a sheet whose code is too old to say it.
 const LP_SCRIPT = /^[\w-]{20,100}$/;
 // Each type's badge on the Launchpad (2026-12-11, Donny: "I would like to be able to edit the buttons with the colors and
-// abbreviations"): kinds = {type name: {abbr: 1 to 3 letters or digits, color: one of LP_COLORS}}. Left out: the saved ones stay.
+// abbreviations"): kinds = {type name: {abbr: 1 to 3 letters or digits, color: one of LP_COLORS,
+// show: 'letters' (2026-12-23: a badge is the type's little picture unless it says letters)}}. Left out: the saved ones stay.
 const LP_COLORS = ['blue', 'purple', 'green', 'orange', 'gold', 'pink', 'teal', 'red', 'gray'];
 const LP_ABBR = /^[A-Za-z0-9]{1,3}$/;
 function launchpadKinds(given) {
@@ -781,7 +782,8 @@ function launchpadKinds(given) {
     if (!k || !v || typeof v !== 'object') return null;
     const abbr = typeof v.abbr === 'string' ? v.abbr.trim() : '', color = typeof v.color === 'string' ? v.color : '';
     if ((abbr && !LP_ABBR.test(abbr)) || (color && !LP_COLORS.includes(color))) return null;
-    if (abbr || color) out[k] = { abbr: abbr.toUpperCase(), color };
+    const letters = v.show === 'letters';
+    if (abbr || color || letters) out[k] = letters ? { abbr: abbr.toUpperCase(), color, show: 'letters' } : { abbr: abbr.toUpperCase(), color };
   }
   return out;
 }
@@ -807,6 +809,7 @@ async function putLaunchpad(request, env) {
     if (!g || typeof g !== 'object') return json({ error: 'One of the assignments could not be saved.' }, 400);
     const it = { id: text(g.id, 40), title: text(g.title, 200), kind: text(g.kind, 40), unit: text(g.unit, 60), link: text(g.link, 1100), sheet: text(g.sheet, 110), date: text(g.date, 12), script: text(g.script, 110) };
     if (!it.script) delete it.script;
+    if (typeof g.tg === 'string') it.tg = text(g.tg, 60);   // a test's unit in the tests program when it and this card last agreed (2026-12-23)
     if (!LP_ID.test(it.id) || ids.has(it.id) || !it.title) return json({ error: 'One of the assignments could not be saved.' }, 400);
     if ((it.link && !LP_LINK.test(it.link)) || (it.sheet && !LP_SHEET.test(it.sheet)) || (it.date && !LP_DATE.test(it.date)) || (it.script && !LP_SCRIPT.test(it.script))) {
       return json({ error: `"${it.title}" could not be saved. Check its links.` }, 400);

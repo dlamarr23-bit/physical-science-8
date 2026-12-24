@@ -17,6 +17,12 @@
   ! Content-Security-Policy
   X-Frame-Options: SAMEORIGIN
   Content-Security-Policy: frame-ancestors 'self'
+# The teacher's test pages show inside the Launchpad (2026-12-23): in a frame of this site only.
+/pass/tests/*
+  ! X-Frame-Options
+  ! Content-Security-Policy
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'
 /video/*
   X-Frame-Options: DENY
   Content-Security-Policy: frame-ancestors 'none'
