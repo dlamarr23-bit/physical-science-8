@@ -1,9 +1,9 @@
 // Old assignments on the Launchpad (2026-12-23): the Edit / Results buttons of the ones that keep their own Google Sheet, the cards brought into
 // the new format (LP_SWAP, "Old version" numbers, Go back to the old version, Delete) and the disputed answers' links. The real launchpad.html,
 // with a pretend sign-in, the site's own list keeper (server/worker.js, storage in memory), a pretend Class List sheet and class-tools' pretend
-// tests backend. Based on class-tools assessments/dev/launchpad-check.mjs.
+// tests backend. Based on class-tools assessments/dev/launchpad-check.mjs. And a review game made here (2026-12-24): its card, and + New.
 //   node app-source/scripts/check-old-cards.mjs         (Chrome or Edge with no window; about half a minute)
-// CT=<class-tools folder> (else the one beside this repository). SHOTS=<folder> saves pictures. SAY=1 lists every check.
+// CT=<class-tools folder> (else the one beside this repository). SHOTS=<folder> saves pictures. SAY=1 lists every check. PORT=<number>: it and the next two are used.
 import http from 'node:http';
 import vm from 'node:vm';
 import { spawn } from 'node:child_process';
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 const SITE = fileURLToPath(new URL('../../', import.meta.url));
 const CT = [process.env.CT, join(SITE, '../class-tools'), join(SITE, '../../class-tools')].find((p) => p && existsSync(join(p, 'assessments/dev/local-backend.mjs')));
 if (!CT) { console.log('The class-tools folder was not found (set CT=<folder>), so nothing was checked.'); process.exit(1); }
-const WEB = join(CT, 'assessments/web/'), PAGES = 9351, BACK = 9352, DEV = 9353;
+const WEB = join(CT, 'assessments/web/'), PAGES = Number(process.env.PORT) || 9351, BACK = PAGES + 1, DEV = PAGES + 2;
 let bad = 0, count = 0;
 const ok = (c, m, x) => { count++; if (!c) { bad++; console.log('FAIL ' + m + '   ' + String(JSON.stringify(x)).slice(0, 900)); } else if (process.env.SAY) console.log('ok   ' + m); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -36,7 +36,7 @@ const STUB = `(function(){ function post(m){ return fetch('/__lp', { method: 'PO
   window.PS8Pass = { ask: function(m){ return m.type === 'classList' ? Promise.resolve({ connected: true, url: location.origin + '/__sheet', key: 'k', students: 40, classes: [{ show: true, showsAs: '1' }, { show: true, showsAs: '2' }] }) : post(m); },
     view: function(){ return { teacher: true }; }, onChange: function(){}, teacherSignIn: function(){}, studentView: function(){ return false; }, setStudentView: function(){}, theme: function(){ return 'light'; } }; })();`;
 // what the tests say about a test, when a check wants something else than the pretend backend's own answer: window.$fake = {test ID: its card}
-const FAKE = `;(function(){ var CP = window.IS8ClassPass, send = CP && CP.send; if (!send) return; CP.send = function(a, d){ return send.apply(CP, arguments).then(function(r){ var f = JSON.parse(localStorage.getItem('fake') || '{}'); if (a === 'checkLaunchpad' && f.down) return { error: 'x', message: 'The tests are resting.' }; if (a === 'checkLaunchpad' && r.cards) Object.keys(f).forEach(function(k){ if (r.cards[k]) r.cards[k] = Object.assign({}, r.cards[k], f[k]); }); return r; }); }; })();`;
+const FAKE = `;(function(){ var CP = window.IS8ClassPass, send = CP && CP.send; if (!send) return; CP.send = function(a, d){ return send.apply(CP, arguments).then(function(r){ var f = JSON.parse(localStorage.getItem('fake') || '{}'); if (a === 'checkLaunchpad' && f.down) return { error: 'x', message: 'The tests are resting.' }; if (f.games) (r.list || Object.keys(r.cards || {}).map(function(k){ return r.cards[k]; })).forEach(function(t){ if (!t.missing) t.game = f.games.indexOf(t.id) !== -1 || undefined; }); if (a === 'checkLaunchpad' && r.cards) Object.keys(f).forEach(function(k){ if (r.cards[k]) r.cards[k] = Object.assign({}, r.cards[k], f[k]); }); return r; }); }; })();`;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const pages = http.createServer(async (rq, rs) => {
   let p = decodeURIComponent(new URL(rq.url, 'http://x').pathname), body = '';
@@ -89,7 +89,7 @@ async function finish(code) {
   try { rmSync(profile, { recursive: true, force: true }); } catch { /* the temp folder is cleaned later */ }
   process.exit(code);
 }
-const limit = setTimeout(() => { console.log('FAIL took too long'); finish(1); }, 90000);
+const limit = setTimeout(() => { console.log('FAIL took too long'); finish(1); }, 150000);
 let ws, n = 0, dialogs = 0; const waiting = {}, errors = [];
 function cdp(method, params = {}) { return new Promise((res, rej) => { const id = ++n; waiting[id] = [res, rej]; ws.send(JSON.stringify({ id, method, params })); setTimeout(() => rej(new Error(method + ' took too long')), 25000); }); }
 async function js(text) {
@@ -129,7 +129,7 @@ try {
   r = await js(`${READY} await $until(() => $$('.lp-pill').length === 1); const of = (t) => $$('.lp-lesson-btns .lp-btn', $row(t)).map((b) => b.textContent); const e = $b(/Edit/, 'a', $row('Waves Review Game')), s = $b(/Results/, 'a', $row('Waves Review Game'));
     return { game: of('Waves Review Game'), video: of('Video Check: MythBusters'), lesson: of('Live Lesson: Safety Rules'), escape: of('Net Force Escape Room'), plain: of('Gravity Reading'), none: of('Game with no sheet'), test: of('Plain New Test'), e: e.getAttribute('href'), s: s.href, t: s.target, wide: document.documentElement.scrollWidth <= innerWidth };`);
   const two = '\u270E Edit,\u2630 Results';
-  ok(String(r.game) === two && String(r.escape) === two && String(r.video) === two + ',\u25B6 Live lesson' && String(r.lesson) === two + ',\u25B6 Projector,\u2630 Remote', 'Review Game, Video Check, Live Lesson and Escape Room rows have Edit and Results, and keep their lesson buttons', r);
+  ok(String(r.game) === two && String(r.escape) === two && String(r.video) === two + ',Assign,\u25B6 Live lesson' && String(r.lesson) === two + ',Assign,\u25B6 Projector,\u2630 Remote', 'Review Game, Video Check, Live Lesson and Escape Room rows have Edit and Results, and keep their lesson buttons', r);
   ok(!r.plain.length && !r.none.length && r.test.length === 3 && r.wide, 'a plain Self-Check and one with no sheet have none, a test keeps its own three', r);
   ok(r.e === '#sheet/game0001' && r.s.includes(SHEET(101)) && r.t === '_blank', 'Edit is an address on the Launchpad, Results its Google Sheet', r);
   await js('scrollTo({ top: $(".lp-table").getBoundingClientRect().top + scrollY - 70, behavior: "instant" })'); await shot('1-rows');
@@ -148,8 +148,8 @@ try {
   r = await js(`${READY} await $until(() => /isn't on this list/.test($bar())); return [location.hash, !$view() || $view().hidden];`);
   ok(r[0] === '' && r[1], 'one that is gone says so and stays on the list', r);
   // ---- 3. disputes, before the move: the sheets
-  r = await js(`const f = $('.lp-dispute', $row('Gravity Reading')); const al = $('#lpMetrics .lp-dispute'); al.click(); const m = $$('.lp-popmenu button').map((b) => b.innerText); $b(/Waves Review Game/, '.lp-popmenu button').click(); return { t: f.textContent, h: f.href, al: al.textContent, m, o: $opened.pop() };`);
-  ok(/2 disputed answers/.test(r.t) && r.h.includes(SHEET(105)) && /4 disputed answers waiting in 2 assignments/.test(r.al) && r.m.length === 2 && r.o.includes(SHEET(101)), 'an old assignment\'s disputes open its Google Sheet, also from the total', r);
+  r = await js(`const f = $('.lp-dispute', $row('Gravity Reading')); const al = $('#lpDisputes b'), m = $$('.lp-dsp-list a').map((b) => b.innerText); return { t: f.textContent, h: f.href, al: al.textContent, m, o: $b(/Waves Review Game/, '.lp-dsp-list a').href };`);
+  ok(/2 disputed answers/.test(r.t) && r.h.includes(SHEET(105)) && /4 disputed answers are waiting/.test(r.al) && r.m.length === 2 && r.o.includes(SHEET(101)), 'an old assignment\'s disputes open its Google Sheet, also from the total', r);
   // ---- 2. brought into the new format
   // the new test already has a card of its own (made by itself), which goes
   await js(`localStorage.setItem('ps8-lp-made', JSON.stringify(['${A}']));`); await go('/launchpad'); await js(`${READY} await $until(() => $row('Gravity Reading (copy)'));`);
@@ -182,15 +182,15 @@ try {
   // ---- the new one is started: its own numbers, and its disputes on its own page
   const own = numbers({ completed: 1, started: 2, graded: 1, scoreSum: 90 }, { disputes: { open: 2, total: 5 } });
   await fake({ [A]: own, [B]: numbers({ completed: 0, started: 0, graded: 0, scoreSum: 0 }) }); await go('/launchpad');
-  r = await js(`${READY} await $until(() => $('.lp-dispute', $row('Gravity Reading'))); const w = $row('Gravity Reading'), f = $('.lp-dispute', w), al = $('#lpMetrics .lp-dispute'); al.click(); const m = $$('.lp-popmenu button').map((b) => b.innerText);
+  r = await js(`${READY} await $until(() => $('.lp-dispute', $row('Gravity Reading'))); const w = $row('Gravity Reading'), f = $('.lp-dispute', w), al = $('#lpDisputes b'), m = $$('.lp-dsp-list a').map((b) => b.innerText);
     return { l: $('.lp-overall', w).innerText, l2: $('.lp-overall', $row('Waves Lab')).innerText, t: f.textContent, tag: f.tagName, h: f.getAttribute('href'), al: al.textContent, m };`); await shot('5-disputes');
   ok(!/old version/i.test(r.l) && /2\/40/.test(r.l) && /old version/i.test(r.l2) && /30\/40/.test(r.l2), 'started: its own numbers. Counted but never started: still the old version\'s', r);
   ok(r.tag === 'A' && /2 disputed answers/.test(r.t) && r.h === `#test/${A}/results/disputes`, 'a test\'s disputed answers open its Results > Disputes', r);
-  r = await js(`$b(/Gravity Reading/, '.lp-popmenu button').click(); await $until(() => $view() && !$view().hidden && $fw() && $('.ap-tab.on', $fw().document) && $('#asgDisputes', $fw().document)); return [location.hash, $opened.length, $('.ap-tab.on', $fw().document).innerText];`); await shot('6-disputes-page');
+  r = await js(`$b(/Gravity Reading/, '.lp-dsp-list a').click(); await $until(() => $view() && !$view().hidden && $fw() && $('.ap-tab.on', $fw().document) && $('#asgDisputes', $fw().document)); return [location.hash, $opened.length, $('.ap-tab.on', $fw().document).innerText];`); await shot('6-disputes-page');
   ok(r[0].startsWith(`#test/${A}/results`) && r[1] === 0 && /Results/.test(r[2]), 'the total at the top opens the same place, never a sheet', r);
   kv.launchpad = JSON.stringify({ ...lp(), items: lp().items.filter((i) => i.id !== 'game0001') }); await go('/launchpad');
-  r = await js(`${READY} const al = await $until(() => $('#lpMetrics .lp-dispute')); return [al.tagName, al.getAttribute('href'), al.textContent];`);
-  ok(r[0] === 'A' && r[1] === `#test/${A}/results/disputes` && /2 disputed answers waiting in 1 assignment/.test(r[2]), 'with one assignment the total is a plain link to it', r);
+  r = await js(`${READY} await $until(() => !$('#lpDisputes').hidden && $$('.lp-dsp-list a').length === 1); const al = $('.lp-dsp-list a'); return [al.tagName, al.getAttribute('href'), $('#lpDisputes b').textContent];`);
+  ok(r[0] === 'A' && r[1] === `#test/${A}/results/disputes` && /2 disputed answers are waiting/.test(r[2]), 'with one assignment the total is a plain link to it', r);
   // ---- back to the old version, and Undo
   await fake({});
   r = await js(`$menu('Gravity Reading'); $b('Go back to the old version', '.lp-popmenu button').click(); await $until(() => /is its old version again/.test($bar())); await $t(300); const w = $row('Gravity Reading'); return { test: !!$('.lp-pill', w), l: $('.lp-overall', w).innerText, sheets: $$('.lp-table-actions a', w).length, miss: $('#lpMissing').hidden, foot: $('#lpNoCard').innerText };`); await shot('7-back');
@@ -227,8 +227,41 @@ try {
   // disputes in many assignments: the menu stays on the screen
   await wait(900);   // the page's own follow-up save first
   many = true; kv.launchpad = JSON.stringify({ ...lp(), items: [...lp().items, ...Array.from({ length: 15 }, (_, k) => old('extra' + (100 + k), 'Extra Review Game ' + k, 'Review Game', 200 + k))] }); await go('/launchpad');
-  r = await js(`${READY} (await $until(() => $('#lpMetrics button.lp-dispute'))).click(); const m = $('.lp-popmenu'), b = m.getBoundingClientRect(), t = $('.topbar').getBoundingClientRect().bottom, n = $$('button', m).length; $$('button', m).pop().focus(); await $t(200); const l = document.activeElement.getBoundingClientRect(); return { n, top: b.top - t, end: b.bottom - innerHeight, last: l.bottom - innerHeight, open: !!$('.lp-popmenu') };`); await shot('9-many');
-  ok(r.n > 15 && r.top >= 0 && r.end <= 0 && r.last <= 0 && r.open, 'a long list of disputed answers scrolls inside the screen', r);
+  r = await js(`${READY} const m = await $until(() => $$('.lp-dsp-list a').length > 15 && $('.lp-dsp-list')), l = $$('a', m); return { n: l.length, wide: document.documentElement.scrollWidth <= innerWidth, seen: l.every((x) => x.getClientRects().length) };`); await shot('9-many');
+  ok(r.n > 15 && r.wide && r.seen, 'a long list of disputed answers fits the page', r);
+  // ---- a review game made here: the tests program says game: true for it (faked: { games: [ids] })
+  await wait(900); many = false;
+  const G = (await ask('checkMake', { title: 'Heat and Light', kind: 'Assessment', type: 'Classwork', group: 'Unit 1: Forces', periods: '1' })).id, H = (await ask('checkMake', { title: 'Plain Classwork', kind: 'Assessment', type: 'Classwork', group: 'Unit 1: Forces', periods: '1' })).id;
+  const cardOfTest = (id) => lp().items.find((i) => i.link.includes('a=' + id));
+  await js(`localStorage.setItem('ps8-lp-made', JSON.stringify(['${G}', '${H}']));`); await fake({ games: [G] }); await go('/launchpad');
+  const see = `const look = (t) => { const w = $row(t), b = $('.lp-kind', w); return { pic: ($('img', b) || {}).src, tip: b.dataset.tip, btns: $$('.lp-lesson-btns a.lp-btn', w).map((x) => x.textContent + ' ' + x.getAttribute('href')), live: ($$('.lp-lesson-btns a.lp-btn', w)[1] || { dataset: {} }).dataset.tip, pill: ($('.lp-pill', w) || {}).textContent }; };`;
+  r = await js(`${READY} ${see} await $until(() => $row('Heat and Light') && $('.lp-pill', $row('Heat and Light'))); const chips = $$('#lpChips .lp-chip').map((c) => c.textContent); $$('#lpChips .lp-chip').find((c) => c.textContent === 'Review Game').click(); const shown = $$('.lp-title-btn').map((x) => x.textContent); $$('#lpChips .lp-chip')[0].click(); return { g: look('Heat and Light'), h: look('Plain Classwork'), chips, shown };`); await wait(300);
+  await js('scrollTo({ top: $row("Heat and Light").getBoundingClientRect().top + scrollY - 200, behavior: "instant" })'); await shot('9-game');
+  c = cardOfTest(G);
+  ok(c.kind === 'Review Game' && c.gm === 1 && c.sheet === '' && /review-game\.png$/.test(r.g.pic) && /^Review Game/.test(r.g.tip) && r.shown.includes('Heat and Light') && !r.shown.includes('Plain Classwork'), 'a new game\'s card is a Review Game: picture, badge, chip, and saved so', [r, c]);
+  ok(cardOfTest(H).kind === 'Classwork' && !('gm' in cardOfTest(H)) && /classwork\.png$/.test(r.h.pic) && /time left/.test(r.h.live), 'plain Classwork stays what it was', [r.h, cardOfTest(H)]);
+  ok(r.g.btns.join() === `\u270E Edit #test/${G}/questions,\u25B6 Live #test/${G}/results/live,\u2630 Results #test/${G}/results` && /their points/.test(r.g.live) && r.g.pill === 'Open', 'its row has the buttons of a test, not of an old game\'s sheet', r.g);
+  r = await js(`$('.lp-title-btn', $row('Heat and Light')).click(); await $until(() => $view() && !$view().hidden && $fw() && $('.ap-tab.on', $fw().document) && location.hash === '#test/${G}/questions'); history.back(); await $until(() => $view().hidden); $('.lp-pill', $row('Heat and Light')).click(); await $until(() => /Closed Heat and Light/.test($bar()) && $('.lp-pill', $row('Heat and Light')).textContent === 'Closed'); return $menu('Heat and Light');`);
+  ok(r.includes('Assign and Classroom') && !r.includes('Code and updates') && (await ask('checkList')).list.find((t) => t.id === G).open === false, 'it opens, closes, and has a test\'s menu', r);
+  r = await js(`$b('Edit card', '.lp-popmenu button').click(); const was = $('#lpFKind').value; $('#lpFTitle').value = 'Heat Two'; $b('Save changes', '.lp-dlg button').click(); await $until(() => !$('.lp-dlg')); $menu('Heat Two'); $b('Edit card', '.lp-popmenu button').click(); $('#lpFKind').value = 'Classwork'; $b('Save changes', '.lp-dlg button').click(); await $until(() => /review game/.test($('.lp-dlg .cp-msg').innerText)); const m = $('.lp-dlg .cp-msg').innerText; $('.cp-dlg-x').click(); $menu('Heat Two'); $b('Delete', '.lp-popmenu button').click(); const d = $('.lp-dlg').innerText; $b('Cancel', '.lp-dlg button').click(); return { was, m, d };`);
+  ok(r.was === 'Review Game' && cardOfTest(G).title === 'Heat Two' && cardOfTest(G).gm === 1 && /Not saved: this is a review game.*turn off Play it as a review game/.test(r.m) && /Delete the review game/.test(r.d), 'Edit card renames it and says how to make it plain classwork; its Delete box calls it a review game', [r, cardOfTest(G)]);
+  r = await js(`const pickOf = (t) => $('.lp-tick', $row(t)); pickOf('Heat Two').click(); pickOf('Plain Classwork').click(); await $until(() => !$('#lpBulk').hidden); $b('Test', '#lpBulk button').click(); await $t(300); const a = $bar(); pickOf('Heat Two').click(); await $t(100); $b('Test', '#lpBulk button').click(); await $until(() => /labeled Test/.test($bar())); $b('Clear', '#lpBulk button').click(); return a;`); await wait(300);
+  { const l = (await ask('checkList')).list, t = (id) => l.find((x) => x.id === id).type; ok(/keeps its label/.test(r) && t(G) === 'Classwork' && t(H) !== 'Classwork', 'the Label buttons never end a game by accident', [r, t(G), t(H)]); }
+  // the switch is turned off in its Settings, or the tests program doesn't say: its label again. Then on again
+  await fake({ games: [] }); await go('/launchpad'); await js(`${READY} ${see} await $until(() => /classwork\\.png$/.test(look('Heat Two').pic)); await $t(500);`); c = cardOfTest(G);
+  ok(c.kind === 'Classwork' && !('gm' in c), 'no game any more: Classwork again', c);
+  await fake({ games: [G] }); await go('/launchpad'); await js(`${READY} ${see} await $until(() => /review-game\\.png$/.test(look('Heat Two').pic)); await $t(500);`);
+  ok(cardOfTest(G).gm === 1, 'and a game again', cardOfTest(G));
+  // a type he picked himself is left alone
+  { const l = lp(); kv.launchpad = JSON.stringify({ ...l, items: l.items.map((i) => (i.link.includes('a=' + G) ? { ...i, kind: 'Quizlet', gm: undefined } : i.link.includes('a=' + H) ? { ...i, kind: 'Review Game' } : i)) }); }
+  await go('/launchpad'); await js(`${READY} await $t(900);`);
+  ok(cardOfTest(G).kind === 'Quizlet' && cardOfTest(H).kind === 'Review Game' && !('gm' in cardOfTest(H)), 'a type he gave a card himself stays', [cardOfTest(G), cardOfTest(H)]);
+  r = await js(`$('#lpAdd').click(); const m = $$('.lp-popmenu button').map((b) => b.firstChild.textContent); $('#lpAdd').click(); return m;`);
+  ok(r.slice(0, 3).join() === 'New test,New classwork,New review game', '+ New has it beside the other two', r);
+  await go('/launchpad#new/game');
+  r = await js(`const real = LP_TESTS.ready, got = []; LP_TESTS.ready = (a) => { const run = a.run; a.run = (w) => { got.push(w); run(w); }; real(a); }; await $until(() => got.length); await $t(500); return { got, box: !$view().hidden && !!$fw().document.querySelector('.dlg'), h: location.hash };`); await shot('10-new-game');
+  ok(r.got.join() === 'game', 'New review game reaches the tests page as "game" (also as the address #new/game)', r);
+  if (!r.box) console.log('note: the tests page in ' + CT + ' opens no box for "game" yet');
   r = await keeper.putLaunchpad(new TextEncoder().encode(JSON.stringify({ base: lp().saved, items: [{ id: 'abcdef1', title: 'x', link: linkOf[A], old: 'javascript:1' }] })), env);
   ok(r.status === 400, 'the server refuses an old link that is not a web address', r);
   ok(!dialogs && !errors.length, 'no pop-ups and no errors', [dialogs, errors.slice(0, 4)]);

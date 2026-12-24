@@ -955,8 +955,29 @@ document.addEventListener("DOMContentLoaded", function(){
      straight from that web app (checkLaunchpad: teacher only, with the tests' own Google sign-in), not from the Class List
      sheet. They are in the Class List's shape (each period's done / started / scores, question colors, grades to send). */
   var testRun = 0;
-  function testId(link){ var m = /^https:\/\/[^\/\s]+\/pass\/test\/?\?(?:[^#\s]*&)?a=([a-z0-9]{4,20})(?:[&#]|$)/.exec(String(link || "")); return m ? m[1] : ""; }
+  function testId(link){ var m = /^https:\/\/[^\/\s]+\/pass\/test(?:\/game)?\/?\?(?:[^#\s]*&)?a=([a-z0-9]{4,20})(?:[&#]|$)/.exec(String(link || "")); return m ? m[1] : ""; }
   function isTest(a){ return Boolean(a && testId(a.link)); }
+  /* A review game (2026-12-24, Donny: "Build Review Game") is Classwork that is played: the tests program says game: true for it, and its card's type is
+     Review Game, like the older ones that keep their Google Sheet (picture, badge and chip come with the type). gm on the card = the tests
+     program said so, so the type goes back to its label when Play it as a review game is turned off. A type he typed himself stays. */
+  var GAME = "Review Game";
+  function isGame(a){ return isTest(a) && Boolean(a.gm || (testOf(a) || {}).game === true); }
+  // the type and gm a test's card should have, or null when they are right. x: what the tests program says (label, game)
+  function kindFrom(a, x, label){
+    var own = a.kind === "Test" || a.kind === "Classwork" || !a.kind;
+    if(x.game === true) return own || (a.kind === GAME && !a.gm) ? {kind: GAME, gm: 1} : null;
+    return a.gm ? {kind: a.kind === GAME ? label : a.kind} : null;
+  }
+  function putKind(a, k){ a.kind = k.kind; if(k.gm) a.gm = 1; else delete a.gm; }
+  // the cards that became a review game, or stopped being one, get their type. said(id): what the tests program says about it
+  function followKinds(said){
+    var need = function(a){ var x = isTest(a) && said(testId(a.link)); return x && !x.missing && kindFrom(a, x, (x.label || testLabel(x)) === "Classwork" ? "Classwork" : "Test") || null; };
+    if(!items.some(need)) return;
+    change(function(now){
+      var any = false, next = now.map(function(a){ var k = need(a), b = k && Object.assign({}, a); if(!b) return a; any = true; putKind(b, k); return b; });
+      return any ? next : null;
+    }).catch(function(){ /* changed on another device, or Change order is open: the next read does it */ });
+  }
   function testPage(a, tab){ return "#test/" + encodeURIComponent(testId(a.link)) + "/" + tab; }
   function testsAsk(action, data){
     var CP = window.IS8ClassPass, st = CP && CP.who();
@@ -1010,6 +1031,7 @@ document.addEventListener("DOMContentLoaded", function(){
         if(m.state === "done"){ m.at = Number(r.at) || Date.now(); if(pastQuarter(a.date)) m.saved = ""; }
         settle(a, m);
       });
+      followKinds(function(id){ return r.cards && r.cards[id]; });
     }, function(err){
       if(run !== testRun) return;
       cards.forEach(function(a){ settle(a, {state: "error", reason: err.message}); });
@@ -1034,7 +1056,7 @@ document.addEventListener("DOMContentLoaded", function(){
   function testBtns(a){
     var box = el("div", "lp-lesson-btns");
     [["questions", "\u270E Edit", "Edit the questions of " + a.title],
-     ["results/live", "\u25B6 Live", "Watch " + a.title + " live: who is in it, time left, Add time, let a paused student back in"],
+     ["results/live", "\u25B6 Live", "Watch " + a.title + " live: " + (isGame(a) ? "who is playing, the try they are on, and their points" : "who is in it, time left, Add time, let a paused student back in")],
      ["results", "\u2630 Results", "Scores, each student's answers, and question by question for " + a.title]].forEach(function(x){
       var b = el("a", "lp-btn alt", x[1]); b.href = testPage(a, x[0]); b.dataset.focus = "test-" + x[0] + ":" + a.id;
       withTip(b, x[2]);
@@ -2620,7 +2642,7 @@ document.addEventListener("DOMContentLoaded", function(){
     var secs = {};
     function sec(key, title){ var s = el("section", "lp-p-sec"); s.dataset.sec = key; s.appendChild(el("h3", null, title)); box.appendChild(s); secs[key] = s; return s; }
     if(isTest(a)){
-      testSec(sec("classroom", "Test"), a);
+      testSec(sec("classroom", isGame(a) ? "Review game" : "Test"), a);
       testGradesSec(sec("grades", "Grades"), a, c);
     } else if(!info){
       var why = sec("classroom", "Controls");
@@ -3253,7 +3275,7 @@ document.addEventListener("DOMContentLoaded", function(){
         if(fKind.value === "Self-Check" || !fKind.value) fKind.value = "Test";
         testsAsk("checkLaunchpad", {ids: [testId(fLink.value.trim())]}).then(function(r){
           var c = r.cards && r.cards[testId(fLink.value.trim())];
-          if(c && c.label === "Classwork" && fKind.value === "Test") fKind.value = "Classwork";
+          if(c && c.label === "Classwork" && fKind.value === "Test") fKind.value = c.game === true ? GAME : "Classwork";
           if(c && c.title && !fTitle.value.trim()) fTitle.value = cleanText(c.title, 200);
         }, function(){ /* they type the title */ });
       }
@@ -3307,6 +3329,7 @@ document.addEventListener("DOMContentLoaded", function(){
         if(!cur) throw new Error("This card isn't on the list any more. It was taken off in another tab or on another device.");
         card = Object.assign({}, cur);
         ["title", "kind", "unit", "link", "sheet", "date", "script", "tg"].forEach(function(k){ if((it[k] || "") !== (a[k] || "") || (k === "tg" && it.tg !== a.tg)){ if(it[k] === undefined) delete card[k]; else card[k] = it[k]; } });
+        if(card.gm && (card.kind !== GAME || testId(card.link) !== testId(cur.link))) delete card.gm;
         // the new test's link put on an old card: the old link stays with it. An ordinary link put on a test's card: it has no old version any more
         if(testId(card.link)){ if(!testId(cur.link) && appId(cur.link) && !card.old){ card.old = cur.link; card.tt = ""; } }
         else { delete card.old; delete card.tt; }
@@ -3319,6 +3342,7 @@ document.addEventListener("DOMContentLoaded", function(){
       needTests(id).then(function(){
         var t = T.by[id], set = {};
         if(t){   // not there: the test itself was deleted, so only its card is left to change
+          if(t.game === true && it.kind !== a.kind && (it.kind === "Test" || it.kind === "Classwork")) throw new Error("this is a review game. To make it plain " + it.kind.toLowerCase() + ", open its Settings and turn off Play it as a review game.");
           if(it.title !== a.title) it.title = set.title = it.title.slice(0, 150).trim();
           if(it.unit !== (a.unit || "")) set.group = it.tg = it.unit;
           if((it.kind === "Test" || it.kind === "Classwork") && it.kind !== a.kind && it.kind !== testLabel(t)) set.type = it.kind === "Test" ? "" : it.kind;
@@ -3342,7 +3366,7 @@ document.addEventListener("DOMContentLoaded", function(){
     box.appendChild(x);
     var h = el("h2", "cp-dlg-title", 'Delete "' + a.title + '"?'); h.id = "lpDelTitle";
     box.appendChild(h);
-    var test = isTest(a), m = metrics[a.id], gone = Boolean(test && m && m.gone), word = a.kind === "Classwork" ? "classwork" : "test";
+    var test = isTest(a), m = metrics[a.id], gone = Boolean(test && m && m.gone), word = isGame(a) ? "review game" : a.kind === "Classwork" ? "classwork" : "test";
     var stays = oldSheetOf(a) ? " Its old Google Sheet (the old version) stays in your Drive." : "";
     var one = el("div", "lp-del-pick"), p1 = el("p"), cardOff = btn("Take it off the Launchpad", test && !gone ? "alt" : "red", function(){ run(false); });
     p1.appendChild(el("b", null, gone ? "The test itself is already deleted. " : "Only this card goes. "));
@@ -3489,6 +3513,7 @@ document.addEventListener("DOMContentLoaded", function(){
         if(title && title === a.title){ if(a.tt !== undefined){ set("tt", ""); delete b.tt; } }
         else if(title && a.tt === "") set("tt", title);
         else if(title && a.tt !== title){ set("title", title); delete b.tt; }
+        var k = kindFrom(a, t, testLabel(t)); if(k){ set("kind", k.kind); if(k.gm) set("gm", 1); else delete b.gm; }
         if(a.tg !== g){ if(a.tg !== undefined && g !== (a.unit || "")) set("unit", g); set("tg", g); }
         return b || a;
       });
@@ -3496,8 +3521,9 @@ document.addEventListener("DOMContentLoaded", function(){
     }).catch(function(){ /* changed on another device, or Change order is open: the next read does it */ });
   }
   function newCard(t, date){
-    var g = unitCut(t.group), kind = cleanText(testLabel(t), 40);
-    return {id: newId(), title: testTitle(t) || "Test", kind: kind, unit: g, link: okLink(t.link), sheet: "", date: date, tg: g};
+    var g = unitCut(t.group), c = {id: newId(), title: testTitle(t) || "Test", kind: t.game === true ? GAME : testLabel(t), unit: g, link: okLink(t.link), sheet: "", date: date, tg: g};
+    if(t.game === true) c.gm = 1;
+    return c;
   }
   // a new test gets its card by itself, at the top of its unit; one that was deleted and put back gets its old card
   var gone = {};   // test ID -> {before: the list then, ids: its cards} (this visit)
@@ -3537,7 +3563,7 @@ document.addEventListener("DOMContentLoaded", function(){
         if(others.some(function(o){ return o.sheet || o.old || said.done.some(function(d){ return d.card === o.id; }); })) return no("That test is already on another card.");
         var c = Object.assign({}, a, {link: link, tt: ""});
         if(okLink(a.link)) c.old = okLink(a.link); else delete c.old;
-        delete c.tg;
+        delete c.tg; delete c.gm;
         next = next.map(function(o){ return o === a ? c : o; }).filter(function(o){ return others.indexOf(o) === -1; });
         others.forEach(function(o){ said.removed.push(o.id); });
         said.done.push({card: a.id, test: t, title: a.title});
@@ -3559,7 +3585,7 @@ document.addEventListener("DOMContentLoaded", function(){
         if(o.id !== a.id || !isTest(o) || !okLink(o.old)) return o;
         had = o;
         var c = Object.assign({}, o, {link: o.old});
-        delete c.old; delete c.tg; delete c.tt;
+        delete c.old; delete c.tg; delete c.tt; delete c.gm;
         return c;
       });
     }).then(function(){
@@ -3572,7 +3598,7 @@ document.addEventListener("DOMContentLoaded", function(){
           return now.map(function(o){
             if(o.id !== a.id || isTest(o)) return o;
             var c = Object.assign({}, o, {link: had.link, old: had.old});
-            ["tg", "tt"].forEach(function(k){ if(had[k] !== undefined) c[k] = had[k]; });
+            ["tg", "tt", "gm"].forEach(function(k){ if(had[k] !== undefined) c[k] = had[k]; });
             return c;
           });
         }).then(function(){ if(off) keepList(NOCARD, kept(NOCARD).filter(function(id){ return id !== t; })); drawSoon(); });
@@ -3765,7 +3791,10 @@ document.addEventListener("DOMContentLoaded", function(){
       moveTests(picked(), u);
     }));
     g = group("Label");
-    ["Test", "Classwork"].forEach(function(l){ g.appendChild(btn(l, "alt", function(){ changeTests(picked(), {type: l === "Test" ? "" : l}, plural(picked().length, "assignment") + " labeled " + l + ".").then(function(){ refreshTests(); }); })); });
+    ["Test", "Classwork"].forEach(function(l){ g.appendChild(btn(l, "alt", function(){
+      // a review game is Classwork that is played: a label would end the game, so its own Settings do that
+      if(picked().some(function(id){ return T.by[id].game === true; })){ bar("A review game keeps its label. Untick the review games, then try again.", null, true); return; }
+      changeTests(picked(), {type: l === "Test" ? "" : l}, plural(picked().length, "assignment") + " labeled " + l + ".").then(function(){ refreshTests(); }); })); });
     group().appendChild(btn("Delete", "danger", function(){ deleteMany(picked()); }));
     g = group();
     g.appendChild(btn("All shown", "quiet", function(){ setPicked(Array.prototype.map.call($("lpList").querySelectorAll(".lp-table-row:not([hidden]) .lp-tick"), function(c){ return testId((cardById(c.dataset.focus.slice(5)) || {}).link); }).filter(Boolean)); }));
@@ -3869,7 +3898,7 @@ document.addEventListener("DOMContentLoaded", function(){
     box.appendChild(el("p", null, "Your tests use your school Google account, and it isn't signed in on this computer. Until it is, tests show no numbers here and can't be opened or changed."));
     tv.signIn(box, function(){ drawSign(); drawSoon(); });
   }
-  var NEW_ITEMS = [["test", "New test"], ["classwork", "New classwork"], ["pear", "Copy from Pear"], ["selfcheck", "Copy from a Self-Check", "an old Self-Check Google Sheet"], ["csv", "Copy from a spreadsheet file", "Questions.csv"], ["link", "Add a link", "a Self-Check, Video Check or anything else"]];
+  var NEW_ITEMS = [["test", "New test"], ["classwork", "New classwork"], ["game", "New review game"], ["pear", "Copy from Pear"], ["selfcheck", "Copy from a Self-Check", "an old Self-Check Google Sheet"], ["csv", "Copy from a spreadsheet file", "Questions.csv"], ["link", "Add a link", "a Self-Check, Video Check or anything else"]];
   function openNew(b){
     closeMenu(false);
     menuFor = "+new"; b.setAttribute("aria-expanded", "true");
