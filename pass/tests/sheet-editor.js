@@ -326,7 +326,7 @@
       if (!/^https:\/\//.test(link)) link = '';
       var name = info && info.title || d.title;
       document.title = name;
-      box.innerHTML = '<div class="asg-main"><div class="ap-head se-head"><div class="ap-title"><h1 tabindex="-1">' + esc(name) + '</h1><span class="qe-pts">' + KIND[d.kind] + '</span><span class="qe-pts se-count"></span><span class="pt-grow"></span><span class="saved se-saved" role="status"></span><button type="button" class="b sm" data-act="undo" disabled>Undo</button></div>' +
+      box.innerHTML = '<div class="asg-main"><div class="ap-head se-head">' + (o.IN && o.IN.framed ? '<div class="ap-crumb"><button type="button" data-act="home">‹ Launchpad</button></div>' : '') + '<div class="ap-title"><h1 tabindex="-1">' + esc(name) + '</h1><span class="qe-pts">' + KIND[d.kind] + '</span><span class="qe-pts se-count"></span><span class="pt-grow"></span><span class="saved se-saved" role="status"></span><button type="button" class="b sm" data-act="undo" disabled>Undo</button></div>' +
         '<div class="se-tools"><input class="field" type="search" data-find placeholder="Find words, or type a number" aria-label="Find words, or a question number">' + (isLive() || d.kind === 'escape' ? '' : '<button type="button" class="b main sm" data-act="add">+ Add a question</button>') + '<span class="pt-grow"></span>' +
         (link ? '<a class="b sm" target="_blank" rel="noopener" href="' + esc(link) + '">' + ({ game: 'Preview the game', escape: 'Preview the Escape Room', video: 'Preview the Video Check', live: 'Preview the lesson' })[d.kind] + '</a>' : '') + (d.deck ? '<a class="b sm" target="_blank" rel="noopener" href="' + esc(d.deck) + '">Open the slides</a>' : '') + '<a class="b sm" target="_blank" rel="noopener" href="' + esc(d.url) + '">Open the Google Sheet</a></div></div>' +
         '<div class="qe"><div class="qe-col"><div class="se-about"><p><b>This changes the ' + (isLive() ? 'questions on the slides of your ' : 'questions in your ') + KIND[d.kind] + '.</b> ' + ({ game: 'The game, its points and its leaderboard stay the same.', video: 'The video and its page stay the same.', live: 'The slides themselves are changed in Google Slides.', escape: 'The padlocks and drawings stay the same, so its questions keep their order.' })[d.kind] + ' ' + when() + '</p>' +
@@ -716,6 +716,7 @@
       if (own) r = byU(own.getAttribute('data-u'));
       i = +b.getAttribute('data-i');
       if (act === 'again') return load();
+      if (act === 'home') { if (o.IN) o.IN.go(''); return; }
       if (act === 'undo') return back();
       if (act === 'add') return add(null);
       if (!r) return;
