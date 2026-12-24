@@ -23,9 +23,14 @@
   var LOCAL_PEOPLE = [['teacher', 'Teacher'], ['s101', 'Ava M. (period 1)'], ['s102', 'Ben T. (period 1)'], ['s103', 'Cora L. (period 1)'], ['s201', 'Finn W. (period 2)'], ['s401', 'Iris N. (period 4)']];
 
   var KEY = 'ps8-tests-pass-v1';         // { pass, user, at }
-  var GOOGLE = 'ps8-tests-google';       // sessionStorage: { n: nonce, back: this page's address, s: quiet try }
+  var GOOGLE = 'ps8-tests-google';       // sessionStorage: { n: nonce, back: this page's address, h: its place after the #, s: quiet try }
   var QUIET = 'ps8-tests-quiet';         // sessionStorage: when this tab last asked Google quietly
   var DAYS = 180;
+
+  // The Launchpad and what it shows in its frame never go to Google by themselves: the Launchpad has a button for it (2026-12-23)
+  var CALM = /^\/launchpad(\.html)?\/?$/.test(location.pathname) || /[?&]in=launchpad(&|$)/.test(location.search);
+  // where on the page to come back to: an open assignment, a box, or the window Copy from Pear talks to. Never a #share= pass.
+  function place(h) { return /^#(pear|new\/[a-z]+|(test|assignments)(\/[\w%.~-]+)*)$/.test(String(h || '')) ? h : ''; }
 
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function put(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* private window */ } }
@@ -97,7 +102,7 @@
     var nonce = '';
     try {
       nonce = hex(16) + '.tests';
-      sessionStorage.setItem(GOOGLE, JSON.stringify({ n: nonce, back: location.pathname + location.search, s: !!opt.silent }));
+      sessionStorage.setItem(GOOGLE, JSON.stringify({ n: nonce, back: location.pathname + location.search, h: place(location.hash), s: !!opt.silent }));
     } catch (e) { nonce = ''; }
     if (!nonce) return false;
     var p = { client_id: CLIENT_ID, redirect_uri: location.origin + '/pass/', response_type: 'id_token', scope: 'openid email',
@@ -112,9 +117,9 @@
   function takeBack() {
     var h = location.hash.length > 1 ? new URLSearchParams(location.hash.slice(1)) : null;
     if (!h || h.get('state') !== 'tests' || !(h.get('id_token') || h.get('error'))) return null;
-    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* fine */ }
     var want = null;
     try { want = JSON.parse(sessionStorage.getItem(GOOGLE) || 'null'); sessionStorage.removeItem(GOOGLE); } catch (e) { want = null; }
+    try { history.replaceState(null, '', location.pathname + location.search + place(want && want.h)); } catch (e) { /* fine */ }
     return { token: h.get('id_token') || '', error: h.get('error') || '', want: want || {} };
   }
   function claims(t) {
@@ -161,7 +166,7 @@
       return finish(back.token).then(function (s) { return state(s); });
     }
     var s = stored();
-    if (s || LOCAL || !APP_URL) return Promise.resolve(state(s));
+    if (s || LOCAL || CALM || !APP_URL) return Promise.resolve(state(s));
     // Nobody signed in on this page yet: ask Google quietly, unless someone pressed Sign out on this device.
     var m = me();
     if ((m || !get('classpass-out')) && mayTryQuietly() && google({ silent: true, hint: m ? m.e : '' })) return new Promise(function () {});

@@ -11,7 +11,8 @@
    checkSettings, checkSettingMany, checkQuestionRows, checkQuestionSave {quick}, checkQuestionMove, checkAnswer,
    checkClassroom, checkClassroomSet, checkQuickPush; checkClasses, checkUsual, checkUsualSet, checkMake
    (SelfCheckAssign.gs). What it got last time is kept in this browser, so the page opens at once while it asks
-   again. Addresses: #assignments (the list), #assignments/<id>/<tab>[/<question id>]. */
+   again. Addresses: #assignments (the list), #assignments/<id>/<tab>[/<question id>].
+   On the class website it shows inside the Launchpad (web/tests/in-launchpad.js, IN below: 2026-12-23). */
 (function () {
   'use strict';
 
@@ -131,6 +132,7 @@
   function lc(s) { return String(s || '').toLowerCase(); }
 
   window.ASG_PAGE = function (api) {
+    var IN = window.IN_LAUNCHPAD;
     var root = api.root, ask = api.ask, askNow = api.askNow || api.ask;
     var problem = api.problem || function (r) { return r && r.message ? r.message : 'Class Pass did not answer. Try again in a minute.'; };
     root.classList.add('asg');
@@ -180,7 +182,7 @@
       if (route.view === 'a' && (was.view !== 'a' || was.id !== route.id)) opened(route.id);
       return true;
     }
-    function go(path) { var h = '#assignments' + (path ? '/' + path : ''); if (location.hash === h) render(); else location.hash = h; }
+    function go(path) { var h = '#assignments' + (path ? '/' + path : ''); if (location.hash === h) render(); else if (!IN || !IN.go(path)) location.hash = h; }
     function goA(id, tab, q) { go(encodeURIComponent(id) + '/' + (tab || 'questions') + (q ? '/' + encodeURIComponent(q) : '')); }
     function qGo(id, q) {
       if (edLive() && route.id === id) { ED.sync(); return; }   // the question editor keeps the card that is open
@@ -189,6 +191,7 @@
 
     /* ---------------- toasts and the Saved line ---------------- */
     function toast(text, undo, bad) {
+      if (IN && IN.toast(text, undo, bad)) return document.createElement('div');   // the Launchpad says it
       var t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : '');
       var sp = document.createElement('span'); sp.textContent = text; t.appendChild(sp);
       if (undo) { var b = document.createElement('button'); b.type = 'button'; b.textContent = 'Undo'; b.addEventListener('click', function () { t.remove(); undo(); }); t.appendChild(b); }
@@ -222,6 +225,7 @@
         listP = null;
         if (!r || !r.ok && !r.list) { S.listErr = problem(r); renderSoon(); return; }
         S.list = r.list || []; S.listErr = ''; S.listAt = Date.now(); S.teacher = r.teacher;
+        adAgain();
         keep(); renderSoon();
       }, function () { listP = null; S.listErr = problem(null); renderSoon(); });
       return listP;
@@ -348,7 +352,11 @@
     // The grades side (assignments-grades.js): closing at the end of the quarter, a class's own due date, sending grades, answer history, a new year
     var GR = window.ASG_GRADES({ S: S, ask: askNow, problem: problem, toast: toast, render: renderSoon, root: document, find: find, sv: sv, has: has, className: className,
       layer: function (h, c) { openLayer(h, c); }, close: function () { closeLayer(); }, reload: function () { loadList(); },
-      periods: function (a) { var p = periodsOf(a); return p.indexOf('all') !== -1 ? allPeriods().filter(function (x) { return x !== 'all'; }) : p; }, setInfo: function (id, info) { D(id).cr = info; } });
+      periods: function (a) { var p = periodsOf(a); return p.indexOf('all') !== -1 ? realPeriods() : p; }, setInfo: function (id, info) { D(id).cr = info; },
+      setDue: setDue, picking: function (id, key) { return !!(AD && AD.id === id && key in AD.sset); } });
+    // The type pictures (assignments-pictures.js): the icon in front of a name, and the picture Google Classroom shows
+    var PIC = window.ASG_PICS({ root: document, find: find, problem: problem, toast: toast, render: renderSoon, saving: saving, label: labelOf, layer: function (h, c) { openLayer(h, c); }, close: function () { closeLayer(); },
+      send: function (req) { var p = editChain.then(function () { return askNow('checkLook', req); }); editChain = p.then(function () {}, function () {}); return p; } });
     // Results > Disputes (assignments-help.js), kept the same way
     var DPX = null;
     function dpPlace() {
@@ -438,24 +446,30 @@
       var now = Date.now();
       if (f === 'open') return a.open;
       if (f === 'closed') return !a.open;
-      if (f === 'week') return a.due && a.due >= now && a.due - now <= 7 * DAY;
-      if (f === 'past') return a.due && a.due < now;
+      var due = GR.shownDue(a);
+      if (f === 'week') return due && due >= now && due - now <= 7 * DAY;
+      if (f === 'past') return due && due < now;
       if (f === 'nocr') return !(a.posted || []).length;
       if (f === 'fix') return needsFix(a) > 0;
       return true;
     }
     function periodsOf(a) { return (a.periods || []).map(String); }
     function allPeriods() {
-      if (S.classes) return S.classes.map(function (c) { return c.period; });
-      var out = [];
-      (S.list || []).forEach(function (a) { periodsOf(a).forEach(function (p) { if (p !== 'all' && out.indexOf(p) === -1) out.push(p); }); });
-      return out.sort(function (x, y) { var nx = /^\d+$/.test(x), ny = /^\d+$/.test(y); return nx && ny ? x - y : nx ? -1 : ny ? 1 : x.localeCompare(y); });
+      var out = S.classes ? S.classes.map(function (c) { return c.period; }) : [];
+      // Classroom didn't answer, or answered before the Test class was one of them: a row that says Test still has its button
+      (S.list || []).forEach(function (a) { periodsOf(a).forEach(function (p) { if (p !== 'all' && out.indexOf(p) === -1 && (!S.classes || p === 'Test')) out.push(p); }); });
+      return S.classes ? out : out.sort(function (x, y) { var nx = /^\d+$/.test(x), ny = /^\d+$/.test(y); return nx && ny ? x - y : nx ? -1 : ny ? 1 : x.localeCompare(y); });
     }
     function className(p) {
       var c = (S.classes || []).filter(function (x) { return x.period === p; })[0];
       if (/^\d+$/.test(p)) return 'Period ' + p;
+      if (p === 'Test') return 'Test class';
       return c && c.names && c.names[0] ? c.names[0] : p;
     }
+    // The classes "all" means: every one but the Test class (as the server has it)
+    function realPeriods() { return allPeriods().filter(function (p) { return p !== 'Test'; }); }
+    // Its own column in the list only once somebody on the class list is in it
+    function colPeriods() { return allPeriods().filter(function (p) { return p !== 'Test' || (S.list || []).some(function (a) { return (((a.summary || {}).byPeriod || {})[p] || {}).roster; }); }); }
     // Out in a class: posted (not a draft) in its Google Classroom, or a student there has started it. Anything else
     // shows a dash in the list, not 0%.
     function liveIn(a, p) {
@@ -464,7 +478,9 @@
       if (b && (b.started || b.turnedIn)) return true;
       return (a.posted || []).some(function (x) { return String(x.period) === String(p) && x.state === 'PUBLISHED'; });
     }
-    function givenTo(a, p) { var ps = periodsOf(a); return ps.indexOf('all') !== -1 || ps.indexOf(p) !== -1; }
+    // The numbers of all classes together leave the Test class out, unless it is the only one (scCounts on the server)
+    function countsIn(a, p) { return p !== 'Test' || GR.testOnly(a); }
+    function givenTo(a, p) { var ps = periodsOf(a); return ps.indexOf('all') !== -1 && p !== 'Test' || ps.indexOf(p) !== -1; }
     function needsFix(a) {
       var d = S.D[a.id];
       // how many questions aren't finished: the same ones the question cards mark (gfProblems)
@@ -484,17 +500,18 @@
       return '<span class="dot sch"></span>Posting soon';
     }
     function dueWord(a) {
-      if (!a.due) return '<span class="faint">No due date</span>';
-      var d = a.due - Date.now();
+      var due = GR.shownDue(a), d = due - Date.now();
+      if (!due) return '<span class="faint">No due date</span>';
       if (!a.open) return 'Closed';
       if (d < 0 && d > -DAY) return '<span class="gold">Due today</span>';
-      if (d < 0) return '<span class="redw">Was due ' + esc(new Date(a.due).toLocaleDateString([], { month: 'numeric', day: 'numeric' })) + '</span>';
-      return esc(dayWord(a.due).replace(/^./, function (c) { return c.toUpperCase(); }));
+      if (d < 0) return '<span class="redw">Was due ' + esc(new Date(due).toLocaleDateString([], { month: 'numeric', day: 'numeric' })) + '</span>';
+      return esc(dayWord(due).replace(/^./, function (c) { return c.toUpperCase(); }));
     }
     // The units in list order, then any new heading made in Arrange that has nothing in it yet
     function unitNames() {
       var out = [];
       (S.list || []).forEach(function (a) { var u = a.group || ''; if (out.indexOf(u) === -1) out.push(u); });
+      if (IN) IN.units().forEach(function (u) { if (out.indexOf(u) === -1) out.push(u); });
       (ui.newUnits || []).forEach(function (u) { if (out.indexOf(u) === -1) out.push(u); });
       if (out.indexOf('') === -1) out.push('');
       return out;
@@ -502,15 +519,15 @@
     // The average score, as a part of the points: the students who started, in one class or every class it is out in.
     function avgIn(a, per) {
       var bp = (a.summary || {}).byPeriod || {}, pts = 0, n = 0;
-      Object.keys(bp).forEach(function (p) { if ((!per || p === per) && liveIn(a, p) && bp[p].scored) { pts += Number(bp[p].points) || 0; n += bp[p].scored; } });
+      Object.keys(bp).forEach(function (p) { if ((per ? p === per : countsIn(a, p)) && liveIn(a, p) && bp[p].scored) { pts += Number(bp[p].points) || 0; n += bp[p].scored; } });
       return n && a.points ? { part: pts / (n * a.points), pts: pts / n, n: n } : null;
     }
     function sortVal(key) {
       if (key === 'avg') return function (a) { var v = avgIn(a); return v ? v.part : null; };
       if (key === 'title') return function (a) { return lc(a.title); };
       if (key === 'open') return function (a) { return a.open ? 0 : 1; };
-      if (key === 'due') return function (a) { return a.due || null; };
-      if (key === 'turned') return function (a) { var bp = (a.summary || {}).byPeriod || {}, t = 0, n = 0; Object.keys(bp).forEach(function (p) { if (liveIn(a, p) && bp[p].roster) { t += bp[p].roster; n += Math.min(bp[p].turnedIn, bp[p].roster); } }); return t ? n / t : null; };
+      if (key === 'due') return function (a) { return GR.shownDue(a) || null; };
+      if (key === 'turned') return function (a) { var bp = (a.summary || {}).byPeriod || {}, t = 0, n = 0; Object.keys(bp).forEach(function (p) { if (countsIn(a, p) && liveIn(a, p) && bp[p].roster) { t += bp[p].roster; n += Math.min(bp[p].turnedIn, bp[p].roster); } }); return t ? n / t : null; };
       if (key === 'classroom') return function (a) { var p = a.posted || []; return p.some(function (x) { return x.state === 'PUBLISHED'; }) ? 0 : p.some(function (x) { return x.scheduled; }) ? 1 : p.length ? 2 : 3; };
       var per = key.slice(2);
       if (ui.metric === 'avg') return function (a) { var v = avgIn(a, per); return v ? v.part : null; };
@@ -526,7 +543,7 @@
       Object.keys(ui.sel).forEach(function (k) { if (!find(k)) delete ui.sel[k]; });
       h += '<div class="pt-tools"><input class="pt-search" type="search" placeholder="Find an assignment" value="' + esc(ui.search) + '" data-fk="search" data-in="search" aria-label="Find an assignment">';
       h += '<button type="button" class="chip' + (ui.kind === 'all' ? ' on' : '') + '" data-act="kindf" data-v="all">All <em>' + all.length + '</em></button>';
-      LABELS.forEach(function (l) { var k = l[0]; if (counts[k]) h += '<button type="button" class="chip' + (ui.kind === k ? ' on' : '') + '" data-act="kindf" data-v="' + esc(k) + '">' + esc(k === 'Test' ? 'Tests' : k) + ' <em>' + counts[k] + '</em></button>'; });
+      LABELS.forEach(function (l) { var k = l[0]; if (counts[k]) h += '<button type="button" class="chip' + (ui.kind === k ? ' on' : '') + '" data-act="kindf" data-v="' + esc(k) + '">' + PIC.img(lc(k)) + esc(k === 'Test' ? 'Tests' : k) + ' <em>' + counts[k] + '</em></button>'; });
       if (!ui.arrange) {
         h += '<select class="field fsel' + (ui.per !== 'all' ? ' on' : '') + '" data-ch="perf" aria-label="Show one class"><option value="all">All classes</option>' + allPeriods().map(function (p) { return '<option value="' + esc(p) + '"' + (ui.per === p ? ' selected' : '') + '>' + esc(className(p)) + '</option>'; }).join('') + '</select>';
         h += '<select class="field fsel' + (ui.status !== 'all' ? ' on' : '') + '" data-ch="statusf" aria-label="Show by status">' + STATUS_F.map(function (o) { return '<option value="' + o[0] + '"' + (ui.status === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>';
@@ -537,7 +554,7 @@
       h += '</div>';
       if (S.listErr) h += '<div class="warn">' + esc(S.listErr) + ' This is what it showed last time.</div>';
       if (!shown.length) return h + '<div class="empty">' + (all.length ? 'No assignments match.' : 'No assignments yet. Press <b>+ New assignment</b> to make your first one.') + '</div>' + delLink();
-      var pers = allPeriods().slice(0, 7), arr = ui.arrange, srt = arr ? null : ui.sort, span = 6 + pers.length + (arr ? 0 : 1);
+      var pers = colPeriods().slice(0, 7), arr = ui.arrange, srt = arr ? null : ui.sort, span = 6 + pers.length + (arr ? 0 : 1);
       var nSel = shown.filter(function (a) { return ui.sel[a.id]; }).length;
       // A column heading sorts: a click sorts,
       // a second click turns it round, a third goes back to your own order by unit.
@@ -553,7 +570,7 @@
         var fix = needsFix(a), sm = a.summary || {}, bp = sm.byPeriod || {};
         var r = '<tr class="row' + (ui.sel[a.id] ? ' picked' : '') + '"' + (arr ? '' : ' data-act="open" data-id="' + esc(a.id) + '" tabindex="0"') + '>' + (arr ? '' : '<td class="ck" data-act="sel" data-id="' + esc(a.id) + '"><input type="checkbox" data-act="sel" data-id="' + esc(a.id) + '" aria-label="Pick ' + esc(a.title) + '"' + (ui.sel[a.id] ? ' checked' : '') + '></td>') + '<td class="ttl">';
         if (arr) r += '<span class="mv"><button type="button" class="b icon sm" data-act="mvA" data-id="' + esc(a.id) + '" data-v="-1"' + (i === 0 ? ' disabled' : '') + ' aria-label="Move ' + esc(a.title) + ' up">▲</button><button type="button" class="b icon sm" data-act="mvA" data-id="' + esc(a.id) + '" data-v="1"' + (i === n - 1 ? ' disabled' : '') + ' aria-label="Move ' + esc(a.title) + ' down">▼</button></span>';
-        r += (arr ? '<span class="kind ' + labelTag(labelOf(a)) + '">' + labelOf(a) + '</span>' : '<button type="button" class="kind ' + labelTag(labelOf(a)) + '" data-act="label" data-id="' + esc(a.id) + '" title="Click to change its label or unit" aria-label="' + labelOf(a) + ': change the label or unit of ' + esc(a.title) + '">' + labelOf(a) + '</button>') + esc(a.title || '(no title yet)');
+        r += PIC.icon(a) + (arr ? '<span class="kind ' + labelTag(labelOf(a)) + '">' + labelOf(a) + '</span>' : '<button type="button" class="kind ' + labelTag(labelOf(a)) + '" data-act="label" data-id="' + esc(a.id) + '" title="Click to change its label or unit" aria-label="' + labelOf(a) + ': change the label or unit of ' + esc(a.title) + '">' + labelOf(a) + '</button>') + esc(a.title || '(no title yet)');
         if (arr) r += '<label class="tounit">Unit <select class="field" data-ch="toUnit" data-id="' + esc(a.id) + '">' + unitNames().map(function (u) { return '<option value="' + esc(u) + '"' + ((a.group || '') === u ? ' selected' : '') + '>' + esc(u || 'No unit') + '</option>'; }).join('') + '</select></label>';
         else r += fix ? '<small class="redw">' + plural(fix, 'question') + ' need' + (fix === 1 ? 's' : '') + ' a fix</small>' : '';
         r += '</td><td><button type="button" class="pill ' + (a.open ? 'open' : 'shut') + '" data-act="toggleOpen" data-id="' + esc(a.id) + '" title="Click to ' + (a.open ? 'close' : 'open') + ' it">' + (a.open ? 'Open' : 'Closed') + '</button></td>';
@@ -570,7 +587,7 @@
           r += '<td class="pcol"><span class="pc ' + (v >= 75 ? 'g' : v >= 50 ? 'y' : 'r') + '" title="' + Math.min(b.turnedIn, b.roster) + ' of ' + b.roster + ' turned in">' + v + '%</span></td>';
         });
         var tot = 0, inn = 0;   // only the classes it is out in
-        Object.keys(bp).forEach(function (p) { if (liveIn(a, p) && bp[p].roster) { tot += bp[p].roster; inn += Math.min(bp[p].turnedIn, bp[p].roster); } });
+        Object.keys(bp).forEach(function (p) { if (countsIn(a, p) && liveIn(a, p) && bp[p].roster) { tot += bp[p].roster; inn += Math.min(bp[p].turnedIn, bp[p].roster); } });
         r += '<td class="nw">' + (tot ? '<span class="bar"><i style="width:' + Math.round(inn / tot * 100) + '%"></i></span>' + inn + ' / ' + tot : '<span class="faint">-</span>') + '</td>';
         var all = avgIn(a);
         r += '<td class="nw">' + (all ? '<b>' + num(all.pts) + '</b> / ' + a.points : '<span class="faint">-</span>') + '</td>';
@@ -614,7 +631,7 @@
     function bulkBar(n) {
       var h = '<div class="bulk" role="region" aria-label="Change the picked assignments"><b>' + plural(n, 'assignment') + ' picked</b>';
       h += '<span class="bgrp"><button class="b sm" type="button" data-act="bulkOpen" data-v="1">Open</button><button class="b sm" type="button" data-act="bulkOpen" data-v="0">Close</button></span>';
-      h += '<span class="bgrp"><span class="why">Due</span><input class="field" type="date" id="bulkDay" aria-label="Due day for the picked"><input class="field" type="time" id="bulkTime" value="23:59" aria-label="Due time for the picked"><button class="b sm" type="button" data-act="bulkDue">Set</button></span>';
+      h += '<span class="bgrp">' + GR.bulkHtml() + '<button class="b sm" type="button" data-act="bulkDue">Set</button></span>';
       h += '<span class="bgrp"><span class="why">Unit</span><select class="field" id="bulkUnit" aria-label="Move the picked to this unit">' + unitNames().map(function (u) { return '<option value="' + esc(u) + '">' + esc(u || 'No unit') + '</option>'; }).join('') + '</select><button class="b sm" type="button" data-act="bulkUnit">Move</button></span>';
       h += '<span class="bgrp"><span class="why">Label</span>' + LABELS.map(function (l) { return '<button class="b sm" type="button" data-act="bulkLabel" data-v="' + l[0] + '">' + l[0] + '</button>'; }).join('') + '</span>';
       h += '<span class="bgrp"><button class="b sm danger" type="button" data-act="bulkDelete">Delete</button></span>';
@@ -632,14 +649,14 @@
     }
     function headHtml(a) {
       var tc = tabCount(a), d = D(a.id);
-      var h = '<div class="ap-crumb"><button type="button" data-act="toList">‹ All assignments</button> · <button type="button" data-act="label" data-id="' + esc(a.id) + '" title="Click to change its unit or label">' + (a.group ? esc(a.group) + ' ✎' : 'Pick a unit ✎') + '</button></div>';
+      var h = '<div class="ap-crumb"><button type="button" data-act="toList">' + (IN && IN.framed ? '‹ Launchpad' : '‹ All assignments') + '</button> · <button type="button" data-act="label" data-id="' + esc(a.id) + '" title="Click to change its unit or label">' + (a.group ? esc(a.group) + ' ✎' : 'Pick a unit ✎') + '</button></div>';
       h += '<div class="ap-head"><div class="ap-title"><textarea class="h1in auto" rows="1" data-fk="title" data-in="title" aria-label="The assignment\'s name" spellcheck="false">' + esc(a.title) + '</textarea>';
       h += '<button type="button" class="pill ' + (a.open ? 'open' : 'shut') + '" data-act="toggleOpen" data-id="' + esc(a.id) + '" title="Click to ' + (a.open ? 'close' : 'open') + ' it">' + (a.open ? 'Accepting responses' : 'Closed') + '</button>';
       h += '<span class="ap-meta"><button type="button" class="kind ' + labelTag(labelOf(a)) + '" data-act="label" data-id="' + esc(a.id) + '" title="Click to change its label or unit">' + labelOf(a) + ' ✎</button>' + (d.q ? '<span class="ap-count" title="Its questions add up to ' + plural(qSum(d.q), 'point') + '. The assignment is worth ' + plural(a.points, 'point') + ' (Assign tab).">' + plural(d.q.rows.filter(function (r) { return gfKindOf(d.q, r) !== 'note'; }).length, 'question') + ' · ' + plural(qSum(d.q), 'point') + '</span>' : '<span class="ap-count">' + plural(a.points, 'point') + '</span>') + '</span>';
       h += '<span class="pt-grow"></span><span class="saved" role="status">✓ Saved</span>';
       h += '<a class="b" href="/pass/test/?a=' + encodeURIComponent(a.id) + '" target="_blank" rel="noopener">👁 <span>Preview</span></a>';
       h += '<button class="b" type="button" data-act="copyLink"><span>Copy<span class="long2"> student</span> link</span></button>';
-      h += '<span class="menu"><button class="b icon" type="button" data-act="menu" aria-label="More" aria-expanded="' + !!ui.menu + '">⋯</button>' + (ui.menu ? '<div class="menu-items"><button type="button" data-act="label" data-id="' + esc(a.id) + '">Change label or unit</button><button type="button" data-act="toLaunchpad" title="Put this test on the class website\'s Launchpad (Edit, Live and Results buttons, completion and grades to send)">Add to Launchpad</button><button type="button" data-act="dup">Make a copy</button><button type="button" data-act="share1" title="A link that opens only this assignment, for one person on your class list">Link for one person</button><button type="button" data-act="toggleOpen" data-id="' + esc(a.id) + '">' + (a.open ? 'Close it' : 'Open it') + '</button>' + (a.sheetUrl ? '<button type="button" data-act="openSheet">Open its Google Sheet</button>' : '') + '<hr><button type="button" class="danger" data-act="del" data-id="' + esc(a.id) + '">Delete</button></div>' : '') + '</span>';
+      h += '<span class="menu"><button class="b icon" type="button" data-act="menu" aria-label="More" aria-expanded="' + !!ui.menu + '">⋯</button>' + (ui.menu ? '<div class="menu-items"><button type="button" data-act="label" data-id="' + esc(a.id) + '">Change label or unit</button>' + (IN && IN.framed && IN.carded(a.id) ? '' : '<button type="button" data-act="toLaunchpad" title="Put this test on the class website\'s Launchpad (Edit, Live and Results buttons, completion and grades to send)">Add to Launchpad</button>') + '<button type="button" data-act="dup">Make a copy</button><button type="button" data-act="share1" title="A link that opens only this assignment, for one person on your class list">Link for one person</button><button type="button" data-act="toggleOpen" data-id="' + esc(a.id) + '">' + (a.open ? 'Close it' : 'Open it') + '</button>' + (a.sheetUrl ? '<button type="button" data-act="openSheet">Open its Google Sheet</button>' : '') + '<hr><button type="button" class="danger" data-act="del" data-id="' + esc(a.id) + '">Delete</button></div>' : '') + '</span>';
       h += '</div><div class="ap-tabs" role="tablist">';
       [['questions', 'Questions'], ['settings', 'Settings'], ['assign', 'Assign'], ['results', 'Results']].forEach(function (t) {
         h += '<button type="button" role="tab" aria-selected="' + (route.tab === t[0]) + '" class="ap-tab' + (route.tab === t[0] ? ' on' : '') + '" data-act="tab" data-v="' + t[0] + '">' + t[1] + ' ' + tc[t[0]] + '</button>';
@@ -2231,7 +2248,7 @@
     function studentGets(a) {
       var id = a.id, k = kindOf(a), o = [], ps = periodsOf(a);
       if (!ps.length) o.push('<b>Nobody yet</b>: pick classes on Assign');
-      else o.push('<b>' + esc(list(ps.map(className))) + '</b>' + (a.due ? ', due <b>' + esc(when(a.due)) + '</b>' : ', no due date'));
+      else o.push('<b>' + esc(list(ps.map(className))) + '</b>' + (GR.testOnly(a) ? a.testDue ? ', due <b>' + esc(when(a.testDue)) + '</b>' : ', no due date' : a.dueDay ? ', <b>' + esc(GR.dueLine(a).replace(/^D/, 'd')) + '</b>' : a.due ? ', due <b>' + esc(when(a.due)) + '</b>' : ', no due date'));
       if (k === 'Assessment') {
         var m = Number(sv(id, 'tsMinutes')) || 0, at = Number(sv(id, 'tsAttempts'));
         o.push(m ? '<b>' + m + ' minutes</b> once they press Start' : '<b>No time limit</b>');
@@ -2274,7 +2291,7 @@
       else if (p.mode === 'later') s = 'Goes to ' + c + ' in Google Classroom <b>' + esc(when(p.at, true)) + '</b>.';
       else if (p.mode === 'draft') s = 'A <b>draft</b> waits in Google Classroom for ' + c + '. Students don\'t see it until you post it there.';
       else s = 'Not in Google Classroom yet for ' + c + '. Students can still open it from the website.';
-      s += a.due ? ' Due <b>' + esc(when(a.due, true)) + '</b>.' : ' <b>No due date.</b>';
+      s += GR.testOnly(a) ? GR.testSay(a) : a.dueDay ? GR.dueSay(a) : a.due ? ' Due <b>' + esc(when(a.due, true)) + '</b>.' + (crClasses(a).some(function (c) { return c.ownDue && c.period !== 'Test'; }) ? ' A class with its own date shows below.' : '') + GR.testSay(a) : ' <b>No due date.</b>' + GR.testSay(a);
       s += ' Worth <b>' + plural(a.points, 'point') + '</b>. ';
       s += a.grades === 'draft' ? 'Grades go to Classroom as <b>drafts</b> for you to return.' : a.grades === 'return' ? 'Grades go back to students <b>right away</b>.' : 'Grades <b>don\'t</b> go to Classroom.';
       return s;
@@ -2294,9 +2311,9 @@
       var h = '<div class="cols"><div>';
       h += '<div class="say-back' + (ps.length ? '' : ' warnish') + '">' + sayBack(a, p) + '</div>';
       h += '<div class="card"><div class="arow"><span class="lbl">Which classes?</span><div class="cchips">';
-      var classes = S.classes ? S.classes.map(function (c) { return c.period; }) : allPeriods();
+      var classes = allPeriods();
       if (!classes.length) h += '<span class="why">Loading your classes...</span>';
-      classes.forEach(function (c) { var on = givenTo(a, c); h += '<button type="button" class="cchip' + (on ? ' on' : '') + '" data-act="cls" data-v="' + esc(c) + '" aria-pressed="' + on + '">' + esc(className(c)) + '</button>'; });
+      classes.forEach(function (c) { var on = givenTo(a, c); h += '<button type="button" class="cchip' + (on ? ' on' : '') + '" data-act="cls" data-v="' + esc(c) + '" aria-pressed="' + on + '"' + chipTip(c) + '>' + esc(className(c)) + '</button>'; });
       h += '</div></div>';
       h += '<div class="arow"><span class="lbl">Google Classroom<small>when it goes there</small></span><div class="inl">';
       if (now === 'posted') h += '<span><span class="dot pub"></span><b>Posted in every class.</b> <span class="why">Pick another class above to post it there too.</span></span>';
@@ -2308,18 +2325,17 @@
       }
       h += '</div></div>';
       if (ui.postSaid && ui.postSaid.id === a.id) h += '<div class="arow"><span></span><div class="' + (ui.postSaid.bad ? 'warn' : 'okay') + '">' + ui.postSaid.html + '</div></div>';
-      h += '<div class="arow"><span class="lbl">Due</span><div class="inl"><input class="field" type="date" value="' + (a.due ? isoDay(a.due) : '') + '" data-due="day" data-fk="dueday" aria-label="Due day"><input class="field" type="time" value="' + (a.due ? hhmm(a.due) : '23:59') + '" data-due="time" data-fk="duetime" aria-label="Due time">';
-      h += a.due ? '<button class="b link" type="button" data-act="nodue">No due date</button>' : '<span class="why">Pick a day to give it a due date.</span>';
-      h += '</div></div>';
+      h += GR.dueHtml(a);
       // Google Classroom can't close work Class Pass posts, so Class Pass closes it on the site
       if (has(a.id, 'autoClose')) {
         var ac = sv(a.id, 'autoClose'), con = String(sv(a.id, 'closeOn') || '');
-        h += '<div class="arow"><span class="lbl">Close it by itself<small>they can still look</small></span><div class="inl">' + segOf(a.id, 'autoClose', [['Never', 'Never'], ['At the due date', 'At the due date'], ['1 day after', '1 day after'], ['2 days after', '2 days after'], ['1 week after', '1 week after']].concat(has(a.id, 'closeOn') ? [['On a date', 'On a date']] : []).concat(labelOf(a) === 'Classwork' || ac === 'End of the quarter' ? [['End of the quarter', 'Quarter end']] : []));
+        h += '<div class="arow"><span class="lbl">Close it by itself<small>they can still look</small></span><div class="inl">' + segOf(a.id, 'autoClose', [['Never', 'Never'], ['At the due date', 'At the due date'], ['1 day after', '1 day after'], ['2 days after', '2 days after'], ['1 week after', '1 week after']].concat(has(a.id, 'closeOn') ? [['On a date', 'On a date']] : []).concat([['End of the quarter', 'Quarter end']]));
         if (ac === 'On a date') h += '<span class="pair"><input class="field" type="date" value="' + esc(con.slice(0, 10)) + '" data-closeon="day" data-fk="closeday" aria-label="Close on this day"><input class="field" type="time" value="' + esc(con.slice(11, 16) || '23:59') + '" data-closeon="time" data-fk="closetime" aria-label="Close at this time"></span>' + (con ? '' : '<span class="why">Pick a day.</span>');
-        else if (ac === 'End of the quarter') { if (labelOf(a) !== 'Classwork') h += '<span class="why">Only Classwork closes this way. This one stays open.</span>'; }
-        else if (ac !== 'Never' && !a.due) h += '<span class="why">Needs a due date.</span>';
+        else if (ac !== 'End of the quarter' && ac !== 'Never' && !a.due && !GR.testOnly(a)) h += '<span class="why">Needs a due date.</span>';
+        if (!a.open && a.testOpen) h += '<span class="why">Closed for your classes. The Test class can still use it.</span>';
+        else if (ps.indexOf('Test') !== -1 && !a.testDue && ac !== 'Never' && ac !== 'On a date' && ac !== 'End of the quarter') h += '<span class="why">The Test class stays open.</span>';
         h += '</div></div>';
-        if (labelOf(a) === 'Classwork') h += GR.quarterHtml(a);
+        h += GR.quarterHtml(a);
         // The warning before it closes: on or off, how many days before, the words
         if (ac !== 'Never' && has(a.id, 'closeWarn')) {
           var wOn = sv(a.id, 'closeWarn') !== false;
@@ -2355,7 +2371,7 @@
         var bp = (a.summary || {}).byPeriod || {};
         cr.classes.forEach(function (c) {
           var b = bp[c.period], st = c.state === 'PUBLISHED' ? '<span class="dot pub"></span>Posted' : c.state === 'DRAFT' ? (c.scheduled ? '<span class="dot sch"></span>Posts ' + esc(when(c.scheduled)) : '<span class="dot dr"></span>Draft') : c.state === 'deleted' ? '<span class="dot"></span>Deleted in Classroom' : '<span class="dot"></span>Not yet';
-          h += '<tr><td><b>' + esc(c.name || className(c.period)) + '</b></td><td>' + st + (c.link ? ' · <a href="' + esc(c.link) + '" target="_blank" rel="noopener">Open</a>' : '') + '</td><td>' + (c.due ? esc(dayWord(c.due)) + (c.ownDue ? '<span class="tagnote">own date</span>' : '') : 'None') + GR.dueBtn(a, c) + '</td><td>' + (b && b.roster ? Math.min(b.turnedIn, b.roster) + ' / ' + b.roster : '-') + '</td></tr>';
+          h += '<tr><td><b>' + esc(c.name || className(c.period)) + '</b></td><td>' + st + (c.link ? ' · <a href="' + esc(c.link) + '" target="_blank" rel="noopener">Open</a>' : '') + '</td><td>' + (c.due ? a.dueDay ? GR.dueCell(a, c) : esc(dayWord(c.due)) + (c.ownDue ? '<span class="tagnote">own date</span>' : '') : c.period === 'Test' ? 'No due date' : 'None') + GR.dueBtn(a, c) + '</td><td>' + (b && b.roster ? Math.min(b.turnedIn, b.roster) + ' / ' + b.roster : '-') + '</td></tr>';
         });
         h += '</table>';
       }
@@ -2364,9 +2380,9 @@
       var ct = sv(a.id, 'classroomText');
       h += '<div class="card"><h3 class="h3s">What students see in Google Classroom</h3><div class="gc">';
       h += '<div class="gchead"><span class="gcicon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="#fff" d="M19 3h-4.18A3 3 0 0 0 12 1a3 3 0 0 0-2.82 2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-7 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2zm2 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg></span><div class="gctitle"><div class="gcname">' + esc(a.title) + '</div>';
-      h += '<div class="gcmeta"><span>' + plural(a.points, 'point') + '</span><span>' + (a.due ? 'Due ' + esc(new Date(a.due).toLocaleDateString([], { month: 'short', day: 'numeric' })) + ', ' + esc(timeWord(a.due)) : 'No due date') + '</span></div></div></div>';
+      h += '<div class="gcmeta"><span>' + plural(a.points, 'point') + '</span><span>' + (GR.firstDue(a) ? 'Due ' + esc(new Date(GR.firstDue(a)).toLocaleDateString([], { month: 'short', day: 'numeric' })) + ', ' + esc(timeWord(GR.firstDue(a))) : 'No due date') + '</span></div></div></div>';
       h += ct === undefined ? '<div class="txt">...</div>' : '<textarea class="txt auto" data-sset="classroomText" data-fk="crText" aria-label="Directions students see in Classroom">' + esc(ct) + '</textarea>';
-      h += '<div class="att"><span class="atticon" aria-hidden="true">🔗</span><span class="attx"><b>' + esc(a.title) + '</b><small>' + esc(location.host) + '</small></span></div></div>';
+      h += PIC.card(a) + '</div>' + PIC.note(a);
       h += '<p class="why">Click the directions to change them. They are used when it is first posted.</p></div>';
       h += '</div><div class="col-r">';
       h += '<div class="side-card"><h4>On the website</h4><a class="b" href="/pass/test/?a=' + encodeURIComponent(a.id) + '" target="_blank" rel="noopener">👁 Preview as a student</a></div></div></div>';
@@ -2392,7 +2408,8 @@
           if (add.length) out.push('Give it to ' + list(add.map(className)));
           if (drop.length) out.push('Take it away from ' + list(drop.map(className)) + (crClasses(a).length ? ' (and out of their Classroom)' : ''));
         }
-        if ('due' in set && a.due !== d.was.due) out.push(a.due ? 'Due ' + when(a.due, true) : 'No due date');
+        if (d.dues && duesMoved(a, d)) out.push(a.dueDay || a.due && GR.testOnly(a) ? GR.dueLine(a) : a.due ? 'Due ' + when(a.due, true) + ' for every class' : 'No due date');
+        if ('due' in set && a.due !== d.was.due) out.push(a.due && GR.testOnly(a) ? GR.dueLine(a) : a.due ? 'Due ' + when(a.due, true) : 'No due date');
         if ('points' in set && a.points !== d.was.points) out.push('Worth ' + plural(a.points, 'point'));
         if ('grades' in set && a.grades !== d.was.grades) out.push({ draft: 'Grades go to Classroom as drafts', 'return': 'Grades go back right away', off: 'Grades don\'t go to Classroom' }[a.grades]);
         if ('autoClose' in ss || 'closeOn' in ss) { var ac = sv(a.id, 'autoClose'); out.push(ac === 'Never' ? 'Never closes by itself' : ac === 'On a date' ? 'Closes by itself ' + when(dueOf(sv(a.id, 'closeOn')), true) : 'Closes by itself ' + (ac === 'End of the quarter' ? 'at the ' : '') + String(ac).toLowerCase()); }
@@ -2407,6 +2424,33 @@
       if (p) out.push(p.mode === 'later' ? 'Post it to Google Classroom ' + when(p.at, true) : postLabel(a, p));
       return out;
     }
+    // Due when each class starts (assignments-grades.js): waits in AD like the rest, and goes with one checkDuesSet. One time for all, when
+    // that is what it had, stays a plain change of the list's Due, so a class with its own date keeps it.
+    function setDue(id, spec, now) {
+      var d0 = ad(id), a = find(id);
+      now.testDue = spec.day ? d0.was.testDue : 0;   // No due date takes the Test class's own away too
+      Object.assign(a, now); d0.now = now;
+      if (spec.mode === 'same' && !d0.was.dueDay) { delete d0.dues; d0.set.due = spec.day ? spec.day + 'T' + spec.time : ''; } else { delete d0.set.due; d0.dues = spec; }
+      ui.postSaid = null;
+      renderSoon(); assignPaint(a);
+    }
+    // The list came fresh while changes wait for Save: they go on top again
+    function adAgain() {
+      var a = AD && find(AD.id);
+      if (!a) return;
+      AD.was = snap(a); putLocal(a, AD.set);
+      if (AD.dues) Object.assign(a, AD.now, { testDue: AD.dues.day ? AD.was.testDue : 0 });
+    }
+    function duesMoved(a, d) { var sig = function (x) { return JSON.stringify([x.due, x.dueDay || '', x.dueDay ? GR.times(x, a) : '']); }; return sig(a) !== sig(d.was); }
+    // While the cursor is in a box the page isn't drawn again: the line on top, the times and the Save bar still follow
+    function assignPaint(a) {
+      if (route.view !== 'a' || route.tab !== 'assign' || route.id !== a.id) return;
+      var top = main.querySelector('.say-back'), cols = main.querySelector('.cols'), bar = main.querySelector('.asg-savebar'), h = barHtml(a);
+      if (top) top.innerHTML = sayBack(a, postPick(a));
+      if (bar) { if (h) bar.outerHTML = h; else bar.remove(); } else if (h && cols) cols.insertAdjacentHTML('afterend', h);
+      paintSaved();
+    }
+    function chipTip(p) { var c = (S.classes || []).filter(function (x) { return x.period === p; })[0], n = c && c.names ? c.names.filter(String).join(', ') : ''; return n && n !== className(p) ? ' title="' + esc(n + (c.test ? ' in Google Classroom' : '')) + '"' : ''; }
     function barHtml(a) {
       var lines = adLines(a);
       if (!lines.length) return '';
@@ -2429,16 +2473,30 @@
       if (!a) return;
       clearTimeout(numTimers.points);
       var real = function (fn) { adSending = true; try { return fn(); } finally { adSending = false; } };
+      var dues = d && d.dues && duesMoved(a, d) ? d.dues : null, dueNow = { due: a.due, dueDay: a.dueDay, dues: a.dues, testDue: a.testDue }, dueWas = d && { due: d.was.due, dueDay: d.was.dueDay, dues: d.was.dues, testDue: d.was.testDue };
       var set = d ? d.set : {}, ss = d ? d.sset : {}, hasTopic = d && 'topic' in d && d.topic !== d.wasTopic, topic = d && d.topic;
       // put the old values back, then make the changes for real (a failed save puts the old ones back again)
       if (d) { var st = S.D[id] && S.D[id].settings; Object.assign(a, d.was); Object.keys(d.wasS).forEach(function (k) { if (st && st.byKey[k]) st.byKey[k].value = d.wasS[k]; }); if (hasTopic && D(id).cr) D(id).cr.topic = d.wasTopic; }
+      if (dues) Object.assign(a, dueNow);
       AD = null;
-      ui.postSaid = { id: id, html: 'Saving...' + (post || hasTopic || 'periods' in set ? ' (Google Classroom can take a few seconds)' : '') };
-      var bad = [];
+      GR.forget(id, 'autoClose' in ss);
+      ui.postSaid = { id: id, html: 'Saving...' + (post || dues || hasTopic || 'periods' in set ? ' (Google Classroom can take a few seconds)' : '') };
+      var bad = [], late = [];   // late: saved, but Classroom said no for one class
       if (Object.keys(ss).length) real(function () { setS(id, ss); });
-      var step = Object.keys(set).length ? real(function () { return editA(id, set, null, false); }) : Promise.resolve({ ok: true });
+      var step = Object.keys(set).length ? real(function () { return editA(id, set, null, false); }) : editChain.then(function () { return { ok: true }; });   // a picture just picked is saved before it is posted
       step.then(function (x) {
-        if (!x || !x.ok) { bad.push(problem(x)); return; }
+        if (!x || !x.ok) { bad.push(problem(x)); if (dues) Object.assign(a, dueWas); dues = null; return; }
+        if (!dues) return;
+        saving(1);
+        return askNow('checkDuesSet', { id: id, day: dues.day, mode: dues.mode, time: dues.time, times: dues.times }).then(function (y) {
+          saving(-1);
+          if (!y || !y.ok) { bad.push(problem(y)); Object.assign(a, dueWas); return; }
+          Object.assign(a, { due: y.due, dueDay: y.dueDay, dues: y.dues });
+          if (y.info) D(id).cr = y.info;
+          (y.errors || []).forEach(function (e) { late.push(e + ' It is tried again by itself in a few minutes.'); });
+        }, function () { saving(-1); bad.push(problem(null)); Object.assign(a, dueWas); });
+      }).then(function () {
+        if (bad.length) return;
         return hasTopic ? real(function () { return saveTopic(id, topic); }) : null;
       }).then(function () {
         if (bad.length || !post) return;
@@ -2453,9 +2511,12 @@
           loadList();
         }, function () { saving(-1); bad.push(problem(null)); });
       }).then(function () {
+        bad = bad.concat(late);
         ui.postSaid = bad.length ? { id: id, bad: true, html: '<b>Not everything was saved:</b> ' + esc(bad.join(' ')) } : null;
         if (!bad.length) toast('Saved.');
-        render();
+        GR.forget(id);   // its closing times are asked again
+        if (!post && 'periods' in set) { loadClassroom(id); if (a.dueDay) loadList(); }   // a class added: it has its own start time now
+        keep(); render();
       });
       render();
     }
@@ -2483,9 +2544,9 @@
         return h + '<div id="asgTsRes" class="rspot"></div>';
       }
       if (!d.kids) return h + '<div class="empty">' + (d.kidsErr ? esc(d.kidsErr) + '<br><button class="b" type="button" data-act="reloadK">Try again</button>' : 'Loading your students...') + '</div>';
-      var kids = d.kids, inn = kids.filter(function (x) { return x.turnedIn; }).length, scored = kids.filter(function (x) { return x.score != null; });
+      var kids = d.kids, real = kids.filter(function (x) { return countsIn(a, x.period); }), inn = real.filter(function (x) { return x.turnedIn; }).length, scored = real.filter(function (x) { return x.score != null; });
       var avg = scored.length ? scored.reduce(function (n, x) { return n + Number(x.score); }, 0) / scored.length : null;
-      h += '<div class="stats"><div class="stat"><b>' + inn + ' / ' + kids.length + '</b><span>turned it in</span></div><div class="stat"><b>' + (avg == null ? '-' : num(avg)) + ' / ' + a.points + '</b><span>average of those who started</span></div><div class="stat"><b>' + (kids.length - inn) + '</b><span>not turned in yet</span></div><div class="stat"><b>' + kids.filter(function (x) { return x.late; }).length + '</b><span>late</span></div></div>';
+      h += '<div class="stats"><div class="stat"><b>' + inn + ' / ' + real.length + '</b><span>turned it in</span></div><div class="stat"><b>' + (avg == null ? '-' : num(avg)) + ' / ' + a.points + '</b><span>average of those who started</span></div><div class="stat"><b>' + (real.length - inn) + '</b><span>not turned in yet</span></div><div class="stat"><b>' + real.filter(function (x) { return x.late; }).length + '</b><span>late</span></div></div>';
       h += '<div class="cols"><div><div class="card"><div class="inl mb"><h3 class="h3s grow">Students</h3><select class="field" data-ch="kidPer" aria-label="Which class"><option value="all">All classes</option>';
       var pers = []; kids.forEach(function (x) { if (pers.indexOf(x.period) === -1) pers.push(x.period); });
       pers.forEach(function (p) { h += '<option value="' + esc(p) + '"' + (ui.kidPer === p ? ' selected' : '') + '>' + esc(className(p)) + '</option>'; });
@@ -2803,19 +2864,24 @@
     function dueOf(v) { if (!v) return 0; var t = new Date(String(v).length <= 10 ? v + 'T23:59' : v).getTime(); return isFinite(t) ? t : 0; }
     function putLocal(a, set) {
       if ('title' in set && String(set.title).trim()) a.title = String(set.title).trim().slice(0, 150);
-      if ('due' in set) a.due = dueOf(set.due);
+      if ('due' in set) {   // '2027-03-19@class' = when each class starts that day (scGrDueRead in SelfCheckGrades.gs)
+        var dp = String(set.due || '').split('@');
+        a.due = dueOf(dp[0]); a.dueDay = /^class/.test(dp[1] || '') ? dp[0].slice(0, 10) : ''; a.dues = null;
+        if (!set.due) a.testDue = 0;
+      }
       if ('periods' in set) a.periods = String(set.periods || '').split(/[,;]/).map(function (p) { return p.trim(); }).filter(String);
       if ('points' in set && Number(set.points) > 0) a.points = Math.round(Number(set.points) * 100) / 100;
-      if ('open' in set) a.open = set.open !== false;
+      if ('open' in set) { a.open = set.open !== false; a.testOpen = false; }
       if ('grades' in set) a.grades = set.grades;
       if ('classroom' in set) a.classroom = set.classroom;
       if ('group' in set) a.group = String(set.group || '').trim();
       if ('type' in set) a.type = String(set.type || '').trim() || a.kind;
     }
-    function snap(a) { return { title: a.title, due: a.due, periods: (a.periods || []).slice(), points: a.points, open: a.open, grades: a.grades, classroom: a.classroom, group: a.group, type: a.type === a.kind ? '' : a.type || '' }; }
+    function snap(a) { return { title: a.title, due: a.due, dueDay: a.dueDay, dues: a.dues, testDue: a.testDue, testOpen: a.testOpen, periods: (a.periods || []).slice(), points: a.points, open: a.open, grades: a.grades, classroom: a.classroom, group: a.group, type: a.type === a.kind ? '' : a.type || '' }; }
     // Several assignments at once (a unit renamed): one request
     function editMany(ids, set, words) {
       var was = {};
+      var each = 'due' in set && ids.some(function (id) { return (find(id) || {}).dueDay; }) || /@(class|own)/.test(set.due || '');   // times for each class: the server works them out
       ids.forEach(function (id) { var a = find(id); if (a) { was[id] = snap(a); putLocal(a, set); } });
       render(); keep(); saving(1);
       var p = editChain.then(function () { return askNow('checkEdit', { ids: ids, set: set }); });
@@ -2824,9 +2890,11 @@
         saving(-1);
         if (!x || !x.ok) { ids.forEach(function (id) { var a = find(id); if (a && was[id]) Object.assign(a, was[id]); }); toast('Not saved: ' + problem(x), null, true); renderSoon(); return; }
         if ('type' in set && route.view === 'a' && ids.indexOf(route.id) !== -1) loadSettings(route.id);   // the label changes the ready-made directions
+        if (each) loadList();
+        if ((x.errors || []).length) toast('Saved, but not everywhere: ' + x.errors[0] + ' It is tried again by itself in a few minutes.', null, true);
         if (words) toast(words, function () {
           var back = {};
-          ids.forEach(function (id) { if (!was[id]) return; var w = {}; Object.keys(set).forEach(function (k) { w[k] = was[id][k]; }); back[id] = w; });
+          ids.forEach(function (id) { if (!was[id]) return; var w = {}, b0 = x.before && x.before[id] || was[id]; Object.keys(set).forEach(function (k) { w[k] = b0[k]; }); back[id] = w; });
           var groups = {};
           Object.keys(back).forEach(function (id) { var k = JSON.stringify(back[id]); (groups[k] = groups[k] || []).push(id); });
           Promise.all(Object.keys(groups).map(function (k) { return editMany(groups[k], JSON.parse(k), null); })).then(function () { toast('Undone.'); });
@@ -2893,7 +2961,7 @@
         KIND_ORDER.forEach(function (k) { h += '<button type="button" class="pick' + (nw.kind === k ? ' on' : '') + '" data-act="nwKind" data-v="' + esc(k) + '"><span class="i">' + KINDS[k].icon + '</span><b>' + esc(kname(k)) + '</b>' + esc(KINDS[k].say) + '</button>'; });
         h += '</div><div class="dlg-foot"><button class="b" type="button" data-act="close">Cancel</button><button class="b main" type="button" data-act="nwNext"' + (nw.kind ? '' : ' disabled') + '>Next</button></div>';
       } else {
-        var units = []; (S.list || []).forEach(function (a) { if (a.group && units.indexOf(a.group) === -1) units.push(a.group); });
+        var units = []; unitNames().forEach(function (u) { if (u) units.push(u); });
         h += '<h2>' + KINDS[nw.kind].icon + ' New ' + (KIND_ORDER.length < 2 ? 'assignment' : esc(lc(kname(nw.kind)))) + '</h2><p class="lede">' + (nw.label === 'Classwork' ? 'It has no time limit, shows scores right away, and closes at the end of the quarter, unless you saved your own Classwork defaults.' : 'It starts with your usual settings.') + ' You can change everything after.</p>';
         h += '<div class="form-row"><label for="nwTitle">Name</label><input id="nwTitle" type="text" value="' + esc(nw.title) + '" placeholder="Like: Newton\'s Third Law" data-nw="title" autofocus></div>';
         h += '<div class="form-row"><label>Label <span class="faint">(what it is called)</span></label><div class="cchips">' + LABELS.map(function (l) { var on = nw.label === l[0]; return '<button type="button" class="cchip' + (on ? ' on' : '') + '" data-act="nwLabel" data-v="' + l[0] + '" aria-pressed="' + on + '">' + l[0] + '</button>'; }).join('') + '</div></div>';
@@ -2957,7 +3025,7 @@
       var h = '<h2>Delete ' + (one ? '"' + esc(as[0].title) + '"' : plural(n, 'assignment')) + '?</h2>';
       if (!one) h += '<ul class="pear-changes">' + as.map(function (a) { return '<li>' + esc(a.title) + '</li>'; }).join('') + '</ul>';
       if (began.length) h += '<div class="warn"><b>' + (one ? plural(kids(as[0]), 'student') + (kids(as[0]) === 1 ? ' has' : ' have') + ' answers in it.' : 'Students have answers in ' + names(began) + '.') + '</b> Their answers and scores go too.</div>';
-      h += '<p class="lede big">Students can\'t open ' + (one ? 'it' : 'them') + ' any more. ' + (one ? 'Its Google Sheet goes' : 'Their Google Sheets go') + ' to your Google Drive trash. You can put ' + (one ? 'it' : 'them') + ' back for 30 days with <b>Recently deleted</b>, at the bottom of your list.</p>';
+      h += '<p class="lede big">Students can\'t open ' + (one ? 'it' : 'them') + ' any more. ' + (one ? 'Its Google Sheet goes' : 'Their Google Sheets go') + ' to your Google Drive trash. You can put ' + (one ? 'it' : 'them') + ' back for 30 days with <b>Recently deleted</b>, at the bottom of the Launchpad.</p>';
       if (out.length) h += '<label class="del-cr"><input type="checkbox" id="delCr"><span><b>Also delete ' + (one ? 'it' : names(out)) + ' from Google Classroom</b><small>Its grades in Classroom are deleted too, and that part can\'t be undone. Leave this unticked to keep the Classroom assignment and its grades.</small></span></label>';
       h += '<div class="dlg-foot"><button class="b" type="button" data-act="close" autofocus>Cancel</button><button class="b main red" type="button" data-act="delYes">Delete</button></div>';
       openLayer(h, 'small');
@@ -3091,9 +3159,9 @@
           var bo = Object.keys(ui.sel), on = v === '1';
           editMany(bo, { open: on }, (on ? 'Opened ' : 'Closed ') + plural(bo.length, 'assignment') + '.'); return;
         case 'bulkDue':
-          var bd = (document.getElementById('bulkDay') || {}).value, bt = (document.getElementById('bulkTime') || {}).value || '23:59';
+          var bd = GR.bulkDue();
           if (!bd) { var bdi = document.getElementById('bulkDay'); if (bdi) bdi.focus(); toast('Pick a day first.'); return; }
-          editMany(Object.keys(ui.sel), { due: bd + 'T' + bt }, plural(Object.keys(ui.sel).length, 'assignment') + ' due ' + when(dueOf(bd + 'T' + bt)) + '.'); return;
+          editMany(Object.keys(ui.sel), { due: bd.due }, plural(Object.keys(ui.sel).length, 'assignment') + ' due ' + bd.words + '.'); return;
         case 'bulkUnit':
           var bu = (document.getElementById('bulkUnit') || {}).value || '', bids = Object.keys(ui.sel);
           bids.forEach(function (k) { var x = find(k); if (x) toUnitEnd(x, bu); });
@@ -3140,6 +3208,7 @@
         case 'toLaunchpad':
           // the Launchpad's Add form, filled in (physical-science-8 launchpad.html addFromLink)
           ui.menu = false; render();
+          if (IN && IN.framed) { IN.made(a.id); toast('It is on the Launchpad now.'); return; }
           var lpLink = String(a.link || location.origin + '/pass/test/?a=' + encodeURIComponent(a.id)).replace(/'/g, '%27').replace(/"/g, '%22');
           var lp = window.open('/launchpad#' + new URLSearchParams({ add: lpLink, title: a.title || '', kind: labelOf(a) }).toString(), '_blank');
           if (lp) lp.opener = null;
@@ -3378,7 +3447,7 @@
         // assign
         case 'cls':
           var ps = periodsOf(a).filter(function (p) { return p !== 'all'; });
-          if (periodsOf(a).indexOf('all') !== -1) ps = allPeriods().slice();
+          if (periodsOf(a).indexOf('all') !== -1) ps = realPeriods();
           var pi = ps.indexOf(v); if (pi === -1) ps.push(v); else ps.splice(pi, 1);
           editA(id, { periods: ps.join(', ') }, ps.length ? 'Classes: ' + list(ps.map(className)) + '.' : 'No classes picked. Nobody can see it.');
           return;
@@ -3387,7 +3456,6 @@
         case 'adCancel': adCancel(); render(); return;
         case 'adLeaveSave': closeLayer(); if (AD) adSave(AD.id); return;
         case 'adLeaveDrop': closeLayer(); adCancel(); render(); return;
-        case 'nodue': editA(id, { due: '' }, 'No due date.'); return;
         case 'grades': editA(id, { grades: v }, { draft: 'Grades go to Classroom as drafts.', 'return': 'Grades go back to students right away.', off: 'Grades don\'t go to Classroom.' }[v]); return;
         case 'topicSave': saveTopic(id, (document.getElementById('asgNewTopic') || {}).value || ''); return;
         case 'topicCancel': ui.newTopic = false; render(); return;
@@ -3554,13 +3622,6 @@
       if (t.dataset.closeon && a) {
         var cday = main.querySelector('[data-closeon="day"]').value, ctime = main.querySelector('[data-closeon="time"]').value || '23:59';
         if (cday) setS(id, set1('closeOn', cday + 'T' + ctime), 'Closes by itself ' + when(dueOf(cday + 'T' + ctime)) + '.');
-        return;
-      }
-      if (t.dataset.due && a) {
-        var day = main.querySelector('[data-due="day"]').value, time = main.querySelector('[data-due="time"]').value || '23:59';
-        if (!day) return;
-        var due = day + 'T' + time;
-        if (dueOf(due) !== a.due) editA(id, { due: due }, 'Due ' + when(dueOf(due)) + '.');
         return;
       }
       if (t.dataset.post && a) {
@@ -3761,7 +3822,9 @@
     });
     window.addEventListener('hashchange', function () {
       if (!readRoute()) return;
-      ui.menu = false; render(true); if (route.view === 'list') loadList();
+      ui.menu = false; render(true);
+      if (IN && IN.framed) { IN.arrived(); if (route.view === 'a') loadList(); }   // it may have changed on the Launchpad
+      else if (route.view === 'list') loadList();
       var la = adDirty() && find((AD || ui.post).id);
       if (la && !adHold(la.id)) openLayer('<h2>Save your Assign changes?</h2><p class="lede big">' + esc(la.title) + ': ' + esc(adLines(la).join(' · ')) + '</p><div class="dlg-foot"><button class="b" type="button" data-act="adLeaveDrop">Throw them away</button><button class="b main" type="button" data-act="adLeaveSave">Save them</button></div>', 'small');
     });
@@ -3864,7 +3927,7 @@
         '<p class="lede"><b>Then, for each test</b></p><ol class="pear-steps">' +
         '<li>In Pear Assessment, open the test (Test library, then click the test).</li>' +
         '<li>Click <b>Copy from Pear</b> on your bookmarks bar.</li>' +
-        '<li>In the box that shows up on Pear, click <b>Open in My tests</b>.</li>' +
+        '<li>In the box that shows up on Pear, click <b>Open on my Launchpad</b>.</li>' +
         '<li>Here, check the name, then click <b>Make the test</b>.</li></ol>' +
         '<p class="faint">Your Pear sign-in stays on Pear\'s page. Only the questions, answer keys and pictures come over; the pictures are copied into your Google Drive.</p>' +
         '<div class="dlg-foot"><button class="b main" type="button" data-act="close">Got it</button></div>';
@@ -3874,7 +3937,7 @@
     }
 
     function pearDlg(test) {
-      if (!window.PEAR_IMPORT) { toast('The Pear part of this page didn\'t load. Reload the page, then click Open in My tests again.', null, true); return; }
+      if (!window.PEAR_IMPORT) { toast('The Pear part of this page didn\'t load. Reload the page, then click Open on my Launchpad again.', null, true); return; }
       var conv;
       try { conv = PEAR_IMPORT.convert(test, { rich: pearRich, plain: pearPlain }); } catch (e) { conv = null; }
       if (!conv || !conv.rows.some(function (r) { return r.kind !== 'note'; })) { toast('That Pear test had no questions this page could read.', null, true); return; }
@@ -3916,7 +3979,7 @@
             if (r.missedPics) lines.push('<p class="lede">' + plural(r.missedPics, 'picture') + ' couldn\'t be copied into Drive, so ' + (r.missedPics === 1 ? 'it still shows' : 'they still show') + ' from Pear\'s site. If Pear goes away, add ' + (r.missedPics === 1 ? 'it' : 'them') + ' again on the card.</p>');
             if (!r.shared) lines.push('<p class="lede">Your district didn\'t let the pictures be shared with "anyone with the link", so students may not see them. In Drive, share the Question pictures folder with your students.</p>');
             if (conv.changes.length) lines.push('<p class="lede">Look over the ones that changed:</p><ul class="pear-changes">' + conv.changes.map(function (c) { return '<li>' + (c.n ? 'Question ' + c.n + ' ' : 'The test ') + esc(c.text) + '</li>'; }).join('') + '</ul>');
-            openLayer('<h2>Brought in ' + plural(r.added, 'question') + '</h2><p class="lede big">' + esc(t) + ' is in My tests, worth ' + num(conv.points) + ' points. Nobody can see it until you assign it.</p>' + lines.join('') +
+            openLayer('<h2>Brought in ' + plural(r.added, 'question') + '</h2><p class="lede big">' + esc(t) + ' is on your Launchpad, worth ' + num(conv.points) + ' points. Nobody can see it until you assign it.</p>' + lines.join('') +
               '<div class="dlg-foot"><button class="b main" type="button" data-act="close">Look at the questions</button></div>', 'pear-dlg');
           });
         });
@@ -3981,7 +4044,7 @@
         uploadPic: uploadPic, pickFile: pickFile, confirmDlg: confirmDlg, layer: layer, toasts: toasts, render: render, fit: fit, act: act, icon: ICON,
         RT: { marks: RT_MARKS, syms: RT_SYMS, tables: RT_TABLES, colors: RT_COLORS, sizes: RT_SIZES },
         // the open question in the address, so a reload opens it again
-        address: function (q) { route.q = q || null; try { history.replaceState(null, '', '#assignments/' + encodeURIComponent(route.id) + '/questions' + (q ? '/' + encodeURIComponent(q) : '')); } catch (e) { /* the address stays as it was */ } }
+        address: function (q) { route.q = q || null; try { history.replaceState(null, '', '#assignments/' + encodeURIComponent(route.id) + '/questions' + (q ? '/' + encodeURIComponent(q) : '')); } catch (e) { /* the address stays as it was */ } if (IN) IN.arrived(); }
       };
     }
 
@@ -3991,6 +4054,7 @@
     loadList();
     if (!S.classes) loadClasses();
     pearListen();
+    if (IN) IN.mount({ layer: layer, main: main, act: act, reload: function () { loadList(); if (route.view === 'a') opened(route.id); }, view: function () { return route.view; }, busy: function () { return busyCount > 0; } });
     return {
       add: function () { if (route.view !== 'list') go(''); nw = null; newDlg(); },
       shown: function () { if (readRoute()) render(); loadList(); }

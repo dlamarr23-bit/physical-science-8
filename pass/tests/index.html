@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>My tests</title>
-<!-- The teacher page: physical-science-8.pages.dev/pass/tests/ (opened from the Launchpad). Make assignments (tests, quizzes, classwork), write questions,
+<script src="in-launchpad.js"></script><!-- first: this page shows inside the Launchpad, and opened by itself it goes on to it -->
+<!-- The teacher page: physical-science-8.pages.dev/pass/tests/ (inside the Launchpad's frame, 2026-12-23). Make assignments (tests, quizzes, classwork), write questions,
      set rules, post to Google Classroom, see results. Sign in with the teacher's school Google account.
      Built from class-tools/assessments/web/tests/; its files are in ../test/assets/. -->
 <link rel="icon" href="/favicon.ico">
@@ -27,6 +28,7 @@
 <link rel="stylesheet" href="../test/assets/question-editor-extras.css">
 <link rel="stylesheet" href="../test/assets/assignments-help.css">
 <link rel="stylesheet" href="../test/assets/assignments-grades.css">
+<link rel="stylesheet" href="../test/assets/assignments-pictures.css">
 <script src="../test/assets/icons.js" defer></script>
 <script src="../test/assets/test-pass.js" defer></script>
 <script src="../test/assets/self-check-rich.js" defer></script>
@@ -44,25 +46,31 @@
 <script src="../test/assets/question-table-editor.js" defer></script>
 <script src="../test/assets/assignments-help.js" defer></script>
 <script src="../test/assets/assignments-grades.js" defer></script>
+<script src="../test/assets/assignments-pictures.js" defer></script>
 <script src="../test/assets/question-extras.js" defer></script>
 <script src="../test/assets/question-editor-extras.js" defer></script>
 <script src="../test/assets/question-editor.js" defer></script>
 <script src="../test/assets/assignments-page.js" defer></script>
+<link rel="stylesheet" href="in-launchpad.css">
 </head>
 <body class="tp-teacher">
 <div class="topbar"><div class="topbar-inner"><span class="brand"><span>My tests</span></span><span class="tp-who" id="tpWho"></span></div></div>
-<main id="main" class="kit-wrap"><div id="asgRoot"><p class="kit-say">Loading...</p></div></main>
+<main id="main" class="kit-wrap"><p class="in-pear-say" role="status">Getting your test from Pear...</p><div id="asgRoot"><p class="kit-say">Loading...</p></div></main>
 <script>
 // Mounts the teacher page (assets/assignments-page.js) once Class Pass for tests knows who is signed in.
 // ask: one request at a time (reads); askNow: straight away (saves).
 document.addEventListener('DOMContentLoaded', function () {
   var box = document.getElementById('asgRoot');
   var say = function (t) { box.innerHTML = ''; var p = document.createElement('p'); p.className = 'kit-say'; p.textContent = t; box.appendChild(p); return p; };
-  var CP = window.IS8ClassPass;
+  var CP = window.IS8ClassPass, IN = window.IN_LAUNCHPAD;
+  if (IN && IN.isLeaving()) return;   // on its way to the Launchpad
   if (!CP || !window.ASG_PAGE) { say('The page did not load. Reload to try again.'); return; }
   var line = Promise.resolve();
+  var askNow = function (action, data) {
+    return CP.send(action, data || {}).then(function (r) { if (IN) IN.answered(action, data || {}, r); return r; });
+  };
   var ask = function (action, data) {
-    var run = function () { return CP.send(action, data || {}); };
+    var run = function () { return askNow(action, data); };
     var p = line.then(run, run);
     line = p.then(function () {}, function () {});
     return p;
@@ -77,13 +85,15 @@ document.addEventListener('DOMContentLoaded', function () {
     CP.signInButton(spot, msg, function () { location.reload(); });
   }
   CP.ready(function (st) {
+    if (IN && !(st.signedIn && st.teacher) && IN.needSignIn()) return;   // Google can't sign in inside a frame: the Launchpad asks
+    if (IN && st.signedIn && st.teacher && IN.done()) return;
     if (!st.setUp) { say('Tests are not connected to the Assessments web app yet (APP_URL in assets/test-pass.js).'); return; }
     if (!st.signedIn) { card('Sign in with your school Google account to see your tests.'); return; }
     if (!st.teacher) { card('This page is for the teacher. You are signed in as a student: sign in with the teacher\'s account.'); return; }
     box.innerHTML = '';
     window.ASG_PAGE({
       root: box, ask: ask,
-      askNow: function (action, data) { return CP.send(action, data || {}); },
+      askNow: askNow,
       problem: function (r) { return r && r.message ? r.message : 'The tests did not answer. Try again in a minute.'; },
       view: function () {}
     });

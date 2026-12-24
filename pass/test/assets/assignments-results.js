@@ -54,7 +54,8 @@
     function item(id) { return RS.data && RS.data.items.filter(function (it) { return it.id === id; })[0] || null; }
     function shownKids() {
       if (!RS.data) return [];
-      var l = RS.data.students.filter(function (k) { return RS.per === 'all' || k.period === RS.per; });
+      var real = RS.data.students.some(function (k) { return k.period !== 'Test'; });   // the Test class is not one of "All classes", unless it is the only one
+      var l = RS.data.students.filter(function (k) { return RS.per === 'all' ? !real || k.period !== 'Test' : k.period === RS.per; });
       if (RS.sort === 'low') l = l.slice().sort(function (x, y) { return (x.pct == null ? 999 : x.pct) - (y.pct == null ? 999 : y.pct); });
       if (RS.sort === 'grade') l = l.slice().sort(function (x, y) { return (y.wait || 0) - (x.wait || 0) || String(x.name).localeCompare(String(y.name)); });
       return l;
@@ -123,7 +124,7 @@
       RS.data.students.forEach(function (k) { if (k.period && pers.indexOf(k.period) === -1) pers.push(k.period); });
       pers.sort(function (x, y) { return x.localeCompare(y, undefined, { numeric: true }); });
       var h = '<div class="rs-bar">';
-      if (pers.length > 1) h += '<select class="field" data-rch="per" aria-label="Which class"><option value="all">All classes</option>' + pers.map(function (p) { return '<option value="' + esc(p) + '"' + (RS.per === p ? ' selected' : '') + '>' + esc(/^\d+$/.test(p) ? 'Period ' + p : p) + '</option>'; }).join('') + '</select>';
+      if (pers.length > 1) h += '<select class="field" data-rch="per" aria-label="Which class"><option value="all">All classes</option>' + pers.map(function (p) { return '<option value="' + esc(p) + '"' + (RS.per === p ? ' selected' : '') + '>' + esc(/^\d+$/.test(p) ? 'Period ' + p : p === 'Test' ? 'Test class' : p) + '</option>'; }).join('') + '</select>';
       h += '<span class="rs-upd">' + (RS.loading ? 'Checking...' : 'Updated ' + new Date(RS.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })) + '</span><button class="b sm" type="button" data-r="reload">↻ Check again</button>';
       return h + '</div>';
     }

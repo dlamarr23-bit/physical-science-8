@@ -1,0 +1,9 @@
+/* The page inside the Launchpad (in-launchpad.js): no top bar, and no list. A box (New, Recently deleted ...) shows over the Launchpad. */
+html.in-lp .topbar{ display:none; }
+html.in-lp .kit-wrap{ padding-top:8px; }
+html.in-lp .asg .col-r{ top:10px; }
+html.in-lp .asg .qlist{ top:10px; }
+html.in-lp.at-list #asgRoot{ display:none; }
+html.in-lp.at-list:not(.in-pear), html.in-lp.at-list:not(.in-pear) body{ background:transparent; }
+.in-pear-say{ display:none; }
+html.in-pear.at-list:not(.has-box) .in-pear-say{ display:block; padding:60px 20px; text-align:center; font-size:1.1rem; }

@@ -13,3 +13,11 @@
 .asg .gr-year{ margin:8px 0 14px; padding-left:20px; font-size:.9rem; line-height:1.6; }
 .asg .gr-tries{ font-size:.74rem; color:#59607a; white-space:nowrap; } .asg .gr-late{ background:#fff8e6; border-radius:10px; padding:8px 12px; margin:0 0 10px; font-size:.84rem; color:#5f4300; }
 .rsx .rs-st.live{ color:#8a5a00; } .rsx .rs-card.live{ border-style:dashed; }
+/* Due: a time for each class */
+.asg .gr-due[hidden], .asg .bulk .field[hidden]{ display:none; }
+.asg .gr-times{ display:flex; flex-wrap:wrap; gap:8px 10px; margin-top:10px; }
+.asg .gr-time{ display:inline-flex; align-items:center; gap:8px; border:1px solid var(--line); border-radius:10px; padding:4px 6px 4px 12px; font-size:.82rem; }
+.asg .gr-time .field{ width:auto; padding:3px 8px; } .asg .gr-time.off{ background:#fff8e6; border-color:var(--yline); color:#5f4300; min-height:42px; }
+.asg .gr-time.test{ border-style:dashed; min-height:42px; color:var(--faint); } .asg .gr-time.test b{ color:var(--ink); }
+.asg .gr-due .warn{ margin-top:8px; }
+.asg .arow .b.sm.on{ border-color:var(--navy); color:var(--navy); background:var(--tint); }

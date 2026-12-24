@@ -3,7 +3,7 @@
    1. It finds the open test's ID in the page address (Pear's Review and Edit pages have it).
    2. It reads that test from Pear's own server the way Pear's page does, with the sign-in Pear's page already keeps
       (localStorage "tokens"). The sign-in is used only for that one read and never leaves Pear's page.
-   3. It shows a small box; "Open in My tests" opens My tests in a new tab and hands it the test, only to that tab
+   3. It shows a small box; "Open on my Launchpad" opens the tests page (/pass/tests/#pear, which goes on to the Launchpad once the test is made) in a new tab and hands it the test, only to that tab
       and only once that tab says it is ready (postMessage, checked both ways by origin).
    No browser pop-ups: everything it says is in its box. The bookmark itself (made by My tests, pearHelpDlg) only loads
    this file, so a fix here reaches the bookmark without making it again. */
@@ -106,18 +106,18 @@
     var title = String(t.title || 'this test').replace(/\s+/g, ' ').trim();
     var w = null;
     var ready = function () {
-      say([[title], ': ' + n + ' question' + (n === 1 ? '' : 's') + ' ready.'], [['Close', close], ['Open in My tests', open]]);
+      say([[title], ': ' + n + ' question' + (n === 1 ? '' : 's') + ' ready.'], [['Close', close], ['Open on my Launchpad', open]]);
     };
     var open = function () {
       w = window.open(PAGE, '_blank');   // always a new tab, so it always knows this Pear tab opened it
-      if (!w) { say('Chrome kept the new tab from opening. Click Open in My tests again.', [['Close', close], ['Open in My tests', open]], true); return; }
-      // Signing in on My tests leaves its page and comes back without #pear, so the test can't go over by itself then: click again
-      say(['My tests is opening in a new tab and the test goes over by itself. If My tests asks you to sign in, sign in, then come back here and click ', ['Open in My tests'], ' again.'], [['Close', close], ['Open in My tests', open]]);
+      if (!w) { say('Chrome kept the new tab from opening. Click Open on my Launchpad again.', [['Close', close], ['Open on my Launchpad', open]], true); return; }
+      // Signing in leaves that page, and the new tab may forget this one, so the test can't always go over by itself then: click again
+      say(['Your Launchpad is opening in a new tab and the test goes over by itself. If it asks you to sign in, sign in, then come back here and click ', ['Open on my Launchpad'], ' again.'], [['Close', close], ['Open on my Launchpad', open]]);
     };
     window.__ps8PearListen = function (e) {
       if (e.origin !== HOME || !w || e.source !== w || !e.data || typeof e.data !== 'object') return;
       if (e.data.ps8Pear === 'ready') w.postMessage({ ps8Pear: 'test', from: 'pear', test: slim }, HOME);
-      else if (e.data.ps8Pear === 'got') say([[title], ' is in My tests. Finish there: check the name, then click Make the test. You can close this box.'], [['Close', close]]);
+      else if (e.data.ps8Pear === 'got') say([[title], ' went over. Finish there: check the name, then click Make the test. You can close this box.'], [['Close', close]]);
     };
     window.addEventListener('message', window.__ps8PearListen);
     ready();

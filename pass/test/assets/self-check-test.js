@@ -419,6 +419,7 @@
       // the Assignments page; a student's says where it goes.
       var notNow = el('a', 'sck-ts-btn soft', preview ? 'Close preview' : 'Back to Google Classroom');
       notNow.href = preview ? '/pass/tests/#assignments' : (A.classroom || 'https://classroom.google.com/h');
+      if (preview && window.parent !== window) notNow.target = '_top';
       if (preview) notNow.addEventListener('click', function (e) { if (window.opener && !window.opener.closed) { e.preventDefault(); window.close(); } });
       var go = button(started ? W('Continue test') : W('Start test'), 'go');
       if (!A.open && !preview) { go.disabled = true; msg.textContent = A.closedNote || W('This test is closed.'); }
@@ -2838,7 +2839,7 @@
           T.released = r.released; T.retakesOpen = r.retakesOpen; paintTop();
           var ps = []; r.rows.forEach(function (x) { if (ps.indexOf(String(x.period)) === -1) ps.push(String(x.period)); });
           per.innerHTML = '';
-          [['all', 'All periods']].concat(ps.map(function (p) { return [p, /^\d+$/.test(p) ? 'Period ' + p : p]; })).forEach(function (o) { var x = el('option', null, o[1]); x.value = o[0]; per.appendChild(x); });
+          [['all', 'All periods']].concat(ps.map(function (p) { return [p, /^\d+$/.test(p) ? 'Period ' + p : p === 'Test' ? 'Test class' : p]; })).forEach(function (o) { var x = el('option', null, o[1]); x.value = o[0]; per.appendChild(x); });
           per.value = ps.indexOf(chosen) !== -1 ? chosen : 'all';
           when.textContent = 'Updated ' + api.clock(Date.now()) + '. Refreshes every 20 seconds.';
           if (which !== 'written') draw();
@@ -2860,7 +2861,9 @@
         var rows = data.rows.filter(function (x) { return chosen === 'all' || String(x.period) === chosen; });
         rows.sort(function (x, y) { return (RANK[x.status] - RANK[y.status]) || String(x.period).localeCompare(String(y.period), undefined, { numeric: true }) || String(x.name).localeCompare(String(y.name)); });
         var n = { 'Not started': 0, 'In progress': 0, 'Paused': 0, 'Submitted': 0, 'Time ran out': 0, 'On a break': 0 };
-        rows.forEach(function (x) { n[x.status] = (n[x.status] || 0) + 1; });
+        // his Test class is on the list but not in the counts, unless he picked it (or it is the only one)
+        var real = chosen === 'all' && rows.some(function (x) { return x.period !== 'Test'; });
+        rows.forEach(function (x) { if (!real || x.period !== 'Test') n[x.status] = (n[x.status] || 0) + 1; });
         [['Not started', 'idle', 0], ['In progress', 'busy', n['On a break']], ['Paused', 'pause', 0], ['Submitted', 'sub', n['Time ran out']]].forEach(function (k) {
           var c = el('span', 'sck-ts-chip ' + k[1]);
           c.appendChild(el('b', null, String(n[k[0]] + k[2])));
