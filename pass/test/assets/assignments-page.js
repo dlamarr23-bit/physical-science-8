@@ -485,7 +485,7 @@
       var d = S.D[a.id];
       // how many questions aren't finished: the same ones the question cards mark (gfProblems)
       if (d && d.q) return d.q.rows.reduce(function (n, r) { return n + (gfProblems(d.q, r, gfKindOf(d.q, r)).length ? 1 : 0); }, 0) + (d.q.problems || []).length;
-      var s = String(a.status || ''), i = s.indexOf(' Problems: ');
+      var s = ' ' + String(a.status || ''), i = s.indexOf(' Problems: ');
       return i === -1 ? (/problem|could not|no questions/i.test(s) && !/look good/i.test(s) ? 1 : 0) : s.slice(i + 11).split(' | ').filter(function (x) { return x.trim(); }).length;
     }
     function classroomWord(a) {
