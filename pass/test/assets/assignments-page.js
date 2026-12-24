@@ -684,7 +684,7 @@
         var cells = {};
         if (Array.isArray(x.cells)) head.forEach(function (h, i) { if (h) cells[h] = x.cells[i] == null ? '' : String(x.cells[i]); });
         else cells = x.cells || {};
-        return { row: x.row, id: x.id, was: x.id, kind: x.kind || '', cells: cells, problems: x.problems || [], orderIds: x.orderIds, dirty: {} };
+        return { row: x.row, id: x.id, was: x.id, kind: x.kind || '', cells: cells, problems: x.problems || [], orderIds: x.orderIds, auto: x.auto, dirty: {} };
       }) };
     }
     // The heading this Sheet uses for a column, or the one the page adds
@@ -741,8 +741,8 @@
     function joinHint(name, hint) { name = String(name || '').replace(/[\[\]]/g, '').trim().slice(0, 40); return (name ? '[' + name + '] ' : '') + String(hint || ''); }
     // How many Idea (or Misconception) columns to show: those with words, at least 1 (or 0 for mistakes)
     function ideaCount(Q, r, word, least) {
-      var n = 0;
-      for (var i = 1; i <= 20; i++) if (cell(Q, r, word + ' ' + i + ' hint').trim() || cell(Q, r, word + ' ' + i + ' key words').trim()) n = i;
+      var n = 0, most = Math.max(20, cell(Q, r, 'Boxes on picture').split('\n').length);   // (a picture with many boxes has an answer for each)
+      for (var i = 1; i <= most; i++) if (cell(Q, r, word + ' ' + i + ' hint').trim() || cell(Q, r, word + ' ' + i + ' key words').trim()) n = i;
       var extra = (r.addIdeas && r.addIdeas[word]) || 0;
       return Math.max(n + extra, least);
     }
@@ -2052,7 +2052,7 @@
     function afterCard(a) {
       var id = a.id, b = '';
       b += tg(id, 'lockAfterTurnIn', 'Students can still fix answers after "I\'m finished"', 'Until it closes. Off = I\'m finished locks their answers.', '', true);
-      b += tg(id, 'disputes', 'Students can ask you to look at an answer', 'Under a yellow or red answer: "Think you\'re right? Ask your teacher." You get an email with their answer.', '<div class="bx y"></div><span class="sm navy">Ask your teacher</span>');
+      b += tg(id, 'disputes', 'Students can ask you to look at an answer', 'Under a yellow or red answer: "Think you\'re right? Ask your teacher." You get an email with their answer. To answer them, open this assignment on the Launchpad, click Results, then Disputes.', '<div class="bx y"></div><span class="sm navy">Ask your teacher</span>');
       if (has(id, 'disputeAccepted')) b += dep(sv(id, 'disputes'), '<div class="indent">' + tg(id, 'disputeAccepted', 'Email the student when you give full credit', 'So they know you looked.') + textIn(id, 'disputeSign', 'Sign those emails as', 'Like: Mr. D', '') + '</div>');
       return card('✅', 'After they turn it in', '', b);
     }
@@ -2150,15 +2150,15 @@
       }
       // Writing help (Classwork) and disputes (both labels), 2026-12-22
       var b6 = '', b7 = '';
-      ['tsHelp', 'wordBank', 'wordClicks', 'helpersAfterWrong'].forEach(function (k) { used[k] = 1; });
+      ['tsHelp', 'tsHelpAuto', 'wordBank', 'wordClicks', 'helpersAfterWrong'].forEach(function (k) { used[k] = 1; });
       if (work && has(id, 'tsHelp')) {
-        b6 += solo('Help me write', 'A button on written questions that opens the sentence starters you typed (Writing help, on a question).', segOf(id, 'tsHelp', [['After a wrong answer', 'After a wrong answer'], ['Any time', 'Any time'], ['Off', 'Off']]));
-        b6 += dep(sv(id, 'tsHelp') !== 'Off', tg(id, 'wordBank', 'Word bank (checked = on)', 'Shows a question\'s word bank next to its sentence starters. Off hides every word bank.') + dep(sv(id, 'wordBank'), '<div class="nums indent">' + numIn(id, 'wordClicks', 'Word bank clicks per question', '0 = as many as they want') + '</div>'));
+        b6 += solo('Help me write', 'A button on written questions that opens sentence starters: the ones you typed (Writing help, on a question), or ones made by themselves.', segOf(id, 'tsHelp', [['After a wrong answer', 'After a wrong answer'], ['Any time', 'Any time'], ['Off', 'Off']]));
+        b6 += dep(sv(id, 'tsHelp') !== 'Off', tg(id, 'tsHelpAuto', 'Make sentence starters by itself', 'For written questions where you haven\'t typed your own. They are general, like "This is because ___.", and never use your answers. Each question\'s card shows the ones it gets.') + tg(id, 'wordBank', 'Word bank (checked = on)', 'Shows a question\'s word bank next to its sentence starters. Off hides every word bank.') + dep(sv(id, 'wordBank'), '<div class="nums indent">' + numIn(id, 'wordClicks', 'Word bank clicks per question', '0 = as many as they want') + '</div>'));
       }
       used.starBoard = 1;
       if (work && has(id, 'starBoard')) b8 += tg(id, 'starBoard', 'Class leaderboard in star games', 'Games like Matter Drop show the top scores in each period, with first names and a last initial.');
-      b7 += tg(id, 'disputes', 'Students can dispute an answer', 'Under a missed or partly right answer: "Think your answer is right? Dispute it". You answer them in Results, Disputes.');
-      b7 += dep(sv(id, 'disputes') !== false, '<div class="indent">' + tg(id, 'disputeEmail', 'Email me when a student disputes an answer', 'One email at most every half hour. The rest come together in the next one.') + tg(id, 'disputeAccepted', 'Email the student when I give full credit', 'They see your decision and reply on the page either way.') + textIn(id, 'disputeSign', 'Sign that email as', 'Like: Mr. LaMarr', 'Type none for no name.') + '</div>');
+      b7 += tg(id, 'disputes', 'Students can dispute an answer', 'Under a missed or partly right answer: "Think your answer is right? Dispute it". To answer them, open this assignment on the Launchpad, click Results, then Disputes.');
+      b7 += dep(sv(id, 'disputes') !== false, '<div class="indent">' + tg(id, 'disputeEmail', 'Email me when a student disputes an answer', 'One email at most every half hour. The rest come together in the next one. Its link opens Results, Disputes.') + tg(id, 'disputeAccepted', 'Email the student when I give full credit', 'They see your decision and reply on the page either way.') + textIn(id, 'disputeSign', 'Sign that email as', 'Like: Mr. LaMarr', 'Type none for no name.') + '</div>');
       b5 += '<p class="why">Videos from your class video site start fastest, with captions under them. YouTube, Google Drive and .mp4 links play right on the page too. A brainpop.com link can\'t, so students get a button that opens it in a new tab.</p>';
       b5 += textIn(id, 'tsVideo', 'Video link', 'a YouTube, Google Drive or other https link', 'It stays on the left while they work through the questions on the right. For a video on just one question, use Layout on that question.');
       if (window.VIDEO_PICK) b5 += VIDEO_PICK.button('data-act="vidpick"');
@@ -2601,7 +2601,7 @@
         var key = keyIn(n), o = by[key];
         seen[key] = 1;
         if (!o) return n;
-        o.orderIds = n.orderIds;
+        o.orderIds = n.orderIds; o.auto = n.auto;
         var c = n.cells;
         Object.keys(o.dirty).forEach(function (k) { c[k] = o.dirty[k]; if (Q.head.indexOf(k) === -1) Q.head.push(k); });
         o.row = n.row; o.was = n.was; o.problems = n.problems; o.cells = c;
@@ -3700,7 +3700,7 @@
         var save = function () { setQ(la.id, lr, 'Boxes on picture', gfBoxText(bx), 300); render(); };
         var bEl = e.target.closest('.gf-lbox');
         if (!bEl) {
-          if (bx.length >= 30) { toast('That\'s the most boxes one picture can have (30).'); return; }
+          if (bx.length >= 60) { toast('That\'s the most boxes one picture can have (60).'); return; }
           var p0 = px(e);
           bx.push({ x: cl(p0[0] - 9, 0, 82), y: cl(p0[1] - 4, 0, 92), w: 18, h: 8 });
           save();
@@ -4056,6 +4056,7 @@
     pearListen();
     if (IN) IN.mount({ layer: layer, main: main, act: act, reload: function () { loadList(); if (route.view === 'a') opened(route.id); }, view: function () { return route.view; }, busy: function () { return busyCount > 0; } });
     return {
+      pic: { shrink: shrinkPic, pick: pickFile, src: picSrc },   // for sheet-editor.js
       add: function () { if (route.view !== 'list') go(''); nw = null; newDlg(); },
       shown: function () { if (readRoute()) render(); loadList(); }
     };

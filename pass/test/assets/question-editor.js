@@ -595,7 +595,9 @@
       if (ms) line += '<div class="qe-fbl no"><b>✕ Missed</b><span data-f="Feedback if missed">' + esc(ms) + '</span></div>';
       if (hi && work()) line += '<div class="qe-fbl hi"><b>' + I.hint + 'Hint</b><span data-f="Hint">' + esc(hi) + '</span></div>';
       var sts = helpFits(r, k) && work() ? get(r, QE_HELP.ST).trim() : '';
-      if (sts) line += '<div class="qe-fbl hi"><b>' + I.hint + 'Writing help</b><span data-f="' + QE_HELP.ST + '">' + esc(sts) + '</span></div>';
+      var own = helpAuto(r, k);
+      if (sts) line += '<div class="qe-fbl hi"><b>' + I.hint + 'Writing help</b><span data-f="' + QE_HELP.ST + '">' + (QE_HELP.none(sts) ? 'No sentence starters on this question' : esc(sts)) + '</span></div>';
+      else if (own.length) line += '<div class="qe-fbl hi own"><b>' + I.hint + 'Writing help</b><span data-f="' + QE_HELP.ST + '">Made by itself: ' + own.map(esc).join(' | ') + '</span><button type="button" class="b sm" data-qe="starterauto" data-k="' + esc(keyOf(r)) + '">Use these and edit</button></div>';
       line += XT.foot(r, k);
       if (work() && canCheck(r, k) && isX(get(r, 'Students can check'))) line += '<div class="qe-fbl can"><b>' + I.ok + 'Students can check this one</b></div>';
       if (line) n.insertAdjacentHTML('beforeend', '<div class="qe-fbls">' + line + '</div>');
@@ -605,7 +607,7 @@
 
     /* ================= the list ================= */
     var SIG = ['Question', PIC, 'Picture caption', 'Picture place', 'Points'];
-    function sigOf(r, num, stu, probs) { var c = {}; Object.keys(r.cells).forEach(function (h) { if (r.cells[h] !== '' && r.cells[h] != null) c[h] = r.cells[h]; }); var tie = ties(r, r2it(r)).srcs; if (tie) tie = Object.keys(tie).map(function (id) { var s = rowK(id); return [id, tie[id], C.num1(Q(), s), kindOf(s) === 'label' || kindOf(s) === 'mixed' ? get(s, 'Blanks') : '']; }); return JSON.stringify([stu, num, kindOf(r), c, probs, work(), !!window.QKINDS, tie || 0]); }
+    function sigOf(r, num, stu, probs) { var c = {}; Object.keys(r.cells).forEach(function (h) { if (r.cells[h] !== '' && r.cells[h] != null) c[h] = r.cells[h]; }); var tie = ties(r, r2it(r)).srcs; if (tie) tie = Object.keys(tie).map(function (id) { var s = rowK(id); return [id, tie[id], C.num1(Q(), s), kindOf(s) === 'label' || kindOf(s) === 'mixed' ? get(s, 'Blanks') : '']; }); return JSON.stringify([stu, num, kindOf(r), c, probs, work(), !!window.QKINDS, tie || 0, stu ? 0 : helpAuto(r, kindOf(r))]); }
     function partOf(i) { return C.secOf(Q(), i); }
     // The rows of the part row i is in, from i down
     function runFrom(i) { var name = partOf(i), out = []; for (var k = i; k < rows().length && partOf(k) === name; k++) out.push(rows()[k]); return out; }
@@ -717,7 +719,9 @@
     // Writing help: sentence starters and a word bank (assignments-help.js draws it)
     function helpFits(r, k) { return QE_HELP.fits(k, k === 'mixed' ? parts(r).ps : null); }
     function helpHas(r) { return !!(get(r, QE_HELP.ST).trim() || get(r, QE_HELP.WB).trim()); }
-    function helpHtml(r, k) { return QE_HELP.html({ fits: helpFits(r, k), starters: get(r, QE_HELP.ST), words: get(r, QE_HELP.WB), work: work(), when: C.sv(E.id, 'tsHelp'), bank: C.sv(E.id, 'wordBank') === true, check: canCheck(r, k) && isX(get(r, 'Students can check')) }); }
+    // The starters students get by themselves here: the server's own rule (SelfCheckHelp.gs), sent with the rows. [] = none
+    function helpAuto(r, k) { return work() && helpFits(r, k) && k !== 'short' && r.auto && C.sv(E.id, 'tsHelp') !== 'Off' && C.sv(E.id, 'tsHelpAuto') === true && !get(r, QE_HELP.ST).trim() ? r.auto : []; }
+    function helpHtml(r, k) { return QE_HELP.html({ auto: helpAuto(r, k), fits: helpFits(r, k), starters: get(r, QE_HELP.ST), words: get(r, QE_HELP.WB), work: work(), when: C.sv(E.id, 'tsHelp'), bank: C.sv(E.id, 'wordBank') === true, check: canCheck(r, k) && isX(get(r, 'Students can check')) }); }
     function openCard(n, r, num, probs) {
       var k = kindOf(r), id = keyOf(r), P = E.pan, w = work();
       if (n._mode !== 'open') {
@@ -1182,7 +1186,7 @@
       if (!wantRight) put3('Right choice', '');
       if (to !== 'mixed' && to !== 'order') put3('Blanks', '');
       if (isTb(was) && !isTb(to)) put3(QE_TABLE.CFG, '');
-      if (isTb(to)) { put3(QE_TABLE.CFG, QE_TABLE.blank(to)); for (i = 1; i <= 20; i++) { put3('Idea ' + i + ' key words', ''); put3('Idea ' + i + ' hint', ''); } }
+      if (isTb(to)) { put3(QE_TABLE.CFG, QE_TABLE.blank(to)); for (i = 1; i <= 60; i++) { put3('Idea ' + i + ' key words', ''); put3('Idea ' + i + ' hint', ''); } }
       n = gaps(r);
       if (to === 'choice' || to === 'select') {
         list = h.list || h.words.slice(0, MAX_CHOICES).map(function (w) { return { t: w, pic: '', fb: '', right: h.right.indexOf(w) !== -1 }; });
@@ -1193,7 +1197,7 @@
       } else if (to === 'tf') { var tw = lc(h.right[0]); put3('Right choice', tw === 'true' ? 'TRUE' : tw === 'false' ? 'FALSE' : ''); }
       else if (to === 'short') { if (!get(r, 'Idea 1 key words').trim() || h.right.filter(Boolean).length) put3('Idea 1 key words', h.right.filter(Boolean).join(', ') || get(r, 'Idea 1 key words'));
         // one line of right answers: a second idea left behind would be needed too, out of sight
-        for (i = 1; i <= 20; i++) [i > 1 && 'Idea ' + i + ' key words', i > 1 && 'Idea ' + i + ' hint', 'Misconception ' + i + ' key words', 'Misconception ' + i + ' hint', 'Misconception ' + i + ' feedback'].forEach(function (nm) { if (nm) put3(nm, ''); });
+        for (i = 1; i <= 60; i++) [i > 1 && 'Idea ' + i + ' key words', i > 1 && 'Idea ' + i + ' hint', 'Misconception ' + i + ' key words', 'Misconception ' + i + ' hint', 'Misconception ' + i + ' feedback'].forEach(function (nm) { if (nm) put3(nm, ''); });
         show(r, 'Idea', 1); }
       else if (to === 'drop') { saveWords(r, h.words.length ? h.words.slice(0, MAX_WORDS) : ['', '', '']); var dw = drops(r).words.map(function (w) { return w.trim(); }); list = []; for (i = 0; i < n; i++) list.push(h.right[i] ? dw.indexOf(h.right[i]) : -1); saveDrops(r, list); }
       else if (to === 'dragwords' || to === 'labeldrag') {
@@ -1213,7 +1217,7 @@
       } else if (to === 'order') { list = (was === 'match' || was === 'sort' || was === 'grid' ? h.pairs.map(function (x) { return x[0]; }) : h.words).filter(Boolean); m = { items: [] }; var ids = []; list.forEach(function (t) { var id = rid(ids); ids.push(id); m.items.push({ id: id, t: t }); }); while (m.items.length < 3) { var d2 = rid(ids); ids.push(d2); m.items.push({ id: d2, t: '' }); } saveSteps(r, m); }
       else if (to === 'label') {
         // the typed answers of a box stay when its label is one of them
-        for (i = 1; i <= 20 && was === 'labeldrag'; i++) { var lw = h.right[i - 1] || '', ln = 'Idea ' + i + ' key words'; if (!lw || !C.chips(get(r, ln)).some(function (w) { return lc(w) === lc(lw); })) put3(ln, lw.replace(/[,;]/g, ' ')); }
+        for (i = 1; i <= 60 && was === 'labeldrag'; i++) { var lw = h.right[i - 1] || '', ln = 'Idea ' + i + ' key words'; if (!lw || !C.chips(get(r, ln)).some(function (w) { return lc(w) === lc(lw); })) put3(ln, lw.replace(/[,;]/g, ' ')); }
       }
       else if (to === 'mixed') {
         list = [];
@@ -1230,7 +1234,7 @@
         }
         while (list.length < n) list.push(newPart('text'));
         saveParts(r, { ps: list.slice(0, n) });
-      } else if (to === 'written') { var any = false; for (i = 1; i <= 20; i++) if (get(r, 'Idea ' + i + ' key words').trim()) any = true; if (was === 'short' || !any) { if (was !== 'short' || !any) put3('Grade by hand', 'x'); } }
+      } else if (to === 'written') { var any = false; for (i = 1; i <= 60; i++) if (get(r, 'Idea ' + i + ' key words').trim()) any = true; if (was === 'short' || !any) { if (was !== 'short' || !any) put3('Grade by hand', 'x'); } }
       XT.to(r, was, to, h);
       E.pan = panels(r);
       sync(); headSoon();
@@ -1299,6 +1303,7 @@
       E.typing = x.closest('[data-r]') || x.closest('[data-k]');
       sync();
       E.typing = null;
+      if (f === QE_HELP.ST) { var hr = openRow(), ho = x.parentNode.querySelector('.qe-hpown'); if (hr && ho) ho.innerHTML = QE_HELP.own({ starters: x.value, auto: helpAuto(hr, kindOf(hr)) }); }
       headSoon();
     }
     // The name of a part is kept when the teacher leaves its box (half a name could be the name of the part beside it)
@@ -1710,6 +1715,10 @@
         case 'csv': C.act('csvHere', { dataset: {} }, {}); return;
         case 'secdel': partDel(d.k); return;
         case 'goto': open(d.k, { show: true, f: 'Question' }); return;
+        case 'starterauto':   // Use these and edit (on a closed card: it opens)
+          if (d.k && d.k !== E.open) { open(d.k, { f: null }); E.pan.help = true; }
+          r = openRow(); if (!r) return;
+          change(function () { var own = helpAuto(r, kindOf(r)); if (own.length) put(r, QE_HELP.ST, own.join('\n'), 200); }); focusF(QE_HELP.ST); return;
         case 'ckall': change(function () { rows().forEach(function (x) { if (canCheck(x, kindOf(x))) put(x, 'Students can check', d.v ? 'x' : '', 200); }); }); return;
       }
       if (!r) return;
@@ -1947,7 +1956,7 @@
         r = openRow(); if (!r || ev.type === 'pointercancel') { sync(); return; }
         if (!b) {
           if (moved) return;
-          if (bx.length >= 30) { C.toast('A picture can have 30 boxes.'); return; }
+          if (bx.length >= 60) { C.toast('A picture can have 60 boxes.'); return; }
           bx.push({ x: Math.max(0, Math.min(82, pc(x0 - img.left, img.width) - 9)), y: Math.max(0, Math.min(92, pc(y0 - img.top, img.height) - 4)), w: 18, h: 8 });
         } else if (!moved) { focusF(kindOf(r) === 'labeldrag' ? 'm:r:' + i : 'chip:Idea ' + (i + 1) + ' key words'); return; }
         change(function () { put(r, 'Boxes on picture', C.boxText(bx), 200); });
