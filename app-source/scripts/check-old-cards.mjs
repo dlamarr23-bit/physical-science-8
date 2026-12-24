@@ -259,7 +259,7 @@ try {
   r = await js(`$('#lpAdd').click(); const m = $$('.lp-popmenu button').map((b) => b.firstChild.textContent); $('#lpAdd').click(); return m;`);
   ok(r.slice(0, 3).join() === 'New test,New classwork,New review game', '+ New has it beside the other two', r);
   await go('/launchpad#new/game');
-  r = await js(`const real = LP_TESTS.ready, got = []; LP_TESTS.ready = (a) => { const run = a.run; a.run = (w) => { got.push(w); run(w); }; real(a); }; await $until(() => got.length); await $t(500); return { got, box: !$view().hidden && !!$fw().document.querySelector('.dlg'), h: location.hash };`); await shot('10-new-game');
+  r = await js(`await $until(() => window.LP_TESTS); const real = LP_TESTS.ready, got = []; LP_TESTS.ready = (a) => { const run = a.run; a.run = (w) => { got.push(w); run(w); }; real(a); }; await $until(() => got.length); await $t(500); return { got, box: !$view().hidden && !!$fw().document.querySelector('.dlg'), h: location.hash };`); await shot('10-new-game');
   ok(r.got.join() === 'game', 'New review game reaches the tests page as "game" (also as the address #new/game)', r);
   if (!r.box) console.log('note: the tests page in ' + CT + ' opens no box for "game" yet');
   r = await keeper.putLaunchpad(new TextEncoder().encode(JSON.stringify({ base: lp().saved, items: [{ id: 'abcdef1', title: 'x', link: linkOf[A], old: 'javascript:1' }] })), env);
