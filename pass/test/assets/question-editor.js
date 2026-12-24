@@ -547,7 +547,7 @@
       } else if (k === 'draw') h = (it.img ? '<img class="qe-dpic" src="' + esc(it.img) + '" alt="">' : '') + '<div class="qe-soft tall">Students draw here</div>';
       else if (k === 'label') {
         if (!it.img || !it.boxes.length) h = (it.img ? '<img class="qe-dpic" src="' + esc(it.img) + '" alt="">' : '') + '<div class="qe-soft">' + (it.img ? 'No boxes on the picture yet' : 'The picture students label goes here') + '</div>';
-        else h = '<div class="qe-lpic"><img src="' + esc(it.img) + '" alt="Picture to label">' + it.boxes.map(function (b, j) { var a = C.chips(get(r, 'Idea ' + (j + 1) + ' key words'))[0] || ''; return '<div class="qe-lbox look' + (key && a ? ' right' : '') + '" style="' + boxCss(b) + '">' + (key ? '<b>' + (j + 1) + '</b> ' + esc(a) : '<textarea rows="1" aria-label="Label ' + (j + 1) + '" placeholder="' + (j + 1) + '"></textarea>') + '</div>'; }).join('') + '</div>' + (it.imgCaption ? '<p class="qe-cap">' + esc(it.imgCaption) + '</p>' : '');
+        else { var ru = C.rules.read(Q(), r).by; h = '<div class="qe-lpic"><img src="' + esc(it.img) + '" alt="Picture to label">' + it.boxes.map(function (b, j) { var a = ru[j + 1] ? C.rules.say(ru[j + 1]) : C.chips(get(r, 'Idea ' + (j + 1) + ' key words'))[0] || ''; return '<div class="qe-lbox look' + (key && a ? ' right' : '') + '" style="' + boxCss(b) + '">' + (key ? '<b>' + (j + 1) + '</b> ' + esc(a) : '<textarea rows="1" aria-label="Label ' + (j + 1) + '" placeholder="' + (j + 1) + '"></textarea>') + '</div>'; }).join('') + '</div>' + (it.imgCaption ? '<p class="qe-cap">' + esc(it.imgCaption) + '</p>' : ''); }
       } else if (k === 'other') h = '<div class="qe-soft">Assignments can\'t use this kind of question. Click it and pick another kind.</div>';
       area.innerHTML = h;
       return area;
@@ -684,12 +684,12 @@
     // Puts html in a part of the page when it changed. The box being typed in already shows what it holds: it is left alone.
     function reg(n, html) {
       if (n._h === html) return false;
-      var f = document.activeElement, inside = f && f !== document.body && n.contains(f) && f.dataset && f.dataset.f ? f : null;
+      var f = document.activeElement, inside = f && f !== document.body && n.contains(f) && f.dataset && (f.dataset.f || (f.dataset.br && f.tagName === 'INPUT')) ? f : null;
       if (inside && (E.typing === n || E.quiet)) { n._h = html; return false; }
-      var key = inside && inside.dataset.f, c = inside ? caret(inside) : -1;
+      var key = inside && (inside.dataset.f ? '[data-f="' + CSS.escape(inside.dataset.f) + '"]' : '[data-br="' + inside.dataset.br + '"][data-brf="' + inside.dataset.brf + '"]'), c = inside ? caret(inside) : -1;
       n._h = html; n.innerHTML = html;
       each(n.querySelectorAll('textarea'), C.fit);
-      if (key) { var again = n.querySelector('[data-f="' + CSS.escape(key) + '"]'); if (again) { again.focus({ preventScroll: true }); setCaret(again, c); } }
+      if (key) { var again = n.querySelector(key); if (again) { again.focus({ preventScroll: true }); setCaret(again, c); } }
       return true;
     }
 
@@ -948,6 +948,78 @@
       if (w) { h += sub('Wrong ideas to catch', 'an answer with one of these can\'t earn full points'); for (i = 1; i <= w; i++) h += '<div class="qe-kp bad"><b>✕</b>' + keysHtml('Misconception ' + i + ' key words', '+ word, then Enter') + xBtn('idel', i, 'Take it out', ' data-w="Misconception"') + '</div>'; }
       return h + plus('iadd', 'Catch a wrong idea', ' data-w="Misconception"') + '<p class="qe-tip">Every point = full credit. Some = part of the points. Endings and capitals don\'t matter: <b>balance</b> also counts balanced. A word right after "not" doesn\'t count.</p>';
     }
+    /* Label a picture, when the answers aren't words (Donny, 2026-12-24: a lab's data table). Boxes that sit in rows and columns get one
+       rule for each column; any others, or on request, one for each box. The rules are the cell "Box rules" (C.rules). */
+    // The boxes as a table: [[0, 1, 2], [3, 4, 5]] by place on the picture, or null
+    function boxGrid(bx) {
+      var rows = [];
+      bx.map(function (b, j) { return { j: j, x: b.x, m: b.y + b.h / 2, h: b.h }; }).sort(function (a, b) { return a.m - b.m || a.j - b.j; }).forEach(function (o) {
+        var g = rows[rows.length - 1]; if (g && Math.abs(o.m - g.m) <= Math.min(o.h, g.h) / 2) g.l.push(o); else rows.push({ m: o.m, h: o.h, l: [o] });
+      });
+      rows = rows.map(function (g) { return g.l.sort(function (a, b) { return a.x - b.x; }).map(function (o) { return o.j; }); });
+      return rows.length > 1 && rows[0].length > 1 && rows.every(function (g) { return g.length === rows[0].length; }) ? rows : null;
+    }
+    // The rule of every column with columns in place of boxes ({ k: 'sub', a: '4', b: '6' }), or null when a column's boxes differ
+    function colRules(ru, g) {
+      var out = [];
+      for (var c = 0; c < g[0].length; c++) {
+        var all = g.map(function (row) {
+          var x = ru.by[row[c] + 1]; if (!x) return null;
+          if (x.k !== 'sub') return { k: x.k, a: x.a, b: x.b };
+          var to = function (v) { if (v === '') return ''; var i = row.indexOf(Number(v) - 1); return i === -1 ? '?' : String(i + 1); };
+          return { k: 'sub', a: to(x.a), b: to(x.b) };
+        }), one = JSON.stringify(all[0]);
+        if (/"\?"/.test(one) || all.some(function (x) { return JSON.stringify(x) !== one; })) return null;
+        out.push(all[0]);
+      }
+      return out;
+    }
+    var COLS_NO = 'The boxes in a column have different rules now';
+    function byCol(r, bx) {   // { g: the table, cols: its rules } when the rules are shown by column
+      var g = boxGrid(bx), ru = C.rules.read(Q(), r), cols = g && colRules(ru, g), words = bx.some(function (_, j) { return get(r, 'Idea ' + (j + 1) + ' key words').trim() && !ru.by[j + 1]; });
+      // Settled when the card opens, then only by the two buttons: never because the rules came to match while a number was being typed
+      if (E.pan.bycol === undefined) E.pan.bycol = !!cols && !words && Object.keys(ru.by).length > 0; else if (!cols) E.pan.bycol = false;
+      return { g: g, ru: ru, cols: cols, on: E.pan.bycol };
+    }
+    function ruleRow(n, x, count, col, words) {
+      var k = x ? x.k : 'words', what = col ? 'column ' : 'box ', pick = function (f, v) {
+        var h = '<select data-br="' + n + '" data-brf="' + f + '" aria-label="' + (f === 'a' ? 'Subtract with this ' : 'and this ') + what.trim() + '"><option value="">pick</option>';
+        for (var i = 1; i <= count; i++) if (i !== n) h += '<option value="' + i + '"' + (String(i) === v ? ' selected' : '') + '>' + i + '</option>';
+        return h + '</select>';
+      };
+      var h = '<div class="qe-br"><b>' + (col ? 'Column ' : '') + n + '</b><select data-br="' + n + '" data-brf="k" aria-label="What is right in ' + what + n + '">' +
+        [['words', col ? 'Pick what is right' : 'These words'], ['any', 'Any answer'], ['num', 'A number from'], ['sub', 'Subtract']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === k ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
+      if (k === 'num') h += '<input class="qe-in box num" type="text" inputmode="decimal" value="' + esc(x.a) + '" data-br="' + n + '" data-brf="a" aria-label="Smallest number, ' + what + n + '"> to <input class="qe-in box num" type="text" inputmode="decimal" value="' + esc(x.b) + '" data-br="' + n + '" data-brf="b" aria-label="Largest number, ' + what + n + '">';
+      else if (k === 'sub') h += pick('a', x.a) + ' and ' + pick('b', x.b);
+      else if (k === 'words' && words) h += '<div class="qe-brw">' + words + '</div>';
+      return h + '</div>';
+    }
+    function rulesHtml(r, bx) {
+      var m = byCol(r, bx), h = '';
+      if (m.g) h += '<div class="qe-seg"><button type="button" class="' + (m.on ? 'on' : '') + '" data-qe="brcol" data-v="1" aria-pressed="' + m.on + '"' + (m.cols ? '' : ' disabled title="' + COLS_NO + '"') + '>By column</button><button type="button" class="' + (m.on ? '' : 'on') + '" data-qe="brcol" data-v="" aria-pressed="' + !m.on + '">Box by box</button></div>';
+      h += '<div class="qe-lns">';
+      if (m.on) m.cols.forEach(function (x, c) { h += ruleRow(c + 1, x, m.cols.length, true); });
+      else bx.forEach(function (_, j) { h += ruleRow(j + 1, m.ru.by[j + 1], bx.length, false, keysHtml('Idea ' + (j + 1) + ' key words', '+ answer, then Enter')); });
+      h += '</div>';
+      if ((m.g || m.ru.empty) && Object.keys(m.ru.by).length) h += '<label class="qe-chk"><input type="checkbox" data-brempty' + (m.ru.empty ? ' checked' : '') + '> Extra rows can stay empty</label>';
+      if (Object.keys(m.ru.by).some(function (n) { return m.ru.by[n].k === 'sub'; })) h += '<p class="qe-tip">Subtract uses each student\'s own numbers, bigger minus smaller, so it is never negative.</p>';
+      return h;
+    }
+    // The list isn't drawn again while a number is typed, so its By column button is turned on or off here
+    function colBtn(x) {
+      var b = x.closest('.qe-anscol').querySelector('[data-qe="brcol"][data-v="1"]'), r = openRow(); if (!b || !r) return;
+      b.disabled = !byCol(r, C.boxes(Q(), r)).cols; b.title = b.disabled ? COLS_NO : '';
+    }
+    // A pick or a number in that list. Typing in a number box keeps the box (no redraw until it is left).
+    function ruleSet(r, x) {
+      var bx = C.boxes(Q(), r), m = byCol(r, bx), n = +x.dataset.br, f = x.dataset.brf, v = x.value.trim().replace(/\s+/g, '');
+      (m.on ? m.g.map(function (row) { return { at: row[n - 1] + 1, row: row }; }) : [{ at: n }]).forEach(function (t) {
+        if (f === 'k') { if (v === 'words') delete m.ru.by[t.at]; else m.ru.by[t.at] = { k: v, a: '', b: '' }; return; }
+        var o = m.ru.by[t.at]; if (!o) return;
+        o[f] = o.k === 'sub' && t.row && v ? String(t.row[+v - 1] + 1) : v;
+      });
+      put(r, 'Box rules', C.rules.text(m.ru), 200);
+    }
     function labelHtml(r, k) {
       var drag = k === 'labeldrag', pic = get(r, PIC).trim(), bx = C.boxes(Q(), r), h = '', m = drag ? bank(r, k) : null;
       h += '<div class="qe-seg big"><button type="button" class="' + (drag ? '' : 'on') + '" data-qe="lkind" data-v="label" aria-pressed="' + !drag + '">Students type the labels</button><button type="button" class="' + (drag ? 'on' : '') + '" data-qe="lkind" data-v="labeldrag" aria-pressed="' + drag + '">Students drag the labels</button></div>';
@@ -956,10 +1028,11 @@
         bx.map(function (b, j) { return '<div class="qe-lbox" data-lb="' + j + '" style="' + boxCss(b) + '"><b>' + (j + 1) + '</b><button type="button" class="qe-lx" data-qe="lbdel" data-i="' + j + '" title="Take out box ' + (j + 1) + '" aria-label="Take out box ' + (j + 1) + '">×</button><span class="qe-lrs" data-size="1"></span></div>'; }).join('') + '</div>' +
         '<div class="qe-row"><button type="button" class="b sm" data-qe="pic">Replace the picture</button><textarea class="qe-in cap" rows="1" data-f="Picture caption" placeholder="Words under the picture (optional)" aria-label="Words under the picture">' + esc(get(r, 'Picture caption')) + '</textarea></div></div><div class="qe-labr">';
       if (!bx.length) return h + '<p class="qe-tip">No boxes yet.</p></div></div>';
-      h += sub(drag ? 'The label for each box' : 'Right answers for each box', drag ? '' : 'any one is right') + '<div class="qe-lns">';
-      bx.forEach(function (_, j) { h += drag ? line({ cls: 'right', f: 'm:r:' + j, v: m.rows[j] ? m.rows[j].s.t : '', ph: 'Label ' + (j + 1), pre: '<span class="qe-num">' + (j + 1) + '</span>' }) : '<div class="qe-kp"><b>' + (j + 1) + '</b>' + keysHtml('Idea ' + (j + 1) + ' key words', '+ answer, then Enter') + '</div>'; });
+      if (!drag) return h + sub('Right answers for each box') + rulesHtml(r, bx) + '</div></div>';
+      h += sub('The label for each box') + '<div class="qe-lns">';
+      bx.forEach(function (_, j) { h += line({ cls: 'right', f: 'm:r:' + j, v: m.rows[j] ? m.rows[j].s.t : '', ph: 'Label ' + (j + 1), pre: '<span class="qe-num">' + (j + 1) + '</span>' }); });
       h += '</div>';
-      if (drag) h += extraHtml(m.ex, 'Extra labels', 'go in no box');
+      h += extraHtml(m.ex, 'Extra labels', 'go in no box');
       return h + '</div></div>';
     }
 
@@ -1293,6 +1366,7 @@
       var x = e.target, f = x.dataset && x.dataset.f;
       if (x.dataset && x.dataset.width !== undefined) { x.parentNode.querySelector('output').textContent = x.value + '%'; var mid = x.closest('.qe-card').querySelector('.qe-mid'); mid.style.setProperty('--s', x.value + 'fr'); mid.style.setProperty('--a', (100 - x.value) + 'fr'); return; }
       if (x.dataset && x.dataset.tryt) { var tk = x.closest('[data-k]').dataset.k.slice(2); E.tries[tk] = x.value; tied(tk); return; }
+      if (x.dataset && x.dataset.br !== undefined && x.tagName === 'INPUT') { before('br:' + E.open + ':' + x.dataset.br + x.dataset.brf); ruleSet(openRow(), x); E.typing = x.closest('[data-r]') || x.closest('[data-k]'); sync(); E.typing = null; headSoon(); colBtn(x); return; }
       if (!f || /^(chip|sec):|^pend$/.test(f)) return;
       if (x.nodeName === 'TEXTAREA') C.fit(x);
       if (x.isContentEditable && !x.textContent.trim() && !x.querySelector('img,table,li')) { if (x.innerHTML && !/\n|<div|<br>.*<br>/.test(x.innerHTML)) x.innerHTML = ''; }
@@ -1777,11 +1851,13 @@
         case 'len': change(function () { lenSet(r, d.v); }); return;
         case 'iadd': n = shown(r, d.w) + 1; change(function () { show(r, d.w, n); }); focusF('chip:' + d.w + ' ' + n + ' key words'); return;
         case 'idel': change(function () { ideaDel(r, d.w, i); }); return;
+        case 'brcol': E.pan.bycol = d.v === '1'; sync(); return;
         case 'lkind': if (d.v !== k) askKind(d.v, true); return;
         case 'lbdel': change(function () {
           a = C.boxes(Q(), r); m = k === 'labeldrag' ? bank(r, k) : null; n = a.length; a.splice(i, 1);
           put(r, 'Boxes on picture', C.boxText(a), 200);
           if (m) { m.rows.splice(i, 1); saveBank(r, k, m); } else shiftIdeas(r, 'Idea', i + 1, n);
+          if (get(r, 'Box rules')) put(r, 'Box rules', C.rules.text(C.rules.drop(C.rules.read(Q(), r), i + 1)), 200);
         }); return;
       }
     }
@@ -1877,6 +1953,8 @@
         m.ps[pk] = np; saveParts(r, m);
       }); }); }
       else if (d.qeSame !== undefined) { var on = x.checked; x.checked = !on; sure(on ? 'Use the same words in every box?' : 'Give each box its own words?', NEW_KIND, 'Change it', function () { sameWords(on); }); }
+      else if (d.br !== undefined) { if (x.tagName === 'SELECT') change(function () { ruleSet(r, x); }); else sync(); }
+      else if (d.brempty !== undefined) change(function () { var ru = C.rules.read(Q(), r); ru.empty = x.checked; put(r, 'Box rules', C.rules.text(ru), 200); });
       else if (d.auto !== undefined) change(function () { put(r, 'Grade by hand', x.checked ? '' : 'x', 200); });
       else if (d.xrub !== undefined) change(function () { XT.rubric(r, x.checked); });
       else if (d.can !== undefined) change(function () { put(r, 'Students can check', x.checked ? 'x' : '', 200); });

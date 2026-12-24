@@ -1252,7 +1252,7 @@
       if (k === 'label' && typeof gfLabelProblems === 'function') gfLabelProblems(Q, r).forEach(function (p) { out.push(p); });
       if (k === 'other') out.push('Tests can\'t use this kind of question. Pick another kind below.');
       // the Sheet's own checks, minus the ones said above in plainer words
-      var mine = { choice: /right choice|choice \d/i, select: /right choice|choice \d/i, tf: /right choice/i, drop: /right choice|choice \d|___|blank/i, grid: /right choice|grid rows|choice \d/i, short: /key words/i, written: /key words/i, note: /question/i, label: /boxes on the picture|ideas with key words|key words|no boxes/i,
+      var mine = { choice: /right choice|choice \d/i, select: /right choice|choice \d/i, tf: /right choice/i, drop: /right choice|choice \d|___|blank/i, grid: /right choice|grid rows|choice \d/i, short: /key words/i, written: /key words/i, note: /question/i, label: /boxes on the picture|ideas with key words|key words|no boxes|has no right answer yet|the rule for box|subtracts two boxes/i,
         match: /right choice|choice \d|grid rows|matching question with/i, sort: /right choice|choice \d|grid rows|groups question with/i, order: /put in order question with/i, dragwords: /right choice|choice \d|___/i,
         labeldrag: /right choice|choice \d|no boxes|no picture/i, mixed: /blanks? \d+ (needs|has)|Blanks cell|___/i, exact: /key words/i, elements: /no elements yet/i, elementword: /key words/i, stars: /star game/i }[k];
       if (window.QE_TABLE && QE_TABLE.kind(cell(Q, r, 'Answer type'), '')) mine = null;   // a graph to look at is a note, but its problems say "question"
@@ -1565,14 +1565,53 @@
         line = line.trim(); if (!line) return;
         var ci = line.lastIndexOf(':'), n = (ci !== -1 ? line.slice(ci + 1) : line).split(',').map(function (x) { return parseFloat(x); });
         if (n.length < 3 || n.slice(0, 3).some(isNaN)) return;
-        out.push({ x: n[0], y: n[1], w: n[2], h: isNaN(n[3]) ? 10 : n[3] });
+        out.push({ x: n[0], y: n[1], w: n[2], h: isNaN(n[3]) ? 10 : n[3], t: ci !== -1 && !/^box \d+$/i.test(line.slice(0, ci).trim()) ? line.slice(0, ci).trim() : '' });
       });
       return out;
     }
     function gfBoxText(list) {
       var f = function (v) { return Math.round(Math.max(0, Math.min(100, v)) * 10) / 10; };
-      return list.map(function (b, k) { return 'Box ' + (k + 1) + ': ' + f(b.x) + ', ' + f(b.y) + ', ' + f(b.w) + ', ' + f(b.h); }).join('\n');
+      return list.map(function (b, k) { return (b.t || 'Box ' + (k + 1)) + ': ' + f(b.x) + ', ' + f(b.y) + ', ' + f(b.w) + ', ' + f(b.h); }).join('\n');
     }
+    // BOX RULES: boxes whose right answer isn't words (the cell "Box rules"; its lines are described at scMdParseRules in SelfCheckMedia.gs).
+    // gfRules -> { by: { 1: { k: 'any' } | { k: 'num', a, b } | { k: 'sub', a, b } }, empty }. a and b are text while they are being typed.
+    function gfRules(Q, r) {
+      var out = { by: {}, empty: false };
+      String(cell(Q, r, 'Box rules') || '').split('\n').forEach(function (line) {
+        line = line.trim();
+        if (/^empty rows?\s*:\s*(ok|x|yes)$/i.test(line)) { out.empty = true; return; }
+        var m = /^([\d,\s]+):\s*(.*)$/.exec(line), v = m && m[2].trim(), x, one;
+        if (!m) return;
+        if (/^any$/i.test(v)) one = { k: 'any' };
+        else if ((x = /^box\s*(\d*)\s*[-\u2212]\s*box\s*(\d*)$/i.exec(v))) one = { k: 'sub', a: x[1], b: x[2] };
+        else if ((x = /^(\S*)\s*to(?:\s+(\S*))?$/i.exec(v))) one = { k: 'num', a: x[1], b: x[2] || '' };
+        else return;
+        m[1].split(',').forEach(function (n) { n = parseInt(n, 10); if (n) out.by[n] = { k: one.k, a: one.a, b: one.b }; });
+      });
+      return out;
+    }
+    function gfRuleText(o) {
+      var by = {}, order = [];
+      Object.keys(o.by).map(Number).sort(function (a, b) { return a - b; }).forEach(function (n) {
+        var x = o.by[n], t = x.k === 'any' ? 'any' : x.k === 'num' ? x.a + ' to ' + x.b : 'box ' + x.a + ' - box ' + x.b;
+        if (!by[t]) { by[t] = []; order.push(t); }
+        by[t].push(n);
+      });
+      return order.map(function (t) { return by[t].join(', ') + ': ' + t; }).concat(o.empty && order.length ? ['empty rows: ok'] : []).join('\n');
+    }
+    // Box k (from 1) was taken away: the later ones move up, and a subtraction that used it has to be picked again
+    function gfRulesDrop(o, k) {
+      var by = {}, to = function (n) { n = Number(n); return !n || n === k ? '' : String(n > k ? n - 1 : n); };
+      Object.keys(o.by).forEach(function (n) { n = Number(n); if (n === k) return; var x = o.by[n]; by[n > k ? n - 1 : n] = x.k === 'sub' ? { k: 'sub', a: to(x.a), b: to(x.b) } : x; });
+      return { by: by, empty: o.empty };
+    }
+    function gfRuleBad(o, n, count) {   // what is wrong with box n's rule, or ''
+      var x = o.by[n], isNum = function (v) { return /^-?\d+(\.\d+)?$/.test(v); }, src = function (v) { v = Number(v); return v >= 1 && v <= count && v !== n && (!o.by[v] || o.by[v].k === 'num'); };
+      if (!x || x.k === 'any') return '';
+      if (x.k === 'num') return isNum(x.a) && isNum(x.b) ? '' : 'Box ' + n + ' needs its smallest and largest number';
+      return src(x.a) && src(x.b) && x.a !== x.b ? '' : 'Box ' + n + ' needs two other boxes with numbers to subtract';
+    }
+    function gfRuleSay(x) { return x.k === 'any' ? 'any' : x.k === 'num' ? x.a + ' to ' + x.b : x.a + ' \u2212 ' + x.b; }
     function gfLabelPic(Q, r, mode) {
       var v = cell(Q, r, 'Picture (Drive or https link)').trim(), bx = gfBoxes(Q, r), ed = mode === 'edit';
       if (!v) return '';
@@ -1606,16 +1645,18 @@
       var out = [], bx = gfBoxes(Q, r);
       if (!cell(Q, r, 'Picture (Drive or https link)').trim()) out.push('No picture yet');
       else if (!bx.length) out.push('No boxes on the picture yet');
-      bx.forEach(function (b, k) { if (!chips(cell(Q, r, 'Idea ' + (k + 1) + ' key words')).length) out.push('Box ' + (k + 1) + ' has no right answer yet'); });
+      var ru = gfRules(Q, r);
+      bx.forEach(function (b, k) { if (ru.by[k + 1]) { var bad = gfRuleBad(ru, k + 1, bx.length); if (bad) out.push(bad); } else if (!chips(cell(Q, r, 'Idea ' + (k + 1) + ' key words')).length) out.push('Box ' + (k + 1) + ' has no right answer yet'); });
       return out;
     }
     // A box taken away: the boxes after it move up one, and so do their answers
     function gfBoxDel(id, Q, r, k) {
-      var bx = gfBoxes(Q, r), names = ['Boxes on picture'];
+      var bx = gfBoxes(Q, r), names = ['Boxes on picture', 'Box rules'];
       for (var j = k + 1; j <= bx.length; j++) names.push('Idea ' + j + ' key words');
       var undo = keepCells(id, r, names);
       for (var i = k + 1; i < bx.length; i++) setQ(id, r, 'Idea ' + i + ' key words', cell(Q, r, 'Idea ' + (i + 1) + ' key words'), 300);
       setQ(id, r, 'Idea ' + bx.length + ' key words', '', 300);
+      if (cell(Q, r, 'Box rules')) setQ(id, r, 'Box rules', gfRuleText(gfRulesDrop(gfRules(Q, r), k + 1)), 300);
       bx.splice(k, 1);
       setQ(id, r, 'Boxes on picture', gfBoxText(bx), 300);
       render();
@@ -4036,7 +4077,7 @@
         main: main, D: D, find: find, now: function () { return route.view === 'a' ? find(route.id) : null; }, esc: esc, lc: lc, plural: plural, num: num,
         hd: hd, cell: cell, kindOf: gfKindOf, num1: gfNum, problems: gfProblems, points: points, graded: graded, choiceCount: choiceCount, choiceParts: choiceParts, choiceJoin: choiceJoin,
         isPicLink: isPicLink, picSrc: picSrc, rightSet: rightSet, chips: chips, advancedKeys: advancedKeys, ideaCount: ideaCount, splitHint: splitHint, joinHint: joinHint, lenOf: lenOf,
-        byHand: gfHand, boxes: gfBoxes, boxText: gfBoxText, blanks: blanksOf, typeCell: typeCell, plain: plainQ, richHtml: richHtml, richValue: richValue, secOf: secOf,
+        byHand: gfHand, boxes: gfBoxes, boxText: gfBoxText, rules: { read: gfRules, text: gfRuleText, drop: gfRulesDrop, say: gfRuleSay }, blanks: blanksOf, typeCell: typeCell, plain: plainQ, richHtml: richHtml, richValue: richValue, secOf: secOf,
         setQ: setQ, rowOf: rowOf, insertQ: insertQ, dropQ: dropQ, shiftQ: shiftQ, moveQAt: moveQAt, flushQ: flushQ, setS: setS, sv: sv, introShown: introShown, numIn: numIn2, numOut: numOut, has: has, labelOf: labelOf, settingsErr: function (id) { return D(id).settingsErr; },
         toast: toast, askNow: askNow,
         // How many students have started it, from the server now (-1: it couldn't be asked)

@@ -2322,7 +2322,7 @@
         t.addEventListener('input', function () { if (/[\r\n]/.test(t.value)) t.value = t.value.replace(/\s*[\r\n]+\s*/g, ' '); parts[k] = t.value.replace(/\|/g, '/'); put(); });
         return t;
       };
-      area.appendChild(el('p', 'sck-ts-hint', 'Type a label in each box.'));
+      area.appendChild(el('p', 'sck-ts-hint', it.fill ? 'Fill in the boxes.' : 'Type a label in each box.'));
       if (it.img) {
         var wrap = el('div', 'sck-ts-lpic'), im = el('img');
         im.src = it.img; im.alt = it.imgCaption || 'Picture to label';

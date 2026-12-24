@@ -176,3 +176,8 @@
   .asg .qe-bar{ justify-content:flex-start; } .asg .qe-foot{ margin:14px -12px 0; } .asg .ap-tabs{ flex-wrap:wrap; }
 }
 @media (prefers-reduced-motion:reduce){ .asg .qe-card.moved{ animation:none; } }
+/* a rule for each box or column of a label picture (a lab's data table) */
+.asg .qe-br{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 5px; font-size:.82rem; }
+.asg .qe-br > select[data-brf="k"]{ width:138px; } .asg .qe-br > select:not([data-brf="k"]){ width:52px; padding-right:0; }
+.asg .qe-br > b{ flex:none; min-width:16px; } .asg .qe-br > select{ font:inherit; padding:5px 6px; border:1px solid var(--line); border-radius:8px; background:#fff; color:inherit; }
+.asg .qe-br input.qe-in.num{ width:46px; min-width:0; flex:none; padding:5px 6px; } .asg .qe-brw{ flex:1 1 140px; min-width:0; }
