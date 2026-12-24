@@ -10,6 +10,10 @@ the class site, physical-science-8.pages.dev, so everything is in one repository
   server (`server/worker.js`, with `server/pass-preview.js`, the Class Pass link previews that were functions/pass/).
   Run `node app-source/build.mjs` after changing any of them or any file in `app/assets/`, then push. It writes the
   pages, `/_worker.js` and `/_routes.json`.
+- `server/pass-preview.js` also gives Google Classroom the picture for a test (`/pass/test/`, 2026-12-23). Check:
+  `node app-source/scripts/check-previews.mjs`.
+- `type-pictures/` draws the pictures and small icons for the assignment types (`/assets/previews/`, `/assets/type-icons/`):
+  change a drawing in `art.mjs`, then run `node app-source/type-pictures/build.mjs [big] [small] [name]`.
 - `game-server/` is the live game server, the `vocab-live` Worker.
 - The headers for `/app/*` are in the class site's `_headers`, which class-tools publishes (class-pass/_headers there).
 - vocabulary-room901.pages.dev only forwards now: its pages go to the same page here, and `/api/...` is passed through

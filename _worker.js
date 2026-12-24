@@ -1,6 +1,6 @@
 // Built by app-source/build.mjs from app-source/server/pass-preview.js and app-source/server/worker.js. Edit those, not this.
 
-const passPreview = (() => {
+const { passPreview, testPreview } = (() => {
 /* LINK PREVIEWS for Class Pass student links (Donny, 2026-11-13). Moved here from functions/pass/index.js on 2026-11-19, when
    the vocabulary site moved into this one: a site with a _worker.js runs no functions/ folder, so build.mjs puts this file
    in front of server/worker.js in /_worker.js, which sends /pass/ here (passPreview).
@@ -8,28 +8,34 @@ const passPreview = (() => {
    shows next to a link can't be written into pass/index.html. This Pages Function adds it on the way out:
    og:image (one of /assets/previews/<type>.jpg), og:title and the <title>, then serves the page as before.
 
+   Tests have their own page (/pass/test/): testPreview below, 2026-12-23. Six more types and their pictures came then too
+   (test, classwork, brainpop, live-lesson, game, other: drawn by app-source/type-pictures/build.mjs).
+
    Which picture: ?kind=sim on the link wins (sim, lab, reading, practice-set, self-check, review-game, escape-room,
-   video-check). Otherwise the sheet is asked (classPass, the same question the page asks) and its title decides when it
+   video-check, and those six). Otherwise the sheet is asked (classPass, the same question the page asks) and its title decides when it
    starts with a type ("Sim: Sled Collisions"), else the sheet's code kind (friction-sim-lab = Sim, ...). Self-Check otherwise.
    The answer is kept in Cloudflare's cache for 30 days, so the sheet is asked about once per assignment.
    Students never wait long for this: a link preview fetcher waits up to 8 s for the sheet, a person at most 1.5 s, and
    the page opens with the Self-Check picture if the sheet is slower (the answer is still saved for next time). */
 
-const TYPES = ["sim", "lab", "reading", "practice-set", "self-check", "review-game", "escape-room", "video-check"];
+const TYPES = ["sim", "lab", "reading", "practice-set", "self-check", "review-game", "escape-room", "video-check",
+  "test", "classwork", "live-lesson", "brainpop", "game", "other"];
 const WORDS = {
   "sim": "sim", "simulation": "sim", "lab": "lab", "reading": "reading", "article": "reading",
   "practice set": "practice-set", "practice": "practice-set", "self-check": "self-check", "self check": "self-check",
-  "review game": "review-game", "review": "review-game", "game": "review-game",
+  "review game": "review-game", "review": "review-game", "game": "game",
   "escape room": "escape-room", "escape": "escape-room", "video check": "video-check", "video": "video-check",
+  "test": "test", "quiz": "test", "classwork": "classwork", "live lesson": "live-lesson", "ll": "live-lesson", "brainpop": "brainpop", "brain pop": "brainpop",
 };
 const BY_CODE = {
   "friction-sim-lab": "sim", "friction-speed-lab": "lab", "friction-article": "reading", "reading-activity": "reading",
-  "review-game": "review-game", "net-force-escape-room": "escape-room", "video-check": "video-check",
+  "review-game": "review-game", "net-force-escape-room": "escape-room", "video-check": "video-check", "live-lesson": "live-lesson",
   "auto-grading-activity": "self-check",
 };
 const NAMES = {
   "sim": "Sim", "lab": "Lab", "reading": "Reading", "practice-set": "Practice Set", "self-check": "Self-Check",
   "review-game": "Review Game", "escape-room": "Escape Room", "video-check": "Video Check",
+  "test": "Test", "classwork": "Classwork", "live-lesson": "Live Lesson", "brainpop": "BrainPOP", "game": "Game", "other": "Assignment",
 };
 // Link preview programs. Google's (Classroom's thumbnails included) say "Google" or "HeadlessChrome"; a student's Chrome or
 // Chromebook never does.
@@ -75,6 +81,61 @@ async function askSheet(app, origin, ctx) {
   return { cached: false, work };
 }
 
+/** The words a link preview program reads, for the page's head. */
+function previewTags(origin, type, shown) {
+  const image = origin + "/assets/previews/" + type + ".jpg";
+  return `<meta property="og:type" content="website">` +
+    `<meta property="og:site_name" content="Physical Science 8">` +
+    `<meta property="og:title" content="${esc(shown)}">` +
+    `<meta property="og:description" content="${esc(NAMES[type] + " · Physical Science 8")}">` +
+    `<meta property="og:image" content="${esc(image)}">` +
+    `<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">` +
+    `<meta property="og:image:alt" content="${esc(NAMES[type])}">` +
+    `<meta name="twitter:card" content="summary_large_image">` +
+    `<meta name="twitter:image" content="${esc(image)}">`;
+}
+
+// Classroom makes its thumbnail from a picture of the page, not only from og:image. So a preview program (or ?preview=1,
+// to see it) gets a page that is just the picture; students get the real page.
+// The picture is the square one (<type>-square.jpg, no words, drawing filling it), put right in the page (2026-12-04): with
+// only a link to it, Classroom's picture was taken before it loaded and showed a blank cream card.
+async function picturePage(origin, env, type, shown) {
+  let src = origin + "/assets/previews/" + type + "-square.jpg";
+  try {
+    const pic = await env.ASSETS.fetch(new Request(src));
+    if (pic.ok) {
+      const bytes = new Uint8Array(await pic.arrayBuffer());
+      let bin = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      src = "data:image/jpeg;base64," + btoa(bin);
+    }
+  } catch (e) { /* the link still works, it just loads a moment later */ }
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(shown)}</title>` +
+    `<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">${previewTags(origin, type, shown)}` +
+    `<style>html,body{margin:0;height:100%;background:#e8e2d6;overflow:hidden}` +
+    `img{display:block;width:100vw;height:100vh;object-fit:contain;object-position:center top}</style>` +
+    `</head><body><img src="${src}" alt="${esc(NAMES[type])}"></body></html>`;
+  return new Response(html, { headers: {
+    "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "frame-ancestors 'none'", "Referrer-Policy": "strict-origin-when-cross-origin", "Vary": "User-Agent" } });
+}
+
+/** A test's or classwork's student page, /pass/test/?a=<id>&kind=<type>&t=<title> (2026-12-23). The link itself says the type and
+    the title (scStudentLink in class-tools SelfCheck.gs), so nothing is asked and nothing about the test is shown. Only a link
+    preview program (or ?preview=1) gets the picture page. Everybody else gets the page exactly as the site serves it, headers
+    included, and so does a preview program when anything here fails. */
+async function testPreview(request, env) {
+  try {
+    const url = new URL(request.url);
+    if (request.method === "GET" && (BOT.test(request.headers.get("User-Agent") || "") || url.searchParams.get("preview") === "1")) {
+      const type = typeOf(url.searchParams.get("kind")) || "test";
+      const title = String(url.searchParams.get("t") || "").replace(/\s+/g, " ").trim().slice(0, 200);
+      return await picturePage(url.origin, env, type, title || NAMES[type]);
+    }
+  } catch (e) { /* the page itself, below */ }
+  return env.ASSETS.fetch(request);
+}
+
 async function passPreview(request, env, ctx) {
   const page = await env.ASSETS.fetch(request);
   if (request.method !== "GET") return page;
@@ -103,43 +164,9 @@ async function passPreview(request, env, ctx) {
   }
   type = type || "self-check";
 
-  const image = url.origin + "/assets/previews/" + type + ".jpg";
   const shown = title || NAMES[type];
-  const tags =
-    `<meta property="og:type" content="website">` +
-    `<meta property="og:site_name" content="Physical Science 8">` +
-    `<meta property="og:title" content="${esc(shown)}">` +
-    `<meta property="og:description" content="${esc(NAMES[type] + " · Physical Science 8")}">` +
-    `<meta property="og:image" content="${esc(image)}">` +
-    `<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">` +
-    `<meta property="og:image:alt" content="${esc(NAMES[type])}">` +
-    `<meta name="twitter:card" content="summary_large_image">` +
-    `<meta name="twitter:image" content="${esc(image)}">`;
-
-  // Classroom makes its thumbnail from a picture of the page, not only from og:image. So a preview program (or ?preview=1,
-  // to see it) gets a page that is just the picture; students get the real Class Pass page.
-  // The picture is the square one (<type>-square.jpg, no words, drawing filling it), put right in the page (2026-12-04): with
-  // only a link to it, Classroom's picture was taken before it loaded and showed a blank cream card.
-  if (bot || url.searchParams.get("preview") === "1") {
-    let src = url.origin + "/assets/previews/" + type + "-square.jpg";
-    try {
-      const pic = await env.ASSETS.fetch(new Request(src));
-      if (pic.ok) {
-        const bytes = new Uint8Array(await pic.arrayBuffer());
-        let bin = "";
-        for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-        src = "data:image/jpeg;base64," + btoa(bin);
-      }
-    } catch (e) { /* the link still works, it just loads a moment later */ }
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(shown)}</title>` +
-      `<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">${tags}` +
-      `<style>html,body{margin:0;height:100%;background:#e8e2d6;overflow:hidden}` +
-      `img{display:block;width:100vw;height:100vh;object-fit:contain;object-position:center top}</style>` +
-      `</head><body><img src="${src}" alt="${esc(NAMES[type])}"></body></html>`;
-    return new Response(html, { headers: {
-      "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY",
-      "Content-Security-Policy": "frame-ancestors 'none'", "Referrer-Policy": "strict-origin-when-cross-origin", "Vary": "User-Agent" } });
-  }
+  if (bot || url.searchParams.get("preview") === "1") return picturePage(url.origin, env, type, shown);
+  const tags = previewTags(url.origin, type, shown);
 
   const out = new HTMLRewriter()
     .on("title", { element(el) { if (title) el.setInnerContent(title + " (Class Pass)"); } })
@@ -155,7 +182,7 @@ async function passPreview(request, env, ctx) {
   return res;
 }
 
-return passPreview;
+return { passPreview, testPreview };
 })();
 
 // The server side of the review pages (flashcards, live games, Class Pass, the
@@ -238,6 +265,8 @@ export default {
     const url = new URL(request.url);
     // The Class Pass page, with its link preview for Google Classroom (pass-preview.js).
     if (url.pathname === '/pass' || url.pathname === '/pass/') return passPreview(request, env, ctx);
+    // A test's or classwork's student page: the same preview, from its own link (testPreview there).
+    if (url.pathname === '/pass/test/') return testPreview(request, env);
     if (SOURCE.test(url.pathname)) return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain' } });
     if (!url.pathname.startsWith('/api/') && !url.pathname.startsWith(APP + '/')) return env.ASSETS.fetch(request);
     if (url.pathname.startsWith('/api/')) {
