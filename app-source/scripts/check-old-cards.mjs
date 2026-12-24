@@ -27,21 +27,21 @@ const keeper = vm.runInNewContext(from('const MAX_LAUNCHPAD', "/* --------------
   '\n;({ getLaunchpad, putLaunchpad, classListLaunchpad })', { TextDecoder, Date, JSON, Object, Array, Set, String, setTimeout, json: (o, status) => ({ o, status: status || 200 }), readLimited: async (r) => r, same: (a, b) => a === b, classListKey: async () => 'a'.repeat(64) });
 const kv = {}, env = { EDIT_PASSWORD: 'x', FLASHCARDS: { get: async (k) => (kv[k] ? JSON.parse(kv[k]) : null), put: async (k, v) => { kv[k] = v; } } };
 const lp = () => JSON.parse(kv.launchpad), cardIn = (id) => lp().items.find((i) => i.id === id);
-let saving = 0;
+let saving = 0, savedWait = 0, quarters = [], many = false;   // the pretend Class List sheet: slow on purpose, quarter ends, disputes everywhere
 const APP = (n) => 'https://physical-science-8.pages.dev/pass/?app=AKfycb' + 'z'.repeat(20) + n, SHEET = (n) => '1' + 'A'.repeat(30) + n;
 const period = (p, o) => ({ period: p, status: 'ok', assigned: 20, completed: 15, started: 18, graded: 15, scoreSum: 1200, ...o });
 const numbers = (o = {}, extra = {}) => ({ schemaVersion: 1, assignment: { completion: { status: 'ok', scores: 'live_results_grade', periods: [period('1', o), period('2', o)] }, ...extra } });
-const saved = () => Object.fromEntries(lp().items.filter((i) => i.sheet).map((i) => [i.sheet, { at: Date.now() - 3600000, result: numbers({}, { disputes: i.id === 'plain001' || i.id === 'game0001' ? { open: 2, total: 3 } : { open: 0, total: 0 } }) }]));
+const saved = () => Object.fromEntries(lp().items.filter((i) => i.sheet).map((i) => [i.sheet, { at: Date.now() - 3600000, result: numbers({}, { disputes: many || i.id === 'plain001' || i.id === 'game0001' ? { open: 2, total: 3 } : { open: 0, total: 0 } }) }]));
 const STUB = `(function(){ function post(m){ return fetch('/__lp', { method: 'POST', body: JSON.stringify(m) }).then(function(r){ return r.json(); }).then(function(d){ if(d.error){ var e = new Error(d.error); e.status = d.status; throw e; } return d; }); }
   window.PS8Pass = { ask: function(m){ return m.type === 'classList' ? Promise.resolve({ connected: true, url: location.origin + '/__sheet', key: 'k', students: 40, classes: [{ show: true, showsAs: '1' }, { show: true, showsAs: '2' }] }) : post(m); },
     view: function(){ return { teacher: true }; }, onChange: function(){}, teacherSignIn: function(){}, studentView: function(){ return false; }, setStudentView: function(){}, theme: function(){ return 'light'; } }; })();`;
 // what the tests say about a test, when a check wants something else than the pretend backend's own answer: window.$fake = {test ID: its card}
-const FAKE = `;(function(){ var CP = window.IS8ClassPass, send = CP && CP.send; if (!send) return; CP.send = function(a, d){ return send.apply(CP, arguments).then(function(r){ var f = JSON.parse(localStorage.getItem('fake') || '{}'); if (a === 'checkLaunchpad' && r.cards) Object.keys(f).forEach(function(k){ if (r.cards[k]) r.cards[k] = Object.assign({}, r.cards[k], f[k]); }); return r; }); }; })();`;
+const FAKE = `;(function(){ var CP = window.IS8ClassPass, send = CP && CP.send; if (!send) return; CP.send = function(a, d){ return send.apply(CP, arguments).then(function(r){ var f = JSON.parse(localStorage.getItem('fake') || '{}'); if (a === 'checkLaunchpad' && f.down) return { error: 'x', message: 'The tests are resting.' }; if (a === 'checkLaunchpad' && r.cards) Object.keys(f).forEach(function(k){ if (r.cards[k]) r.cards[k] = Object.assign({}, r.cards[k], f[k]); }); return r; }); }; })();`;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const pages = http.createServer(async (rq, rs) => {
   let p = decodeURIComponent(new URL(rq.url, 'http://x').pathname), body = '';
   const send = (b, t) => { rs.writeHead(200, { 'Content-Type': t, 'Cache-Control': 'no-store' }); rs.end(b); };
-  if (p === '/__sheet') { for await (const c of rq) body += c; const m = JSON.parse(body); return send(JSON.stringify({ ok: true, result: m.fn === 'launchpadSaved' ? { quarters: [], saved: saved() } : { version: '2026.12.19' } }), 'application/json'); }
+  if (p === '/__sheet') { for await (const c of rq) body += c; const m = JSON.parse(body), s = saved(); if (m.fn === 'launchpadSaved') await wait(savedWait); return send(JSON.stringify({ ok: true, result: m.fn === 'launchpadSaved' ? { quarters, saved: s } : { version: '2026.12.19' } }), 'application/json'); }
   if (p === '/__lp') {
     for await (const c of rq) body += c;
     const m = JSON.parse(body); if (m.type === 'saveLaunchpad') saving++;
@@ -107,6 +107,7 @@ window.$menu = (t) => { $('.lp-more', $row(t)).click(); return $$('.lp-popmenu b
 window.$view = () => $('.lp-tests'); window.$fw = () => ($('.lp-tests-frame') || {}).contentWindow; window.$bar = () => ($('.lp-undo') || {}).innerText || '';
 if (window.top === window) { window.$opened = []; window.open = (u) => { $opened.push(u); return null; }; }`;
 for (let k = 0, tabs = []; k < 300 && !ws; k++) { await wait(100); try { tabs = (await (await fetch('http://127.0.0.1:' + DEV + '/json')).json()).filter((t) => t.type === 'page'); } catch { /* starting */ } if (tabs.length) ws = new WebSocket(tabs[0].webSocketDebuggerUrl); }
+if (!ws) { console.log('FAIL Chrome did not start in time (is another check running?). Run it again.'); await finish(1); }
 await new Promise((r) => (ws.onopen = r));
 ws.onmessage = (e) => {
   const m = JSON.parse(e.data);
@@ -162,7 +163,7 @@ try {
   r = await js(`${READY} const w = $row('Gravity Reading'); return { btns: $$('.lp-lesson-btns .lp-btn', w).map((b) => b.textContent), label: $('.lp-overall', w).innerText, tip: $('.lp-ov', w).dataset.tip, chip: $('.lp-period .lp-pct', w).dataset.tip, dup: $$('.lp-flag').map((f) => f.textContent), disp: !!$('.lp-dispute', w), send: !!$('.lp-tosend', w), sheet: $$('.lp-table-actions a', w).length, dot: $('.lp-dot', w).className, miss: $('#lpMissing').hidden, unit: w.closest('tbody').innerText.split('\\n')[1] || '' };`);
   ok(r.btns.length === 3 && /old version/i.test(r.label) && /75%/.test(r.label) && /from the old version/.test(r.tip) && /old version/.test(r.chip), 'the row is a test\'s, with the old sheet\'s numbers marked Old version', r);
   ok(!r.dup.some((x) => /Duplicate/.test(x)) && !r.disp && !r.send && r.sheet === 1 && /ok/.test(r.dot) && r.miss, 'no duplicate flag, no old disputes or grades to send, no results sheet button, no "isn\'t on this list"', r);
-  await js('scrollTo({ top: $row("Gravity Reading").getBoundingClientRect().top + scrollY - 200, behavior: "instant" })'); await shot('2-swapped');
+  await js('scrollTo({ top: $row("Gravity Reading").getBoundingClientRect().top + scrollY - 200, behavior: "instant" })'); await wait(300); await shot('2-swapped');
   r = (await keeper.classListLaunchpad({ json: async () => ({ key: 'a'.repeat(64) }) }, env)).o.items;
   ok(r.length === 7 && r.find((i) => i.sheet === SHEET(105)).app === APP(105).split('app=')[1] && r.find((i) => i.sheet === SHEET(101)).app === APP(101).split('app=')[1], 'the Class List sheet still gets the old sheet with the old link\'s app', r);
   // the menu, the panel, the form, Delete
@@ -199,12 +200,35 @@ try {
   await js(`$b('Undo', '.lp-undo button').click(); await $until(() => /It's back/.test($bar())); await $t(500);`);
   c = cardIn('plain001');
   ok(c.link === linkOf[A] && c.old === APP(105) && c.sheet === SHEET(105) && c.title === 'Gravity Reading', 'Undo brings the new one back', c);
+  // the tests don't answer: the old numbers stay, and it says the new one's couldn't be read
+  await fake({ down: 1 }); await go('/launchpad');
+  r = await js(`${READY} const w = await $until(() => /not read/i.test($('.lp-overall', $row('Gravity Reading')).innerText) && $row('Gravity Reading')); return [$('.lp-overall', w).innerText, $('.lp-ov', w).dataset.tip];`); await shot('8-not-read');
+  ok(/old version/i.test(r[0]) && /30\/40/.test(r[0]) && /couldn't be read: The tests are resting/.test(r[1]) && !/as soon as a student/.test(r[1]), 'when the tests can\'t be read, the old numbers say the new one\'s are missing', r);
+  await fake({}); await go('/launchpad'); await js(READY);
   // a later rename in the tests program is followed
   await ask('checkEdit', { ids: [A], set: { title: 'Gravity Reading 2' } }); await go('/launchpad');
   await js(`await $until(() => $row('Gravity Reading 2')); await $t(300);`); c = cardIn('plain001');
   ok(c.title === 'Gravity Reading 2' && !('tt' in c), 'a test renamed later renames its card', c);
   r = await js(`location.hash = '#sheet/plain001'; await $until(() => location.hash === '#test/${A}/questions'); return location.hash;`);
   ok(/questions$/.test(r), 'a kept address of its old editor opens the new test', r);
+  // moved while Refresh metrics waits for the Class List sheet: the late answer is not the new test's numbers
+  const D = (await ask('checkMake', { title: 'Magnets copy', kind: 'Assessment', group: '', periods: '1' })).id, linkD = (await ask('checkList')).list.find((t) => t.id === D).link;
+  quarters = [{ name: 'Quarter 1', end: '2026-10-31' }]; await go('/launchpad'); await js(READY); savedWait = 2500;
+  r = await js(`$b('Refresh metrics').click(); await $t(200); const s = await LP_SWAP([{ card: 'plain003', test: '${D}', link: '${linkD}' }, { card: 'nosheet1', test: '${D}', link: '${linkD}' }]); await $t(3200); await $until(() => !$$('.lp-skel').length); const w = $row('Magnets'); return { s, l: $('.lp-overall', w).innerText, sheets: $$('.lp-table-actions a', w).length };`);
+  ok(r.s.done.length === 1 && r.s.refused.length === 1 && /old version/i.test(r.l) && /30\/40/.test(r.l) && !/saved/i.test(r.l), 'a card moved during Refresh metrics keeps its numbers marked Old version', r);
+  savedWait = 0; quarters = [];
+  // two cards with no sheet and no link can't both take one test
+  const E = (await ask('checkMake', { title: 'Two of them', kind: 'Assessment', group: '', periods: '1' })).id, linkE = (await ask('checkList')).list.find((t) => t.id === E).link;
+  await wait(900);
+  const bare = (k) => ({ id: 'bare000' + k, title: 'Bare ' + k, kind: '', unit: '', link: '', sheet: '', date: '' });
+  kv.launchpad = JSON.stringify({ ...lp(), items: [...lp().items, bare(1), bare(2)] }); await go('/launchpad');
+  r = await js(`${READY} return await LP_SWAP(['bare0001', 'bare0002'].map((c) => ({ card: c, test: '${E}', link: '${linkE}' })));`);
+  ok(r.done.length === 1 && r.refused.length === 1 && !r.removed.length && cardIn('bare0001') && cardIn('bare0002'), 'one test named twice moves one card and takes none away', r);
+  // disputes in many assignments: the menu stays on the screen
+  await wait(900);   // the page's own follow-up save first
+  many = true; kv.launchpad = JSON.stringify({ ...lp(), items: [...lp().items, ...Array.from({ length: 15 }, (_, k) => old('extra' + (100 + k), 'Extra Review Game ' + k, 'Review Game', 200 + k))] }); await go('/launchpad');
+  r = await js(`${READY} (await $until(() => $('#lpMetrics button.lp-dispute'))).click(); const m = $('.lp-popmenu'), b = m.getBoundingClientRect(), t = $('.topbar').getBoundingClientRect().bottom, n = $$('button', m).length; $$('button', m).pop().focus(); await $t(200); const l = document.activeElement.getBoundingClientRect(); return { n, top: b.top - t, end: b.bottom - innerHeight, last: l.bottom - innerHeight, open: !!$('.lp-popmenu') };`); await shot('9-many');
+  ok(r.n > 15 && r.top >= 0 && r.end <= 0 && r.last <= 0 && r.open, 'a long list of disputed answers scrolls inside the screen', r);
   r = await keeper.putLaunchpad(new TextEncoder().encode(JSON.stringify({ base: lp().saved, items: [{ id: 'abcdef1', title: 'x', link: linkOf[A], old: 'javascript:1' }] })), env);
   ok(r.status === 400, 'the server refuses an old link that is not a web address', r);
   ok(!dialogs && !errors.length, 'no pop-ups and no errors', [dialogs, errors.slice(0, 4)]);

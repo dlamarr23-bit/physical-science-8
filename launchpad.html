@@ -151,8 +151,8 @@
   .lp-table-actions .lp-btn{ padding:5px 8px; font-size:12px; white-space:nowrap; }
   .lp-more{ min-width:34px; }
   /* the row's More actions menu: on the page itself (not in the table), so the table's scroll box never cuts it off */
-  .lp-popmenu{ position:fixed; z-index:40; min-width:150px; padding:5px; border:1px solid var(--line); border-radius:8px; background:var(--card); box-shadow:0 6px 22px rgba(0,0,0,.18); display:flex; flex-direction:column; gap:2px; }
-  .lp-popmenu button{ text-align:left; border:0; background:transparent; color:var(--ink); font:inherit; font-size:14px; font-weight:600; padding:8px 10px; border-radius:5px; cursor:pointer; }
+  .lp-popmenu{ position:fixed; z-index:40; min-width:150px; padding:5px; border:1px solid var(--line); border-radius:8px; background:var(--card); box-shadow:0 6px 22px rgba(0,0,0,.18); display:flex; flex-direction:column; gap:2px; max-height:calc(100vh - 84px); overflow-y:auto; }
+  .lp-popmenu button{ flex:none; text-align:left; border:0; background:transparent; color:var(--ink); font:inherit; font-size:14px; font-weight:600; padding:8px 10px; border-radius:5px; cursor:pointer; }
   .lp-popmenu button:hover, .lp-popmenu button:focus-visible{ background:var(--lp-strip); }
   .lp-popmenu .lp-pop-del{ color:#b3261e; } html[data-theme="dark"] .lp-popmenu .lp-pop-del{ color:#ff9b93; }
   /* Delete (2026-12-21): the box with its choices, and the bar with Undo */
@@ -1422,7 +1422,7 @@ document.addEventListener("DOMContentLoaded", function(){
      which belong to the old sheet and not to the test}. */
   var oldMet = {};
   function setOld(a, m){
-    oldMet[a.id] = {raw: m, view: Object.assign({}, m, {old: true, saved: "", toSend: null, disputes: null, left: m.disputes && m.disputes.open || 0})};
+    oldMet[a.id] = {raw: m, view: Object.assign({}, m, {old: true, saved: "", toSend: null, disputes: null, left: m.disputes && m.disputes.open || 0, unsent: m.toSend && m.toSend.n || 0})};
   }
   function own(a){ var m = metrics[a.id]; return m && (m.state === "done" ? m : m.last) || null; }   // the card's own numbers, never the old version's
   function usesOld(a){
@@ -1431,6 +1431,9 @@ document.addEventListener("DOMContentLoaded", function(){
     if(m && (m.gone || (m.state === "loading" && !d && !m.old))) return false;
     return !(d && d.periods.some(function(p){ return p.started || p.completed || p.graded; }));
   }
+  // the old numbers are up only because the new one's couldn't be read: that is said, since a student may have started it
+  function newUnread(a){ var m = metrics[a.id]; return usesOld(a) && m && m.state === "error" ? "The new one's numbers couldn't be read: " + m.reason : ""; }
+  var OLD_UNTIL = "The new one's show here as soon as a student starts it.";
   function metOf(a){ return usesOld(a) ? oldMet[a.id].view : metrics[a.id]; }
   // cards that became a test, or went back: what is kept for a card here belongs to the one it was
   function flips(before, after){
@@ -1653,6 +1656,7 @@ document.addEventListener("DOMContentLoaded", function(){
         if(m && m.state === "done"){ m.at = Number(s.at) || 0; setOld(a, m); }
       });
       cards.forEach(function(a){
+        if(!resultsOf(cardById(a.id))) return;   // it was brought into the new format (or taken off) while this answered: these aren't its numbers
         var past = pastQuarter(a.date), s = saved[a.sheet];
         if(past && s && !all){
           var m = readMetrics(s.result);
@@ -1814,12 +1818,13 @@ document.addEventListener("DOMContentLoaded", function(){
     });
     var labels = el("div", "lp-ov-top");
     if(d.old) labels.appendChild(el("span", "lp-label lp-old", "Old version"));
+    if(newUnread(a)) labels.appendChild(el("span", "lp-label bad", "new one not read"));
     if(d.partial) labels.appendChild(el("span", "lp-label", "partial"));
     if(d.estimate) labels.appendChild(el("span", "lp-label", "estimate"));
     if(d.saved) labels.appendChild(el("span", "lp-label", "saved"));
     if(d !== m) labels.appendChild(counting(m) ? el("span", "lp-label", "counting...") : el("span", "lp-label bad", "refresh failed"));
     if(labels.childNodes.length) box.appendChild(labels);
-    withTip(box, (d.old ? "These numbers are from the old version (its Google Sheet), counted " + dayTime(d.at) + ". The new one's show here as soon as a student starts it. " : "") + "All periods it was given to: " + tips.join(" ") +
+    withTip(box, (d.old ? "These numbers are from the old version (its Google Sheet), counted " + dayTime(d.at) + ". " + (newUnread(a) || OLD_UNTIL) + " " : "") + "All periods it was given to: " + tips.join(" ") +
       (d.estimate ? " Current-roster estimate: this sheet has no roster of its own, so it is counted against today's class list." : "") +
       (d.partial ? " Partial: some periods have no number." : "") + savedNote(d) + (d !== m ? " Numbers: " + oldWhy(d, m) + "." : ""));
     box.tabIndex = 0;
@@ -1951,8 +1956,8 @@ document.addEventListener("DOMContentLoaded", function(){
       m.appendChild(b);
       if(!first) first = b;
     });
-    if(oldSheetOf(a)){
-      [["Old version (Google Sheet)", function(){ window.open(sheetUrl(a.sheet), "_blank", "noopener"); }]].concat(okLink(a.old) ? [["Go back to the old version", function(){ goBack(a); }]] : []).forEach(function(it, i){
+    if(isTest(a) && (a.sheet || okLink(a.old))){
+      (a.sheet ? [["Old version (Google Sheet)", function(){ window.open(sheetUrl(a.sheet), "_blank", "noopener"); }]] : []).concat(okLink(a.old) ? [["Go back to the old version", function(){ goBack(a); }]] : []).forEach(function(it, i){
         var b = el("button", null, it[0]); b.type = "button"; b.setAttribute("role", "menuitem");
         if(!i) b.style.borderTop = "1px solid var(--line)";
         b.addEventListener("click", function(){ closeMenu(false); it[1](); });
@@ -2795,7 +2800,8 @@ document.addEventListener("DOMContentLoaded", function(){
   function detailCompletion(box, a, periods){
     var m = metOf(a), d = shown(a);
     if(d && d.old){
-      box.appendChild(el("p", "lp-note-small", "These numbers are from the old version (its Google Sheet). The new one's show here as soon as a student starts it."));
+      box.appendChild(el("p", "lp-note-small", "These numbers are from the old version (its Google Sheet). " + (newUnread(a) || OLD_UNTIL)));
+      if(d.unsent) box.appendChild(el("p", "lp-note-small", plural(d.unsent, "grade") + " in the old Google Sheet " + (d.unsent === 1 ? "isn't" : "aren't") + " in Classroom yet. Upload " + (d.unsent === 1 ? "it" : "them") + " from the sheet's own menu."));
       if(d.left){ var lf = el("a", "lp-dispute long", "⚑ " + plural(d.left, "disputed answer") + " left in the old Google Sheet"); lf.href = sheetUrl(a.sheet); lf.target = "_blank"; lf.rel = "noopener"; box.appendChild(lf); }
     }
     if(resultsOf(a) && helperReady()){
@@ -3483,7 +3489,7 @@ document.addEventListener("DOMContentLoaded", function(){
         if(isTest(a)) return no("This card is already a test.");
         if(!t || t !== x.test) return no("The link isn't that test's student link.");
         var others = next.filter(function(o){ return testId(o.link) === t; });
-        if(others.some(function(o){ return o.sheet || o.old; })) return no("That test is already on another card.");
+        if(others.some(function(o){ return o.sheet || o.old || said.done.some(function(d){ return d.card === o.id; }); })) return no("That test is already on another card.");
         var c = Object.assign({}, a, {link: link, tt: ""});
         if(okLink(a.link)) c.old = okLink(a.link); else delete c.old;
         delete c.tg;
