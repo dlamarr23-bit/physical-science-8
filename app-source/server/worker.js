@@ -811,9 +811,13 @@ async function putLaunchpad(request, env) {
     if (!g || typeof g !== 'object') return json({ error: 'One of the assignments could not be saved.' }, 400);
     const it = { id: text(g.id, 40), title: text(g.title, 200), kind: text(g.kind, 40), unit: text(g.unit, 60), link: text(g.link, 1100), sheet: text(g.sheet, 110), date: text(g.date, 12), script: text(g.script, 110) };
     if (!it.script) delete it.script;
+    // Brought into the new format (2026-12-23): link = the new test, sheet = its old Google Sheet, old = its old student link.
+    const old = text(g.old, 1100);
+    if (old) it.old = old;
+    if (typeof g.tt === 'string') it.tt = text(g.tt, 200);   // the test's own title, while the card keeps another one
     if (typeof g.tg === 'string') it.tg = text(g.tg, 60);   // a test's unit in the tests program when it and this card last agreed (2026-12-23)
     if (!LP_ID.test(it.id) || ids.has(it.id) || !it.title) return json({ error: 'One of the assignments could not be saved.' }, 400);
-    if ((it.link && !LP_LINK.test(it.link)) || (it.sheet && !LP_SHEET.test(it.sheet)) || (it.date && !LP_DATE.test(it.date)) || (it.script && !LP_SCRIPT.test(it.script))) {
+    if ((it.link && !LP_LINK.test(it.link)) || (it.old && !LP_LINK.test(it.old)) || (it.sheet && !LP_SHEET.test(it.sheet)) || (it.date && !LP_DATE.test(it.date)) || (it.script && !LP_SCRIPT.test(it.script))) {
       return json({ error: `"${it.title}" could not be saved. Check its links.` }, 400);
     }
     ids.add(it.id);
@@ -1922,8 +1926,10 @@ async function classListLaunchpad(request, env) {
     return json({ error: 'That Site key is not right. Copy it again from the website’s Leaderboard page (Class list), into the sheet’s Settings tab.' }, 401);
   }
   const saved = await env.FLASHCARDS.get('launchpad', 'json');
+  // A card brought into the new format keeps its old sheet and old student link, so the sheet's own numbers go on being counted.
+  const APP = /[?&]app=(AKfycb[\w-]{20,200})/;
   const items = ((saved && saved.items) || []).filter((it) => it && LP_SHEET.test(String(it.sheet || ''))).map((it) => {
-    const m = /[?&]app=(AKfycb[\w-]{20,200})/.exec(String(it.link || ''));
+    const m = APP.exec(String(it.link || '')) || APP.exec(String(it.old || ''));
     return { sheet: String(it.sheet), app: m ? m[1] : '', date: LP_DATE.test(String(it.date || '')) ? String(it.date) : '' };   // date: the Class List sheet's hourly count skips past quarters
   });
   return json({ items });

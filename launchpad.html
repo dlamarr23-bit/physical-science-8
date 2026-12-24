@@ -151,8 +151,8 @@
   .lp-table-actions .lp-btn{ padding:5px 8px; font-size:12px; white-space:nowrap; }
   .lp-more{ min-width:34px; }
   /* the row's More actions menu: on the page itself (not in the table), so the table's scroll box never cuts it off */
-  .lp-popmenu{ position:fixed; z-index:40; min-width:150px; padding:5px; border:1px solid var(--line); border-radius:8px; background:var(--card); box-shadow:0 6px 22px rgba(0,0,0,.18); display:flex; flex-direction:column; gap:2px; }
-  .lp-popmenu button{ text-align:left; border:0; background:transparent; color:var(--ink); font:inherit; font-size:14px; font-weight:600; padding:8px 10px; border-radius:5px; cursor:pointer; }
+  .lp-popmenu{ position:fixed; z-index:40; min-width:150px; padding:5px; border:1px solid var(--line); border-radius:8px; background:var(--card); box-shadow:0 6px 22px rgba(0,0,0,.18); display:flex; flex-direction:column; gap:2px; max-height:calc(100vh - 84px); overflow-y:auto; }
+  .lp-popmenu button{ flex:none; text-align:left; border:0; background:transparent; color:var(--ink); font:inherit; font-size:14px; font-weight:600; padding:8px 10px; border-radius:5px; cursor:pointer; }
   .lp-popmenu button:hover, .lp-popmenu button:focus-visible{ background:var(--lp-strip); }
   .lp-popmenu .lp-pop-del{ color:#b3261e; } html[data-theme="dark"] .lp-popmenu .lp-pop-del{ color:#ff9b93; }
   /* Delete (2026-12-21): the box with its choices, and the bar with Undo */
@@ -193,6 +193,7 @@
   .lp-bar > span{ display:block; height:100%; background:var(--lp-ok); }
   .lp-bar.g75 > span{ background:#bf9000; } .lp-bar.g50 > span{ background:#e07a10; } .lp-bar.g0 > span{ background:#c5221f; }
   .lp-label{ display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.03em; padding:0 5px; border-radius:3px; border:1px solid var(--line); color:var(--ink-soft); }
+  .lp-label.lp-old{ background:var(--lp-warn); border-color:var(--lp-warnline); color:var(--ink); }
   .lp-label.bad{ border-color:var(--lp-needline); color:var(--lp-needline); }
   .lp-note-small{ font-size:11.5px; color:var(--ink-soft); }
   .lp-tip{ position:fixed; z-index:50; max-width:280px; padding:6px 9px; border-radius:6px; background:#1f2329; color:#fff; font-size:12.5px; line-height:1.4; pointer-events:none; box-shadow:0 3px 12px rgba(0,0,0,.25); }
@@ -223,6 +224,7 @@
   .lp-qfold:hover, .lp-qfold[aria-expanded="true"]{ color:var(--ink); background:var(--lp-strip); }
   .lp-dispute{ display:inline-flex; align-items:center; gap:3px; padding:1px 7px; border-radius:999px; background:#fce8e6; color:#9b2924; border:1px solid #e59b94; font-size:11.5px; font-weight:800; white-space:nowrap; text-decoration:none; }
   .lp-dispute:hover{ text-decoration:underline; }
+  button.lp-dispute{ font:inherit; font-size:11.5px; font-weight:800; cursor:pointer; }
   .lp-dispute.long{ display:flex; width:fit-content; margin:8px 0 4px; font-size:12.5px; }
   html[data-theme="dark"] .lp-dispute{ background:#5c1f1f; color:#ffb2ab; border-color:#8a3e38; }
   /* grades to send (2026-12-14) */
@@ -568,6 +570,12 @@ document.addEventListener("DOMContentLoaded", function(){
     if(m) return m[1];
     return /^[A-Za-z0-9_-]{20,100}$/.test(s) ? s : null;
   }
+  /* Brought into the new format (2026-12-23, Donny: "I want all of them added to the site so that I can open the editor for every assignment"):
+     such a card has link = the new test, sheet = its OLD Google Sheet and old = its old student link. A test's results are never in a.sheet, so
+     everything that reads or changes a results sheet asks resultsOf. */
+  function resultsOf(a){ return a && !isTest(a) && a.sheet || ""; }
+  function oldSheetOf(a){ return a && isTest(a) && a.sheet || ""; }
+  function sheetUrl(id){ return "https://docs.google.com/spreadsheets/d/" + encodeURIComponent(id) + "/edit"; }
   function today(){ var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
   function showDate(iso){
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
@@ -597,18 +605,20 @@ document.addEventListener("DOMContentLoaded", function(){
     out.splice(at, 0, it);
     return out;
   }
-  // the same assignment twice: the same student link (its app) or the same results sheet
-  function sameKeys(a){
+  // the same assignment twice: the same student link (its app) or the same results sheet.
+  // old: also a test's old version, so an assignment that was brought into the new format isn't added a second time
+  function sameKeys(a, old){
     var k = [], id = appId(a.link), t = testId(a.link);
     if(t) k.push("t" + t); else if(id) k.push("a" + id); else if(a.link) k.push("l" + String(a.link).trim());
-    if(a.sheet) k.push("s" + a.sheet);
+    if(old && t && appId(a.old)) k.push("a" + appId(a.old));
+    if(old ? a.sheet : resultsOf(a)) k.push("s" + a.sheet);
     return k;
   }
   // the other cards in list that are the same assignment as a
-  function twins(a, list){
-    var mine = sameKeys(a);
+  function twins(a, list, old){
+    var mine = sameKeys(a, old);
     if(!mine.length) return [];
-    return list.filter(function(o){ return o !== a && o.id !== a.id && sameKeys(o).some(function(k){ return mine.indexOf(k) !== -1; }); });
+    return list.filter(function(o){ return o !== a && o.id !== a.id && sameKeys(o, old).some(function(k){ return mine.indexOf(k) !== -1; }); });
   }
   function named(o){ return '"' + o.title + '"' + (o.unit ? " in " + o.unit : ""); }
 
@@ -649,6 +659,7 @@ document.addEventListener("DOMContentLoaded", function(){
       refreshTests();
       readTests();
       addFromLink();
+      tv.listed();
     }, function(err){
       if(err.status === 401) return locked();
       status(err.message + " Reload the page to try again.", true);
@@ -658,7 +669,9 @@ document.addEventListener("DOMContentLoaded", function(){
     var got = Array.isArray(d.items) ? d.items : [];
     base = d.saved || 0;
     kindLook = d.kinds && typeof d.kinds === "object" && !Array.isArray(d.kinds) ? d.kinds : {};
+    var was = items;
     items = flat(topics(base < ORDER_SINCE ? newestFirst(got) : got));
+    flips(was, items);
   }
   function look(v){ if(v && v.teacher){ if(!loaded) load(); } else locked(); }
   $("lpSignIn").addEventListener("click", function(){
@@ -695,7 +708,9 @@ document.addEventListener("DOMContentLoaded", function(){
     }).then(function(d){
       if(d.redo) return saveNow(fn, kinds, true);
       if(!loaded) return;
+      var was = items;
       items = next;
+      flips(was, next);
       if(kinds) kindLook = newKinds;
       base = d.saved || base;
       draw();
@@ -966,12 +981,13 @@ document.addEventListener("DOMContentLoaded", function(){
     var run = testRun, ids = [];
     cards.forEach(function(a){
       var was = metrics[a.id], t = testId(a.link);
-      metrics[a.id] = {state: "loading", last: was && (was.state === "done" ? was : was.last) || null};
+      metrics[a.id] = {state: "loading", old: usesOld(a), last: was && (was.state === "done" ? was : was.last) || null};
       if(ids.indexOf(t) === -1) ids.push(t);
     });
     drawSoon();
     var settle = function(a, m){
       var was = metrics[a.id];
+      if(!isTest(cardById(a.id))) return;   // it went back to its old version while this answered
       if(m.state !== "done" && was && was.last) m.last = was.last;
       metrics[a.id] = m;
     };
@@ -1030,7 +1046,7 @@ document.addEventListener("DOMContentLoaded", function(){
     s.appendChild(bt);
   }
   function testGradesSec(s, a, c){
-    var d = shown(a), t = toSendOf(d);
+    var d = own(a), t = toSendOf(d);
     if(t && t.state === "ok"){
       var tb = el("div", "lp-tosend-box");
       if(t.n){
@@ -1047,9 +1063,24 @@ document.addEventListener("DOMContentLoaded", function(){
   function isLesson(a){ var id = appId(a.link), c = id && codes[id]; return Boolean(c && c.kind === "live-lesson") || /^live lesson\b/i.test(a.title || ""); }
   function isVideoCheck(a){ var id = appId(a.link), c = id && codes[id]; return Boolean(c && c.kind === "video-check") || (!(c && c.kind) && /^video check\b/i.test(a.title || "")); }
   function goodLessonLink(u){ return /^https:\/\/(physical-science-8\.pages\.dev\/|script\.google\.com\/)[^\s"'<>]+$/.test(String(u || "")) ? String(u) : ""; }
+  /* Old assignments that keep their own page and Google Sheet (2026-12-23, Donny: "Keep the game, add an editor"): Review Games, the Video Check,
+     the Live Lesson and the Escape Room. Edit opens their questions in the same view as a test's (#sheet/<card id>, saved in their own sheet). */
+  function hasOldEditor(a){
+    var id = appId(a.link), c = id && codes[id];
+    return Boolean(resultsOf(a)) && (/^(review game|video check|ll|live lesson|escape room)$/i.test(String(a.kind || "").trim()) || isLesson(a) || isVideoCheck(a) ||
+      Boolean(c && /^(review-game|net-force-escape-room)$/.test(c.kind || "")));
+  }
+  function editPage(a){ return "#sheet/" + encodeURIComponent(a.id); }
+  function oldBtns(box, a){
+    var e = el("a", "lp-btn alt", "\u270E Edit"); e.href = editPage(a); e.dataset.focus = "old-edit:" + a.id;
+    withTip(e, "Edit the questions of " + a.title); box.appendChild(e);
+    var r = el("a", "lp-btn alt", "\u2630 Results"); r.href = sheetUrl(a.sheet); r.target = "_blank"; r.rel = "noopener"; r.dataset.focus = "old-results:" + a.id;
+    withTip(r, "Open the Google Sheet with the results of " + a.title); box.appendChild(r);
+  }
   function lessonBtns(a){
     var box = el("div", "lp-lesson-btns");
-    (isVideoCheck(a) ? [["live", "Live lesson", "Open the live lesson screen for " + a.title + " (put it on the projector: the video stops at each question and it pops up on every student's device)"]] :
+    if(hasOldEditor(a)) oldBtns(box, a);
+    if((isLesson(a) || isVideoCheck(a)) && okLink(a.link)) (isVideoCheck(a) ? [["live", "Live lesson", "Open the live lesson screen for " + a.title + " (put it on the projector: the video stops at each question and it pops up on every student's device)"]] :
     [["board", "Projector", "Open the projector board for " + a.title + " (the computer on the projector)"],
      ["remote", "Remote", "Open your remote for " + a.title + " (move the slides, lock screens, see answers)"]]).forEach(function(x){
       var b = el("button", "lp-btn alt"); b.type = "button"; b.dataset.focus = x[0] + ":" + a.id;
@@ -1308,7 +1339,7 @@ document.addEventListener("DOMContentLoaded", function(){
     var sets = setsLine(a);
     if(sets) c.appendChild(sets);
     var dup = twins(a, items);
-    if(dup.length) c.appendChild(el("div", "lp-nolink lp-dup", "Duplicate entry: same " + (dup.some(function(o){ return o.sheet && o.sheet === a.sheet; }) ? "results sheet" : "student link") +
+    if(dup.length) c.appendChild(el("div", "lp-nolink lp-dup", "Duplicate entry: same " + (dup.some(function(o){ return resultsOf(o) && resultsOf(o) === resultsOf(a); }) ? "results sheet" : "student link") +
       " as " + dup.map(named).join(", ") + ". Use \u22EF > Delete on one of them."));
     var note = codeNote(a);
     if(note) c.appendChild(el("div", "lp-code" + (note.cls ? " " + note.cls : ""), note.text));
@@ -1323,7 +1354,7 @@ document.addEventListener("DOMContentLoaded", function(){
       cp.addEventListener("click", function(){ copyLink(link, cp); });
       bt.appendChild(cp);
     }
-    if(a.sheet){ var s = el("a", "lp-btn alt", "Results sheet"); s.href = "https://docs.google.com/spreadsheets/d/" + encodeURIComponent(a.sheet) + "/edit"; s.target = "_blank"; s.rel = "noopener"; bt.appendChild(s); }
+    if(resultsOf(a)){ var s = el("a", "lp-btn alt", "Results sheet"); s.href = sheetUrl(a.sheet); s.target = "_blank"; s.rel = "noopener"; bt.appendChild(s); }
     var ed = el("button", "lp-btn quiet", "Edit"); ed.type = "button";
     ed.setAttribute("aria-label", "Edit " + a.title);
     ed.addEventListener("click", function(){ form(a); });
@@ -1385,7 +1416,39 @@ document.addEventListener("DOMContentLoaded", function(){
      totals add the sums, never average the averages. No grade yet = a dash, never 0%. */
   var metrics = {}, metQueue = [], metRunning = 0, metRun = 0, metAt = 0, metTotal = 0;
   var metKeep = {}, metSaved = {n: 0, at: 0}, metQuarters = [], metQuartersWhy = "", metGettingSaved = false;
-  function clearMetrics(){ testRun++; lessonLinks = {}; metrics = {}; metQueue = []; metRun++; metAt = 0; metTotal = 0; metKeep = {}; metSaved = {n: 0, at: 0}; metQuarters = []; metQuartersWhy = ""; metGettingSaved = false; metHourlyAt = 0; metSavedTried = false; }
+  function clearMetrics(){ oldMet = {}; testRun++; lessonLinks = {}; metrics = {}; metQueue = []; metRun++; metAt = 0; metTotal = 0; metKeep = {}; metSaved = {n: 0, at: 0}; metQuarters = []; metQuartersWhy = ""; metGettingSaved = false; metHourlyAt = 0; metSavedTried = false; }
+  /* The old version's numbers (2026-12-23): a card brought into the new format shows what its old Google Sheet last counted, marked Old version,
+     until a student has started the new one. oldMet[card id] = {raw: the sheet's numbers, view: the same without its disputes and grades to send,
+     which belong to the old sheet and not to the test}. */
+  var oldMet = {};
+  function setOld(a, m){
+    oldMet[a.id] = {raw: m, view: Object.assign({}, m, {old: true, saved: "", toSend: null, disputes: null, left: m.disputes && m.disputes.open || 0, unsent: m.toSend && m.toSend.n || 0})};
+  }
+  function own(a){ var m = metrics[a.id]; return m && (m.state === "done" ? m : m.last) || null; }   // the card's own numbers, never the old version's
+  function usesOld(a){
+    if(!oldMet[a.id] || !oldSheetOf(a)) return false;
+    var m = metrics[a.id], d = own(a);
+    if(m && (m.gone || (m.state === "loading" && !d && !m.old))) return false;
+    return !(d && d.periods.some(function(p){ return p.started || p.completed || p.graded; }));
+  }
+  // the old numbers are up only because the new one's couldn't be read: that is said, since a student may have started it
+  function newUnread(a){ var m = metrics[a.id]; return usesOld(a) && m && m.state === "error" ? "The new one's numbers couldn't be read: " + m.reason : ""; }
+  var OLD_UNTIL = "The new one's show here as soon as a student starts it.";
+  function metOf(a){ return usesOld(a) ? oldMet[a.id].view : metrics[a.id]; }
+  // cards that became a test, or went back: what is kept for a card here belongs to the one it was
+  function flips(before, after){
+    var was = {};
+    before.forEach(function(o){ was[o.id] = o; });
+    after.forEach(function(a){
+      var o = was[a.id], d;
+      if(!o || isTest(o) === isTest(a)) return;
+      d = own(a);
+      delete ctl[a.id]; delete metrics[a.id]; delete lessonLinks[a.id];
+      if(oldSheetOf(a)){ if(d) setOld(a, d); }
+      else if(oldMet[a.id]){ metrics[a.id] = oldMet[a.id].raw; delete oldMet[a.id]; }
+      if(panelFor === a.id) setTimeout(function(){ var c = cardById(a.id); if(c && panelFor === a.id){ loadCtl(c); drawPanel(false); } }, 0);
+    });
+  }
   function isCount(n){ return typeof n === "number" && isFinite(n) && Math.floor(n) === n && n >= 0; }
   function cleanText(s, max){ return String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").slice(0, max || 200); }
   function sortPeriod(a, b){ return ((Number(a) || 999) - (Number(b) || 999)) || String(a).localeCompare(String(b)); }
@@ -1549,11 +1612,12 @@ document.addEventListener("DOMContentLoaded", function(){
       metQuartersWhy = "";
       var saved = r.saved && typeof r.saved === "object" ? r.saved : {};
       items.forEach(function(a){
-        var s = !isTest(a) && a.sheet && saved[a.sheet];
+        var s = a.sheet && saved[a.sheet];
         if(!s) return;
         var m = readMetrics(s.result), cur = metrics[a.id];
         if(m.state !== "done") return;
         m.at = Number(s.at) || 0;
+        if(isTest(a)){ setOld(a, m); return; }
         if(pastQuarter(a.date)) m.saved = quarterOf(a.date) || "a past quarter";
         if(cur && (cur.state === "loading" || (cur.state === "done" && cur.at >= m.at))) return;
         metrics[a.id] = m;
@@ -1587,7 +1651,12 @@ document.addEventListener("DOMContentLoaded", function(){
           "Your Class List sheet needs its update to 2026.12.08c to keep past quarters' numbers and to send averages (Update now in its box)." : "Couldn't get the saved numbers (" + r.failed.message + "), so every assignment was counted.") :
         (!metQuarters.length ? "No quarter dates, so every assignment is counted each time. " + (r.quartersError ? cleanText(r.quartersError) : "Google Classroom didn't send its grading periods.") : "");
       var saved = r && r.saved && typeof r.saved === "object" ? r.saved : {};
+      items.forEach(function(a){
+        var s = oldSheetOf(a) && saved[a.sheet], m = s && readMetrics(s.result);
+        if(m && m.state === "done"){ m.at = Number(s.at) || 0; setOld(a, m); }
+      });
       cards.forEach(function(a){
+        if(!resultsOf(cardById(a.id))) return;   // it was brought into the new format (or taken off) while this answered: these aren't its numbers
         var past = pastQuarter(a.date), s = saved[a.sheet];
         if(past && s && !all){
           var m = readMetrics(s.result);
@@ -1628,6 +1697,8 @@ document.addEventListener("DOMContentLoaded", function(){
       return {state: "error", reason: err.message};
     }).then(function(m){
       if(run !== metRun){ after(); return; }   // signed out, or a newer refresh started
+      var now = cardById(a.id);
+      if(now && isTest(now)){ if(m.state === "done") setOld(now, m); after(); drawSoon(); return; }   // it was brought into the new format meanwhile
       var was = metrics[a.id];
       if(m.state !== "done" && was && was.last) m.last = was.last;   // keep the last numbers that worked, labeled with their time
       metrics[a.id] = m;
@@ -1654,15 +1725,15 @@ document.addEventListener("DOMContentLoaded", function(){
       var p = c && c.show ? cleanText(c.showsAs, 20).trim() : "";
       if(p && !/\btest\b/i.test(p) && out.indexOf(p) === -1) out.push(p);
     });
-    Object.keys(metrics).forEach(function(id){
-      var m = metrics[id].state === "done" ? metrics[id] : metrics[id].last;
+    items.forEach(function(a){
+      var m = shown(a);
       if(m) m.periods.forEach(function(p){ if(out.indexOf(p.period) === -1) out.push(p.period); });
     });
     return out.sort(sortPeriod);
   }
   function band(pct){ return pct >= 90 ? "g90" : pct >= 75 ? "g75" : pct >= 50 ? "g50" : "g0"; }
   function pctOf(done, of){ return Math.round(done / of * 100); }
-  function shown(a){ var m = metrics[a.id]; return m && (m.state === "done" ? m : m.last) || null; }
+  function shown(a){ var m = metOf(a); return m && (m.state === "done" ? m : m.last) || null; }
   function sumOf(list){   // [m, ...] -> {completed, assigned, started, graded, scoreSum}: sums of counts, never an average of percents
     var s = {completed: 0, assigned: 0, started: 0, startedKnown: true, graded: 0, scoreSum: 0};
     list.forEach(function(m){ m.periods.forEach(function(p){
@@ -1684,7 +1755,7 @@ document.addEventListener("DOMContentLoaded", function(){
   // one period cell: completion, then average score, side by side (Donny, 2026-12-11: "there is more than enough room to have
   // completion and average score both in the same row"; the Completion / Average score switch is gone)
   function periodCell(a, period){
-    var m = metrics[a.id], d = shown(a);
+    var m = metOf(a), d = shown(a);
     if(!m || !d) return periodChip(a, period, "done");   // not loaded, loading or failed: one mark for the cell
     var pair = el("span", "lp-pair");
     pair.appendChild(periodChip(a, period, "done"));
@@ -1693,7 +1764,7 @@ document.addEventListener("DOMContentLoaded", function(){
   }
   function whyNone(m){ return (m.state === "none" ? "" : m.state === "unsupported" ? "Completion not supported: " : "Couldn't load: ") + m.reason; }
   function periodChip(a, period, view){
-    var m = metrics[a.id], d = shown(a);
+    var m = metOf(a), d = shown(a);
     if(!m) return dash("unk", "", "Not loaded yet: click Refresh metrics.");
     if(m.state === "loading" && !d){ var sk = el("span", "lp-skel"); sk.setAttribute("role", "img"); sk.setAttribute("aria-label", "Loading"); return sk; }
     if(!d) return dash("unk", "", whyNone(m));
@@ -1701,7 +1772,7 @@ document.addEventListener("DOMContentLoaded", function(){
     if(!p) return dash("unk", "", "No number for " + who + " from this sheet.");
     if(p.na) return dash("na", "", "Not assigned to " + who + ".");
     if(p.unknown) return dash("unk", "", p.reason);
-    var tail = (d.estimate ? " Current-roster estimate." : "") + (d.saved ? savedNote(d) : " Counted " + dayTime(d.at) + ".") + (d !== m ? " " + (counting(m) ? "Counting again now." : "From " + dayTime(d.at) + "; the last refresh failed.") : "");
+    var tail = (d.old ? " From the old version (its Google Sheet)." : "") + (d.estimate ? " Current-roster estimate." : "") + (d.saved ? savedNote(d) : " Counted " + dayTime(d.at) + ".") + (d !== m ? " " + (counting(m) ? "Counting again now." : "From " + dayTime(d.at) + "; the last refresh failed.") : "");
     if(view === "avg"){
       if(p.na) return dash("na", "", "Not assigned to " + who + ".");
       if(!d.scores) return dash("unk", "", noScoreWhy(d));
@@ -1718,7 +1789,7 @@ document.addEventListener("DOMContentLoaded", function(){
   }
   function time(t){ return new Date(t).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}); }
   function overallCell(cell, a){
-    var m = metrics[a.id], d = shown(a);
+    var m = metOf(a), d = shown(a);
     if(!m){ cell.appendChild(dash("unk", "", "Not loaded yet: click Refresh metrics.")); return; }
     if(m.state === "loading" && !d){ var sk = el("span", "lp-skel wide"); sk.setAttribute("role", "img"); sk.setAttribute("aria-label", "Loading"); cell.appendChild(sk); return; }
     if(!d){
@@ -1746,12 +1817,14 @@ document.addEventListener("DOMContentLoaded", function(){
       box.appendChild(line);
     });
     var labels = el("div", "lp-ov-top");
+    if(d.old) labels.appendChild(el("span", "lp-label lp-old", "Old version"));
+    if(newUnread(a)) labels.appendChild(el("span", "lp-label bad", "new one not read"));
     if(d.partial) labels.appendChild(el("span", "lp-label", "partial"));
     if(d.estimate) labels.appendChild(el("span", "lp-label", "estimate"));
     if(d.saved) labels.appendChild(el("span", "lp-label", "saved"));
     if(d !== m) labels.appendChild(counting(m) ? el("span", "lp-label", "counting...") : el("span", "lp-label bad", "refresh failed"));
     if(labels.childNodes.length) box.appendChild(labels);
-    withTip(box, "All periods it was given to: " + tips.join(" ") +
+    withTip(box, (d.old ? "These numbers are from the old version (its Google Sheet), counted " + dayTime(d.at) + ". " + (newUnread(a) || OLD_UNTIL) + " " : "") + "All periods it was given to: " + tips.join(" ") +
       (d.estimate ? " Current-roster estimate: this sheet has no roster of its own, so it is counted against today's class list." : "") +
       (d.partial ? " Partial: some periods have no number." : "") + savedNote(d) + (d !== m ? " Numbers: " + oldWhy(d, m) + "." : ""));
     box.tabIndex = 0;
@@ -1761,7 +1834,7 @@ document.addEventListener("DOMContentLoaded", function(){
   function unitSummary(list){
     var word = "Unit completion";
     var box = el("span", "lp-unit-sum"), rep = list.filter(function(a){ var d = shown(a), t = d && sumOf([d]); return t && t.assigned > 0; });
-    if(!Object.keys(metrics).length){ box.appendChild(el("span", "lp-unavailable", word + ": –")); return box; }
+    if(!rep.length && !Object.keys(metrics).length){ box.appendChild(el("span", "lp-unavailable", word + ": –")); return box; }
     if(list.some(function(a){ return metrics[a.id] && metrics[a.id].state === "loading" && !shown(a); }) && !rep.length){ box.appendChild(el("span", "lp-skel wide")); return box; }
     if(!rep.length){ box.appendChild(el("span", "lp-unavailable", word + ": – (no assignments reporting)")); return box; }
     var s = sumOf(rep.map(shown)), pct = pctOf(s.completed, s.assigned);
@@ -1812,8 +1885,14 @@ document.addEventListener("DOMContentLoaded", function(){
     var dspCards = items.filter(function(a){ var d = shown(a); return d && d.disputes && d.disputes.open; });
     if(dspCards.length){
       var openN = dspCards.reduce(function(n, a){ return n + shown(a).disputes.open; }, 0);
-      var al = el("span", "lp-dispute", "⚑ " + openN + " disputed answer" + (openN === 1 ? "" : "s") + " waiting in " + dspCards.length + " assignment" + (dspCards.length === 1 ? "" : "s"));
-      withTip(al, dspCards.map(function(a){ return a.title + ": " + shown(a).disputes.open; }).join("; "));
+      var alText = "⚑ " + plural(openN, "disputed answer") + " waiting in " + plural(dspCards.length, "assignment"), al;
+      if(dspCards.length === 1){ al = el("a", "lp-dispute", alText); toDisputes(al, dspCards[0]); al.dataset.focus = "disputes"; }
+      else {
+        al = el("button", "lp-dispute", alText + " ▾"); al.type = "button"; al.dataset.focus = "menu:+dsp";
+        al.setAttribute("aria-haspopup", "menu"); al.setAttribute("aria-expanded", String(menuFor === "+dsp"));
+        al.addEventListener("click", function(){ if(menuFor === "+dsp") closeMenu(true); else openDisputes(al, dspCards); });
+      }
+      al.title = dspCards.map(function(a){ return a.title + ": " + shown(a).disputes.open; }).join("; ");
       box.appendChild(al);
     }
     var sendCards = items.filter(function(a){ var t = toSendOf(shown(a)); return (a.sheet || isTest(a)) && t && t.n; });
@@ -1834,7 +1913,7 @@ document.addEventListener("DOMContentLoaded", function(){
   var menuFor = "", menuBox = null;
   function closeMenu(refocus){
     if(menuBox){ menuBox.remove(); menuBox = null; }
-    var b = menuFor === "+new" ? $("lpAdd") : menuFor && $("lpList").querySelector('[data-focus="menu:' + CSS.escape(menuFor) + '"]');
+    var b = menuFor === "+new" ? $("lpAdd") : menuFor === "+dsp" ? $("lpMetrics").querySelector('[data-focus="menu:+dsp"]') : menuFor && $("lpList").querySelector('[data-focus="menu:' + CSS.escape(menuFor) + '"]');
     if(b) b.setAttribute("aria-expanded", "false");
     menuFor = "";
     if(refocus && b) b.focus();
@@ -1844,6 +1923,21 @@ document.addEventListener("DOMContentLoaded", function(){
   var MENU_ITEMS = [["Refresh numbers", "refresh"], ["Question by question", "questions"], ["Post to Classroom", "classroom"], ["Due dates and topic", "classroom"], ["Points and late penalty", "points"],
     ["Upload grades", "grades"], ["Checklist settings", "settings"], ["Completion by period", "completion"], ["Code and updates", "code"]];
   var TEST_MENU = [["Refresh numbers", "refresh"], ["Question by question", "questions"], ["Settings", "go:settings"], ["Assign and Classroom", "go:assign"], ["Upload grades", "grades"], ["Completion by period", "completion"]];
+  // the disputed answers at the top, when several assignments have some: which one to open
+  function openDisputes(btn, cards){
+    closeMenu(false);
+    menuFor = "+dsp"; btn.setAttribute("aria-expanded", "true");
+    var m = el("div", "lp-popmenu"); m.setAttribute("role", "menu"); m.setAttribute("aria-label", "Assignments with disputed answers");
+    cards.forEach(function(a){
+      var b = el("button", null, a.title); b.type = "button"; b.setAttribute("role", "menuitem");
+      b.appendChild(el("small", null, plural(shown(a).disputes.open, "disputed answer") + (isTest(a) ? "" : " (opens its Google Sheet)")));
+      b.addEventListener("click", function(){ closeMenu(false); if(isTest(a)) location.hash = testPage(a, "results/disputes"); else window.open(sheetUrl(a.sheet), "_blank", "noopener"); });
+      m.appendChild(b);
+    });
+    menuKeys(m);
+    document.body.appendChild(m); menuBox = m; placeMenu(btn);
+    m.querySelector("button").focus();
+  }
   function openMenu(a, btn){
     closeMenu(false);
     menuFor = a.id;
@@ -1862,6 +1956,14 @@ document.addEventListener("DOMContentLoaded", function(){
       m.appendChild(b);
       if(!first) first = b;
     });
+    if(isTest(a) && (a.sheet || okLink(a.old))){
+      (a.sheet ? [["Old version (Google Sheet)", function(){ window.open(sheetUrl(a.sheet), "_blank", "noopener"); }]] : []).concat(okLink(a.old) ? [["Go back to the old version", function(){ goBack(a); }]] : []).forEach(function(it, i){
+        var b = el("button", null, it[0]); b.type = "button"; b.setAttribute("role", "menuitem");
+        if(!i) b.style.borderTop = "1px solid var(--line)";
+        b.addEventListener("click", function(){ closeMenu(false); it[1](); });
+        m.appendChild(b);
+      });
+    }
     var ed = el("button", null, "Edit card"); ed.type = "button"; ed.setAttribute("role", "menuitem");
     ed.addEventListener("click", function(){ closeMenu(false); form(a); });
     ed.style.borderTop = "1px solid var(--line)";
@@ -1886,7 +1988,9 @@ document.addEventListener("DOMContentLoaded", function(){
   function placeMenu(btn){
     if(!menuBox) return;
     var r = btn.getBoundingClientRect(), w = menuBox.offsetWidth, h = menuBox.offsetHeight;
-    var top = r.bottom + 4 + h > window.innerHeight ? Math.max(4, r.top - 4 - h) : r.bottom + 4;
+    var bar = document.querySelector(".topbar"), under = bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
+    var top = r.bottom + 4 + h > window.innerHeight ? r.top - 4 - h : r.bottom + 4;
+    if(top < under + 4) top = Math.max(under + 4, window.innerHeight - h - 4);   // no room above either: beside the button, never under the site's bar
     menuBox.style.top = top + "px";
     menuBox.style.left = Math.max(4, Math.min(window.innerWidth - w - 4, r.right - w)) + "px";
   }
@@ -2111,8 +2215,8 @@ document.addEventListener("DOMContentLoaded", function(){
     if(d0 && d0.disputes && d0.disputes.open) wrap.appendChild(disputeLink(a, d0.disputes, false));
     if(toSendOf(d0) && d0.toSend.n) wrap.appendChild(toSendChip(a, d0.toSend));
     title.appendChild(wrap);
-    if((isLesson(a) || isVideoCheck(a)) && okLink(a.link)) title.appendChild(lessonBtns(a));
-    else if(isTest(a)) title.appendChild(testBtns(a));
+    if(isTest(a)) title.appendChild(testBtns(a));
+    else if(hasOldEditor(a) || ((isLesson(a) || isVideoCheck(a)) && okLink(a.link))) title.appendChild(lessonBtns(a));
     var flags = el("div", "lp-row-flags"), dup = twins(a, items);
     if(dup.length) flags.appendChild(el("span", "lp-flag", "Duplicate entry"));
     if(!okLink(a.link)) flags.appendChild(el("span", "lp-flag", "No student link"));
@@ -2133,8 +2237,8 @@ document.addEventListener("DOMContentLoaded", function(){
       cp.addEventListener("click", function(){ copyIcon(link, cp); });
       actions.appendChild(o); actions.appendChild(cp);
     } else { actions.appendChild(el("span", "lp-ico lp-ico-off")); actions.appendChild(el("span", "lp-ico lp-ico-off")); }
-    if(a.sheet){
-      var s = iconBtn("a", SVG.sheet, "Open the results sheet for " + a.title); s.href = "https://docs.google.com/spreadsheets/d/" + encodeURIComponent(a.sheet) + "/edit";
+    if(resultsOf(a)){
+      var s = iconBtn("a", SVG.sheet, "Open the results sheet for " + a.title); s.href = sheetUrl(a.sheet);
       s.target = "_blank"; s.rel = "noopener"; s.dataset.focus = "results:" + a.id; actions.appendChild(s);
     } else actions.appendChild(el("span", "lp-ico lp-ico-off"));
     var more = el("button", "lp-btn alt lp-more", "⋯"); more.type = "button";
@@ -2149,25 +2253,32 @@ document.addEventListener("DOMContentLoaded", function(){
     return function(hidden){ row.hidden = hidden; qrows.forEach(function(r){ r.hidden = hidden; }); };
   }
   var qOpen = {};   // cards whose question rows are open (this visit only)
-  // the alert for disputed answers still waiting (Status New in the sheet's Disputed Answers tab): opens the results sheet
+  /* The alert for disputed answers still waiting. A test's are answered on its own page, Results > Disputes (2026-12-23, Donny: "For disputed
+     answers, if there is no sheet any more, where do I make these changes?"); an old assignment's in its sheet's Disputed Answers tab. */
+  function toDisputes(x, a){
+    if(isTest(a)) x.href = testPage(a, "results/disputes");
+    else if(a.sheet){ x.href = sheetUrl(a.sheet); x.target = "_blank"; x.rel = "noopener"; }
+  }
   function disputeLink(a, dsp, long){
-    var words = dsp.open + " dispute" + (dsp.open === 1 ? "" : "s");
-    var x = el(a.sheet ? "a" : "span", "lp-dispute" + (long ? " long" : ""), long ? "⚑ " + words + " waiting in the Disputed Answers tab" : "⚑ " + words);
-    if(a.sheet){ x.href = "https://docs.google.com/spreadsheets/d/" + encodeURIComponent(a.sheet) + "/edit"; x.target = "_blank"; x.rel = "noopener"; }
+    var words = plural(dsp.open, "disputed answer"), test = isTest(a);
+    var x = el(test || a.sheet ? "a" : "span", "lp-dispute" + (long ? " long" : ""), long ? "⚑ " + words + (test ? " waiting: open Results > Disputes" : " waiting in the Disputed Answers tab") : "⚑ " + words);
+    toDisputes(x, a); x.dataset.focus = (long ? "disputes-long:" : "disputes:") + a.id;
+    if(test){ withTip(x, words + (dsp.open === 1 ? " is" : " are") + " waiting for you in " + a.title + " (" + dsp.total + " in all). Click to answer " + (dsp.open === 1 ? "it" : "them") + " in Results > Disputes."); return x; }
     withTip(x, dsp.open + " disputed answer" + (dsp.open === 1 ? " still says" : "s still say") + " New in this sheet's Disputed Answers tab (" + dsp.total + " in all). Click to open the results sheet.");
     return x;
   }
   // the question rows under a card: one per question, a cell per period (% green of the students there who answered it), all periods at the end
   function questionRows(a, body, periods, hidden){
-    var rows = [], d = shown(a), q = d && d.questions, m = metrics[a.id], cols = 2 + periods.length + 3;
+    var rows = [], d = shown(a), q = d && d.questions, m = metOf(a), cols = 2 + periods.length + 3;
     function add(tr){ tr.hidden = hidden; body.appendChild(tr); rows.push(tr); return tr; }
     var head = add(el("tr", "lp-q-head")), hc = lpCell(head, null);
     hc.colSpan = cols;
     var line = el("div", "lp-q-headline");
+    if(d && d.old) line.appendChild(el("span", "lp-label lp-old", "Old version"));
     line.appendChild(el("span", null, q ? "Question by question: the percent green of the students in each class who answered it (hover for green, yellow and red)." :
       m && m.state === "loading" ? "Counting..." : d ? "No question numbers yet: your Class List sheet sends them from its 2026.12.12 update. Refresh this assignment after that." :
       "No numbers yet for this assignment."));
-    if(a.sheet && helperReady()){
+    if(resultsOf(a) && helperReady()){
       var go = el("button", "lp-linkbtn", m && m.state === "loading" ? "Counting..." : "Refresh this assignment"); go.type = "button";
       go.disabled = Boolean(m && m.state === "loading");
       go.addEventListener("click", function(){ refreshOne(a); });
@@ -2451,7 +2562,8 @@ document.addEventListener("DOMContentLoaded", function(){
       var o = el("a", "lp-btn", "Open assignment"); o.href = link; o.target = "_blank"; o.rel = "noopener"; bt.appendChild(o);
       var cp = el("button", "lp-btn alt", "Copy link"); cp.type = "button"; cp.addEventListener("click", function(){ copyLink(link, cp); }); bt.appendChild(cp);
     }
-    if(a.sheet){ var s = el("a", "lp-btn alt", "Results sheet"); s.href = "https://docs.google.com/spreadsheets/d/" + encodeURIComponent(a.sheet) + "/edit"; s.target = "_blank"; s.rel = "noopener"; bt.appendChild(s); }
+    if(hasOldEditor(a)){ var qe = el("a", "lp-btn alt", "Edit questions"); qe.href = editPage(a); bt.appendChild(qe); }
+    if(a.sheet){ var s = el("a", "lp-btn alt", isTest(a) ? "Old version (Google Sheet)" : "Results sheet"); s.href = sheetUrl(a.sheet); s.target = "_blank"; s.rel = "noopener"; bt.appendChild(s); }
     bt.appendChild(btn("Edit card", "quiet", function(){ form(a); }));
     head.appendChild(bt);
     box.appendChild(head);
@@ -2686,8 +2798,13 @@ document.addEventListener("DOMContentLoaded", function(){
     s.appendChild(el("p", "lp-note-small", "Drafts: you return them in Classroom. Every upload is listed in the sheet's Grade Uploads tab."));
   }
   function detailCompletion(box, a, periods){
-    var m = metrics[a.id], d = shown(a);
-    if(a.sheet && helperReady()){
+    var m = metOf(a), d = shown(a);
+    if(d && d.old){
+      box.appendChild(el("p", "lp-note-small", "These numbers are from the old version (its Google Sheet). " + (newUnread(a) || OLD_UNTIL)));
+      if(d.unsent) box.appendChild(el("p", "lp-note-small", plural(d.unsent, "grade") + " in the old Google Sheet " + (d.unsent === 1 ? "isn't" : "aren't") + " in Classroom yet. Upload " + (d.unsent === 1 ? "it" : "them") + " from the sheet's own menu."));
+      if(d.left){ var lf = el("a", "lp-dispute long", "⚑ " + plural(d.left, "disputed answer") + " left in the old Google Sheet"); lf.href = sheetUrl(a.sheet); lf.target = "_blank"; lf.rel = "noopener"; box.appendChild(lf); }
+    }
+    if(resultsOf(a) && helperReady()){
       var one = btn(m && m.state === "loading" ? "Counting..." : "Refresh this assignment", "alt", function(){ refreshOne(a); });
       one.disabled = Boolean(m && m.state === "loading");
       box.appendChild(one);
@@ -2772,7 +2889,7 @@ document.addEventListener("DOMContentLoaded", function(){
       "The Code dot only says whether the sheet's code is up to date (green up to date, red update needed, yellow optional update)."));
     if(keep){ var back = list.querySelector('[data-focus="' + CSS.escape(keep) + '"]'); if(back && !back.closest("[hidden]")) back.focus({preventScroll: true}); }
     panelLive();
-    if(menuFor && menuFor !== "+new"){ var mb = list.querySelector('[data-focus="menu:' + CSS.escape(menuFor) + '"]'); if(mb && !mb.closest("[hidden]")) placeMenu(mb); else closeMenu(false); }
+    if(menuFor && menuFor.charAt(0) !== "+"){ var mb = list.querySelector('[data-focus="menu:' + CSS.escape(menuFor) + '"]'); if(mb && !mb.closest("[hidden]")) placeMenu(mb); else closeMenu(false); }
   }
 
   /* ---------- Move to bottom: the topic on top goes to the end, saved at once (Undo puts it back on top) ---------- */
@@ -3043,7 +3160,7 @@ document.addEventListener("DOMContentLoaded", function(){
       if(it.unit && units.indexOf(it.unit) === -1) units.push(it.unit);
     });
     var fLink = field(box, "Student link", "In the sheet: Self-Check > Show student link, then copy it. For a test: open it, then Copy link.", input("lpFLink", "url", a.link, "https://physical-science-8.pages.dev/pass/?app=..."));
-    var fSheet = field(box, "Results sheet", "Copy the sheet's address from the top of its browser tab.", input("lpFSheet", "url", a.sheet ? "https://docs.google.com/spreadsheets/d/" + a.sheet + "/edit" : "", "https://docs.google.com/spreadsheets/d/..."));
+    var fSheet = field(box, isTest(a) ? "Old version's Google Sheet" : "Results sheet", isTest(a) ? "Only for one that came from an old assignment. Its new results are in Results, not in this sheet." : "Copy the sheet's address from the top of its browser tab.", input("lpFSheet", "url", a.sheet ? "https://docs.google.com/spreadsheets/d/" + a.sheet + "/edit" : "", "https://docs.google.com/spreadsheets/d/..."));
     var fTitle = field(box, "Title", null, input("lpFTitle", "text", a.title, "e.g. Newton's Third Law Self-Check"));
     fTitle.maxLength = 200;
     var two = el("div", "lp-two");
@@ -3128,9 +3245,10 @@ document.addEventListener("DOMContentLoaded", function(){
       // the same assignment can't go on twice
       // (a card that was already a duplicate can still be edited; only a new match stops it)
       function already(now){
-        var was = editing ? twins(a, now) : [], dup = twins(it, now).filter(function(o){ return was.indexOf(o) === -1; });
+        var was = editing ? twins(a, now) : [], dup = twins(it, now, !editing).filter(function(o){ return was.indexOf(o) === -1; });
         if(!dup.length) return null;
         var bySheet = dup.some(function(o){ return o.sheet && o.sheet === sheet; });
+        if(isTest(dup[0]) && !testId(link)) return ["This is already on the Launchpad as " + named(dup[0]) + ": this is its old version. Its \u22EF menu has Go back to the old version.", bySheet ? fSheet : fLink];
         return ["This is already on the Launchpad as " + named(dup[0]) + " (same " + (bySheet ? "results sheet" : "student link") + "). Edit that card instead.", bySheet ? fSheet : fLink];
       }
       var twice = already(items);
@@ -3144,6 +3262,9 @@ document.addEventListener("DOMContentLoaded", function(){
         if(!cur) throw new Error("This card isn't on the list any more. It was taken off in another tab or on another device.");
         card = Object.assign({}, cur);
         ["title", "kind", "unit", "link", "sheet", "date", "script", "tg"].forEach(function(k){ if((it[k] || "") !== (a[k] || "") || (k === "tg" && it.tg !== a.tg)){ if(it[k] === undefined) delete card[k]; else card[k] = it[k]; } });
+        // the new test's link put on an old card: the old link stays with it. An ordinary link put on a test's card: it has no old version any more
+        if(testId(card.link)){ if(!testId(cur.link) && appId(cur.link) && !card.old){ card.old = cur.link; card.tt = ""; } }
+        else { delete card.old; delete card.tt; }
         return (cur.unit || "") === (card.unit || "") ? now.map(function(o){ return o.id === a.id ? card : o; }) : place(now.filter(function(o){ return o.id !== a.id; }), card);
       }
       // a test's name, unit and label are the test's own too: it changes first, then its card
@@ -3177,17 +3298,18 @@ document.addEventListener("DOMContentLoaded", function(){
     var h = el("h2", "cp-dlg-title", 'Delete "' + a.title + '"?'); h.id = "lpDelTitle";
     box.appendChild(h);
     var test = isTest(a), m = metrics[a.id], gone = Boolean(test && m && m.gone), word = a.kind === "Classwork" ? "classwork" : "test";
+    var stays = oldSheetOf(a) ? " Its old Google Sheet (the old version) stays in your Drive." : "";
     var one = el("div", "lp-del-pick"), p1 = el("p"), cardOff = btn("Take it off the Launchpad", test && !gone ? "alt" : "red", function(){ run(false); });
     p1.appendChild(el("b", null, gone ? "The test itself is already deleted. " : "Only this card goes. "));
-    p1.appendChild(document.createTextNode(gone ? "This takes its card off the Launchpad." : test ? "The " + word + " itself stays, and students can still open it." :
+    p1.appendChild(document.createTextNode(gone ? "This takes its card off the Launchpad." + stays : test ? "The " + word + " itself stays, and students can still open it." + stays :
       "Its Google Sheet, student link and Google Classroom assignment stay, so students can still open it. To delete the Sheet as well, open it and choose File > Move to trash."));
     one.appendChild(p1); one.appendChild(cardOff);
     box.appendChild(one);
     var all = null, cr = null;
     if(test && !gone){
-      var two = el("div", "lp-del-pick"), p2 = el("p"), d = shown(a), n = d ? d.periods.reduce(function(t, p){ return t + Math.max(p.started || 0, p.completed || 0); }, 0) : 0;
+      var two = el("div", "lp-del-pick"), p2 = el("p"), d = own(a), n = d ? d.periods.reduce(function(t, p){ return t + Math.max(p.started || 0, p.completed || 0); }, 0) : 0;
       p2.appendChild(el("b", null, "The whole " + word + " goes. " + (n ? plural(n, "student") + (n === 1 ? " has" : " have") + " answers in it, and they go too. " : "")));
-      p2.appendChild(document.createTextNode("Students can't open it any more. You can put it back for 30 days: Recently deleted, at the bottom of this page."));
+      p2.appendChild(document.createTextNode("Students can't open it any more. You can put it back for 30 days: Recently deleted, at the bottom of this page." + stays));
       two.appendChild(p2);
       var lb = el("label"); cr = el("input"); cr.type = "checkbox"; lb.appendChild(cr);
       lb.appendChild(el("span", null, "Also delete it from Google Classroom. Its grades there are deleted too, and that part can't be undone."));
@@ -3225,7 +3347,7 @@ document.addEventListener("DOMContentLoaded", function(){
         hold(false); close();
         if(test && !everywhere) keepList(NOCARD, kept(NOCARD).concat([t]));   // he took it off on purpose: no "isn't on this list"
         if(out.indexOf(panelFor) !== -1) closePanel();
-        out.forEach(function(id){ delete metrics[id]; });
+        out.forEach(function(id){ delete metrics[id]; delete oldMet[id]; });
         status(note, true);
         undoBar((everywhere ? 'Deleted "' : 'Took "') + a.title + (everywhere ? '".' : '" off the Launchpad.') + (inRoom ? " It is still in Google Classroom." : ""), function(){
           return (everywhere ? testsAsk("checkUndelete", {id: t}) : Promise.resolve()).then(function(){
@@ -3318,14 +3440,17 @@ document.addEventListener("DOMContentLoaded", function(){
         if(!t) return a;
         var set = function(k, v){ if(!b) b = Object.assign({}, a); b[k] = v; any = true; };
         var title = testTitle(t), g = unitCut(t.group);
-        if(title && title !== a.title) set("title", title);
+        // tt: the test's own title when the card was brought over with another one; the card keeps its title until the test is renamed
+        if(title && title === a.title){ if(a.tt !== undefined){ set("tt", ""); delete b.tt; } }
+        else if(title && a.tt === "") set("tt", title);
+        else if(title && a.tt !== title){ set("title", title); delete b.tt; }
         if(a.tg !== g){ if(a.tg !== undefined && g !== (a.unit || "")) set("unit", g); set("tg", g); }
         return b || a;
       });
       return any ? flat(topics(next)) : null;
     }).catch(function(){ /* changed on another device, or Change order is open: the next read does it */ });
   }
-  function cardFor(t, date){
+  function newCard(t, date){
     var g = unitCut(t.group), kind = cleanText(testLabel(t), 40);
     return {id: newId(), title: testTitle(t) || "Test", kind: kind, unit: g, link: okLink(t.link), sheet: "", date: date, tg: g};
   }
@@ -3341,11 +3466,73 @@ document.addEventListener("DOMContentLoaded", function(){
         if(next.some(function(a){ return testId(a.link) === id; })) return;
         any = true;
         if(gone[id]){ next = putBack(next, gone[id].before, gone[id].ids); delete gone[id]; }
-        else if(okLink(T.by[id].link)) next = place(next, cardFor(T.by[id], today()));
+        else if(okLink(T.by[id].link)) next = place(next, newCard(T.by[id], today()));
       });
       return any ? next : null;
     }).then(function(){ keepList(MADE, kept(MADE).filter(function(id){ return ids.indexOf(id) === -1; })); keepList(NOCARD, kept(NOCARD).filter(function(id){ return ids.indexOf(id) === -1; })); drawSoon(); },
       function(err){ if(err.code !== "BUSY") bar("The new one isn't on this list yet: " + err.message, null, true); });
+  }
+  /* ---------- old assignments brought into the new format (2026-12-23) ----------
+     LP_SWAP([{card, test, link}, ...]): each card's link becomes its new test; its Google Sheet stays on it and its old student link is kept in old.
+     Title, type, unit, date and place stay. All in one save. Answers {done: [{card, test, title}], refused: [{card, test, why}], removed: [card ids]}:
+     removed = a card the new test had made for itself (nothing on it but the test), which would be the same assignment twice. */
+  window.LP_SWAP = function(list){
+    var said = null;
+    return change(function(now){
+      var next = now.slice();
+      said = {done: [], refused: [], removed: []};
+      (Array.isArray(list) ? list : []).forEach(function(x){
+        x = x || {};
+        var link = okLink(x.link), t = testId(link), a = next.filter(function(o){ return o.id === x.card; })[0];
+        function no(why){ said.refused.push({card: String(x.card || ""), test: String(x.test || ""), why: why}); }
+        if(!a) return no("This card isn't on the list.");
+        if(isTest(a)) return no("This card is already a test.");
+        if(!t || t !== x.test) return no("The link isn't that test's student link.");
+        var others = next.filter(function(o){ return testId(o.link) === t; });
+        if(others.some(function(o){ return o.sheet || o.old || said.done.some(function(d){ return d.card === o.id; }); })) return no("That test is already on another card.");
+        var c = Object.assign({}, a, {link: link, tt: ""});
+        if(okLink(a.link)) c.old = okLink(a.link); else delete c.old;
+        delete c.tg;
+        next = next.map(function(o){ return o === a ? c : o; }).filter(function(o){ return others.indexOf(o) === -1; });
+        others.forEach(function(o){ said.removed.push(o.id); });
+        said.done.push({card: a.id, test: t, title: a.title});
+      });
+      return said.done.length ? next : null;
+    }).then(function(){
+      var ids = said.done.map(function(d){ return d.test; });
+      [MADE, NOCARD].forEach(function(key){ keepList(key, kept(key).filter(function(id){ return ids.indexOf(id) === -1; })); });
+      T.rev++; readTests(); drawSoon();
+      return said;
+    });
+  };
+  // the row's menu: the card is its old version again. The new copy itself stays
+  function goBack(a){
+    var t = testId(a.link), had = null;
+    change(function(now){
+      had = null;
+      return now.map(function(o){
+        if(o.id !== a.id || !isTest(o) || !okLink(o.old)) return o;
+        had = o;
+        var c = Object.assign({}, o, {link: o.old});
+        delete c.old; delete c.tg; delete c.tt;
+        return c;
+      });
+    }).then(function(){
+      if(!had) return;
+      var off = kept(NOCARD).indexOf(t) === -1;
+      if(off) keepList(NOCARD, kept(NOCARD).concat([t]));   // on purpose: no "isn't on this list"
+      delete sel[t]; draw();
+      bar('"' + a.title + '" is its old version again. The new copy is kept, just not on this list.', function(){
+        return change(function(now){
+          return now.map(function(o){
+            if(o.id !== a.id || isTest(o)) return o;
+            var c = Object.assign({}, o, {link: had.link, old: had.old});
+            ["tg", "tt"].forEach(function(k){ if(had[k] !== undefined) c[k] = had[k]; });
+            return c;
+          });
+        }).then(function(){ if(off) keepList(NOCARD, kept(NOCARD).filter(function(id){ return id !== t; })); drawSoon(); });
+      });
+    }, function(err){ bar("Not changed: " + err.message, null, true); });
   }
   function noCard(){
     var made = kept(MADE);
@@ -3356,7 +3543,7 @@ document.addEventListener("DOMContentLoaded", function(){
       return list.slice().reverse().reduce(function(next, t){
         if(next.some(function(a){ return testId(a.link) === t.id; })) return next;
         var d = t.due ? new Date(t.due) : null;
-        return place(next, cardFor(t, d ? d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2) : ""));
+        return place(next, newCard(t, d ? d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2) : ""));
       }, now);
     });
   }
@@ -3551,7 +3738,8 @@ document.addEventListener("DOMContentLoaded", function(){
     var kids = list.reduce(function(n, t){ var by = (t.summary || {}).byPeriod || {}; return n + Object.keys(by).reduce(function(m, p){ return m + Math.max(Number(by[p].started) || 0, Number(by[p].turnedIn) || 0); }, 0); }, 0);
     var pick = el("div", "lp-del-pick"), p = el("p");
     p.appendChild(el("b", null, "They go everywhere, with their cards. " + (kids ? "Students have answers in them, and those go too. " : "")));
-    p.appendChild(document.createTextNode("Students can't open them any more. You can put them back for 30 days: Recently deleted, at the bottom of this page."));
+    p.appendChild(document.createTextNode("Students can't open them any more. You can put them back for 30 days: Recently deleted, at the bottom of this page." +
+      (list.some(function(t){ return oldSheetOf(cardOf(t.id)); }) ? " Old Google Sheets (the old versions) stay in your Drive." : "")));
     pick.appendChild(p);
     var lb = el("label"), cr = el("input"); cr.type = "checkbox"; lb.appendChild(cr);
     lb.appendChild(el("span", null, "Also delete them from Google Classroom. Their grades there are deleted too, and that part can't be undone."));
@@ -3597,20 +3785,31 @@ document.addEventListener("DOMContentLoaded", function(){
 
   /* ---------- the tests' sign-in, and the view ---------- */
   var backTimer = 0, signSig = "";
+  // what is open in the view: a test's ID, or "sheet/<Google Sheet ID>" for an old assignment
+  function cardAt(key){ var m = /^sheet\/(.+)$/.exec(key || ""); return m ? items.filter(function(a){ return resultsOf(a) === m[1]; })[0] || null : cardOf(key); }
   var tv = window.LP_TESTS_VIEW({
     back: function(id){
       clearTimeout(backTimer);
       backTimer = setTimeout(function(){
         if(!loaded) return;
-        var a = id && cardOf(id), b = a && $("lpList").querySelector('[data-focus="row:' + CSS.escape(a.id) + '"]');
+        var a = id && cardAt(id), b = a && $("lpList").querySelector('[data-focus="row:' + CSS.escape(a.id) + '"]');
         if(b && !b.closest("[hidden]") && document.activeElement === document.body) b.focus({preventScroll: true});
-        readTests(); if(a) refreshTests(a);
+        readTests(); if(a && isTest(a)) refreshTests(a);
       }, 60);
     },
     made: madeOnes, deleted: tookOff,
     units: function(){ return topics(items).order.filter(Boolean); },
     carded: function(id){ return Boolean(cardOf(id)); },
-    titleOf: function(id){ var a = cardOf(id); return a ? a.title : T.by[id] ? testTitle(T.by[id]) : ""; },
+    loaded: function(){ return loaded; },
+    sheetCard: function(id){
+      var a = cardById(id) || cardAt("sheet/" + id) || items.filter(function(o){ return id && o.sheet === id; })[0];
+      return a && a.sheet ? {id: a.id, sheet: a.sheet, test: testId(a.link)} : null;
+    },
+    sheetInfo: function(id){
+      var a = cardAt("sheet/" + id) || items.filter(function(o){ return id && o.sheet === id; })[0];
+      return a ? {title: a.title, kind: a.kind || "", link: okLink(isTest(a) ? a.old : a.link)} : null;
+    },
+    titleOf: function(id){ var a = cardAt(id); return a ? a.title : T.by[id] ? testTitle(T.by[id]) : ""; },
     toast: function(text, undo, bad){ bar(text, undo ? function(){ undo(); } : null, bad); },
     signed: function(){ drawSign(); if(loaded && tv.signedIn()){ refreshTests(); readTests(); } },
     student: function(){ return Boolean(window.PS8Pass.studentView && window.PS8Pass.studentView()); }
@@ -3653,7 +3852,7 @@ document.addEventListener("DOMContentLoaded", function(){
     if(!raw) return;
     try { history.replaceState(null, "", location.pathname + location.search); } catch(e){}
     if(!link){ status("That link couldn't be added: a student link starts with https://", true); return; }
-    var same = items.filter(function(o){ return sameKeys({link: link}).some(function(k){ return sameKeys(o).indexOf(k) !== -1; }); })[0];
+    var same = items.filter(function(o){ return sameKeys({link: link}, true).some(function(k){ return sameKeys(o, true).indexOf(k) !== -1; }); })[0];
     if(same){ status("This is already on the Launchpad as " + named(same) + "."); var b = $("lpList").querySelector('[data-focus="row:' + CSS.escape(same.id) + '"]'); if(b) b.focus(); return; }
     form(null, {link: link, title: cleanText(h.get("title"), 200).trim(), kind: cleanText(h.get("kind"), 40).trim() || (testId(link) ? "Test" : "")});
   }
@@ -3677,8 +3876,10 @@ document.addEventListener("DOMContentLoaded", function(){
     (part.match(/\{[^{}]*\}/g) || []).forEach(function(obj){
       var f = {}, re = /(\w+)\s*:\s*"((?:[^"\\]|\\.)*)"/g, m;
       while((m = re.exec(obj))) f[m[1]] = m[2].replace(/\\(.)/g, "$1");
-      if(f.title) out.push({ id: newId(), title: f.title.slice(0, 200), kind: (f.kind || "").slice(0, 40), unit: (f.unit || "").slice(0, 60),
+      if(!f.title) return;
+      out.push({ id: newId(), title: f.title.slice(0, 200), kind: (f.kind || "").slice(0, 40), unit: (f.unit || "").slice(0, 60),
         link: okLink(f.link), sheet: sheetId(f.sheet) || "", date: fromMD(f.last) });
+      if(testId(f.link) && okLink(f.old)) out[out.length - 1].old = okLink(f.old);
     });
     return out;
   }
@@ -3690,11 +3891,11 @@ document.addEventListener("DOMContentLoaded", function(){
       var found = readList(text);
       if(!found.length) return status("No assignments were found in " + file.name + ".", true);
       var add = [];
-      found.forEach(function(a){ if(!twins(a, items.concat(add)).length) add.push(a); });
+      found.forEach(function(a){ if(!twins(a, items.concat(add), true).length) add.push(a); });
       if(!add.length) return status("Everything in " + file.name + " is already here.");
       status("Saving...");
       var ids = add.map(function(a){ return a.id; });
-      save(function(now){ return add.filter(function(a){ return !twins(a, now).length; }).reduceRight(place, now); }).then(function(){
+      save(function(now){ return add.filter(function(a){ return !twins(a, now, true).length; }).reduceRight(place, now); }).then(function(){
         status("");
         undoBar("Added " + plural(add.length, "assignment") + " from " + file.name + ".", function(){ return save(function(now){ return now.filter(function(a){ return ids.indexOf(a.id) === -1; }); }); });
       }, function(err){ status(err.message, true); });
