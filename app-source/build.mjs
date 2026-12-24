@@ -87,10 +87,10 @@ const server = readFileSync(join(here, 'server/worker.js'), 'utf8')
   .split("' | __SITE_TITLE__'").join(JSON.stringify(' | ' + site.title));
 // The preview's names stay inside its own block, so they never clash with the worker's.
 write('_worker.js', '// Built by app-source/build.mjs from app-source/server/pass-preview.js and app-source/server/worker.js. Edit those, not this.\n\n' +
-  'const passPreview = (() => {\n' + preview + '\nreturn passPreview;\n})();\n\n' + server, ROOT);
+  'const { passPreview, testPreview } = (() => {\n' + preview + '\nreturn { passPreview, testPreview };\n})();\n\n' + server, ROOT);
 write('_routes.json', JSON.stringify({
   version: 1,
-  include: ['/api/*', '/app/flashcards', '/app/flashcards/*', '/app/live', '/app/live/*', '/pass', '/pass/', '/app-source/*', '/game-server/*'],
+  include: ['/api/*', '/app/flashcards', '/app/flashcards/*', '/app/live', '/app/live/*', '/pass', '/pass/', '/pass/test/', '/app-source/*', '/game-server/*'],
   exclude: []
 }, null, 2) + '\n', ROOT);
 // The headers for /app/* (only this site may frame these pages, and search engines skip them) are in the site's

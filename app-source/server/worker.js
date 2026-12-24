@@ -78,6 +78,8 @@ export default {
     const url = new URL(request.url);
     // The Class Pass page, with its link preview for Google Classroom (pass-preview.js).
     if (url.pathname === '/pass' || url.pathname === '/pass/') return passPreview(request, env, ctx);
+    // A test's or classwork's student page: the same preview, from its own link (testPreview there).
+    if (url.pathname === '/pass/test/') return testPreview(request, env);
     if (SOURCE.test(url.pathname)) return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain' } });
     if (!url.pathname.startsWith('/api/') && !url.pathname.startsWith(APP + '/')) return env.ASSETS.fetch(request);
     if (url.pathname.startsWith('/api/')) {

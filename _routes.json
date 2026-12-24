@@ -8,6 +8,7 @@
     "/app/live/*",
     "/pass",
     "/pass/",
+    "/pass/test/",
     "/app-source/*",
     "/game-server/*"
   ],
