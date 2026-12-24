@@ -28,6 +28,14 @@
     var d = new Date(ms);
     return 'Due ' + d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) + ', ' + clock(ms);
   }
+  // The due date and what comes after it: { due, after }. The closing day is only said as the end of late work, never as a second due date.
+  function dueWords(A) {
+    var x = A.extra && A.extra.rules || {}, late = x.late, past = A.due && Date.now() > A.due, end = x.closeAt > A.due ? dueText(x.closeAt).slice(4) : '', out = { due: dueText(A.due), after: '' };
+    if (!A.due || !late || A.open === false || x.closeAt && x.closeAt <= A.due) return out;
+    out.due = past ? 'This was d' + out.due.slice(1) + '.' : out.due + ', for full credit';
+    out.after = (past ? 'Points you earn now are late and lose ' + late + '%.' : 'Points you earn after that lose ' + late + '%.') + (end ? ' No work is taken after ' + end + '.' : '');
+    return out;
+  }
   function pts(n) { return n + (n === 1 ? ' point' : ' points'); }
   function num(n) { return String(Math.round(n * 10) / 10); }
   function say(text) { root.innerHTML = ''; root.appendChild(el('h1', null, 'Assignments')); root.appendChild(el('p', 'sck-say', text)); }
@@ -102,7 +110,7 @@
   }
 
   function stamp(ms) { return new Date(ms).toLocaleString([], { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
-  function baseApi(A) { return { A: A, root: root, el: el, btn: btn, ask: ask, clock: clock, stamp: stamp, problem: problem, dueText: dueText, num: num, say: say, marks: MARKS, doneGo: doneGo }; }
+  function baseApi(A) { return { A: A, root: root, el: el, btn: btn, ask: ask, clock: clock, stamp: stamp, problem: problem, dueText: dueText, dueWords: dueWords, num: num, say: say, marks: MARKS, doneGo: doneGo }; }
 
   /* After I'm finished turns it in: a green "Turned in" box with the score, then the page goes to the
      assignment in Google Classroom so they click Mark as done. No way to stay:
@@ -158,7 +166,7 @@
     root.appendChild(el('h1', 'sck-title', A.title));
     var who = preview ? 'Teacher preview. Nothing you type here is saved.' :
       'Signed in as ' + ((s.first || '') + (s.lastInitial ? ' ' + s.lastInitial + '.' : '.')).trim() + ' Your work saves automatically.';
-    root.appendChild(el('div', 'sck-who', who + (A.due ? ' ' + dueText(A.due) + '.' : '')));
+    root.appendChild(el('div', 'sck-who', who + (A.due ? ' ' + dueWords(A).due.replace(/\.?$/, '. ') + dueWords(A).after : '')));
     var intro = settings.intro == null ? INTRO : settings.intro;
     if (intro) root.appendChild(window.SCK_RICH ? SCK_RICH.into(el('div', 'sck-intro'), intro) : el('div', 'sck-intro', intro));   // formatted directions
     if (preview) {

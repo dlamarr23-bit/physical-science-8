@@ -56,7 +56,7 @@ var AUTO_UPDATE_DAYS = 7;        // not used (grades keep updating until the qua
 
 // ============================== VERSION ==============================
 var SKILL_NAME = "live-lesson";
-var SKILL_VERSION = "2026.12.19";
+var SKILL_VERSION = "2026.12.24";
 var SKILL_UPDATES_FOLDER = "Claude Skill Updates";
 var SKILL_UPDATES_URL = "https://physical-science-8.pages.dev/pass/releases/";
 
@@ -1865,7 +1865,7 @@ function sameText_(a, b) {   // every character compared, so timing says nothing
   return d === 0;
 }
 function teacherCalls_() {
-  return { getTeacherState: getTeacherState, teacherPictures: teacherPictures, teacherMedia: teacherMedia, liveStart: liveStart, liveGo: liveGo, liveSet: liveSet, liveQuick: liveQuick,
+  return { getTeacherState: getTeacherState, teacherPictures: teacherPictures, teacherMedia: teacherMedia, liveStart: liveStart, moreClasses: moreClasses, liveGo: liveGo, liveSet: liveSet, liveQuick: liveQuick,
            liveStatus: liveStatus, teacherAnswers: teacherAnswers, liveStar: liveStar, sendNote: sendNote, liveEnd: liveEnd, setPeriodOpen: setPeriodOpen, setClosed: setClosed };
 }
 /** Every call from the remote and board: the key from the page's link, the function, its arguments. The class website's copy
@@ -1912,9 +1912,40 @@ function periodEmails_(period) {
   return Object.keys(roster).filter(function (e) { return String(roster[e].period) === String(period); });
 }
 
-function liveStart(period) {
+/** START WITH ANY CLASS (2026.12.24, Donny: "I do not see an easy way to start the lesson for any class"): his other active Classroom classes
+ *  that aren't linked to this sheet yet. The live screen lists them after it has drawn (this asks Classroom) and Start links the one he picks. */
+function moreClasses() {
   loadConfig_();
   teacherOnly_();
+  if (typeof Classroom === "undefined") return { classes: [] };
+  var on = {};
+  courses_().forEach(function (c) { on[String(c.period)] = c.name; });
+  // used = that period number already belongs to another class linked here (last year's, say)
+  return { classes: classesRows_().filter(function (r) { return r[0] !== true && String(cleanPeriod_(r[1])) !== ""; })
+    .map(function (r) { var p = String(cleanPeriod_(r[1])); return { id: String(r[4]), period: p, name: r[2], used: on[p] || "" }; }) };
+}
+/** Links one class the way step 1 does, with its student list. Returns its period. */
+function linkForLive_(id) {
+  id = String(id);
+  var find = function () { return courses_().filter(function (c) { return String(c.id) === id; })[0]; };
+  // its students too, also when an earlier try linked it but stopped before the student list came
+  var kids = function () { var r = readRoster_(); return Object.keys(r).some(function (e) { return String(r[e].courseId) === id; }); };
+  if (!find() || !kids()) {
+    requireClassroom_();
+    if (!find()) lpLink_([id]);
+    refreshRoster_();
+    writeClassStatus_(openSS_());
+    if (!kids() && ROSTER_PROBLEMS_.length) throw new Error("The class was added, but Classroom didn't send its student list, so the lesson didn't start. Try Start again. " + ROSTER_PROBLEMS_[ROSTER_PROBLEMS_.length - 1]);
+  }
+  var c = find();
+  if (!c || String(c.period) === "") throw new Error("That class has no period number in its name, so it isn't linked yet. Tick it in the sheet's Classes tab and type its period.");
+  return String(c.period);
+}
+
+function liveStart(period, courseId) {
+  loadConfig_();
+  teacherOnly_();
+  if (courseId) period = linkForLive_(courseId);
   period = String(period);
   if (!courses_().some(function (c) { return String(c.period) === period; })) throw new Error("Period " + period + " isn't linked. Use Live Lesson > 1. Link Google Classroom classes first.");
   var L = liveInfo_(), D = deck_();

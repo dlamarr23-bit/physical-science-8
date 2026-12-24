@@ -1,6 +1,9 @@
-friction-article v2026.12.19
-Optional update: a class leaderboard inside sim library games that play right in a question (Answer type stars), starting with Matter Drop.
+friction-article v2026.12.24
+Optional update: nothing changes in this assignment; it only keeps the version number in step with a Live Lesson and Video Check update.
 
+- Nothing new for this kind. 2026.12.24 lets a Live Lesson and a Video Check start with any of your classes. No new Settings rows and no
+  new permissions. Students see no change.
+- Also in this release, for a sheet that doesn't have 2026.12.19 yet (everything below):
 - NEW: Matter Drop (on the sim library, and on the class website at /sims/matter-drop) can now show a class leaderboard inside the
   game. Each student's best game score saves with their levels in the answer, like "Level 1: 5 stars | ... | Best score: 1840",
   and a save never lowers it. A game's score counts when the game ends; a cleared level still saves the moment it is cleared.

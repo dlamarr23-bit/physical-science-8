@@ -373,7 +373,7 @@
       top.appendChild(whoBox());
       card.appendChild(top);
       card.appendChild(el('h1', 'sck-ts-title', A.title));
-      if (A.due) card.appendChild(el('p', 'sck-ts-due', api.dueText(A.due)));
+      if (A.due) { var dw = api.dueWords(A), dp = el('p', 'sck-ts-due'); dp.appendChild(el('b', null, dw.due)); if (dw.after) dp.appendChild(document.createTextNode((/\.$/.test(dw.due) ? ' ' : '. ') + dw.after)); card.appendChild(dp); }
       // The directions and the picture sit side by side, so the start screen fits without scrolling.
       var lead = card;
       if (settings.intro && T.picture) { lead = el('div', 'sck-ts-startrow'); card.appendChild(lead); }

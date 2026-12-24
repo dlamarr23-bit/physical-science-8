@@ -25,7 +25,7 @@
     /* ---------------- closing at the end of the quarter (Assign tab) ---------------- */
     function askQuarter(id, again) {
       Q[id] = { at: Date.now(), data: again && Q[id] && Q[id].data || null, busy: true };
-      ctx.ask('checkQuarters', { id: id }).then(function (x) { if (x && x.ok) QT = x; Q[id] = { at: Date.now(), data: x && x.ok ? x : null, err: x && x.ok ? '' : ctx.problem(x) }; ctx.render(); },
+      ctx.ask('checkQuarters', { id: id }).then(function (x) { if (x && x.ok) { QT = x; setTimeout(function () { again2(id); }, 0); } Q[id] = { at: Date.now(), data: x && x.ok ? x : null, err: x && x.ok ? '' : ctx.problem(x) }; ctx.render(); },
         function () { Q[id] = { at: Date.now(), data: null, err: ctx.problem(null) }; ctx.render(); });
     }
     function quarterHtml(a) {
@@ -127,22 +127,46 @@
       var r = a.dueDay ? dueRows(a).filter(function (x) { return x.ms > 0 && !x.test; })[0] : null; return r ? r.ms : a.due;
     }
     function dueCell(a, c) { return esc(when(c.due)) + (day(c.due) === a.dueDay ? '' : '<span class="tagnote">own date</span>'); }
-    // The next quarter's last day: the one his Self-Checks used for everything
-    function nextQuarter() {
-      var now = Date.now(), qs = QT ? QT.quarters.filter(function (q) { return q.end && msOf(q.end, Object.keys(q.times || {}).map(function (p) { return q.times[p]; }).sort().pop()) > now; }) : [];
-      return qs.sort(function (x, y) { return x.end < y.end ? -1 : 1; })[0] || null;
+    /* His usual dates (2026-12-24: "I need a separate way to add a due date and a close date. All my assignments are due one week after they
+       assigned but I leave them open until the last day of the quarter"). Due = full credit until then; Closes = no more work at all; they are two
+       rows. A Classwork with no due date gets the week by itself when he picks how it goes to Google Classroom, and one that never closes gets the
+       last day of the quarter. Both show on the page and wait for Save. AUTO = the day put in this way: it follows the day it is posted until
+       he picks another. NO = he took the due date off here, so it isn't put back. Never on one that is in Google Classroom already. */
+    var AUTO = {}, NO = {}, FRESH = {}, SHUT = {};   // FRESH = put in on this visit, SHUT = its closing too
+    // In the last week of a quarter: its last day, so the due date never comes after the work closed
+    function lastBefore(from, to) { return (QT ? QT.quarters.map(function (q) { return q.end; }).filter(function (e) { return e && e > from && e < to; }).sort()[0] : '') || ''; }
+    function weekDay(a, from) { from = from || ctx.givenAt(a); var d = new Date(from); d.setDate(d.getDate() + 7); return lastBefore(day(from), day(d.getTime())) || day(d.getTime()); }
+    function weekDue(a) { var d = weekDay(a); if (a.dueDay !== d) dueClass(a, d, {}, !!a.dueDay && !plainStarts(a)); AUTO[a.id] = d; }
+    function usual(a) {
+      if (!a || testOnly(a) || !ctx.isWork(a) || ctx.given(a)) return;   // students have it already: nothing moves by itself
+      var was = ctx.postedFor(a);
+      // saved on an earlier visit as one week after its posting day: it still follows that day
+      if (was && a.dueDay && AUTO[a.id] === undefined && a.dueDay === weekDay(a, was)) AUTO[a.id] = a.dueDay;
+      if (a.dueDay && AUTO[a.id] === a.dueDay) weekDue(a);
+      else if (a.due || a.dueDay || NO[a.id] || !ctx.givenNew(a)) return;
+      else { weekDue(a); FRESH[a.id] = 1; }
+      if (FRESH[a.id] && ctx.has(a.id, 'autoClose') && ctx.sv(a.id, 'autoClose') === 'Never' && !ctx.picking(a.id, 'autoClose')) { ctx.setClose(a.id, QEND); SHUT[a.id] = 1; }
     }
+    // The quarter dates or his settings came after the due date was put in: worked out again, unless he saved it already
+    function again2(id) { var a = ctx.find(id); if (a && AUTO[id] && ctx.posting(a)) { usual(a); ctx.render(); } }
+    // Not yet picked again: what was put in by itself, and isn't saved, goes away with it
+    function unusual(a) {
+      if (FRESH[a.id] && AUTO[a.id] === a.dueDay) dueSame(a, '');
+      if (SHUT[a.id]) ctx.dropClose(a.id);
+      forgetAuto(a.id);
+    }
+    function forgetAuto(id) { delete AUTO[id]; delete NO[id]; delete FRESH[id]; delete SHUT[id]; }
     function needTimes(a) {
       if (QT) return '';
       if (!Q[a.id]) askQuarter(a.id);
       return Q[a.id].err || '';
     }
     function dueHtml(a) {
-      var err = needTimes(a), id = ' data-id="' + esc(a.id) + '"', d = a.dueDay || (a.due ? day(a.due) : ''), q = nextQuarter();
-      var h = '<div class="arow"><span class="lbl">Due</span><div class="inl"><input class="field" type="date" value="' + d + '" data-grd="day"' + id + ' data-fk="dueday" aria-label="Due day">';
-      if (q) h += '<button class="b sm' + (d === q.end ? ' on' : '') + '" type="button" data-gr="dquarter"' + id + ' data-d="' + q.end + '" title="End of the quarter, when each class starts">Last day of ' + esc(String(q.name).replace(/^Quarter (?=\d)/, 'Q')) + ' (' + esc(dayName(q.end)) + ')</button>';
-      else h += '<button class="b sm" type="button" data-gr="quarters"' + id + (QT || err ? '' : ' disabled') + '>End of the quarter' + (QT ? ' (type its date)' : '') + '</button>';
-      h += (d ? '<button class="b link" type="button" data-gr="dnone"' + id + '>No due date</button>' : testOnly(a) ? '' : '<span class="why">No due date. Pick a day to give it one.</span>') + (testOnly(a) ? '<span class="why">A day here is for classes you pick later.</span>' : '') + '</div></div>';
+      var err = needTimes(a), id = ' data-id="' + esc(a.id) + '"', d = a.dueDay || (a.due ? day(a.due) : ''), wk = weekDay(a);
+      var h = '<div class="arow"><span class="lbl">Due<small>full credit until then</small></span><div class="inl"><input class="field" type="date" value="' + d + '" data-grd="day"' + id + ' data-fk="dueday" aria-label="Due day">';
+      h += '<button class="b sm' + (d === wk ? ' on' : '') + '" type="button" data-gr="dweek"' + id + ' title="One week after students get it (or the last day of the quarter, if that comes first), when each class starts">' + (QT && QT.quarters.some(function (q) { return q.end === wk; }) ? 'Last day of the quarter' : ctx.given(a) ? '1 week from today' : '1 week after it\'s assigned') + ' (' + esc(dayName(wk)) + ')</button>';
+      h += (d ? '<button class="b link" type="button" data-gr="dnone"' + id + '>No due date</button>' : testOnly(a) ? '' : '<span class="why">No due date. Pick a day to give it one.</span>') + (testOnly(a) ? '<span class="why">A day here is for classes you pick later.</span>' : '') + (d && AUTO[a.id] === d && ctx.draft(a) ? '<span class="why">Counted from today. If you post the draft on a later day, change this too.</span>' : '')
+        + (!testOnly(a) && ctx.posting(a) && firstDue(a) && firstDue(a) <= ctx.givenAt(a) ? '<span class="warn">This is due before students get it.</span>' : '') + '</div></div>';
       var rest = restHtml(a, err);
       return h + '<div class="arow gr-due" data-due-rest="' + esc(a.id) + '"' + (rest ? '' : ' hidden') + '>' + rest + '</div>';
     }
@@ -199,13 +223,13 @@
     function duePress(k, b) {
       var a = ctx.find(b.dataset.id), one = {};
       if (!a) return;
-      if (k === 'dquarter') dueClass(a, b.dataset.d, {});
-      else if (k === 'dnone') dueSame(a, '');
+      if (k === 'dweek') { delete NO[a.id]; weekDue(a); }
+      else if (k === 'dnone') { NO[a.id] = 1; dueSame(a, ''); }
       else if (k === 'dmode') { if ((b.dataset.v === 'class') === !!a.dueDay) return; if (a.dueDay) dueSame(a, a.dueDay, '23:59'); else dueClass(a, day(a.due), {}); }
       else if (k === 'dstart') { one[b.dataset.p] = startOf(a.dueDay, b.dataset.p) || '23:59'; dueClass(a, a.dueDay, one, true); }
     }
     // The same choice for the picked ones on the list
-    var B = { day: '', way: 'class', time: '23:59' };
+    var B = { day: day(Date.now() + 7 * 86400000), way: 'class', time: '23:59' };
     function bulkHtml() {
       return '<span class="why">Due</span><input class="field" type="date" id="bulkDay" data-grb="day" value="' + B.day + '" aria-label="Due day for the picked"><select class="field" id="bulkWay" data-grb="way" aria-label="Due time for the picked"><option value="class">when each class starts</option><option value="same"' + (B.way === 'same' ? ' selected' : '') + '>at one time</option></select>' +
         '<input class="field" type="time" id="bulkTime" data-grb="time" value="' + B.time + '" aria-label="Due time"' + (B.way === 'same' ? '' : ' hidden') + '>';
@@ -333,7 +357,7 @@
       else if (k === 'quarters') openQuarters(id);
       else if (k === 'qask') openQuarters(dlg.id, true);
       else if (k === 'qsave') saveQuarters(b);
-      else if (/^d(quarter|none|mode|start)$/.test(k)) duePress(k, b);
+      else if (/^d(week|none|mode|start)$/.test(k)) duePress(k, b);
       else if (k === 'due') dueDlg(id, b.dataset.c, b.dataset.p);
       else if (k === 'dueSave') { if (!el('grDay').value) { bad('grDSay', 'Pick a day first.'); return; } dueSend(b, { due: el('grDay').value + 'T' + (el('grTime').value || '23:59') }); }
       else if (k === 'dueNone') dueSend(b, { due: '' });
@@ -351,7 +375,7 @@
       var b = ctx.root.querySelector('[data-gr="yearGo"]'); if (b) b.disabled = e.target.value.trim().toLowerCase() !== WORDS;
     }, true);
 
-    return { testOnly: testOnly, testSay: testSay, shownDue: shownDue, dueHtml: dueHtml, dueSay: dueSay, dueLine: dueLine, dueCell: dueCell, firstDue: firstDue, times: timesOf, bulkHtml: bulkHtml, bulkDue: bulkDue, forget: function (id, close) { delete Q[id]; if (close) picked[id] = 1; }, quarterHtml: quarterHtml, dueBtn: dueBtn, sendHtml: sendHtml, typeVals: typeVals, wayHtml: wayHtml, history: historyDlg, yearLink: yearLink };
+    return { testOnly: testOnly, testSay: testSay, shownDue: shownDue, dueHtml: dueHtml, dueSay: dueSay, dueLine: dueLine, dueCell: dueCell, firstDue: firstDue, times: timesOf, bulkHtml: bulkHtml, bulkDue: bulkDue, usual: usual, forget: function (id, close) { delete Q[id]; if (close) picked[id] = 1; }, unusual: unusual, dropped: forgetAuto, quarterDay: function (d) { return !!QT && QT.quarters.some(function (q) { return q.end === d; }); }, quarterHtml: quarterHtml, dueBtn: dueBtn, sendHtml: sendHtml, typeVals: typeVals, wayHtml: wayHtml, history: historyDlg, yearLink: yearLink };
   };
 
   /* ---------------- pieces for Results (assignments-results.js) ---------------- */

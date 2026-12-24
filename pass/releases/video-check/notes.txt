@@ -1,6 +1,11 @@
-video-check v2026.12.19
-Optional update: nothing changes in Video Check; it only keeps the version number in step with a Self-Check update.
+video-check v2026.12.24
 
+- Start the live lesson with ANY of your classes. Before, the live lesson screen listed only the classes already linked in this sheet, so a new
+  one had no class to start. Now it also lists your other Google Classroom classes that have a period number in their name. Press
+  Start: the class and its student list are added to this sheet by themselves, then the lesson starts.
+- Starting a lesson does not post it in Google Classroom. Use Assign on the Launchpad for that.
+- No new Settings rows and no new permissions. Students see no change.
+- Also in this release, for a sheet that doesn't have 2026.12.19 yet (everything below):
 - Nothing new for this kind. 2026.12.19 adds a class leaderboard to sim library games that play inside a Self-Check question
   (Matter Drop). No new Settings rows and no new permissions. Students see no change.
 - Also in this release, for a sheet that doesn't have 2026.12.18e yet (everything below):

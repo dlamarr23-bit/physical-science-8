@@ -1170,10 +1170,39 @@ function moveTo(k) {
     drawRemote();
   }
 }
+/* His other classes, not linked to this sheet yet (2026.12.24): asked once, after the page has drawn. null = not asked, [] = none. */
+var MORE = null, MORE_SAY = "", STARTING = false;
+function isTestClass(c) { return /\btest\b/i.test(c.name || ""); }
+function moreRows(p) {
+  if (MORE === null) {
+    MORE = []; MORE_SAY = "Looking up your other classes...";
+    api("moreClasses").then(function (r) { MORE = r.classes || []; MORE_SAY = ""; if (!live()) drawRemote(); }, function (err) {
+      MORE_SAY = /Unknown request/i.test(errText(err)) ? "To start with any of your classes from here, click Update now for this lesson on the Launchpad, wait a minute, then reload this page."
+        : "Your other classes couldn't be looked up: " + errText(err);
+      if (!live()) drawRemote();
+    });
+  }
+  var on = {}; (T.periods || []).forEach(function (c) { on[c.period] = true; });
+  var list = MORE.filter(function (c) { return c.used || !on[c.period]; }).sort(function (a, b) { return isTestClass(a) - isTestClass(b); });
+  list.forEach(function (c) {
+    var row = el("div", "prow"), nm = el("div", "pname");
+    nm.appendChild(el("b", null, "Period " + c.period + " (" + c.name + ")"));
+    nm.appendChild(el("span", "muted", c.used ? "Period " + c.period + " is already " + c.used + " here. To use this class, untick that one in the sheet's Classes tab." : "Not added to this lesson yet. Start adds it."));
+    row.appendChild(nm);
+    if (c.used) { p.appendChild(row); return; }
+    var b = btn("Start the live lesson", "navybtn", function () {
+      if (STARTING) return;
+      STARTING = true; b.disabled = true; toast("Adding Period " + c.period + " to this lesson, then starting...", 15000);
+      api("liveStart", c.period, c.id).then(function () { STARTING = false; toast("Started. Not posted in Google Classroom yet? Use Assign on the Launchpad, or give students the link.", 8000); reloadState(); },
+        function (err) { STARTING = false; b.disabled = false; fail(err); });
+    });
+    row.appendChild(b); p.appendChild(row);
+  });
+  if (MORE_SAY) p.appendChild(el("p", "muted", MORE_SAY));
+}
 function homePanel() {
   var p = el("div", "panel");
   p.appendChild(el("h2", null, "Your classes"));
-  if (!(T.periods || []).length) p.appendChild(el("p", "muted", "No classes linked yet. In the sheet: Live Lesson > 1. Link Google Classroom classes."));
   (T.periods || []).forEach(function (c) {
     var row = el("div", "prow"), nm = el("div", "pname");
     nm.appendChild(el("b", null, "Period " + c.period + (c.name ? " (" + c.name + ")" : "")));
@@ -1192,6 +1221,7 @@ function homePanel() {
     }
     p.appendChild(row);
   });
+  moreRows(p);
   var cl = el("div", "prow");
   var cn = el("div", "pname");
   cn.appendChild(el("b", null, T.closed ? "The lesson is closed" : "Close the lesson"));

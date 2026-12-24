@@ -158,6 +158,7 @@
 .asg .seg{ display:inline-flex; max-width:100%; border:1px solid #cfd4e2; border-radius:999px; overflow:hidden; background:#fff; }
 .asg .seg button{ border:0; border-right:1px solid #cfd4e2; background:none; font-size:.78rem; font-weight:600; padding:5px 14px; color:var(--soft); white-space:nowrap; }
 .asg .seg button:last-child{ border-right:0; }
+.asg .seg.seg-wrap{ flex-wrap:wrap; border-radius:14px; }
 .asg .seg button:hover{ background:var(--bg); }
 .asg .seg button.on{ background:var(--navy); color:#fff; }
 .asg .field{ border:1px solid #cfd4e2; border-radius:8px; padding:6px 10px; background:#fff; }
