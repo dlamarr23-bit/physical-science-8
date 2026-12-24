@@ -1531,7 +1531,8 @@ document.addEventListener("DOMContentLoaded", function(){
      was counted, and are read again every 15 minutes while the page is open. A card counted here more recently keeps its own numbers. */
   var metHourlyAt = 0, metSavedTried = false;
   function loadSavedMetrics(){
-    if(!helperReady() || !loaded || metGettingSaved || metLoading()) return;
+    // only the sheets' own cards: the tests are often still counting when the Class List sheet answers, and the saved numbers were then never asked for (2026-12-23)
+    if(!helperReady() || !loaded || metGettingSaved || items.some(function(a){ return !isTest(a) && metrics[a.id] && metrics[a.id].state === "loading"; })) return;
     var run = metRun;
     metGettingSaved = true; metSavedTried = true;
     drawMetricsBar();
