@@ -31,12 +31,12 @@ ok(t.includes('/assets/previews/brainpop.jpg"') && /<img src="data:image\/jpeg;b
 r = await get(link + '&preview=1', KID); ok((await r.text()).includes('data:image/jpeg'), '?preview=1 shows it to anyone');
 r = await get('/pass/test/?a=c1234567', BOT); t = await r.text(); ok(t.includes('<title>Test</title>') && t.includes('previews/test.jpg'), 'no type and no title: Test');
 r = await get('/pass/test/?a=c1&kind=../../x&t=%20', BOT); t = await r.text(); ok(t.includes('previews/test.jpg') && !t.includes('../'), 'an unknown type: Test');
-noPictures = true; r = await get(link, BOT); t = await r.text(); ok(t.includes('src="https://site.test/assets/previews/brainpop-square.jpg"'), 'the picture can\'t be read: a link to it'); noPictures = false;
+noPictures = true; r = await get(link, BOT); t = await r.text(); ok(t.includes('src="https://site.test/assets/previews/brainpop-card.jpg"'), 'the picture can\'t be read: a link to it'); noPictures = false;
 { const keep = globalThis.Response; globalThis.Response = class extends keep { constructor(b, o) { super(b, o); if (String(b).includes('og:title')) throw new Error('broken'); } };
   r = await get(link, BOT); globalThis.Response = keep; ok(r === served, 'the preview fails: the page itself'); }
 for (const k of ['self-check', 'reading', 'lab', 'video-check', 'review-game', 'escape-room', 'test', 'classwork', 'live-lesson', 'brainpop', 'practice-set', 'sim', 'game', 'other']) {
   for (const p of ['/pass/test/', '/pass/']) { r = await get(p + '?kind=' + k, BOT); t = await r.text(); ok(t.includes(`previews/${k}.jpg`) && t.includes('src="data:image'), p + ' ' + k); }
-  ok(existsSync(join(ROOT, 'assets/type-icons', k + '.png')) && existsSync(join(ROOT, 'assets/previews', k + '.jpg')), 'the files for ' + k);
+  ok(existsSync(join(ROOT, 'assets/type-icons', k + '.png')) && existsSync(join(ROOT, 'assets/previews', k + '.jpg')) && existsSync(join(ROOT, 'assets/previews', k + '-card.jpg')), 'the files for ' + k);
 }
 r = await get('/pass/', BOT); ok((await r.text()).includes('previews/self-check.jpg'), 'a Self-Check link with no type: Self-Check, as before');
 const routes = JSON.parse(readFileSync(join(ROOT, '_routes.json'), 'utf8')).include;

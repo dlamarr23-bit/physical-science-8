@@ -94,10 +94,11 @@ function previewTags(origin, type, shown) {
 
 // Classroom makes its thumbnail from a picture of the page, not only from og:image. So a preview program (or ?preview=1,
 // to see it) gets a page that is just the picture; students get the real page.
-// The picture is the square one (<type>-square.jpg, no words, drawing filling it), put right in the page (2026-12-04): with
+// The picture is <type>-card.jpg (type-pictures/cards.mjs: the drawing on white, since Classroom shows its 105 x 70 thumbnail in a white
+// square, and a colored edge left white bars above and below it, 2026-12-23), put right in the page (2026-12-04): with
 // only a link to it, Classroom's picture was taken before it loaded and showed a blank cream card.
 async function picturePage(origin, env, type, shown) {
-  let src = origin + "/assets/previews/" + type + "-square.jpg";
+  let src = origin + "/assets/previews/" + type + "-card.jpg";
   try {
     const pic = await env.ASSETS.fetch(new Request(src));
     if (pic.ok) {
@@ -109,8 +110,8 @@ async function picturePage(origin, env, type, shown) {
   } catch (e) { /* the link still works, it just loads a moment later */ }
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(shown)}</title>` +
     `<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">${previewTags(origin, type, shown)}` +
-    `<style>html,body{margin:0;height:100%;background:#e8e2d6;overflow:hidden}` +
-    `img{display:block;width:100vw;height:100vh;object-fit:contain;object-position:center top}</style>` +
+    `<style>html,body{margin:0;height:100%;background:#fff;overflow:hidden}` +
+    `img{display:block;width:100vw;height:100vh;object-fit:contain;object-position:center}</style>` +
     `</head><body><img src="${src}" alt="${esc(NAMES[type])}"></body></html>`;
   return new Response(html, { headers: {
     "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY",
