@@ -38,8 +38,9 @@
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
 
   // A one-person link from the teacher page (Copy link for one student): /pass/test/?a=ID#share=PASS. That pass opens this
-  // one test as that student, on this page only: it is never kept, so the device's own sign-in stays as it was.
-  var SHARE = /^\/pass\/test\/?$/.test(location.pathname) && /[?&]a=[a-z0-9]{4,20}\b/.test(location.search)
+  // one test as that student, on this page only: it is never kept, so the device's own sign-in stays as it was. (A review game's page is
+  // /pass/test/game/: self-check.js goes on to it with the same link.)
+  var SHARE = /^\/pass\/test\/?(game\/)?$/.test(location.pathname) && /[?&]a=[a-z0-9]{4,20}\b/.test(location.search)
     ? ((/^#share=([A-Za-z0-9_.-]{20,600})$/.exec(location.hash || '') || [])[1] || '') : '';
   function stored() {
     if (SHARE) return { pass: SHARE, user: {}, at: Date.now() };
@@ -102,7 +103,7 @@
     var nonce = '';
     try {
       nonce = hex(16) + '.tests';
-      sessionStorage.setItem(GOOGLE, JSON.stringify({ n: nonce, back: location.pathname + location.search, h: place(location.hash), s: !!opt.silent }));
+      sessionStorage.setItem(GOOGLE, JSON.stringify({ n: nonce, back: location.pathname.replace(/^\/pass\/test\/game\/$/, '/pass/test/') + location.search, h: place(location.hash), s: !!opt.silent }));
     } catch (e) { nonce = ''; }
     if (!nonce) return false;
     var p = { client_id: CLIENT_ID, redirect_uri: location.origin + '/pass/', response_type: 'id_token', scope: 'openid email',
@@ -217,5 +218,6 @@
   }
 
   window.IS8ClassPass = { ready: ready, send: send, signInButton: signInButton, signOut: signOut, who: function () { return state(); },
+    mark: function () { var s = stored(); return s ? String(s.pass).slice(-12) : ''; },   // tells two sign-ins apart (game-host.js), says nothing about who
     oneLink: !!SHARE, teacher: send, isTeacher: function () { return state().teacher; } };
 })();

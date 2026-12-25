@@ -167,11 +167,11 @@
     var saw = { tries: false, bank: 0, starters: 0, draw: 0, photo: 0, stars: 0, words: 0 }, refs = [];
     var temp = {}; (data.temp || []).forEach(function (u) { temp[u] = 1; });
     var pic = function (u) { u = str(u).trim(); if (pics.indexOf(u) === -1) pics.push(u); return u; };
-    var push = function (cells, kind, num, rowNo) {
+    var push = function (cells, kind, num, rowNo, link) {
       Object.keys(cells).forEach(function (h) { if (cells[h] === '') delete cells[h]; });
       if (section) cells.Section = section;
       if (kind !== 'note') { here++; total += Number(cells.Points) || 0; }
-      out.push({ cells: cells, kind: kind, n: num, row: rowNo });
+      out.push(link ? { cells: cells, kind: kind, n: num, row: rowNo, link: link } : { cells: cells, kind: kind, n: num, row: rowNo });
       counts[kind] = (counts[kind] || 0) + 1;
     };
 
@@ -381,7 +381,7 @@
         if (cell(C.bank)) { cells['Word bank (commas between)'] = cell(C.bank); saw.bank++; }
       }
       if (auto) cells['Students can check'] = 'x';
-      push(cells, name, n, rowNo);
+      push(cells, name, n, rowNo, extra && '\n' + extra);
     });
 
     // Questions that draw from another one: its number in the Self-Check becomes its ID here
@@ -431,7 +431,18 @@
     var intro = str(set.instructions).trim(), oldIntro = /press check|check answer|green|yellow|colors? itself|i'm finished|tries|on the left|light bulb|one try|full credit|your game/i.test(intro);
     if (intro && !oldIntro) settings.intro = words(intro);
 
-    var fullAt = num('full credit at', game ? 0.7 : 0.85);
+    var fullAt = num('full credit at', game ? 0.7 : 0.85), oldGame = game ? gameParts() : null;
+    // What a review game keeps when it stays one (asGame): the old game's own rows, by the same names. A closing day is never put in by itself.
+    function gameParts() {
+      var g = { gmPerTry: Math.max(0, Math.floor(num('questions per try', 0))), gmStartOver: has('students can start over') ? yes('students can start over') : true, gmFullAt: pc(fullAt > 0 && fullAt <= 1 ? fullAt : 0.7),
+        shuffleQuestions: has('shuffle question order') ? yes('shuffle question order') : true, trShuffle: has('shuffle answer choices') ? yes('shuffle answer choices') : true, autoClose: 'Never' };
+      ['lockAfterTurnIn', 'zeroForMissing', 'tsLateMail', 'blockCopy', 'hideFromLens', 'latePenalty'].forEach(function (k) { if (settings[k] !== undefined) g[k] = settings[k]; });
+      if (has('show running grade to students')) g.showGrade = yes('show running grade to students');
+      if (cls && !/turns? green|mostly green|^open the link below and play the review game\./i.test(cls)) g.classroomText = cls;   // (the old ready-made ones: a new game has its own)
+      var how = /press check|check answer|turns? green|yellow|colors? itself|light bulb/i.test(intro);   // a Self-Check's directions, not a game's
+      if (intro && !how) g.intro = words(intro);
+      return { settings: g, closes: yes('close assignments when the quarter ends'), directions: intro ? how ? 'new' : 'old' : '' };
+    }
     notes.push('Grading: in Self-Check, green earned full credit, yellow ' + pc(num('credit for yellow', 0.6)) + ' and red ' + pc(num('credit for red', 0.1)) + (fullAt < 1 ? ', and ' + pc(fullAt) + ' right was already full points' : '') +
       '. Here each question earns the share that is right, and only 100% is full points. A student who turns it in under 95% can fix the ones they missed for full credit. For a grade more like the old one, pick Self-Check way under How grades are worked out in Settings (yellow earns 60%, and 85% is full points).');
     notes.push('Checking: students get the number of checks in Settings (2 unless you change it) on each question, and they are never shown the right answer.' +
@@ -483,8 +494,44 @@
     var points = num('points possible', 10);
     out.forEach(function (r) { Object.keys(r.cells).forEach(function (h) { if (!/^(Right choice|ID|Show table from|Table config|Question button link|Blanks)$/.test(h)) r.cells[h] = cellSafe(r.cells[h]); }); });
     return { title: str(data.title).replace(/\s+/g, ' ').trim().slice(0, 150), link: str(data.link), rows: out, settings: settings, points: points > 0 && points <= 1000 ? points : 10,
-      total: Math.round(total * 100) / 100, pics: pics, temp: temp, counts: counts, changed: changed, left: left, notes: notes, article: article };
+      total: Math.round(total * 100) / 100, pics: pics, temp: temp, counts: counts, changed: changed, left: left, notes: notes, article: article, game: oldGame };
   }
+  // A review game that stays a review game: the same questions, and what the old game showed and nothing else (it had no hints, buttons or
+  // reading cards, so those stay off). conv.game is there only when the questions come from a review game; a file has no settings.
+  function asGame(conv) {
+    var g = conv.game, c = {}, set = g.settings, rows = conv.rows.filter(function (r) { return r.kind !== 'note'; }).map(function (r) {
+      var cells = {};
+      Object.keys(r.cells).forEach(function (h) { if (!/^(Students can check|Hint( \d)?|Side video|Question button (link|text))$/.test(h)) cells[h] = r.cells[h]; });
+      if (r.link && cells.Question.slice(-r.link.length) === r.link) cells.Question = cells.Question.slice(0, -r.link.length).trim();
+      return { cells: cells, kind: r.kind, n: r.n, row: r.row };
+    });
+    Object.keys(conv).forEach(function (k) { c[k] = conv[k]; });
+    var some = function (re) { return rows.filter(function (r) { return Object.keys(r.cells).some(function (h) { return re.test(h); }); }).length; }, parts = [], notes = [], secs = [], used = {};
+    rows.forEach(function (r) { var s = r.cells.Section; if (s && secs.indexOf(s) === -1) secs.push(s); Object.keys(r.cells).forEach(function (h) { if (h === PIC || /^Choice \d+$/.test(h)) used[r.cells[h]] = 1; }); });
+    c.pics = conv.pics.filter(function (u) { return used[u]; });
+    var pics = conv.game.pics || c.pics.length, ex = some(/^Explanation$/), fb = some(/^Choice \d+ feedback$/);
+    if (pics) parts.push(plural(pics, 'picture'));
+    if (ex) parts.push('explanations on ' + plural(ex, 'question'));
+    if (fb) parts.push('feedback for wrong choices on ' + plural(fb, 'question'));
+    if (secs.length) parts.push(plural(secs.length, 'part'));
+    notes.push('What comes over: ' + (rows.length === 1 ? 'the question with its right choice' : 'all ' + rows.length + ' questions with their right choices') + (parts.length ? ', ' + parts.join(', ') : '') + '.');
+    if (set) {
+      var per = set.gmPerTry;
+      notes.push('Its settings: ' + (per > 0 && per < rows.length ? per + ' questions in each game, picked for each student' : 'every question in each game') + ', full points at ' + set.gmFullAt + ' right, worth ' + plural(conv.points, 'point') + ', students ' + (set.gmStartOver ? 'can play again' : 'can play one time') +
+        ', question order ' + (set.shuffleQuestions ? 'mixed' : 'the same for everyone') + ', choices ' + (set.trShuffle ? 'mixed' : 'not mixed') + (set.latePenalty !== undefined ? ', late work ' + (set.latePenalty ? 'loses ' + Math.round(set.latePenalty * 100) + '%' : 'loses nothing') : '') + '.');
+      if (g.directions === 'new') notes.push('Directions: yours told students how a Self-Check works, so this one has the game\'s usual directions. You can change them in Settings.');
+      if (g.closes) notes.push('The old one closed at the end of the quarter. A review game here never closes by itself. You can pick a day on Assign.');
+    } else notes.push('A file has no settings, so the game starts with the usual ones: every question, full points at 70% right, and they can play again. You can change them in Settings.');
+    notes.push('Points, streaks, power-ups, Start Over and the leaderboard work like before. The best game is the grade.');
+    notes.unshift((set ? 'The old game and its scores stay where they are. ' : 'If you have an old game with these questions, it and its scores stay where they are. ') + 'Everyone starts at 0 points in this one.');
+    c.notes = notes.concat(conv.notes.filter(function (t) { return /^That Sheet has more than|^\d+ pictures? (is|are) in your Google Drive/.test(t); }));
+    c.changed = conv.changed.filter(function (x) { return !/that Self-Check never showed|had a video button/.test(x.text); });
+    c.counts = {}; rows.forEach(function (r) { c.counts[r.kind] = (c.counts[r.kind] || 0) + 1; });
+    c.rows = rows; c.settings = set || {}; c.article = ''; c.play = true;
+    return c;
+  }
+  // The tick box in both boxes that copy (this one and csv-import.js)
+  function gameTick(on) { return '<label class="si-game"><input type="checkbox" id="siGame"' + (on ? ' checked' : '') + '><span><b>Keep it a review game</b><small>Students play it for points, like the old one. Unticked = ordinary Classwork.</small></span></label>'; }
   function noTags(t) { return str(t).replace(/[<>]/g, '').replace(/\s+/g, ' ').trim(); }
 
   /* ================= the box on My tests ================= */
@@ -564,11 +611,18 @@
     };
 
     /* ---- step 2: what comes over ---- */
-    var conv = null;
+    var conv = null, raw = null;   // raw: as it was read; conv: as it will be made (asGame when the box is ticked)
     var changedHtml = function () { return ul(conv.changed.map(function (c) { return '<b>' + (c.now ? 'Question ' + c.now : 'Graph card') + '</b>' + (c.now !== c.n ? ' (was ' + c.n + ')' : '') + ' ' + withLinks(c.text); })); };
     var leftHtml = function () { return ul(conv.left.map(function (c) { return '<b>' + (c.n ? 'Question ' + c.n : 'Row ' + c.row) + '</b> "' + esc(c.q) + '": ' + esc(c.text); })); };
+    // The part of the box that depends on the tick box
+    var saysHtml = function (c) {
+      return '<p class="lede">It will be ' + (c.play ? 'a review game (labeled Classwork)' : 'labeled Classwork') + ', worth ' + c.points + ' points, and closed. Students can\'t open it until you assign it and open it.</p>' +
+        (c.left.length ? '<p class="lede"><b>Not copied</b></p>' + leftHtml() : '') +
+        (c.changed.length ? '<p class="lede"><b>Changed on the way in</b></p>' + changedHtml() : '') +
+        '<p class="lede"><b>Good to know</b></p>' + ul(c.notes.map(withLinks));
+    };
     var review = function (c) {
-      conv = c;
+      raw = c; conv = c = c.game ? asGame(c) : c;
       var qs = c.rows.filter(function (r) { return r.kind !== 'note'; }).length;
       var kinds = Object.keys(c.counts).filter(function (k) { return k !== 'note'; }).map(function (k) { return c.counts[k] + ' ' + (NAMES[k] || k); }).join(', ');
       if (!qs) {
@@ -582,11 +636,8 @@
         (c.pics.length ? ' ' + plural(c.pics.length, 'picture') + ' will be copied into your Question pictures folder.' : '') + '</p>' +
         '<div class="form-row"><label for="siTitle">Name</label><input id="siTitle" type="text" value="' + esc(c.title) + '" maxlength="150" autofocus></div>' +
         '<div class="form-row"><label for="siUnit">Unit <span class="faint">(optional)</span></label><input id="siUnit" type="text" list="siUnits" placeholder="Like: Forces and motion"><datalist id="siUnits">' + units.map(function (u) { return '<option value="' + esc(u) + '">'; }).join('') + '</datalist></div>' +
-        '<p class="lede">It will be labeled Classwork, worth ' + c.points + ' points, and closed. Students can\'t open it until you assign it and open it.</p>' +
-        (c.left.length ? '<p class="lede"><b>Not copied</b></p>' + leftHtml() : '') +
-        (c.changed.length ? '<p class="lede"><b>Changed on the way in</b></p>' + changedHtml() : '') +
-        '<p class="lede"><b>Good to know</b></p>' + ul(c.notes.map(withLinks)) +
-        '<p id="siSay" class="gf-tip" aria-live="polite"></p><div class="dlg-foot"><button class="b" type="button" data-si="back">Back</button><button class="b" type="button" data-si="close">Cancel</button><button class="b main" type="button" data-si="make">Make the Classwork</button></div>');
+        (raw.game ? gameTick(true) : '') + '<div id="siSays">' + saysHtml(c) + '</div>' +
+        '<p id="siSay" class="gf-tip" aria-live="polite"></p><div class="dlg-foot"><button class="b" type="button" data-si="back">Back</button><button class="b" type="button" data-si="close">Cancel</button><button class="b main" type="button" data-si="make">' + (c.play ? 'Make the game' : 'Make the Classwork') + '</button></div>');
     };
 
     /* ---- step 3: make it ---- */
@@ -603,6 +654,7 @@
     };
     var done = function (t, r) {
       var h = '<h2 id="siHead">Copied ' + plural(r.added, 'question') + '</h2><p class="lede big">' + esc(t) + ' is on your Launchpad, ' + (r.closed ? 'closed' : 'not assigned yet') + '. Students can\'t see it until you assign it' + (r.closed ? ' and open it' : '') + '.</p>';
+      if (conv.play) h += '<p class="lede">It is a review game with the old one\'s settings. The old game and its scores are still in its Google Sheet, unchanged.</p>';
       if (r.err) h += '<div class="warn">Not everything came over: ' + esc(r.err) + ' The questions that did are on the Questions tab. To try again, delete this one and copy it again.</div>';
       if (r.setErr) h += '<div class="warn">Its settings didn\'t save: ' + esc(r.setErr) + ' Look at the Settings tab before you assign it.</div>';
       if (r.artErr) h += '<div class="warn">The article is not showing yet: ' + esc(r.artErr) + ' You can try again in Settings, with Refresh the article.</div>';
@@ -626,6 +678,7 @@
       if (a === 'look') { close(); if (ctx.openAssignment) ctx.openAssignment(b.getAttribute('data-id'), 'questions'); }
     });
     layer.addEventListener('input', function (e) { if (e.target.id === 'siFind') drawList(); });
+    layer.addEventListener('change', function (e) { if (e.target.id !== 'siGame') return; conv = e.target.checked ? asGame(raw) : raw; $('siSays').innerHTML = saysHtml(conv); layer.querySelector('[data-si="make"]').textContent = conv.play ? 'Make the game' : 'Make the Classwork'; });
     layer.addEventListener('keydown', function (e) {
       if (e.key !== 'Enter' || busy) return;
       if (e.target.id === 'siLink') { e.preventDefault(); read(e.target.value.trim()); }
@@ -643,8 +696,10 @@
     // one request: its answer, or a failure for anything but ok
     var send = function (action, data) { return Promise.resolve(ask(action, data)).then(function (x) { if (!x || !x.ok) throw x; return x; }); };
     var chunks = function (list, size, one) { var at = 0, next = function () { if (at >= list.length) return null; var part = list.slice(at, at + size); at += part.length; return one(part, at).then(next); }; return Promise.resolve().then(next); };
-    say('Making the Classwork...');
-    return send('checkMake', { title: title, kind: 'Assessment', type: 'Classwork', group: unit, periods: 'Test' }).then(function (x) {
+    say(conv.play ? 'Making the game...' : 'Making the Classwork...');
+    var fresh = { title: title, kind: 'Assessment', type: 'Classwork', group: unit, periods: 'Test' };
+    if (conv.play) fresh.game = true;
+    return send('checkMake', fresh).then(function (x) {
       r.id = x.id;
       return send('checkEdit', { ids: [r.id], set: { open: false, points: conv.points } }).then(function () { r.closed = true; }, function (e) { r.setErr = problem(e); });
     }).then(function () {
@@ -687,5 +742,5 @@
     }).then(function () { return r; });
   }
 
-  root.SC_IMPORT = { convert: convert, open: open, make: make, names: NAMES, newId: newId, json: json };
+  root.SC_IMPORT = { convert: convert, asGame: asGame, gameTick: gameTick, open: open, make: make, names: NAMES, newId: newId, json: json };
 })(typeof window !== 'undefined' ? window : globalThis);

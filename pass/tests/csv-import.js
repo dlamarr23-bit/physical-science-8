@@ -96,6 +96,7 @@
     if (h.some(function (x) { return OWN.test(x); })) return webPics(own(rows, title));
     if (/^pause at/.test(h[0]) || h.some(function (x) { return /^pause at/.test(x); })) { video = fromVideo(rows); rows = video.rows; }
     var c = root.SC_IMPORT.convert({ title: title, link: '', head: rows[0].map(function (x) { return x.trim(); }), rows: rows.slice(1), settings: {}, temp: [], file: true });
+    if (c.game) c.game = { settings: null };
     if (video) c.rows.forEach(function (x) { if (x.n && video.miss[x.row - 2]) x.cells['Feedback if missed'] = video.miss[x.row - 2]; });
     // a file has no settings, so only what is about its questions is told
     c.settings = {};
@@ -108,6 +109,7 @@
   function webPics(c) {
     var drive = c.pics.filter(function (u) { return /^https:\/\/(drive|docs)\.google\.com\//i.test(u); });
     c.pics = c.pics.filter(function (u) { return drive.indexOf(u) === -1; });
+    if (c.game) c.game.pics = c.pics.length + drive.length;
     if (drive.length) c.notes.push(plural(drive.length, 'picture') + (drive.length === 1 ? ' is' : ' are') + ' in your Google Drive and ' + (drive.length === 1 ? 'stays' : 'stay') + ' there. Students only see a picture that is shared with anyone with the link.');
     return c;
   }
@@ -115,7 +117,7 @@
   /* ================= the box on My tests ================= */
   var NAMES = root.SC_IMPORT ? root.SC_IMPORT.names : {};
   function open(ctx) {
-    var doc = root.document, esc = ctx.esc, conv = null, busy = false, into = ctx.into, $ = function (id) { return doc.getElementById(id); };
+    var doc = root.document, esc = ctx.esc, conv = null, raw = null, busy = false, into = ctx.into, $ = function (id) { return doc.getElementById(id); };
     var say = function (t, bad) { var p = $('csvSay'); if (p) { p.textContent = t; p.className = bad ? 'warn' : 'gf-tip'; } };
     var ul = function (items) { return '<ul class="pear-changes">' + items.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>'; };
     var show = function (h, fn) { ctx.openLayer(h, 'pear-dlg'); var b = $('csvBox'); if (b) b.addEventListener('click', function (e) { var x = e.target.closest('[data-csv]'); if (x && !busy) fn(x.getAttribute('data-csv')); }); };
@@ -140,20 +142,25 @@
         try { c = convert(t, /^questions$/i.test(name) ? '' : name.replace(/\s*questions$/i, '')); } catch (e) { c = { bad: 'This page couldn\'t read that file.' }; }
         if (!c.bad && !c.rows.length) c.bad = 'No questions in that file can come in.' + (c.left.length ? ' ' + c.left[0].text : '');
         if (c.bad) { say(c.bad, true); $('csvFile').value = ''; return; }
-        conv = c; review();
+        raw = c; conv = c.game && !into ? root.SC_IMPORT.asGame(c) : c; review();
       }, function () { say('That file didn\'t open. Try again.', true); });
     };
     var leftHtml = function () { return ul(conv.left.map(function (x) { return '<b>Row ' + x.row + '</b> "' + esc(x.q) + '": ' + esc(x.text); })); };
     var changedHtml = function () { return ul(conv.changed.map(function (x) { return '<b>' + (x.now ? 'Question ' + x.now : 'Row ' + x.row) + '</b> ' + esc(x.text); })); };
+    var saysHtml = function () {
+      return (into ? '' : '<p class="lede">It will be ' + (conv.play ? 'a review game (labeled Classwork)' : 'labeled Classwork') + ' and closed. Students can\'t open it until you assign it and open it.</p>') +
+        (conv.left.length ? '<p class="lede"><b>Not brought in</b></p>' + leftHtml() : '') + (conv.changed.length ? '<p class="lede"><b>Changed on the way in</b></p>' + changedHtml() : '') +
+        (conv.notes.length ? '<p class="lede"><b>Good to know</b></p>' + ul(conv.notes.map(esc)) : '');
+    };
     var review = function () {
       var qs = conv.rows.filter(function (r) { return r.kind !== 'note'; }).length;
       var kinds = Object.keys(conv.counts).filter(function (k) { return k !== 'note'; }).map(function (k) { return conv.counts[k] + ' ' + (NAMES[k] || k); }).join(', ');
       show(wrap('<h2>Bring in a Questions.csv</h2><p class="lede big"><b>' + plural(qs, 'question') + '</b>' + (kinds ? ' (' + esc(kinds) + ')' : '') + (conv.counts.note ? ', ' + plural(conv.counts.note, 'reading card') : '') + (conv.left.length ? '. <b>' + plural(conv.left.length, 'row') + ' can\'t come in.</b>' : '.') + '</p>' +
         (into ? '<p class="lede">They go at the end of <b>' + esc(into.title) + '</b>.</p>' : '<div class="form-row"><label for="csvTitle">Name</label><input id="csvTitle" type="text" value="' + esc(conv.title) + '" maxlength="150" placeholder="Like: Kinetic Energy practice" autofocus></div>' +
-          '<div class="form-row"><label for="csvUnit">Unit <span class="faint">(optional)</span></label><input id="csvUnit" type="text" list="csvUnits" placeholder="Like: Forces and motion"><datalist id="csvUnits">' + (ctx.units || []).map(function (u) { return '<option value="' + esc(u) + '">'; }).join('') + '</datalist></div><p class="lede">It will be labeled Classwork and closed. Students can\'t open it until you assign it and open it.</p>') +
-        (conv.left.length ? '<p class="lede"><b>Not brought in</b></p>' + leftHtml() : '') + (conv.changed.length ? '<p class="lede"><b>Changed on the way in</b></p>' + changedHtml() : '') +
-        (conv.notes.length ? '<p class="lede"><b>Good to know</b></p>' + ul(conv.notes.map(esc)) : '') +
-        '<p id="csvSay" class="gf-tip" aria-live="polite"></p><div class="dlg-foot"><button class="b" type="button" data-csv="back">Pick another file</button><button class="b" type="button" data-csv="close">Cancel</button><button class="b main" type="button" data-csv="go">' + (into ? 'Add the questions' : 'Make the Classwork') + '</button></div>'), act);
+          '<div class="form-row"><label for="csvUnit">Unit <span class="faint">(optional)</span></label><input id="csvUnit" type="text" list="csvUnits" placeholder="Like: Forces and motion"><datalist id="csvUnits">' + (ctx.units || []).map(function (u) { return '<option value="' + esc(u) + '">'; }).join('') + '</datalist></div>' + (raw.game ? root.SC_IMPORT.gameTick(true) : '')) + '<div id="csvSays">' + saysHtml() + '</div>' +
+        '<p id="csvSay" class="gf-tip" aria-live="polite"></p><div class="dlg-foot"><button class="b" type="button" data-csv="back">Pick another file</button><button class="b" type="button" data-csv="close">Cancel</button><button class="b main" type="button" data-csv="go">' + (into ? 'Add the questions' : conv.play ? 'Make the game' : 'Make the Classwork') + '</button></div>'), act);
+      var tick = $('siGame');
+      if (tick) tick.addEventListener('change', function () { conv = tick.checked ? root.SC_IMPORT.asGame(raw) : raw; $('csvSays').innerHTML = saysHtml(); $('csvBox').querySelector('[data-csv="go"]').textContent = conv.play ? 'Make the game' : 'Make the Classwork'; });
     };
     var act = function (a, x) {
       if (a === 'close') ctx.closeLayer();

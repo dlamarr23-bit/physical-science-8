@@ -93,7 +93,7 @@
         // the Launchpad's + New menu and the links under its list: this page's own boxes
         run: function (what) {
           var el = function (v) { return { dataset: { v: v } }; };
-          if (what === 'test' || what === 'classwork') { x.act('new', el()); x.act('nwLabel', el(what === 'test' ? 'Test' : 'Classwork')); }
+          if (what === 'test' || what === 'classwork' || what === 'game') { x.act('new', el()); x.act('nwLabel', el(what === 'test' ? 'Test' : what === 'game' ? 'Review game' : 'Classwork')); }
           else if (what === 'pear') x.act('pearHelp', el());
           else if (what === 'selfcheck') x.act('scImport', el());
           else if (what === 'csv') x.act('csvImport', el());
