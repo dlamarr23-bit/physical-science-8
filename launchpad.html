@@ -3918,7 +3918,7 @@ document.addEventListener("DOMContentLoaded", function(){
     box.appendChild(el("p", null, "Your tests use your school Google account, and it isn't signed in on this computer. Until it is, tests show no numbers here and can't be opened or changed."));
     tv.signIn(box, function(){ drawSign(); drawSoon(); });
   }
-  var NEW_ITEMS = [["test", "New test"], ["classwork", "New classwork"], ["game", "New review game"], ["video", "New Video Check"], ["pear", "Copy from Pear"], ["selfcheck", "Copy from a Self-Check", "an old Self-Check Google Sheet"], ["csv", "Copy from a spreadsheet file", "Questions.csv"], ["link", "Add a link", "a Self-Check, Video Check or anything else"]];
+  var NEW_ITEMS = [["test", "New test"], ["classwork", "New classwork"], ["game", "New review game"], ["video", "New Video Check"], ["pear", "Copy from Pear"], ["selfcheck", "Copy from a Self-Check", "an old Self-Check, review game or Video Check in Google Sheets"], ["csv", "Copy from a spreadsheet file", "Questions.csv"], ["link", "Add a link", "a Self-Check, Video Check or anything else"]];
   function openNew(b){
     closeMenu(false);
     menuFor = "+new"; b.setAttribute("aria-expanded", "true");
