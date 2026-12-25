@@ -39,7 +39,7 @@
   // A cell Google Sheets would turn into a date, a time or a percent (1/2, 3:05, 50%, May 5) is sent as plain text
   function cellSafe(v) {
     v = str(v);
-    if (/^\s*(\d+(\s*,\s*\d+)+|\d+\s*[\/:-]\s*\d+(\s*[\/:-]\s*\d+)?|-?\d+(\.\d+)?\s*%)\s*$/.test(v)) return v;   // the server keeps these as text (SC_PANEL_TEXT_CELL)
+    if (/^\s*(\d+(\s*,\s*\d+)+|\d+\s*[\/:-]\s*\d+(\s*[\/:-]\s*\d+)?|-?\d+(\.\d+)?\s*%|\d{1,2}(:\d{2}){0,2}\s*[ap]m)\s*$/i.test(v)) return v;   // the server keeps these as text (SC_PANEL_TEXT_CELL)
     return /^\s*(\d{1,4}\s*[\/:\-]\s*\d{1,4}([\/:\-]\s*\d{1,4})?(\s*[ap]m)?|[$]?\s*\d[\d,.]*\s*%|[$]\s*\d[\d,.]*|\d+(\.\d+)?e[+\-]?\d+|\d{1,3}(,\d{3})+(\.\d+)?|0\d+|\d+\.\d*0|true|false|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*\d{1,4}(,?\s*\d{4})?|\d{1,2}[\s\-](jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*)\s*$/i.test(v) ? "'" + v : v;
   }
   function driveId(u) { var m = /drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=|thumbnail\?id=)([\w-]{20,})/.exec(str(u)); return m ? m[1] : ''; }
