@@ -1,7 +1,7 @@
 // Old assignments on the Launchpad (2026-12-23): the Edit / Results buttons of the ones that keep their own Google Sheet, the cards brought into
 // the new format (LP_SWAP, "Old version" numbers, Go back to the old version, Delete) and the disputed answers' links. The real launchpad.html,
 // with a pretend sign-in, the site's own list keeper (server/worker.js, storage in memory), a pretend Class List sheet and class-tools' pretend
-// tests backend. Based on class-tools assessments/dev/launchpad-check.mjs. And a review game made here (2026-12-24): its card, and + New.
+// tests backend. Based on class-tools assessments/dev/launchpad-check.mjs. And a review game and a Video Check made here (2026-12-24): their cards, and + New.
 //   node app-source/scripts/check-old-cards.mjs         (Chrome or Edge with no window; about half a minute)
 // CT=<class-tools folder> (else the one beside this repository). SHOTS=<folder> saves pictures. SAY=1 lists every check. PORT=<number>: it and the next two are used.
 import http from 'node:http';
@@ -36,7 +36,7 @@ const STUB = `(function(){ function post(m){ return fetch('/__lp', { method: 'PO
   window.PS8Pass = { ask: function(m){ return m.type === 'classList' ? Promise.resolve({ connected: true, url: location.origin + '/__sheet', key: 'k', students: 40, classes: [{ show: true, showsAs: '1' }, { show: true, showsAs: '2' }] }) : post(m); },
     view: function(){ return { teacher: true }; }, onChange: function(){}, teacherSignIn: function(){}, studentView: function(){ return false; }, setStudentView: function(){}, theme: function(){ return 'light'; } }; })();`;
 // what the tests say about a test, when a check wants something else than the pretend backend's own answer: window.$fake = {test ID: its card}
-const FAKE = `;(function(){ var CP = window.IS8ClassPass, send = CP && CP.send; if (!send) return; CP.send = function(a, d){ return send.apply(CP, arguments).then(function(r){ var f = JSON.parse(localStorage.getItem('fake') || '{}'); if (a === 'checkLaunchpad' && f.down) return { error: 'x', message: 'The tests are resting.' }; if (f.games) (r.list || Object.keys(r.cards || {}).map(function(k){ return r.cards[k]; })).forEach(function(t){ if (!t.missing) t.game = f.games.indexOf(t.id) !== -1 || undefined; }); if (a === 'checkLaunchpad' && r.cards) Object.keys(f).forEach(function(k){ if (r.cards[k]) r.cards[k] = Object.assign({}, r.cards[k], f[k]); }); return r; }); }; })();`;
+const FAKE = `;(function(){ var CP = window.IS8ClassPass, send = CP && CP.send; if (!send) return; CP.send = function(a, d){ return send.apply(CP, arguments).then(function(r){ var f = JSON.parse(localStorage.getItem('fake') || '{}'); if (a === 'checkLaunchpad' && f.down) return { error: 'x', message: 'The tests are resting.' }; if (f.games) (r.list || Object.keys(r.cards || {}).map(function(k){ return r.cards[k]; })).forEach(function(t){ if (!t.missing) t.game = f.games.indexOf(t.id) !== -1 || undefined; }); if (f.videos) (r.list || Object.keys(r.cards || {}).map(function(k){ return r.cards[k]; })).forEach(function(t){ if (!t.missing) t.watch = f.videos.indexOf(t.id) !== -1 || undefined; }); if (a === 'checkLaunchpad' && r.cards) Object.keys(f).forEach(function(k){ if (r.cards[k]) r.cards[k] = Object.assign({}, r.cards[k], f[k]); }); return r; }); }; })();`;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const pages = http.createServer(async (rq, rs) => {
   let p = decodeURIComponent(new URL(rq.url, 'http://x').pathname), body = '';
@@ -89,7 +89,7 @@ async function finish(code) {
   try { rmSync(profile, { recursive: true, force: true }); } catch { /* the temp folder is cleaned later */ }
   process.exit(code);
 }
-const limit = setTimeout(() => { console.log('FAIL took too long'); finish(1); }, 150000);
+const limit = setTimeout(() => { console.log('FAIL took too long'); finish(1); }, 240000);
 let ws, n = 0, dialogs = 0; const waiting = {}, errors = [];
 function cdp(method, params = {}) { return new Promise((res, rej) => { const id = ++n; waiting[id] = [res, rej]; ws.send(JSON.stringify({ id, method, params })); setTimeout(() => rej(new Error(method + ' took too long')), 25000); }); }
 async function js(text) {
@@ -257,11 +257,54 @@ try {
   await go('/launchpad'); await js(`${READY} await $t(900);`);
   ok(cardOfTest(G).kind === 'Quizlet' && cardOfTest(H).kind === 'Review Game' && !('gm' in cardOfTest(H)), 'a type he gave a card himself stays', [cardOfTest(G), cardOfTest(H)]);
   r = await js(`$('#lpAdd').click(); const m = $$('.lp-popmenu button').map((b) => b.firstChild.textContent); $('#lpAdd').click(); return m;`);
-  ok(r.slice(0, 3).join() === 'New test,New classwork,New review game', '+ New has it beside the other two', r);
+  ok(r.slice(0, 4).join() === 'New test,New classwork,New review game,New Video Check', '+ New has it beside the others', r);
   await go('/launchpad#new/game');
   r = await js(`await $until(() => window.LP_TESTS); const real = LP_TESTS.ready, got = []; LP_TESTS.ready = (a) => { const run = a.run; a.run = (w) => { got.push(w); run(w); }; real(a); }; await $until(() => got.length); await $t(500); return { got, box: !$view().hidden && !!$fw().document.querySelector('.dlg'), h: location.hash };`); await shot('10-new-game');
   ok(r.got.join() === 'game', 'New review game reaches the tests page as "game" (also as the address #new/game)', r);
   if (!r.box) console.log('note: the tests page in ' + CT + ' opens no box for "game" yet');
+  // ---- a Video Check made here: the tests program says watch: true for it (faked: { videos: [ids] }), beside an old one that keeps its Google Sheet
+  await wait(900);
+  const V = (await ask('checkMake', { title: 'Seat Belts', kind: 'Assessment', type: 'Classwork', group: 'Unit 1: Forces', periods: '1' })).id, linkV = (await ask('checkList')).list.find((t) => t.id === V).link, LIVE = 'http://localhost:' + PAGES + '/pass/test/video/?a=' + V + '&mode=live';
+  await js(`localStorage.setItem('ps8-lp-made', JSON.stringify(['${V}']));`); await fake({ games: [G], videos: [V] }); await go('/launchpad');
+  const lookV = see + ` const all = (t) => $$('.lp-lesson-btns .lp-btn', $row(t)).map((b) => b.tagName + ' ' + b.textContent);`;
+  r = await js(`${READY} ${lookV} await $until(() => $row('Seat Belts') && $('.lp-pill', $row('Seat Belts'))); await $t(500); const b = $b(/Live lesson/, 'a', $row('Seat Belts')); $$('#lpChips .lp-chip').find((c) => c.textContent === 'Video Check').click(); const shown = $$('.lp-title-btn').map((x) => x.textContent); $$('#lpChips .lp-chip')[0].click();
+    return { v: look('Seat Belts'), all: all('Seat Belts'), old: all('Video Check: MythBusters'), shown, plain: all('Plain Classwork'), href: b.href, target: b.target, rel: b.rel, tip: b.dataset.tip, wide: document.documentElement.scrollWidth <= innerWidth, h: $$('.lp-lesson-btns', $row('Seat Belts'))[0].getBoundingClientRect().height };`);
+  await js('scrollTo({ top: $row("Seat Belts").getBoundingClientRect().top + scrollY - 200, behavior: "instant" })'); await shot('11-video');
+  c = cardOfTest(V);
+  ok(c.kind === 'Video Check' && c.vd === 1 && !('gm' in c) && c.sheet === '' && /video-check\.png$/.test(r.v.pic) && /^Video Check/.test(r.v.tip) && r.shown.join() === ['Seat Belts', 'Video Check: MythBusters'].join(), 'a new Video Check\'s card: picture, badge, chip (with the old ones), and saved so', [r, c]);
+  ok(r.all.join() === 'A \u270E Edit,A Live now,A \u2630 Results,A \u25B6 Live lesson' && r.href === LIVE && r.target === '_blank' && r.rel === 'noopener' && /projector/.test(r.tip) && r.v.pill === 'Open' && /who is watching/.test(r.v.live) && r.wide && r.h < 40, 'its row: a test\'s buttons and Live lesson, which opens the live screen in its own tab, in one line', r);
+  ok(r.old.join() === 'A \u270E Edit,A \u2630 Results,BUTTON Assign,BUTTON \u25B6 Live lesson' && r.plain.length === 3, 'an old Video Check\'s row is as it was (Live lesson asks its sheet), and a plain one has no Live lesson', r);
+  r = await js(`$('.lp-dot', $row('Seat Belts')).click(); await $until(() => !$('#lpPanel').hidden); await $t(200); const p = $('#lpPanel'), a = $b('Live lesson', '#lpPanel a'); const out = { h: $$('h3', p).map((x) => x.textContent), href: a && a.href, target: a && a.target }; $('.lp-p-x').click(); const m = $menu('Seat Belts'); $b('Delete', '.lp-popmenu button').click(); out.d = $('.lp-dlg').innerText; $b('Cancel', '.lp-dlg button').click(); $menu('Seat Belts'); $b('Edit card', '.lp-popmenu button').click(); out.was = $('#lpFKind').value; $('#lpFKind').value = 'Classwork'; $b('Save changes', '.lp-dlg button').click(); await $until(() => /Video Check/.test($('.lp-dlg .cp-msg').innerText)); out.m = $('.lp-dlg .cp-msg').innerText; $('.cp-dlg-x').click(); out.menu = m; $('.lp-tick', $row('Seat Belts')).click(); await $until(() => !$('#lpBulk').hidden); $b('Test', '#lpBulk button').click(); await $t(300); out.bar = $bar(); $b('Clear', '#lpBulk button').click(); return out;`);
+  ok(r.h.includes('Video Check') && r.href === LIVE && r.target === '_blank' && r.menu.includes('Assign and Classroom') && !r.menu.includes('Code and updates'), 'its panel says Video Check and has Live lesson too; its menu is a test\'s', r);
+  ok(/Delete the Video Check/.test(r.d) && r.was === 'Video Check' && /Not saved: this is a Video Check.*turn off Stop a video for questions/.test(r.m) && /A Video Check keeps its label/.test(r.bar) && (await ask('checkList')).list.find((t) => t.id === V).type === 'Classwork', 'Delete, Edit card and the Label buttons know what it is', r);
+  // turned off, on again, made a review game (that wins), and back
+  const follows = async (o, pic) => { await fake(o); await go('/launchpad'); await js(`${READY} ${see} await $until(() => new RegExp('/${pic}\\\\.png$').test(look('Seat Belts').pic)); await $t(500);`); return cardOfTest(V); };
+  c = await follows({ games: [G], videos: [] }, 'classwork'); ok(c.kind === 'Classwork' && !('vd' in c), 'turned off: Classwork again', c);
+  c = await follows({ games: [G], videos: [V] }, 'video-check'); ok(c.kind === 'Video Check' && c.vd === 1, 'on again', c);
+  c = await follows({ games: [G, V], videos: [V] }, 'review-game'); ok(c.kind === 'Review Game' && c.gm === 1 && !('vd' in c), 'both: it is a review game', c);
+  ok(await js(`return !$b(/Live lesson/, 'a', $row('Seat Belts'));`), 'with no Live lesson button');
+  c = await follows({ games: [G], videos: [V] }, 'video-check'); ok(c.kind === 'Video Check' && c.vd === 1 && !('gm' in c), 'and a Video Check again', c);
+  // an old Video Check's card gets its copy, goes back, and Undo. A type he gave a card himself stays
+  { const l = lp(); kv.launchpad = JSON.stringify({ ...l, items: l.items.map((i) => (i.link.includes('a=' + H) ? { ...i, kind: 'Video Check' } : i)) }); }
+  await go('/launchpad'); const was = cardIn('video001');
+  r = await js(`${READY} ${lookV} const s = await LP_SWAP([{ card: 'video001', test: '${V}', link: '${linkV}' }]); await $until(() => $row('Video Check: MythBusters') && !$row('Seat Belts') && $b(/Live lesson/, 'a', $row('Video Check: MythBusters'))); await $t(900); return { s, all: all('Video Check: MythBusters'), href: $b(/Live lesson/, 'a', $row('Video Check: MythBusters')).href, l: $('.lp-overall', $row('Video Check: MythBusters')).innerText, dup: $$('.lp-flag').map((f) => f.textContent) };`); await shot('12-video-swapped');
+  c = cardIn('video001');
+  ok(r.s.done.length === 1 && r.s.removed.length === 1 && c.link === linkV && c.old === was.link && c.sheet === was.sheet && c.kind === 'Video Check' && c.vd === 1 && r.all.length === 4 && r.href === LIVE && /old version/i.test(r.l) && !r.dup.some((x) => /Duplicate/.test(x)), 'an old Video Check\'s card takes its copy: the new buttons, the old numbers marked, the old link kept', [r, c]);
+  r = await js(`${lookV} $menu('Video Check: MythBusters'); $b('Go back to the old version', '.lp-popmenu button').click(); await $until(() => /is its old version again/.test($bar())); await $t(500); return all('Video Check: MythBusters');`);
+  c = cardIn('video001'); ok(JSON.stringify(c) === JSON.stringify(was) && r.join() === 'A \u270E Edit,A \u2630 Results,BUTTON Assign,BUTTON \u25B6 Live lesson', 'Go back: the card is exactly what it was', [c, was, r]);
+  await js(`$b('Undo', '.lp-undo button').click(); await $until(() => /It's back/.test($bar())); await $t(700);`); c = cardIn('video001');
+  ok(c.link === linkV && c.old === was.link && c.vd === 1 && c.kind === 'Video Check', 'Undo brings the new one back', c);
+  ok(cardOfTest(H).kind === 'Video Check' && !('vd' in cardOfTest(H)) && await js(`return !$b(/Live lesson/, 'a', $row('Plain Classwork'));`), 'a card he typed Video Check himself keeps that and gets no Live lesson', cardOfTest(H));
+  // the tests program says nothing about videos (an older one): nothing is one
+  c = await (async () => { await fake({ games: [G] }); await go('/launchpad'); await js(`${READY} await $until(() => $row('Video Check: MythBusters') && !$b(/Live lesson/, 'a', $row('Video Check: MythBusters'))); await $t(500);`); return cardIn('video001'); })();
+  ok(!('vd' in c) && c.link === linkV, 'no word about watch: as before', c);
+  // + New, the menu on the screen, and what reaches the tests page
+  r = await js(`$('#lpAdd').click(); const b = $('.lp-popmenu').getBoundingClientRect(); return [b.top >= 0 && b.bottom <= innerHeight && b.right <= innerWidth, b.height];`); await shot('13-new-menu'); await js(`$('#lpAdd').click();`);
+  ok(r[0], 'the + New menu fits the screen', r);
+  await go('/launchpad#new/video');
+  r = await js(`await $until(() => window.LP_TESTS); const real = LP_TESTS.ready, got = []; LP_TESTS.ready = (a) => { const run = a.run; a.run = (w) => { got.push(w); run(w); }; real(a); }; await $until(() => got.length); await $t(500); return { got, box: !$view().hidden && !!$fw().document.querySelector('.dlg'), h: location.hash };`); await shot('14-new-video');
+  ok(r.got.join() === 'video', 'New Video Check reaches the tests page as "video" (also as the address #new/video)', r);
+  if (!r.box) console.log('note: the tests page in ' + CT + ' opens no box for "video" yet');
   r = await keeper.putLaunchpad(new TextEncoder().encode(JSON.stringify({ base: lp().saved, items: [{ id: 'abcdef1', title: 'x', link: linkOf[A], old: 'javascript:1' }] })), env);
   ok(r.status === 400, 'the server refuses an old link that is not a web address', r);
   ok(!dialogs && !errors.length, 'no pop-ups and no errors', [dialogs, errors.slice(0, 4)]);
