@@ -23,7 +23,6 @@
   var KINDS = {
     'Self-Check': { tag: 'k-sc', icon: '✍️', say: 'Questions students answer and check themselves. Each answer turns green, yellow or red.' },
     'Assessment': { tag: 'k-ts', icon: '📋', say: 'A test: a start screen, one question per screen, a timer if you want one, and scores you show when you are ready.' },
-    'Review game': { tag: 'k-rg', icon: '🎮', say: 'Multiple choice questions students play for points. They can play again; their best game counts.' },
     'Video check': { tag: 'k-vc', icon: '🎬', say: 'A video that stops for questions along the way.' },
     'Escape room': { tag: 'k-er', icon: '🔐', say: 'Problems in a row. Each right answer opens the next one.' }
   };
@@ -36,6 +35,11 @@
   var LABELS = [['Test', 'k-ts', '📋', 'Students see the word test on every screen.'], ['Classwork', 'k-cw', '📝', 'Students see the word classwork instead. Only classwork can have Check answer, Help me write, fixing missed questions and page styles.']];
   function labelOf(a) { return /^classwork$/i.test(String(a && a.type || '').trim()) ? 'Classwork' : 'Test'; }
   function labelTag(l) { return l === 'Classwork' ? 'k-cw' : 'k-ts'; }
+  // A review game (2026-12-24, SelfCheckGame.gs) is Classwork that is played: a Classwork with the setting "Play it as a review game" on.
+  // On the page its label reads Review game; the Sheet keeps Classwork (assignments-game.js draws its Settings card and its Results).
+  function gameOf(a) { return !!(a && a.game) && labelOf(a) === 'Classwork'; }
+  function wordOf(a) { return gameOf(a) ? 'Review game' : labelOf(a); }
+  function tagOf(a) { return gameOf(a) ? 'k-rg' : labelTag(labelOf(a)); }
   // The Answer type cell for each kind of question, and how it reads here
   var QTYPES = [
     ['typed', 'written', '✍️', 'Written answer', 'a sentence or two, checked by key words'],
@@ -71,7 +75,6 @@
   var QTYPES_FOR = {
     'Assessment': ['typed', 'multiple choice', 'multiple select', 'true/false', 'short', 'dropdown', 'grid', 'label', 'draw', 'note',
       'matching', 'sort into groups', 'put in order', 'drag words', 'drag labels', 'mixed', 'data table', 'trials table', 'graph', 'stars', 'photo', 'exact', 'elements', 'element word'],
-    'Review game': ['multiple choice', 'true/false'],
     'Video check': ['typed', 'multiple choice', 'multiple select', 'true/false', 'short', 'dropdown', 'note']
   };
   // The Answer type cell of the question kinds of 2026-12-22 -> the kind (tests only)
@@ -221,10 +224,12 @@
     var listP = null;
     function loadList() {
       if (listP) return listP;
+      var asked = Date.now();
       listP = ask('checkList', {}).then(function (r) {
         listP = null;
         if (!r || !r.ok && !r.list) { S.listErr = problem(r); renderSoon(); return; }
         S.list = r.list || []; S.listErr = ''; S.listAt = Date.now(); S.teacher = r.teacher;
+        Object.keys(gameAt).forEach(function (k) { if (gameAt[k] >= asked) gameSet(k); });   // this list was asked for before he turned a game on or off
         adAgain();
         keep(); renderSoon();
       }, function () { listP = null; S.listErr = problem(null); renderSoon(); });
@@ -342,9 +347,14 @@
       pvPlace(); lvPlace(); rxPlace(); dpPlace(); edPlace();
     }
     // The test's Results views: one element of their own, moved into the spot each redraw leaves (never rebuilt by it)
-    var RX = null;
+    var RX = null, GX = null;
     function rxPlace() {
-      var spot = main.querySelector('#asgTsRes');
+      var spot = main.querySelector('#asgTsRes'), gSpot = main.querySelector('#asgGame'), ga = gSpot && find(route.id);
+      if (GX && !ga) GX.stop();   // a review game's own Results (assignments-game.js)
+      if (ga) {
+        if (!GX) GX = window.ASG_GAME_RESULTS({ askNow: askNow, problem: problem, toast: toast, className: className, history: function (id, k) { GR.history(id, k.code, k.name, null); } });
+        GX.mount(gSpot, ga, /^(questions|live)$/.test(ui.rtab) ? ui.rtab : 'students');
+      }
       if (!spot) { if (RX) RX.stop(); return; }
       if (!RX) RX = window.ASG_RESULTS({ askNow: askNow, problem: problem, toast: toast, setTab: function (t) { ui.rtab = t; render(); }, history: function (id, k) { GR.history(id, k.code, k.name, function () { RX.reload(); }); } });
       var a = find(route.id); if (a) RX.mount(spot, a, ui.rtab || 'cards');
@@ -362,6 +372,8 @@
       posting: function (a) { var p = adPost(a); return !!p && (p.mode === 'now' || p.mode === 'later'); },
       setClose: function (id, v) { setS(id, { autoClose: v }); },
       dropClose: function (id) { var d = AD && AD.id === id && AD, st = S.D[id] && S.D[id].settings; if (!d || !('autoClose' in d.sset)) return; delete d.sset.autoClose; if (st && st.byKey.autoClose) st.byKey.autoClose.value = d.wasS.autoClose; delete d.wasS.autoClose; } });
+    // The review game's Settings card (assignments-game.js)
+    var GC = window.ASG_GAME({ root: document, ask: askNow, problem: problem, toast: toast, render: renderSoon });
     // The type pictures (assignments-pictures.js): the icon in front of a name, and the picture Google Classroom shows
     var PIC = window.ASG_PICS({ root: document, find: find, problem: problem, toast: toast, render: renderSoon, saving: saving, label: labelOf, layer: function (h, c) { openLayer(h, c); }, close: function () { closeLayer(); },
       send: function (req) { var p = editChain.then(function () { return askNow('checkLook', req); }); editChain = p.then(function () {}, function () {}); return p; } });
@@ -578,7 +590,7 @@
         var fix = needsFix(a), sm = a.summary || {}, bp = sm.byPeriod || {};
         var r = '<tr class="row' + (ui.sel[a.id] ? ' picked' : '') + '"' + (arr ? '' : ' data-act="open" data-id="' + esc(a.id) + '" tabindex="0"') + '>' + (arr ? '' : '<td class="ck" data-act="sel" data-id="' + esc(a.id) + '"><input type="checkbox" data-act="sel" data-id="' + esc(a.id) + '" aria-label="Pick ' + esc(a.title) + '"' + (ui.sel[a.id] ? ' checked' : '') + '></td>') + '<td class="ttl">';
         if (arr) r += '<span class="mv"><button type="button" class="b icon sm" data-act="mvA" data-id="' + esc(a.id) + '" data-v="-1"' + (i === 0 ? ' disabled' : '') + ' aria-label="Move ' + esc(a.title) + ' up">▲</button><button type="button" class="b icon sm" data-act="mvA" data-id="' + esc(a.id) + '" data-v="1"' + (i === n - 1 ? ' disabled' : '') + ' aria-label="Move ' + esc(a.title) + ' down">▼</button></span>';
-        r += PIC.icon(a) + (arr ? '<span class="kind ' + labelTag(labelOf(a)) + '">' + labelOf(a) + '</span>' : '<button type="button" class="kind ' + labelTag(labelOf(a)) + '" data-act="label" data-id="' + esc(a.id) + '" title="Click to change its label or unit" aria-label="' + labelOf(a) + ': change the label or unit of ' + esc(a.title) + '">' + labelOf(a) + '</button>') + esc(a.title || '(no title yet)');
+        r += PIC.icon(a) + (arr ? '<span class="kind ' + tagOf(a) + '">' + wordOf(a) + '</span>' : '<button type="button" class="kind ' + tagOf(a) + '" data-act="label" data-id="' + esc(a.id) + '" title="Click to change its label or unit" aria-label="' + labelOf(a) + ': change the label or unit of ' + esc(a.title) + '">' + labelOf(a) + '</button>') + esc(a.title || '(no title yet)');
         if (arr) r += '<label class="tounit">Unit <select class="field" data-ch="toUnit" data-id="' + esc(a.id) + '">' + unitNames().map(function (u) { return '<option value="' + esc(u) + '"' + ((a.group || '') === u ? ' selected' : '') + '>' + esc(u || 'No unit') + '</option>'; }).join('') + '</select></label>';
         else r += fix ? '<small class="redw">' + plural(fix, 'question') + ' need' + (fix === 1 ? 's' : '') + ' a fix</small>' : '';
         r += '</td><td><button type="button" class="pill ' + (a.open ? 'open' : 'shut') + '" data-act="toggleOpen" data-id="' + esc(a.id) + '" title="Click to ' + (a.open ? 'close' : 'open') + ' it">' + (a.open ? 'Open' : 'Closed') + '</button></td>';
@@ -660,7 +672,7 @@
       var h = '<div class="ap-crumb"><button type="button" data-act="toList">' + (IN && IN.framed ? '‹ Launchpad' : '‹ All assignments') + '</button> · <button type="button" data-act="label" data-id="' + esc(a.id) + '" title="Click to change its unit or label">' + (a.group ? esc(a.group) + ' ✎' : 'Pick a unit ✎') + '</button></div>';
       h += '<div class="ap-head"><div class="ap-title"><textarea class="h1in auto" rows="1" data-fk="title" data-in="title" aria-label="The assignment\'s name" spellcheck="false">' + esc(a.title) + '</textarea>';
       h += '<button type="button" class="pill ' + (a.open ? 'open' : 'shut') + '" data-act="toggleOpen" data-id="' + esc(a.id) + '" title="Click to ' + (a.open ? 'close' : 'open') + ' it">' + (a.open ? 'Accepting responses' : 'Closed') + '</button>';
-      h += '<span class="ap-meta"><button type="button" class="kind ' + labelTag(labelOf(a)) + '" data-act="label" data-id="' + esc(a.id) + '" title="Click to change its label or unit">' + labelOf(a) + ' ✎</button>' + (d.q ? '<span class="ap-count" title="Its questions add up to ' + plural(qSum(d.q), 'point') + '. The assignment is worth ' + plural(a.points, 'point') + ' (Assign tab).">' + plural(d.q.rows.filter(function (r) { return gfKindOf(d.q, r) !== 'note'; }).length, 'question') + ' · ' + plural(qSum(d.q), 'point') + '</span>' : '<span class="ap-count">' + plural(a.points, 'point') + '</span>') + '</span>';
+      h += '<span class="ap-meta"><button type="button" class="kind ' + tagOf(a) + '" data-act="label" data-id="' + esc(a.id) + '" title="Click to change its label or unit">' + wordOf(a) + ' ✎</button>' + (d.q ? '<span class="ap-count" title="Its questions add up to ' + plural(qSum(d.q), 'point') + '. The assignment is worth ' + plural(a.points, 'point') + ' (Assign tab).">' + plural(d.q.rows.filter(function (r) { return gfKindOf(d.q, r) !== 'note'; }).length, 'question') + ' · ' + plural(qSum(d.q), 'point') + '</span>' : '<span class="ap-count">' + plural(a.points, 'point') + '</span>') + '</span>';
       h += '<span class="pt-grow"></span><span class="saved" role="status">✓ Saved</span>';
       h += '<a class="b" href="/pass/test/?a=' + encodeURIComponent(a.id) + '" target="_blank" rel="noopener">👁 <span>Preview</span></a>';
       h += '<button class="b" type="button" data-act="copyLink"><span>Copy<span class="long2"> student</span> link</span></button>';
@@ -707,8 +719,6 @@
     function cell(Q, r, name) { var v = r.cells[hd(Q, name)]; return v == null ? '' : String(v); }
     function qtypeOf(Q, r) {
       var t = lc(cell(Q, r, 'Answer type')).trim();
-      // A review game reads a row with no Answer type as multiple choice (SelfCheckGame.gs)
-      if (!t && cell(Q, r, 'Choice 1') && kindOf(A()) === 'Review game') return 'choice';
       if (newKindOf(t)) return 'other';
       if (!t || /^(typed|text|long|paragraph|explain)$/.test(t)) return 'written';
       if (/^(true\s*\/?\s*false|truefalse|tf|t\/f)$/.test(t) || r.kind === 'truefalse') return 'tf';
@@ -1232,6 +1242,7 @@
       }
       return window.QE_EXTRAS ? out.concat(QE_EXTRAS.problems(k, function (h) { return cell(Q, r, h); }, labelOf((S.list || []).filter(function (x) { return S.D[x.id] && S.D[x.id].q === Q; })[0] || A()) === 'Classwork')) : out;
     }
+    var NOT_IN_GAME = /so students don't get this one\.?$/;
     // What still needs fixing, in plain words, on the card (the Sheet's own checks come after)
     function gfProblems(Q, r, k) {
       var out = [], q = plainQ(cell(Q, r, 'Question')).trim();
@@ -1259,12 +1270,15 @@
       }
       if (k === 'label' && typeof gfLabelProblems === 'function') gfLabelProblems(Q, r).forEach(function (p) { out.push(p); });
       if (k === 'other') out.push('Tests can\'t use this kind of question. Pick another kind below.');
+      // A review game leaves these out. Said here at once; what the server says about it (NOT_IN_GAME) is about the last save.
+      var own = (S.list || []).filter(function (x) { return S.D[x.id] && S.D[x.id].q === Q; })[0] || A();
+      if (gameOf(own) && !/^(choice|select|tf)$/.test(k)) out.push('A review game only uses multiple choice and true or false, so students don\'t get this one');
       // the Sheet's own checks, minus the ones said above in plainer words
       var mine = { choice: /right choice|choice \d/i, select: /right choice|choice \d/i, tf: /right choice/i, drop: /right choice|choice \d|___|blank/i, grid: /right choice|grid rows|choice \d/i, short: /key words/i, written: /key words/i, note: /question/i, label: /boxes on the picture|ideas with key words|key words|no boxes|has no right answer yet|the rule for box|subtracts two boxes/i,
         match: /right choice|choice \d|grid rows|matching question with/i, sort: /right choice|choice \d|grid rows|groups question with/i, order: /put in order question with/i, dragwords: /right choice|choice \d|___/i,
         labeldrag: /right choice|choice \d|no boxes|no picture/i, mixed: /blanks? \d+ (needs|has)|Blanks cell|___/i, exact: /key words/i, elements: /no elements yet/i, elementword: /key words/i, stars: /star game/i }[k];
       if (window.QE_TABLE && QE_TABLE.kind(cell(Q, r, 'Answer type'), '')) mine = null;   // a graph to look at is a note, but its problems say "question"
-      (r.problems || []).forEach(function (p) { if (tb.length && /it is a (data table|trials table|graph) question and/.test(p)) return; if (out.indexOf(p) === -1 && !(mine && mine.test(p)) && !/no Explanation/i.test(p)) out.push(p); });
+      (r.problems || []).forEach(function (p) { if (NOT_IN_GAME.test(p)) return; if (tb.length && /it is a (data table|trials table|graph) question and/.test(p)) return; if (out.indexOf(p) === -1 && !(mine && mine.test(p)) && !/no Explanation/i.test(p)) out.push(p); });
       return out;
     }
 
@@ -1903,7 +1917,7 @@
        to the site once the clicking stops (checkQuickPush). If Class Pass says no, the old value comes back. */
     var SV = {};
     function svState(id) { return SV[id] = SV[id] || { values: {}, was: {}, timer: 0, busy: false, push: 0, sticky: false, waiting: false }; }
-    var STICKY = ['kind', 'layout', 'smallWins', 'levels', 'wordBank', 'tsLeave', 'disputes', 'tsFix', 'lockAfterTurnIn', 'tsWins', 'tsLevels'];
+    var STICKY = ['kind', 'layout', 'smallWins', 'levels', 'wordBank', 'tsLeave', 'disputes', 'tsFix', 'lockAfterTurnIn', 'tsWins', 'tsLevels', 'tsGame'];
     function setS(id, values, words) {
       var st = S.D[id] && S.D[id].settings, s = svState(id), undo = {};
       if (!st) return;
@@ -1921,6 +1935,7 @@
         s.values[k] = values[k];
         if (STICKY.indexOf(k) !== -1 || (k === 'intro' && !String(values[k]).trim())) s.sticky = true;   // (no directions: the ready-made ones show again)
         row.value = localValue(row, values[k]);
+        if (k === 'tsGame') { gameAt[id] = Date.now(); gameSet(id); }
       });
       if (!s.waiting) { s.waiting = true; saving(1); }
       clearTimeout(s.timer); clearTimeout(s.push);
@@ -1928,6 +1943,9 @@
       if (words) toast(words, function () { setS(id, undo); renderSoon(); toast('Undone.'); });
       keep();
     }
+    // Turned into a game, or back: the list's own mark follows at once
+    var gameAt = {};
+    function gameSet(id) { var a = find(id); if (a) a.game = sv(id, 'tsGame') === true; }
     function sendS(id) {
       var s = svState(id);
       if (s.busy) return;
@@ -1942,10 +1960,12 @@
         var st = S.D[id] && S.D[id].settings;
         if (!x || !x.ok) {
           Object.keys(was).forEach(function (k) { if (!(k in s.values) && st && st.byKey[k]) st.byKey[k].value = was[k]; });
+          if ('tsGame' in was) gameSet(id);
           lastBad = problem(x); toast('Not saved: ' + lastBad, null, true); paintSaved(); renderSoon();
         } else {
           lastBad = '';
           if (st) Object.keys(x.values || {}).forEach(function (k) { if (!(k in s.values) && st.byKey[k]) st.byKey[k].value = x.values[k]; });
+          if ('tsGame' in values) gameAt[id] = Date.now();   // a list on its way now can still be the old one
           if (x.settings && x.settings.ok) { S.D[id].settings = x.settings; indexSettings(x.settings); overlaySettings(id); renderSoon(); }
           if ('kind' in values) { var a = find(id); if (a) a.kind = sv(id, 'kind'); renderSoon(); }
         }
@@ -2114,6 +2134,22 @@
       if (two) b += '<div class="mt">' + textIn(id, 'articleDoc', 'Reading (a Google Doc link)', 'https://docs.google.com/document/d/...', '') + textIn(id, 'articleButton', 'Its button says', 'Article', '') + textIn(id, 'simLink', 'Simulation link', 'https://...', '') + textIn(id, 'simButton', 'Its button says', 'Simulation', '') + textIn(id, 'sim2Link', 'A second simulation link', '', '') + textIn(id, 'sim2Button', 'Its button says', 'Simulation 2', '') + '</div>';
       return card('📰', 'What sits beside the questions?', '', b);
     }
+    // Which of its questions a game can use: multiple choice or true and false, with a right choice. As the page has them now.
+    function gameCount(a) {
+      var Q = D(a.id).q, n = { all: 0, left: 0 };
+      if (Q) Q.rows.forEach(function (r) { if (gameFits(Q, r) && cell(Q, r, 'Right choice').trim()) n.all++; else n.left++; });
+      return n;
+    }
+    function gameFits(Q, r) { return /^(choice|tf)$/.test(qtypeOf(Q, r)); }
+    function gameCard(a) {
+      if (labelOf(a) !== 'Classwork' || !has(a.id, 'tsGame') || !window.ASG_GAME) return '';
+      var n = gameCount(a);
+      return card('🎮', 'Review game', '', GC.card(a, { sv: sv, tg: tg, numIn: numIn, all: n.all, left: n.left }));
+    }
+    // In a game these two are all that stops copying: there is nothing to type
+    function gameCopyCard(a) {
+      return card('🛡️', 'Stop copying', '', tg(a.id, 'blockCopy', 'No copying from the page', 'Read aloud tools like Read&Write still work.') + tg(a.id, 'hideFromLens', 'Hide questions from Google Lens', 'The questions go blank when the page loses focus.'));
+    }
     function labelCard(a) {
       var b = '<div class="presets two">' + LABELS.map(function (l) { var on = labelOf(a) === l[0]; return '<button type="button" class="preset' + (on ? ' on' : '') + '" data-act="setLabel" data-v="' + l[0] + '" aria-pressed="' + on + '"><b>' + l[0] + '</b>' + esc(l[3]) + '</button>'; }).join('') + '</div>';
       b += '<p class="why">Unit: <b>' + esc(a.group || 'No unit') + '</b> <button class="b sm" type="button" data-act="label" data-id="' + esc(a.id) + '">Change the unit</button></p>';
@@ -2121,10 +2157,6 @@
     }
     function kindCard(a, k) {
       var id = a.id, b = '';
-      if (k === 'Review game') {
-        b = '<div class="nums">' + numIn(id, 'gmPerTry', 'Questions in each game', '0 = all of them') + numIn(id, 'gmFullAt', 'Full points at (%)', 'of the questions right', 'pct') + '</div>' + tg(id, 'gmStartOver', 'Students can play again', 'A Start over button gives them a new mix. Their best game is their grade.');
-        return card('🎮', 'The game', '', b);
-      }
       if (k === 'Video check') {
         b = textIn(id, 'vdLink', 'Video link', 'A YouTube or Google Drive link', 'A Google Drive video plays best as an .mp4 file.');
         b += '<div class="nums">' + (has(id, 'vdStart') ? '<div class="num"><label for="t-vdStart">Start at</label><input id="t-vdStart" type="text" placeholder="0:00" value="' + esc(sv(id, 'vdStart')) + '" data-sset="vdStart" data-fk="t-vdStart"><small>minutes:seconds</small></div>' : '') + (has(id, 'vdEnd') ? '<div class="num"><label for="t-vdEnd">End at</label><input id="t-vdEnd" type="text" placeholder="the end" value="' + esc(sv(id, 'vdEnd')) + '" data-sset="vdEnd" data-fk="t-vdEnd"><small>minutes:seconds</small></div>' : '') + '</div>';
@@ -2273,18 +2305,20 @@
       var d = D(a.id), st = d.settings;
       if (!st || !st.byKey) { if (st) indexSettings(st); else return '<div class="empty">' + (d.settingsErr ? esc(d.settingsErr) + '<br><button class="b" type="button" data-act="reloadS">Try again</button>' : 'Loading the settings...') + '</div>'; }
       used = {}; jumps = [];
-      var k = kindOf(a), h = '<div class="cols"><div>';
+      var k = kindOf(a), h = '<div class="cols"><div>', game = gameOf(a);
       h += labelCard(a);
-      h += kindCard(a, k);
+      h += gameCard(a);
+      if (game) h += '<p class="gm-off">Time limits, tools, checks, corrections, writing help and disputes don\'t do anything in a review game, so those cards are hidden. They come back when you turn the game off.</p>';
+      if (!game) h += kindCard(a, k);
       if (k !== 'Assessment') h += gradingCard(a);
       if (k !== 'Assessment') h += triesCard(a);
       h += lateCard(a);   // a late penalty counts in a test's grade too
       if (k !== 'Assessment' && k !== 'Video check') h += helpCard(a);
       if (k === 'Self-Check' || k === 'Escape room') h += funCard(a);
       if (k !== 'Assessment') h += layoutCard(a);   // a test has no reading or simulation beside it
-      h += copyCard(a);
+      h += game ? gameCopyCard(a) : copyCard(a);
       if (k !== 'Assessment') h += afterCard(a);
-      h += otherCard(a);
+      if (!game) h += otherCard(a);
       used.kind = 1;
       if (KIND_ORDER.length > 1) h += card('🧩', 'What kind of assignment is this?', 'Changing it changes how it works for students and which settings it has.', '<div class="picks">' + KIND_ORDER.map(function (x) { return '<button type="button" class="pick' + (x === k ? ' on' : '') + '" data-act="setkind" data-v="' + esc(x) + '" aria-pressed="' + (x === k) + '"><span class="i">' + KINDS[x].icon + '</span><b>' + esc(kname(x)) + '</b>' + esc(KINDS[x].say) + '</button>'; }).join('') + '</div>');
       h += '</div><div class="col-r">';
@@ -2299,7 +2333,13 @@
       var id = a.id, k = kindOf(a), o = [], ps = periodsOf(a);
       if (!ps.length) o.push('<b>Nobody yet</b>: pick classes on Assign');
       else o.push('<b>' + esc(list(ps.map(className))) + '</b>' + (GR.testOnly(a) ? a.testDue ? ', due <b>' + esc(when(a.testDue)) + '</b>' : ', no due date' : a.dueDay ? ', <b>' + esc(GR.dueLine(a).replace(/^D/, 'd')) + '</b>' : a.due ? ', due <b>' + esc(when(a.due)) + '</b>' : ', no due date'));
-      if (k === 'Assessment') {
+      if (gameOf(a)) {
+        var gp = Math.floor(Number(sv(id, 'gmPerTry')) || 0), ga = gameCount(a).all;
+        o.push('A <b>game</b> of ' + (gp && (!ga || gp < ga) ? '<b>' + gp + ' questions</b>, picked for each student' : ga ? '<b>all ' + plural(ga, 'question') + '</b>' : 'all its questions'));
+        o.push(sv(id, 'gmStartOver') !== false && sv(id, 'lockAfterTurnIn') !== true ? '<b>As many games as they want</b>, the best one counts' : '<b>One game</b>');
+        o.push('Full points at <b>' + pct(sv(id, 'gmFullAt')) + '% right</b>');
+        if (sv(id, 'gmBoard') === true) o.push('Points on the website\'s <b>Leaderboard</b>');
+      } else if (k === 'Assessment') {
         var m = Number(sv(id, 'tsMinutes')) || 0, at = Number(sv(id, 'tsAttempts'));
         o.push(m ? '<b>' + m + ' minutes</b> once they press Start' : '<b>No time limit</b>');
         o.push(at === 0 ? '<b>As many tries as they want</b>' : at > 1 ? '<b>' + at + ' tries</b>, the latest counts' : '<b>One try</b>');
@@ -2311,9 +2351,9 @@
         if (a.due && sv(id, 'latePenalty') !== undefined) o.push(lp ? 'Points earned late count <b>' + Math.round((1 - lp) * 100) + '%</b>' : 'Late work counts the same');
       }
       var extras = [];
-      if (sv(id, 'sayIt')) extras.push('the <b>Say it</b> microphone'); if (sv(id, 'smallWins') && k !== 'Assessment') extras.push('<b>small wins</b>'); if (sv(id, 'levels')) extras.push('<b>levels with stars</b>'); if (sv(id, 'showGrade') && k !== 'Assessment') extras.push('their <b>grade as they go</b>');
+      if (sv(id, 'sayIt')) extras.push('the <b>Say it</b> microphone'); if (sv(id, 'smallWins') && k !== 'Assessment') extras.push('<b>small wins</b>'); if (sv(id, 'levels')) extras.push('<b>levels with stars</b>'); if (sv(id, 'showGrade') && (k !== 'Assessment' || gameOf(a))) extras.push('their <b>grade as they go</b>');
       if (extras.length) o.push('Get ' + list(extras));
-      var lim = []; if (sv(id, 'blockPaste')) lim.push('paste answers in'); if (sv(id, 'blockCopy')) lim.push('copy the page');
+      var lim = []; if (sv(id, 'blockPaste') && !gameOf(a)) lim.push('paste answers in'); if (sv(id, 'blockCopy')) lim.push('copy the page');
       if (lim.length) o.push('Can\'t ' + lim.join(' or '));
       return o;
     }
@@ -2592,6 +2632,12 @@
       var d = D(a.id), k = kindOf(a);
       if (!d.kids && !d.kidsAsked) { d.kidsAsked = Date.now(); loadStudents(a.id); }
       var h = '';
+      if (gameOf(a) && window.ASG_GAME_RESULTS) {
+        var gt = /^(questions|live)$/.test(ui.rtab) ? ui.rtab : 'students';
+        h += '<div class="card livecard"><div class="inl livehd"><h3 class="h3s grow">The class right now</h3><span class="why">Students see right or wrong after each question. Their best game is the grade.</span></div>';
+        h += '<div class="rseg" role="tablist">' + [['students', 'Students'], ['questions', 'Questions'], ['live', 'Live now']].map(function (t) { return '<button type="button" role="tab" aria-selected="' + (gt === t[0]) + '" class="' + (gt === t[0] ? 'on' : '') + '" data-act="rtab" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' + GR.sendHtml(a) + '</div>';
+        return h + '<div id="asgGame" class="rspot"></div>';
+      }
       if (k === 'Assessment' && has(a.id, 'tsReleased')) {
         var rel = !!sv(a.id, 'tsReleased'), ro = !!sv(a.id, 'tsRetakesOpen'), now0 = String(sv(a.id, 'tsWhen')) === 'Immediately', retk = Number(sv(a.id, 'tsAttempts')) !== 1;
         // Classwork with corrections on: a student under the percent sees their score right away (scTsFixNow)
@@ -3018,7 +3064,7 @@
       var f = layer.querySelector('[autofocus], input, button.pick, .b.main'); if (f) f.focus();
     }
     function closeLayer() { layer.innerHTML = ''; nw = null; lb = null; pendingYes = null; }
-    var nw = null, pendingYes = null;
+    var nw = null, pendingYes = null, GAME = 'Review game';   // GAME: the third choice in the New box (Classwork that is played)
     function newDlg() {
       if (!nw) nw = { step: KIND_ORDER.length > 1 ? 1 : 2, kind: KIND_ORDER.length > 1 ? null : KIND_ORDER[0], title: '', unit: '', label: 'Test', classes: [] };
       var h = KIND_ORDER.length < 2 ? '' : '<div class="steps"><span class="' + (nw.step === 1 ? 'on' : '') + '">1. What are you making?</span><span>›</span><span class="' + (nw.step === 2 ? 'on' : '') + '">2. Name it</span></div>';
@@ -3028,9 +3074,9 @@
         h += '</div><div class="dlg-foot"><button class="b" type="button" data-act="close">Cancel</button><button class="b main" type="button" data-act="nwNext"' + (nw.kind ? '' : ' disabled') + '>Next</button></div>';
       } else {
         var units = []; unitNames().forEach(function (u) { if (u) units.push(u); });
-        h += '<h2>' + KINDS[nw.kind].icon + ' New ' + (KIND_ORDER.length < 2 ? 'assignment' : esc(lc(kname(nw.kind)))) + '</h2><p class="lede">' + (nw.label === 'Classwork' ? 'It has no time limit, shows scores right away, and closes at the end of the quarter, unless you saved your own Classwork defaults.' : 'It starts with your usual settings.') + ' You can change everything after.</p>';
+        h += '<h2>' + KINDS[nw.kind].icon + ' New ' + (KIND_ORDER.length < 2 ? 'assignment' : esc(lc(kname(nw.kind)))) + '</h2><p class="lede">' + (nw.label === GAME ? 'Students play it for points: one question at a time, with streaks, power-ups and a leaderboard. Their best game is the grade. It has no due date and never closes unless you pick one.' : nw.label === 'Classwork' ? 'It has no time limit, shows scores right away, and closes at the end of the quarter, unless you saved your own Classwork defaults.' : 'It starts with your usual settings.') + ' You can change everything after.</p>';
         h += '<div class="form-row"><label for="nwTitle">Name</label><input id="nwTitle" type="text" value="' + esc(nw.title) + '" placeholder="Like: Newton\'s Third Law" data-nw="title" autofocus></div>';
-        h += '<div class="form-row"><label>Label <span class="faint">(what it is called)</span></label><div class="cchips">' + LABELS.map(function (l) { var on = nw.label === l[0]; return '<button type="button" class="cchip' + (on ? ' on' : '') + '" data-act="nwLabel" data-v="' + l[0] + '" aria-pressed="' + on + '">' + l[0] + '</button>'; }).join('') + '</div></div>';
+        h += '<div class="form-row"><label>Label <span class="faint">(what it is called)</span></label><div class="cchips">' + LABELS.map(function (l) { return l[0]; }).concat(GAME).map(function (l) { var on = nw.label === l; return '<button type="button" class="cchip' + (on ? ' on' : '') + '" data-act="nwLabel" data-v="' + l + '" aria-pressed="' + on + '">' + l + '</button>'; }).join('') + '</div></div>';
         h += '<div class="form-row"><label for="nwUnit">Unit <span class="faint">(optional)</span></label><input id="nwUnit" type="text" list="asgUnits" value="' + esc(nw.unit) + '" placeholder="Like: Forces and motion" data-nw="unit"><datalist id="asgUnits">' + units.map(function (u) { return '<option value="' + esc(u) + '">'; }).join('') + '</datalist></div>';
         h += '<div class="form-row"><label>Classes <span class="faint">(you can change these later on Assign)</span></label><div class="cchips">' + allPeriods().map(function (c) { var on = nw.classes.indexOf(c) !== -1; return '<button type="button" class="cchip' + (on ? ' on' : '') + '" data-act="nwCls" data-v="' + esc(c) + '" aria-pressed="' + on + '">' + esc(className(c)) + '</button>'; }).join('') + '</div><small class="why">None picked = only the test class (' + esc(className('Test')) + ') for now.</small></div>';
         h += '<div class="dlg-foot">' + (KIND_ORDER.length < 2 ? '<button class="b" type="button" data-act="close">Cancel</button>' : '<button class="b" type="button" data-act="nwBack">Back</button>') + '<button class="b main" type="button" data-act="nwMake"' + (nw.busy ? ' disabled' : '') + '>' + (nw.busy ? 'Making it... (a few seconds)' : 'Make it') + '</button></div>';
@@ -3062,12 +3108,21 @@
       if (!a) { closeLayer(); return; }
       var set = {}, unit = lb.fresh.trim() || lb.unit, words = [];
       if (lb.label !== labelOf(a)) { set.type = lb.label === 'Test' ? '' : lb.label; words.push('is labeled ' + lb.label); }
-      if (unit !== (a.group || '')) { set.group = unit; words.push('is in ' + (unit || 'No unit')); toUnitEnd(a, unit); }
+      if (unit !== (a.group || '')) { set.group = unit; words.push('is in ' + (unit || 'No unit')); }
       closeLayer();
       if (!words.length) return;
-      editMany([a.id], set, a.title + ' ' + words.join(' and ') + '.').then(function () { if ('group' in set) saveOrder(); });
+      gameFirst([a.id], set.type === '' ? 'Test' : '', function () { if ('group' in set) toUnitEnd(a, unit); editMany([a.id], set, a.title + ' ' + words.join(' and ') + '.').then(function () { if ('group' in set) saveOrder(); }); });
     }
-    function setLabels(ids, label) {
+    // A Test is never a game, so a game students have played would lose its best tries: he says yes first, like with the switch in Settings
+    var OFF_WORDS = 'each grade goes by the game they are on now, not their best one, and points and the leaderboard are gone. ';
+    function gameFirst(ids, label, go) {
+      var had = label !== 'Test' ? [] : ids.map(find).filter(function (a) { var s = a && a.summary || {}; return a && a.game && (s.started || s.turnedIn); });
+      if (!had.length) { go(); return; }
+      confirmDlg('Make ' + (had.length > 1 ? 'these review games Tests?' : 'this review game a Test?'), 'Students have played ' + (had.length > 1 ? list(had.map(function (a) { return '"' + esc(a.title) + '"'; })) : '"' + esc(had[0].title) + '"') +
+        '. A Test can\'t be a game: ' + OFF_WORDS + 'Label it Classwork again to bring all of that back.', had.length > 1 ? 'Make them Tests' : 'Make it a Test', go);
+    }
+    function setLabels(ids, label) { gameFirst(ids, label, function () { relabel(ids, label); }); }
+    function relabel(ids, label) {
       editMany(ids, { type: label === 'Test' ? '' : label }, (ids.length === 1 ? find(ids[0]).title + ' is' : plural(ids.length, 'assignment') + ' are') + ' labeled ' + label + '.');
     }
 
@@ -3257,7 +3312,9 @@
         case 'nwMake':
           if (!nw.title.trim()) { nw.err = 'Type a name for it first.'; newDlg(); var t0 = document.getElementById('nwTitle'); if (t0) t0.focus(); return; }
           nw.busy = true; nw.err = ''; newDlg();
-          askNow('checkMake', { title: nw.title.trim(), kind: nw.kind, type: nw.label === 'Test' ? '' : nw.label, group: nw.unit.trim(), periods: nw.classes.length ? nw.classes.join(', ') : 'Test' }).then(function (x) {
+          var nwAsk = { title: nw.title.trim(), kind: nw.kind, type: nw.label === 'Test' ? '' : nw.label === GAME ? 'Classwork' : nw.label, group: nw.unit.trim(), periods: nw.classes.length ? nw.classes.join(', ') : 'Test' };
+          if (nw.label === GAME) nwAsk.game = true;
+          askNow('checkMake', nwAsk).then(function (x) {
             if (!x || !x.ok) { if (nw) { nw.busy = false; nw.err = problem(x); newDlg(); } return; }
             closeLayer(); toast('Made "' + x.title + '".');
             loadList().then(function () { if (x.id) goA(x.id, 'questions'); });
@@ -3276,7 +3333,7 @@
           ui.menu = false; render();
           if (IN && IN.framed) { IN.made(a.id); toast('It is on the Launchpad now.'); return; }
           var lpLink = String(a.link || location.origin + '/pass/test/?a=' + encodeURIComponent(a.id)).replace(/'/g, '%27').replace(/"/g, '%22');
-          var lp = window.open('/launchpad#' + new URLSearchParams({ add: lpLink, title: a.title || '', kind: labelOf(a) }).toString(), '_blank');
+          var lp = window.open('/launchpad#' + new URLSearchParams({ add: lpLink, title: a.title || '', kind: wordOf(a) }).toString(), '_blank');
           if (lp) lp.opener = null;
           return;
         case 'menu': ui.menu = !ui.menu; render(); return;
@@ -3468,7 +3525,10 @@
         case 'cardto': { var cd = main.querySelector('.card[data-card="' + v + '"]'); if (cd) cd.scrollIntoView({ block: 'start', behavior: 'instant' }); return; }
         case 'vidpick': VIDEO_PICK.open({ ask: askNow, now: sv(id, 'tsVideo'), pick: function (link, title) { setS(id, { tsVideo: link }, 'Video: ' + title); render(); } }); return;
         case 'sidepick': SIDE_PICK.press(v); return;   // Article and simulations beside the questions
-        case 'tog': var row = srow(id, el.dataset.k); if (!row) return; var on = !row.value; setS(id, set1(el.dataset.k, on)); render(); return;
+        case 'tog': var row = srow(id, el.dataset.k); if (!row) return; var on = !row.value;
+          var gs = a && a.summary || {};   // a game with work in it: he says yes first, since only the last try would be graded
+          if (el.dataset.k === 'tsGame' && !on && (gs.started || gs.turnedIn)) { confirmDlg('Stop playing it as a game?', 'Students have played it. As ordinary Classwork, ' + OFF_WORDS + 'Turn the game back on to bring all of that back.', 'Turn the game off', function () { setS(id, { tsGame: false }); render(); }); return; }
+          setS(id, set1(el.dataset.k, on)); render(); return;
         case 'setv':
           var sr = srow(id, el.dataset.k); if (!sr) return;
           if (el.dataset.k === 'autoClose' && v === 'On a date' && !sv(id, 'closeOn')) { var ca = A(), cd = new Date(ca && ca.due ? ca.due : Date.now() + 86400000); setS(id, { autoClose: v, closeOn: isoDay(cd.getTime()) + 'T' + (ca && ca.due ? hhmm(ca.due) : '23:59') }); render(); return; }
@@ -4104,7 +4164,7 @@
         hd: hd, cell: cell, kindOf: gfKindOf, num1: gfNum, problems: gfProblems, points: points, graded: graded, choiceCount: choiceCount, choiceParts: choiceParts, choiceJoin: choiceJoin,
         isPicLink: isPicLink, picSrc: picSrc, rightSet: rightSet, chips: chips, advancedKeys: advancedKeys, ideaCount: ideaCount, splitHint: splitHint, joinHint: joinHint, lenOf: lenOf,
         byHand: gfHand, boxes: gfBoxes, boxText: gfBoxText, rules: { read: gfRules, text: gfRuleText, drop: gfRulesDrop, say: gfRuleSay }, blanks: blanksOf, typeCell: typeCell, plain: plainQ, richHtml: richHtml, richValue: richValue, secOf: secOf,
-        setQ: setQ, rowOf: rowOf, insertQ: insertQ, dropQ: dropQ, shiftQ: shiftQ, moveQAt: moveQAt, flushQ: flushQ, setS: setS, sv: sv, introShown: introShown, numIn: numIn2, numOut: numOut, has: has, labelOf: labelOf, settingsErr: function (id) { return D(id).settingsErr; },
+        setQ: setQ, rowOf: rowOf, insertQ: insertQ, dropQ: dropQ, shiftQ: shiftQ, moveQAt: moveQAt, flushQ: flushQ, setS: setS, sv: sv, introShown: introShown, numIn: numIn2, numOut: numOut, has: has, labelOf: labelOf, gameOf: gameOf, settingsErr: function (id) { return D(id).settingsErr; },
         toast: toast, askNow: askNow,
         // How many students have started it, from the server now (-1: it couldn't be asked)
         started: function (id) { return askNow('checkStarted', { id: id }).then(function (x) { return x && x.ok && isFinite(x.started) ? Number(x.started) : -1; }, function () { return -1; }); },

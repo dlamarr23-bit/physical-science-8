@@ -1848,6 +1848,10 @@ var FACTS = ["Astronaut David Scott dropped a hammer and a feather on the Moon i
 /* ---------- small helpers ---------- */
 function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function $(id) { return document.getElementById(id); }
+/* The class website's assignments program plays this same page (/pass/test/game/, built by scripts/test-game.js). There a question's words can have
+   formatting, which window.SCK_RICH draws; a sheet's game has no SCK_RICH and its words are just words. */
+function words(node, t) { if (window.SCK_RICH) SCK_RICH.into(node, t); else node.textContent = t == null ? "" : t; return node; }
+function plainWords(t) { return window.SCK_RICH ? SCK_RICH.plain(t) : t; }
 function svgIcon(html) { var s = el("span"); s.innerHTML = html; return s.firstChild; }
 var ICON_OK = '<svg viewBox="0 0 24 24"><path fill="#0b8a4b" d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>';
 var ICON_NO = '<svg viewBox="0 0 24 24"><path fill="#a51f2e" d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6z"/></svg>';
@@ -1877,9 +1881,9 @@ function shuffled(list, seedText) {
 }
 /** The order a question's choices are shown in (true/false, yes/no and "all of the above" questions keep theirs). */
 function choiceOrder(i) {
-  var q = S.questions[i], idx = q.choices.map(function (_, k) { return k; });
+  var q = S.questions[i], idx = q.choices.map(function (_, k) { return k; }).filter(function (k) { return !q.choices[k].gone; });   // gone: taken away for a student who gets fewer choices (assignments program)
   if (!S.game.shuffleC) return idx;
-  var keep = q.choices.some(function (c) { return /\b(all|none|both|neither) of (the|these)\b|^(true|false|yes|no)$/i.test(String(c.t || "").trim()); });
+  var keep = q.choices.some(function (c) { return /\b(all|none|both|neither) of (the|these)\b|^(true|false|yes|no)$/i.test(String(plainWords(c.t) || "").trim()); });
   return keep ? idx : shuffled(idx, S.email + "|c|" + i);
 }
 /** This try's questions in this student's order. Settings "Questions per try": the sheet sends the try's set (S.game.set) and only
@@ -2027,7 +2031,7 @@ function showLobby() {
   cn.hidden = !isClosed();
   if (isClosed()) cn.textContent = S.close.note || "This game is closed. You can look at your answers, but you can't change them.";
   else if (S.locked) { cn.hidden = false; cn.textContent = "You finished this game, and your teacher has locked it. You can look at your results."; }
-  $("intro").textContent = S.intro || "";
+  $("intro").textContent = ""; words($("intro"), S.intro || "");
   var who = $("whoLine"); who.innerHTML = "";
   who.appendChild(document.createTextNode("Signed in as " + S.email + ". "));
   if (S.via === "code") { var so = el("button", null, "Not you? Sign out"); so.type = "button"; so.onclick = signOutHere; who.appendChild(so); }
@@ -2098,7 +2102,7 @@ function showQuestion() {
   }
   var body = el("div", "qbody");
   var sec = sectionTitle(cur); if (sec) body.appendChild(el("div", "qsec", sec));
-  body.appendChild(el("div", "qtext", q.text));
+  body.appendChild(words(el("div", "qtext"), q.text));
   if (window.speechSynthesis) {
     var sp = el("button", "linkish speak", "Read it to me"); sp.type = "button";
     sp.onclick = function () { var was = prefs.read; prefs.read = true; readQuestion(); prefs.read = was; };
@@ -2114,8 +2118,8 @@ function showQuestion() {
     b.type = "button"; b.setAttribute("data-k", k);
     b.appendChild(el("span", "key", String(pos + 1)));
     if (q.multi) b.appendChild(el("span", "box"));
-    if (c.img) { var im = el("img"); im.alt = "Picture choice " + (pos + 1); cpPicture(im, c.img, "c" + cur + "." + k); b.appendChild(im); b.setAttribute("aria-label", "Choice " + (pos + 1) + " (a picture)"); }
-    else b.appendChild(el("span", "tt", c.t));
+    if (c.img) { var im = el("img"); im.alt = "Picture choice " + (pos + 1); cpPicture(im, c.img, "c" + cur + "." + k); b.appendChild(im); b.setAttribute("aria-label", "Choice " + (pos + 1) + " (a picture)" + (c.t ? ": " + plainWords(c.t) : "")); }
+    if (!c.img || c.t) b.appendChild(words(el("span", "tt"), c.t));
     b.onclick = function () { pick(k, b); };
     tiles.appendChild(b);
   });
@@ -2140,7 +2144,7 @@ function layoutPlay() {
   var q = S.questions[cur], tiles = $("tiles"), w = window.innerWidth, h = window.innerHeight;
   var n = tiles.children.length, flow = w <= FLOW_W || h < FLOW_H;
   var longest = 0, pics = false;
-  q.choices.forEach(function (c) { if (c.img) pics = true; else longest = Math.max(longest, String(c.t || "").length); });
+  q.choices.forEach(function (c) { if (c.img) pics = true; else longest = Math.max(longest, String(plainWords(c.t) || "").length); });
   var cols;
   if (w <= FLOW_W) cols = (n === 2 || n === 4) && (pics || longest <= 24) ? 2 : 1;
   else if (w < 1000) cols = n <= 3 ? n : n === 4 ? 2 : 3;
@@ -2179,7 +2183,7 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(function (
 function readQuestion() {
   if (!prefs.read || cur < 0) return;
   var q = S.questions[cur], order = choiceOrder(cur);
-  speak(q.text + ". " + order.map(function (k, pos) { var c = q.choices[k]; return "Choice " + (pos + 1) + ": " + (c.img ? "a picture" : c.t) + "."; }).join(" "));
+  speak(plainWords(q.text) + ". " + order.map(function (k, pos) { var c = q.choices[k]; return "Choice " + (pos + 1) + ": " + (c.img ? "a picture" + (c.t ? ", " + plainWords(c.t) : "") : plainWords(c.t)) + "."; }).join(" "));
 }
 function paintTop() {
   var g = S.game;
@@ -2202,7 +2206,7 @@ function paintPowers() {
     // One power-up a question. 50/50 needs 3 or more answers and one right one; it and Second guess need the instant answers (keys).
     var why = "";
     if ((p === "fifty" || p === "second") && !keys) why = "Not in this game.";
-    else if (p === "fifty" && q && (q.multi || q.choices.length < 3)) why = q.multi ? "Not on a select-all question." : "Not on a two-answer question.";
+    else if (p === "fifty" && q && (q.multi || choiceOrder(cur).length < 3)) why = q.multi ? "Not on a select-all question." : "Not on a two-answer question.";
     b.title = info.name + ": " + info.tip + (why ? " " + why : "");
     b.disabled = !n || answering || !!used || !!why;
     b.onclick = function () {
@@ -2220,9 +2224,10 @@ function paintPowers() {
 function useFifty() {
   if (answering || used || cur < 0) return;
   var q = S.questions[cur], right = rightOf(cur);
-  if (!right || q.multi || q.choices.length < 3 || !(S.game.powers && S.game.powers.fifty > 0)) return;
+  var shown = choiceOrder(cur).length;
+  if (!right || q.multi || shown < 3 || !(S.game.powers && S.game.powers.fifty > 0)) return;
   var wrong = choiceOrder(cur).filter(function (k) { return right.indexOf(k) === -1; });
-  var gone = shuffled(wrong, S.email + "|fifty|" + cur + "|" + S.game.attempt).slice(0, Math.min(2, q.choices.length - 2));
+  var gone = shuffled(wrong, S.email + "|fifty|" + cur + "|" + S.game.attempt).slice(0, Math.min(2, shown - 2));
   used = "fifty"; armed = "";
   S.game.powers.fifty--;
   [].forEach.call(document.querySelectorAll("#tiles .tile"), function (t) {
@@ -2318,9 +2323,9 @@ function send() {
   picked = [];
   paintAnswer(ok, right, sentPicks.concat(firstMiss), gained);
   showResult(ok, { gained: gained, power: power, result: S.results[i] });
-  queueSave({ i: i, picks: sentPicks.map(function (k) { return k + 1; }), power: power, attempt: S.game.attempt });
+  queueSave({ i: i, picks: sentPicks.map(function (k) { return k + 1; }), power: power, attempt: S.game.attempt, id: S.questions[i].id });   // (id: the assignments program's; a sheet's questions have none)
 }
-function pendKey() { return "reviewgame-pending:" + (CP_APP || "exec") + ":" + S.email; }
+function pendKey() { return S.pendKey || "reviewgame-pending:" + (CP_APP || "exec") + ":" + S.email; }
 function keepPending() { try { if (SAVE_Q.length) localStorage.setItem(pendKey(), JSON.stringify(SAVE_Q)); else localStorage.removeItem(pendKey()); } catch (e) {} }
 function queueSave(job) { SAVE_Q.push(job); keepPending(); flushSaves(); }
 /** Sends the oldest answer still on its way, then the next. A failed send stays in line and is tried again. */
@@ -2369,7 +2374,7 @@ function serverAnswer(job, r) {
 function addWhy(text) {
   var extra = document.querySelector("#result .extra");
   if (!extra || extra.querySelector(".why")) return;
-  var ex = el("div", "why"); ex.appendChild(el("b", null, "Why: ")); ex.appendChild(document.createTextNode(text)); extra.appendChild(ex);
+  var ex = el("div", "why"); ex.appendChild(el("b", null, "Why: ")); ex.appendChild(words(el("span"), text)); extra.appendChild(ex);
   clearTimeout(nextTimer);   // time to read it
   var bar = document.querySelector("#result .bar"); if (bar) bar.remove();
   layoutPlay();   // the result bar grew
@@ -2476,7 +2481,7 @@ function showResult(ok, r) {
   if (ok && S.game.streak >= 2) lines.push(S.game.streak + " in a row!");
   if (!ok) lines.push(r.power === "saver" ? "Your streak saver kept your streak." : "The right answer is in green.");
   extra.appendChild(el("div", null, lines.join(" ")));
-  if (r.result.explain) { var ex = el("div", "why"); ex.appendChild(el("b", null, "Why: ")); ex.appendChild(document.createTextNode(r.result.explain)); extra.appendChild(ex); }
+  if (r.result.explain) { var ex = el("div", "why"); ex.appendChild(el("b", null, "Why: ")); ex.appendChild(words(el("span"), r.result.explain)); extra.appendChild(ex); }
   inner.appendChild(extra);
   var nb = el("button", null, S.game.done ? "See results" : "Next"); nb.type = "button"; nb.id = "nextBtn";
   nb.onclick = afterResult;
@@ -2544,6 +2549,7 @@ function showDone(fresh) {
   var back = el("button", "soft", "Back to start"); back.type = "button"; back.onclick = showLobby; btns.appendChild(back);
   box.appendChild(btns);
   if (done >= total) box.appendChild(el("div", "lastStep", "Your score is saved for your teacher. If Google Classroom shows a Mark as done button, click it."));
+  if (done >= total && S.classroom) { var gc = el("a", "toClassroom", "Open Google Classroom"); gc.href = S.classroom; gc.target = "_blank"; gc.rel = "noopener"; box.appendChild(gc); }   // (the assignments program sends the link)
   var bp = el("div", "panel"); bp.id = "doneBoard"; box.appendChild(bp);
   drawBoard(bp, false);
   loadBoard(true, function () { drawBoard(bp, false); });
@@ -2561,14 +2567,14 @@ function reviewList() {
   d.appendChild(el("summary", null, "Review my answers"));
   ORDER.forEach(function (i, n) {
     var q = S.questions[i], r = S.results[i] || {}, item = el("div", "rv");
-    item.appendChild(el("div", "rq", (n + 1) + ". " + q.text));
+    item.appendChild(words(el("div", "rq"), (n + 1) + ". " + q.text));
     function choiceBits(list) {
       var span = el("span");
       list.forEach(function (k, j) {
         var c = q.choices[k]; if (!c) return;
         if (j) span.appendChild(document.createTextNode(" + "));
         if (c.img) { var im = el("img"); im.alt = "picture choice"; cpPicture(im, c.img, "c" + i + "." + k); span.appendChild(im); }
-        else span.appendChild(document.createTextNode(c.t));
+        if (!c.img || c.t) span.appendChild(window.SCK_RICH ? words(el("span"), c.t) : document.createTextNode(c.t));
       });
       return span;
     }
@@ -2578,7 +2584,7 @@ function reviewList() {
     var t = el("span"); t.appendChild(document.createTextNode("Your answer: ")); t.appendChild(choiceBits(r.picks || [])); mine.appendChild(t);
     item.appendChild(mine);
     if (!ok) { var key = el("div", "ans key"); key.appendChild(document.createTextNode("Right answer: ")); key.appendChild(choiceBits(r.right || [])); item.appendChild(key); }
-    if (r.explain) item.appendChild(el("div", "why", r.explain));
+    if (r.explain) item.appendChild(words(el("div", "why"), r.explain));
     d.appendChild(item);
   });
   return d;

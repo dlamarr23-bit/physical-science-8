@@ -1,0 +1,37 @@
+/* The review game on the teacher's page (assignments-game.js): its Settings card, and its Results. */
+.asg .gm-key{ border:1px solid var(--line); border-radius:10px; background:#fafbfd; padding:10px 14px; margin:6px 0 4px; font-size:.82rem; }
+.asg .gm-key .okay, .asg .gm-key .warn{ margin-bottom:0; }
+.asg .gm-key .nm, .gmx .nm{ margin:0; } .gmx p.why.nm{ margin-bottom:8px; } .gmx .nm.mt4{ margin-top:8px; }
+.asg .gm-key .why{ margin:6px 0 0; }
+.asg .gm-ok{ color:#1f7a3d; }
+.asg .gm-steps{ margin:6px 0 10px; padding-left:20px; } .asg .gm-steps li{ margin:2px 0; }
+.asg .gm-steps a{ color:var(--navy2); font-weight:700; }
+.asg .gm-hide{ -webkit-text-security:disc; flex:1 1 260px; min-width:0; }   /* a secret: never readable on the projector */
+.asg .gm-off{ background:#f3e8fd; border:1px solid #dcc6f2; border-radius:12px; padding:9px 14px; margin:0 0 12px; font-size:.82rem; color:#4d2a73; }
+
+.gmx .rs-bar{ flex-wrap:wrap; }
+.gmx .gm-sum{ flex:1 1 300px; font-size:.86rem; color:var(--soft); } .gmx .gm-sum b{ color:var(--ink); }
+.gmx .gm-tablebox{ padding:4px 6px; overflow-x:auto; }
+.gmx .gm-table{ width:100%; border-collapse:collapse; font-size:.86rem; }
+.gmx .gm-table th{ text-align:left; font-size:.72rem; color:var(--faint); font-weight:700; padding:6px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
+.gmx .gm-table td{ padding:6px 10px; border-bottom:1px solid #f0f1f4; vertical-align:middle; }
+.gmx .gm-table tbody tr:last-child > td{ border-bottom:0; }
+.gmx .gm-table .r{ text-align:right; font-variant-numeric:tabular-nums; }
+.gmx .gm-table tr.on > td{ background:#f1f5fd; border-bottom-color:transparent; }
+.gmx .gm-table tr.has:hover > td{ background:#f7f9fd; } .gmx .gm-table tr.on.has:hover > td{ background:#f1f5fd; }
+.gmx .gm-name{ border:0; background:none; padding:0; margin:0; font:inherit; font-weight:700; color:var(--ink); text-align:left; }
+.gmx button.gm-name{ cursor:pointer; } .gmx button.gm-name:hover{ color:var(--navy2); }
+.gmx .gm-table.q .gm-name{ font-weight:500; }
+.gmx .gm-table.q td:first-child{ width:64%; }
+.gmx .gm-pct{ display:flex; align-items:center; gap:10px; white-space:nowrap; } .gmx .gm-pct > b{ min-width:44px; }
+.gmx .gm-pct > i{ flex:1; min-width:70px; max-width:180px; height:8px; border-radius:4px; background:#eceef3; overflow:hidden; display:block; } .gmx .gm-pct > i > i{ display:block; height:100%; border-radius:4px; }
+.gmx .gm-more > td{ background:#f9fbfe; padding:4px 16px 14px; }
+.gmx .gm-hd{ display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; font-size:.8rem; color:var(--soft); margin:6px 0; } .gmx .gm-hd .rs-pills{ margin:0; align-items:center; }
+.gmx .gm-as{ list-style:none; margin:0; padding:0; }
+.gmx .gm-as li{ display:grid; grid-template-columns:38px minmax(0, 1.4fr) minmax(0, 1fr); gap:10px; padding:6px 10px; border-left:4px solid var(--skip); background:#fff; border-radius:6px; margin:3px 0; }
+.gmx .gm-as li.ok{ border-left-color:var(--ok); } .gmx .gm-as li.no{ border-left-color:var(--no); }
+.gmx .gm-as .a small{ display:block; color:var(--soft); }
+
+/* Copying an old game (self-check-import.js, csv-import.js) */
+.asg .si-game{ display:flex; gap:10px; align-items:flex-start; background:#f3e8fd; border:1px solid #dcc6f2; border-radius:10px; padding:9px 12px; margin:0 0 10px; cursor:pointer; }
+.asg .si-game input{ margin:3px 0 0; width:17px; height:17px; flex:none; } .asg .si-game small{ display:block; color:var(--soft); font-size:.8rem; }

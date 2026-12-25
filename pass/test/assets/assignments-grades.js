@@ -138,7 +138,7 @@
     function weekDay(a, from) { from = from || ctx.givenAt(a); var d = new Date(from); d.setDate(d.getDate() + 7); return lastBefore(day(from), day(d.getTime())) || day(d.getTime()); }
     function weekDue(a) { var d = weekDay(a); if (a.dueDay !== d) dueClass(a, d, {}, !!a.dueDay && !plainStarts(a)); AUTO[a.id] = d; }
     function usual(a) {
-      if (!a || testOnly(a) || !ctx.isWork(a) || ctx.given(a)) return;   // students have it already: nothing moves by itself
+      if (!a || a.game || testOnly(a) || !ctx.isWork(a) || ctx.given(a)) return;   // students have it already: nothing moves by itself. A review game never gets a due date or a closing day by itself
       var was = ctx.postedFor(a);
       // saved on an earlier visit as one week after its posting day: it still follows that day
       if (was && a.dueDay && AUTO[a.id] === undefined && a.dueDay === weekDay(a, was)) AUTO[a.id] = a.dueDay;
@@ -299,17 +299,18 @@
     /* ---------------- answer history (Results > Students) ---------------- */
     function historyDlg(id, code, name, after) {
       dlg = { kind: 'hist', id: id, code: code, name: name, after: after || dlg && dlg.after };
+      var game = !!(ctx.find(id) || {}).game;   // a review game's answers stand as they were given: nothing to put back
       ctx.layer('<h2>Answer history: ' + esc(name) + '</h2><div id="grHist"><p class="why">Loading...</p></div><div class="dlg-foot"><button class="b" type="button" data-gr="close">Close</button></div>', 'gr-hist');
       ctx.ask('checkHistory', { id: id, code: code }).then(function (x) {
         var e = el('grHist'); if (!e) return;
         if (!x || !x.ok) { e.innerHTML = '<div class="warn">' + esc(ctx.problem(x)) + '</div>'; return; }
         if (!x.list.length) { e.innerHTML = '<p class="why">Nothing here yet. Each check and each time they turn it in is kept from now on.</p>'; return; }
         dlg.list = x.list;
-        e.innerHTML = '<p class="lede">Newest first. If answers were lost, open a line and put them back. What they have now is kept here too. If the student has it open, ask them to reload the page after.</p>' + x.list.map(function (r, i) {
+        e.innerHTML = (game ? '<p class="lede">Newest first: what they picked, each time it was saved.</p>' : '<p class="lede">Newest first. If answers were lost, open a line and put them back. What they have now is kept here too. If the student has it open, ask them to reload the page after.</p>') + x.list.map(function (r, i) {
           var diff = r.answers.filter(function (y) { return !y.same; });
-          return '<details class="gr-line"' + (i === 0 ? ' open' : '') + '><summary><b>' + esc(r.at ? stamp(r.at) : 'Earlier') + '</b> ' + esc(r.what) + ' <span class="why">' + (r.answers.length === 1 ? 'question ' + r.answers[0].n : r.answers.length + ' answers') + (diff.length ? ', ' + diff.length + ' different now' : ', same as now') + '</span></summary>' +
-            r.answers.map(function (y) { return '<div class="gr-a"><span class="gr-n">Q' + y.n + '</span><span class="gr-t">' + esc(y.text) + '</span>' + (y.same ? '<span class="why">same as now</span>' : '<button class="b sm" type="button" data-gr="put" data-i="' + i + '" data-q="' + esc(y.id) + '">Put back</button>') + '</div>'; }).join('') +
-            (diff.length > 1 ? '<button class="b sm main" type="button" data-gr="put" data-i="' + i + '">Put back all ' + diff.length + '</button>' : '') + '</details>';
+          return '<details class="gr-line"' + (i === 0 ? ' open' : '') + '><summary><b>' + esc(r.at ? stamp(r.at) : 'Earlier') + '</b> ' + esc(r.what) + ' <span class="why">' + (r.answers.length === 1 ? 'question ' + r.answers[0].n : r.answers.length + ' answers') + (game ? '' : diff.length ? ', ' + diff.length + ' different now' : ', same as now') + '</span></summary>' +
+            r.answers.map(function (y) { return '<div class="gr-a"><span class="gr-n">Q' + y.n + '</span><span class="gr-t">' + esc(y.text) + '</span>' + (game ? '' : y.same ? '<span class="why">same as now</span>' : '<button class="b sm" type="button" data-gr="put" data-i="' + i + '" data-q="' + esc(y.id) + '">Put back</button>') + '</div>'; }).join('') +
+            (diff.length > 1 && !game ? '<button class="b sm main" type="button" data-gr="put" data-i="' + i + '">Put back all ' + diff.length + '</button>' : '') + '</details>';
         }).join('');
       }, function () { var e = el('grHist'); if (e) e.innerHTML = '<div class="warn">' + esc(ctx.problem(null)) + '</div>'; });
     }

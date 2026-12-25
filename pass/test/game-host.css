@@ -1,0 +1,139 @@
+/* The review game's page in the assignments program (/pass/test/game/): what game-host.js draws (loading, sign-in), the teacher's formatting in the
+   question's words (self-check-rich.js), and the editor's one-question preview. The game's own look is in self-check/custom/review-game/Index.html. */
+
+/* loading */
+.gh-bar{ height:8px; max-width:320px; margin:14px auto 0; border-radius:999px; background:#e4dcec; overflow:hidden; }
+.gh-bar span{ display:block; width:35%; height:100%; border-radius:999px; background:#8a3fd1; animation:gh-go 1.4s ease-in-out infinite alternate; }
+@keyframes gh-go{ from{ transform:translateX(-30%); } to{ transform:translateX(215%); } }
+.gh-note{ margin-top:12px; font-size:14px; font-weight:400; min-height:20px; }
+.gh-again{ margin-top:10px; min-height:44px; padding:0 20px; border:0; border-radius:10px; background:#1b4587; color:#fff; font-weight:700; font-size:15px; }
+
+/* signing in: the whole page, or over the game when a sign-in ran out */
+#midSignIn .modal-card{ background:#fff; color:#111; }
+#midSignIn h2{ margin:0 0 6px; font-size:20px; }
+.gh-spot{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:12px; }
+.gh-spot .cp-msg{ flex:1 0 100%; margin:0; }
+.gh-spot .sck-btn{ display:inline-flex; align-items:center; gap:10px; min-height:44px; padding:0 18px; border:2px solid #1b4587; border-radius:8px; background:#1b4587; color:#fff; font-size:15px; font-weight:700; }
+.gh-spot .tp-g{ display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:50%; background:#fff; color:#1b4587; font-weight:800; }
+.cp-msg.bad{ color:#a51f2e; font-weight:700; }
+
+/* the way on to Google Classroom, at the end */
+.toClassroom{ display:inline-flex; align-items:center; min-height:44px; margin-top:10px; padding:0 20px; border-radius:12px; background:#fff; color:#3a1a4a; border:2px solid #3a1a4a; font-weight:800; text-decoration:none; }
+.toClassroom:hover{ text-decoration:underline; }
+.gh-preview .lastStep{ display:none; }
+
+/* formatted words. A color was picked for a white page, so a colored word brings its own white behind it on the dark stage and on the tiles */
+.sck-rich ul, .sck-rich ol{ margin:.35em 0 .35em 1.4em; padding:0; text-align:left; }
+.sck-rich li{ margin:.15em 0; }
+.sck-rich sup, .sck-rich sub{ font-size:.75em; line-height:0; }
+.sck-rich .sck-big{ font-size:1.25em; }
+.sck-rich .sck-huge{ font-size:1.6em; font-weight:800; }
+.sck-rich .sck-small{ font-size:.85em; }
+.sck-rich [data-color]{ background:#fff; border-radius:4px; padding:0 .18em; box-decoration-break:clone; -webkit-box-decoration-break:clone; }
+.sck-rich .sck-mark{ color:#111; border-radius:4px; padding:0 .12em; }
+@supports (color:oklch(from red l c h)){ .sck-rich .sck-mark{ color:oklch(from #111 clamp(var(--mk-lo, 0), l, var(--mk-hi, 1)) c h); } }
+.sck-rich .sck-mark [data-color], .sck-rich [data-color] [data-color]{ background:none; padding:0; }
+.sck-rich a{ color:inherit; text-decoration:underline; }
+.sck-rich img.sck-rpic{ display:block; max-width:100%; max-height:min(30vh, 240px); margin:.3em 0; border-radius:6px; background:#fff; }
+.sck-table{ border-collapse:collapse; margin:.4em 0; max-width:100%; }
+.sck-table td, .sck-table th{ border:1px solid currentColor; padding:3px 10px; text-align:left; vertical-align:top; min-width:40px; }
+
+/* a choice with a picture and words: the picture takes the room the words leave */
+.tile.picTile:has(.tt){ flex-direction:column; gap:6px; }
+.tile.picTile:has(.tt) img{ flex:0 1 auto; min-height:0; max-height:calc(100% - 34px); }
+.rv img + span{ margin-left:6px; }
+/* more than nine choices */
+.tiles[data-rows="4"], .tiles[data-rows="5"]{ height:clamp(220px, 46vh, 520px); }
+
+/* a phone: the counter and the buttons on one line, points and streak under them (three in a row don't fit, and lay on top of each other) */
+@media (max-width: 640px){
+  #play .topbar{ grid-template-columns:1fr auto; }
+  #play .counter{ grid-area:1 / 1; justify-self:start; }
+  #play .topR{ grid-area:1 / 2; min-width:0; }
+  #play .topL{ grid-area:2 / 1 / 3 / 3; }
+  #play .topR .stylesel{ max-width:110px; }
+}
+/* a Chromebook: the start screen side by side, so nothing scrolls */
+@media (min-width: 900px) and (max-height: 900px){
+  .wrap:has(#lobby:not([hidden])){ padding-bottom:10px; }
+  .wrap:has(#lobby:not([hidden])) .ver{ margin-top:6px; }
+  #lobby{ display:grid; grid-template-columns:minmax(0, 1.15fr) minmax(0, 1fr); column-gap:28px; align-items:start; max-width:1040px; margin-top:2vh; }
+  #lobby > *{ grid-column:1 / -1; }
+  #lobby > .panel{ grid-column:1; grid-row:4 / span 4; }
+  #lobby > #lobbyBoardBtn{ grid-column:1; grid-row:8; }
+  #lobby > .setTitle, #lobby > .setRow{ grid-column:2; }
+  #lobby > .closedNote{ grid-row:3; }
+  #lobby > .setTitle{ grid-row:4; margin-top:10px; }
+  .setTitle + .setRow{ grid-row:5; } .setTitle + .setRow + .setRow{ grid-row:6; } .setTitle + .setRow + .setRow + .setRow{ grid-row:7; } .setTitle + .setRow + .setRow + .setRow + .setRow{ grid-row:8; }
+  #lobby > .intro{ grid-row:9; } #lobby > .whoLine{ grid-row:10; }
+}
+
+/* why answers aren't saved, when the student has to do something about it: one line that stays, over everything on the page. The game gets the room that is left */
+.gh-line{ position:sticky; top:0; z-index:40; padding:8px 16px; background:#ffe08a; color:#2b1640; border-bottom:2px solid #2b1640; font:700 15px/1.35 Verdana, Arial, sans-serif; text-align:center; }
+#play:not(.flow){ height:calc(100vh - var(--gh-line, 0px)); height:calc(100dvh - var(--gh-line, 0px)); }
+
+/* one question, under its editor */
+.gh-one .topR, .gh-one .counter, .gh-one .topL, .gh-one .ver{ visibility:hidden; }
+
+@media (prefers-reduced-motion: reduce){ .gh-bar span{ animation:none; width:100%; } }
+
+/* the teacher's preview says so under the title (there is no student's name there) */
+.gh-preview #hello::before{ content:"This is a preview, and nothing is saved."; }
+
+/* ---------- WORDS THAT CAN BE READ, IN EVERY PAGE STYLE (2026-12-24) ----------
+   Only on this page: the old game at /pass/review/ keeps its colors. At least 4.5 to 1 for words, 3 to 1 for a switch, measured on every screen in every
+   style by "game-check.mjs page read"; a new style that fails there gets a line in the list below. Each color moved only as far as it had to. */
+:root{ --green:#0e864a; --green-dk:#0b8045; --gh-ok:#7ef0b0; --gh-no:#ff9aa3; }
+/* right and wrong: white words on green and red, whatever the style's own word color is */
+.result, .tile.tile.right, .tile.tile.wrong{ color:#fff; }
+.tile.tile.right{ background:linear-gradient(180deg, #1d8451, #0e7c44); }
+.tile.tile.wrong{ background:linear-gradient(180deg, #c24e57, #c0303f); }
+/* the answers and the small parts in Classic */
+.c0{ background:linear-gradient(180deg, #647d12, #536a0b); } .c1{ background:linear-gradient(180deg, #9258cc, #8a3fd1); } .c2{ background:linear-gradient(180deg, #af6022, #a84a0d); }
+.c3{ background:linear-gradient(180deg, #168272, #0d7565); } .c4{ background:linear-gradient(180deg, #c44774, #b8295c); } .c5{ background:linear-gradient(180deg, #4473c6, #2a62c4); }
+html .tile .key{ background:rgba(0,0,0,.62); color:#fff; }
+.ver{ color:rgba(255,255,255,.7); }
+.chip.streak.hot, html[data-style] .chip.streak.hot{ color:#fff; background:linear-gradient(90deg, #ba5912, #c42d63); }
+.power.p-double{ background:linear-gradient(180deg, #7061e6, #4b3cc9); } .power.p-fifty{ background:linear-gradient(180deg, #267f94, #146f9a); }
+.power .n{ background:#ffc83d; }
+/* a switch: an edge in the color of the words beside it. Off = empty with a dark knob (a light one on a dark row), on = green with a white one */
+.switch, .switch[aria-checked="true"]{ border:2px solid var(--ink); } .switch{ background:transparent; }
+.switch::after{ top:1px; left:1px; background:var(--ink); } .switch[aria-checked="true"]::after{ left:21px; background:#fff; }
+/* on a card: the card's word color. On the stage: the stage's */
+html[data-style] .board h2, html[data-style] .tlabels, html[data-style] .fun .card small{ color:var(--ink); } html[data-style] .track svg{ fill:var(--ink); }
+html[data-style] .ring .pct, html[data-style] .ring .pct small, html[data-style] details.review summary, html[data-style] .armedNote, html[data-style] .fun .rankLine{ color:var(--g-onstage, var(--ink)); }
+html[data-style] .count .num, html[data-style] .count .tip{ background:var(--card); color:var(--ink); }
+/* Review my answers: dark green and red on a light card, light ones on a dark card */
+.rv .ok, .rv .key{ color:var(--gh-ok); } .rv .no{ color:var(--gh-no); } .rv .ans svg{ fill:currentColor; }
+html[data-style]{ --gh-ok:#0a6638; --gh-no:#a51f2e; }
+html:is([data-style="magazine"], [data-style="arcade"], [data-style="zine"], [data-style="varsity"], [data-style="lights"], [data-style="sweater"], [data-style="neon"]){ --gh-ok:#7ef0b0; --gh-no:#ffb3ba; }
+html[data-style="ink"]{ --g-onstage:#2b2a28; --t0:#7896b4; --t1:#da7760; --t5:#7e95ae; }
+html[data-style="magazine"]{ --t1:#936e15; --t2:#49805d; }
+html[data-style="sticker"]{ --g-onstage:#231f1c; --g-sec:#231f1c; }
+html[data-style="arcade"]{ --t0:#637d48; --t1:#b35c45; --t2:#52779d; --t3:#956d24; --t4:#8a67a3; --t5:#3a8071; }
+html[data-style="comic"]{ --g-onstage:#1e1c1a; --t2:#627d47; --t4:#9b6a23; }
+html[data-style="zine"]{ --g-onstage:#111111; }
+html[data-style="trail"]{ --bg1:#57798e; --bg2:#57798e; --g-bg:#57798e repeating-radial-gradient(circle at 18% 30%, transparent 0 26px, rgba(255,255,255,.12) 26px 28px); --gold:#935632; --t1:#a96239; }
+html[data-style="snow"]{ --g-onstage:#1f2f44; --t1:#567e64; }
+html[data-style="garland"]{ --t1:#8f702f; --t5:#567e60; }
+html[data-style="gingerbread"]{ --g-onstage:#ffffff; --gold:#b15256; --t0:#b85659; --t1:#567f4a; --t3:#9d6b25; --t5:#3a8077; }
+html[data-style="pixel"]{ --t1:#c53d33; --t2:#3272b2; --t3:#936537; --t5:#297d4e; }
+html[data-style="cosmic"]{ --g-secbg:#3071dc; --gold:#a25100; --t0:#3071dc; --t1:#a66616; --t3:#168373; }
+html[data-style="music"]{ --g-sec:#111111; --t0:#e84d94; }
+html[data-style="ocean"]{ --g-sec:#0b3b57; --gold:#b44a27; --t0:#b55b41; --t1:#12808b; --t3:#2c8453; --t5:#a76421; }
+html[data-style="manga"]{ --g-sec:#21264d; --gold:#d73449; --t0:#c44d5a; --t1:#2c7c9a; --t3:#30835c; --t5:#a66616; }
+html[data-style="memphis"]{ --g-sec:#ffffff; --t1:#168189; --t3:#cc3f70; }
+html[data-style="hearts"]{ --g-sec:#2a1638; --t3:#a75a21; }
+html[data-style="mixtape"]{ --t2:#ad572a; --t5:#ad572a; }
+html[data-style="popheart"]{ --gold:#c53f48; --t0:#ce424c; --t3:#b16018; }
+html[data-style="clover"]{ --t0:#2a7e4f; --t1:#956616; --t3:#4e7c1a; --t4:#956616; }
+html[data-style="gold"]{ --t1:#976e09; --t4:#976e09; }
+html[data-style="blossom"]{ --g-sec:#111111; }
+html[data-style="fieldday"]{ --g-sec:#111111; --gold:#cc4630; --t0:#cc4630; --t3:#57800f; }
+html[data-style="butterfly"]{ --t3:#a26727; }
+html[data-style="potion"]{ --t0:#b45d34; }
+html[data-style="ghost"]{ --t1:#ad5617; --t3:#3c7969; --t4:#ad5617; }
+html[data-style="monster"]{ --g-onstage:#ffffff; --gold:#b45626; }
+html[data-style="startbright"]{ --t0:#c84b42; --t2:#9b6c00; --t3:#2e7ca5; --t5:#9b6c00; }
+html[data-style="afterglow"]{ --t1:#ba4275; --t3:#926423; --t4:#ba4275; }
+html[data-style="midnight"]{ --gold:#0c7c8e; --t0:#0c7f91; --t3:#976e09; }

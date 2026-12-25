@@ -59,6 +59,13 @@
     openOne(s);
   });
 
+  // A review game (SelfCheckGame.gs) has a page of its own, /pass/test/game/. What was asked for just now goes along (game-host.js takes it
+  // once, within a minute), so the game opens without asking again. The # part stays: it can hold a one-student link.
+  function playGame(game) {
+    try { sessionStorage.setItem('ps8-game-open', JSON.stringify({ a: id, at: Date.now(), m: CP.mark(), s: game })); } catch (e) { /* the game asks by itself */ }
+    location.replace('/pass/test/game/' + location.search + location.hash);
+  }
+
   function signInCard(s) {
     root.innerHTML = '';
     root.appendChild(el('h1', null, 'Assignments'));
@@ -103,6 +110,7 @@
     ask('checkOpen', { id: id }).then(function (r) {
       if (r && r.error === 'signin') return signInCard({ again: true });   // the pass ran out: the sign-in card, not a dead end
       if (!r || !r.items) return say(problem(r));
+      if (r.game && !(r.test && r.test.teacher && /[?&]live=1\b/.test(location.search))) return playGame(r.game);   // (live=1 is the teacher's Live class view, which stays here)
       var kind = r.settings && r.settings.kind;
       if (kind && kind !== 'Self-Check' && MODES[kind]) return MODES[kind].draw(s, r, baseApi(r));
       draw(s, r);
