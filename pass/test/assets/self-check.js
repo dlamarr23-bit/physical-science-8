@@ -65,6 +65,11 @@
     try { sessionStorage.setItem('ps8-game-open', JSON.stringify({ a: id, at: Date.now(), m: CP.mark(), s: game })); } catch (e) { /* the game asks by itself */ }
     location.replace('/pass/test/game/' + location.search + location.hash);
   }
+  // The same for a Video Check (SelfCheckWatch.gs): /pass/test/video/, video-host.js
+  function playVideo(watch) {
+    try { sessionStorage.setItem('ps8-video-open', JSON.stringify({ a: id, at: Date.now(), m: CP.mark(), s: watch })); } catch (e) { /* the page asks by itself */ }
+    location.replace('/pass/test/video/' + location.search + location.hash);
+  }
 
   function signInCard(s) {
     root.innerHTML = '';
@@ -111,6 +116,7 @@
       if (r && r.error === 'signin') return signInCard({ again: true });   // the pass ran out: the sign-in card, not a dead end
       if (!r || !r.items) return say(problem(r));
       if (r.game && !(r.test && r.test.teacher && /[?&]live=1\b/.test(location.search))) return playGame(r.game);   // (live=1 is the teacher's Live class view, which stays here)
+      if (r.watch && !(r.test && r.test.teacher && /[?&]live=1\b/.test(location.search))) return playVideo(r.watch);
       var kind = r.settings && r.settings.kind;
       if (kind && kind !== 'Self-Check' && MODES[kind]) return MODES[kind].draw(s, r, baseApi(r));
       draw(s, r);

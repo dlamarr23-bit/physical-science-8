@@ -1,0 +1,1313 @@
+/* THE VIDEO CHECK'S HOST (2026-12-24, DESIGN-video-check.md). /pass/test/video/?a=<id> is the old Video Check's own page (video-check/Index.html, put
+   here by scripts/test-video.js), so watching and answering look and work the way students know them. This file stands where that page has its Class
+   Pass block. It gives the page
+   - the names it uses from that block (cpRun, cpCard, cpPicture, cpStep ...), on top of test-pass.js;
+   - cpRun, the page's one way to its server, turned into this program's requests (SelfCheckWatch.gs): checkOpen, checkWatchSave, checkWatchShow,
+     checkWatchPoll for a student, checkLive... for the teacher's live lesson screen (?mode=live).
+   The page counts questions by place and choices from 0; the server knows questions by ID and choices from 1.
+   WHAT IS SENT: LINE has every change the server hasn't confirmed, each with its count k, which only goes up. Every request carries all of them, so
+   one that got lost on the way is there again, and the same one twice changes nothing.
+   KEPT ON THE DEVICE until it is saved: only the answers and how far the video got (never a name), under this student's own key. Only that student's
+   sign-in reads or sends them. The page never loads itself again while a video plays or something isn't saved. */
+(function () {
+  'use strict';
+  var CP = window.IS8ClassPass, TEST = '/pass/test/', HANDED = 'ps8-video-open', KEPT = 'videocheck-pending:ps8:', KEPT_DAYS = 14, CAPTIONS = 'ps8-video-captions';
+  var id = (/[?&]a=([a-z0-9]{4,20})\b/.exec(location.search) || [])[1] || '';
+  var EMBED = /[?&]embed=1\b/.test(location.search), ONE = (/[?&]q=([\w-]+)/.exec(location.search) || [])[1] || '', LIVE = /[?&]mode=live\b/.test(location.search);
+  var TAB = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);   // this page's own shelf: two tabs never wipe each other's answers
+  var leaving = false;   // going to another page on purpose: no "Leave site?" box, what isn't saved is on the device
+
+  if (!id) { location.replace('/404.html'); return; }
+  function $(x) { return document.getElementById(x); }
+  function mk(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function goTest() { leaving = true; location.replace(TEST + location.search + location.hash); }
+  function now() { return Date.now(); }
+  function rnd(ms) { return Math.floor(Math.random() * ms); }
+
+  /* ---------- the names the page has from the Class Pass block ---------- */
+  window.CP_SITE = true;
+  window.CP_APP = 'ps8:' + id; window.CP_EXEC = '';
+  window.cpCardOpen = false;
+  window.cpIsSignInError = function (err) { return /SIGNIN/.test(String((err && err.message) || err || '')); };
+  window.cpGo = function (url) { leaving = true; location.replace(url); };
+  window.cpPassUrl = function () { return TEST + '?a=' + id; };
+  window.cpSignOut = function (done) { CP.signOut().then(function () { done(); }); };
+  window.cpTakeState = window.cpSavedState = function () { return null; };   // getStudentState looks for what was handed over, once the sign-in is known
+  window.cpNeedSignIn = window.cpSameAsKept = function () { return false; };
+  window.cpSaveState = window.cpSyncStart = window.cpSyncEnd = window.cpSyncFail = function () {};
+  // A picture that doesn't load (Drive is busy when a whole class opens one) is asked for once more
+  window.cpPicture = function (img, src) {
+    src = String(src || '');
+    if (!/^(https:\/\/|http:\/\/localhost[:\/]|\/assets\/|blob:)[^\s"'<>\\]+$/i.test(src)) return;
+    img.addEventListener('error', function once() {
+      img.removeEventListener('error', once);
+      setTimeout(function () { img.src = src + (/^blob:/.test(src) ? '' : (src.indexOf('?') === -1 ? '?' : '&') + 'again=1'); }, 2000 + rnd(2500));
+    });
+    img.src = src;
+  };
+  // The loading card: what it is doing, a moving bar, and Try again when it takes long
+  var stepTimer = 0, openTimer = 0;
+  window.cpStep = function (n, text) {
+    var ld = $('loading');
+    if (ld.querySelector('.vh-bar')) { ld.querySelector('.vh-step').textContent = text; return; }
+    ld.textContent = ''; ld.hidden = false;
+    var bar = mk('div', 'vh-bar'), note = mk('div', 'vh-note'), again = againBtn(), t0 = now();
+    bar.appendChild(mk('span')); bar.setAttribute('aria-hidden', 'true'); note.setAttribute('aria-live', 'polite'); again.hidden = true;
+    [mk('div', 'vh-step', text), bar, note, again].forEach(function (x) { ld.appendChild(x); });
+    clearInterval(stepTimer);
+    stepTimer = setInterval(function () {
+      if (ld.hidden || !note.isConnected) { clearInterval(stepTimer); return; }
+      if (now() - t0 > 10000 && !note.textContent) note.textContent = 'Still working. This can take a moment.';
+      if (now() - t0 > 25000) again.hidden = false;
+    }, 500);
+  };
+  window.cpStepNote = function (text) { var n = document.querySelector('#loading .vh-note'); if (n) n.textContent = text; };
+  function againBtn() { var b = mk('button', 'vh-again', 'Try again'); b.type = 'button'; b.onclick = function () { leaving = true; location.reload(); }; return b; }
+  // It didn't open. A slow moment passes, so the page asks again by itself; a real no doesn't, but what never got saved is still here
+  window.cpFail = function (err) {
+    var ld = $('loading'), slow = !!(err && err.again);
+    clearInterval(stepTimer);
+    ld.hidden = false; ld.textContent = '';
+    ld.appendChild(mk('div', 'vh-step', said(err)));
+    if (slow || keptHere()) ld.appendChild(mk('div', 'vh-note', slow ? 'This page tries again by itself.' : 'Answers that aren\'t saved yet are kept on this device. They save when this Video Check opens here again.'));
+    ld.appendChild(againBtn());
+    $('app').hidden = true;
+    clearTimeout(openTimer);
+    if (slow) openTimer = setTimeout(LIVE && CP.isTeacher() ? window.teacherBoot : window.studentBoot, 12000 + rnd(6000));
+  };
+  function said(err) { return String((err && err.message) || err || 'Something went wrong.').replace(/^(BUSY|NETWORK|SIGNIN|NOT OPEN): /, ''); }
+  function keptHere() { try { return Object.keys(localStorage).some(function (k) { return k.indexOf(KEPT + id + ':') === 0; }); } catch (e) { return false; } }
+
+  /* ---------- signing in ---------- */
+  function toGoogle(spot) {   // Google's sign-in leaves this page: what isn't saved is on the device, and comes back with the same student
+    spot.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.tp-google')) { keep(); leaving = true; setTimeout(function () { leaving = false; }, 8000); } }, true);
+  }
+  // The whole page, before the video is there (the page's showSignIn)
+  window.cpCard = function (box, info) {
+    var spot = mk('div', 'vh-spot'), msg = mk('p', 'cp-msg');
+    msg.setAttribute('role', 'status');
+    if (CP.oneLink) { box.appendChild(mk('p', null, 'This link stopped working. Ask your teacher for a new one.')); return; }
+    box.appendChild(mk('p', null, info.again ? 'Your sign-in ran out. Sign in again to open your Video Check.' : LIVE ? 'Sign in to open the live lesson screen.' : 'Sign in with Class Pass so your answers save and go to your teacher.'));
+    box.appendChild(spot); box.appendChild(msg);
+    toGoogle(spot);
+    CP.signInButton(spot, msg, function () { leaving = true; location.reload(); });
+    var b = spot.querySelector('button'); if (b) setTimeout(function () { b.focus(); }, 30);
+  };
+  // A sign-in that ran out in the middle: a card over the page. The same student goes on where they were
+  var AFTER = [];   // what waits for the sign-in
+  function signedOut(then) {
+    if (then) AFTER.push(then);
+    if (window.cpCardOpen || away) return;
+    window.cpCardOpen = true;
+    keep(); leaveFull();
+    if (window.P && P.state() === 'playing') P.pause();
+    var back = mk('div', 'modal'), card = mk('div', 'modal-card'), spot = mk('div', 'vh-spot'), msg = mk('p', 'cp-msg'), h = mk('h2', null, 'You were signed out');
+    back.id = 'vhSignIn'; back.setAttribute('role', 'dialog'); back.setAttribute('aria-modal', 'true'); h.id = 'vhSignInH'; back.setAttribute('aria-labelledby', h.id); msg.setAttribute('role', 'status');
+    card.appendChild(h);
+    if (CP.oneLink) card.appendChild(mk('p', null, 'This link stopped working. Your answers are kept on this device. Leave this page open and tell your teacher.'));
+    else {
+      card.appendChild(mk('p', null, window.T ? 'Your sign-in ran out. Sign in again and the lesson goes on.' : 'Your sign-in ran out. Your answers are safe. Sign in again and keep going.'));
+      card.appendChild(spot); card.appendChild(msg);
+      toGoogle(spot);
+      CP.signInButton(spot, msg, function () {
+        msg.className = 'cp-msg'; msg.textContent = 'Signing in...';
+        if (window.T) { if (CP.isTeacher()) return back_(); leaving = true; location.reload(); return; }
+        whoNow().then(function (g) {
+          if (!g) { msg.className = 'cp-msg bad'; msg.textContent = 'That didn\'t work. Try again.'; return; }
+          if (me(g)) { remember(); back_(); toast('You\'re signed in again.', 4000); } else { gone(); someoneElse(g); }
+        }, function () { msg.className = 'cp-msg bad'; msg.textContent = 'No answer. Check the internet connection and try again.'; });
+      });
+    }
+    function gone() { window.cpCardOpen = false; back.remove(); }
+    function back_() { gone(); var list = AFTER; AFTER = []; HALT = ''; list.forEach(function (f) { f(); }); wake(); flush(); }
+    back.appendChild(card); document.body.appendChild(back);
+    var b = spot.querySelector('button'); if (b) setTimeout(function () { b.focus(); }, 30);
+  }
+  function leaveFull() { if (document.fullscreenElement || document.webkitFullscreenElement) try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) { /* it stays */ } }
+
+  /* ---------- who is it? ---------- */
+  var mark = '', child = '', away = false;
+  function remember() { mark = CP.mark(); child = JSON.stringify(CP.who().user || {}); }
+  // Who is signed in on this browser right now? { email, preview }; { none } = it isn't on their list; { other } = it is other work now; null = no answer
+  function whoNow() {
+    return CP.send('checkOpen', { id: id }).then(function (r) {
+      return !r ? null : r.watch ? { email: r.watch.email, preview: !!r.watch.preview } : r.items ? { other: true } : r.error === 'missing' || r.error === 'Not found.' ? { none: r.error } : null;
+    });
+  }
+  function me(g) { return !!RAW && (g.none || g.other ? JSON.stringify(CP.who().user || {}) === child : g.email === RAW.email && g.preview === !!RAW.preview); }
+  // One browser, one sign-in: when someone else signed in (another tab of a shared Chromebook), this page never sends this student's answers as theirs
+  function same() {
+    if (!RAW || CP.oneLink || !CP.mark() || CP.mark() === mark) return Promise.resolve();
+    if (away) return new Promise(function () {});
+    return whoNow().then(function (g) {
+      if (!g) throw fault(null);
+      if (me(g)) { remember(); return; }
+      someoneElse(g);
+      return new Promise(function () {});
+    });
+  }
+  function someoneElse(g) {
+    if (away) return;
+    keep();
+    var u = CP.who().user || {}, n = unsent(), box, spot = mk('div', 'vh-spot'), msg = mk('p', 'cp-msg'), name = u.teacher ? 'Your teacher' : u.first ? u.first + (u.lastInitial ? ' ' + u.lastInitial + '.' : '') : 'Another student';
+    away = true; LINE = []; DONE = PROG = null;
+    leaveFull(); $('confirmBox').hidden = true; $('toast').hidden = true;
+    window.stopTimers();
+    box = window.clearApp();
+    window.header(box, S ? S.title : document.title);
+    window.S = null; draw();
+    box = box.appendChild(mk('div', 'livebox vh-other'));
+    box.appendChild(mk('h2', null, 'Someone else signed in on this device'));
+    box.appendChild(mk('p', null, name + ' is signed in now.' + (g.none || g.other ? ' This Video Check is not on their list.' : '')));
+    if (!g.none && !g.other) { var b = mk('button', 'blue', 'Open it for ' + (u.teacher ? 'your teacher' : u.first || 'them')); b.type = 'button'; b.onclick = function () { leaving = true; location.reload(); }; box.appendChild(b); }
+    box.appendChild(mk('p', null, 'Was this your page? Sign in again to go on.' + (n ? ' ' + (n === 1 ? 'One answer isn\'t saved yet. It is' : n + ' answers aren\'t saved yet. They are') + ' kept here for you until then.' : '')));
+    msg.setAttribute('role', 'status'); box.appendChild(spot); box.appendChild(msg);
+    toGoogle(spot);
+    CP.signInButton(spot, msg, function () { leaving = true; location.reload(); });
+  }
+
+  /* ---------- requests ---------- */
+  // Only these are a no. Anything else (the Sheet is slow, Google is having a moment) passes by itself, so it is asked again
+  var NOS = { signin: 'SIGNIN: ', missing: '', 'Not found.': '', wait: 'NOT OPEN: ', notwatch: '', changed: '', notyet: 'NOT YET: ', over: '', closed: 'NOT OPEN: ', period: '', video: '', setup: '' };
+  function fault(r) {
+    var no = !!r && r.error in NOS, limit = !!r && r.error === 'busy' && /a lot/.test(r.message || ''), words = r && (no || r.error === 'busy') && r.message || 'The class website didn\'t answer. Try again in a minute.';
+    if (no && !r.message) words = r.error === 'Not found.' ? 'This can\'t open right now. Tell your teacher.' : words;
+    var e = new Error((no ? NOS[r.error] : 'BUSY: ') + words);
+    e.code = no ? r.error : limit ? 'limit' : 'busy'; e.again = !no; e.why = no ? '' : limit ? 'limit' : 'slow';
+    return e;
+  }
+  function noNet() { return navigator.onLine === false; }
+  function offline() { var e = new Error('NETWORK: ' + (noNet() ? 'No internet right now. Check the Wi-Fi.' : 'The class website didn\'t answer. Try again in a minute.')); e.code = 'net'; e.again = true; e.why = 'net'; return e; }
+  function within(p, ms) { return new Promise(function (ok, no) { var t = setTimeout(function () { no(offline()); }, ms); p.then(function (r) { clearTimeout(t); ok(r); }, function (e) { clearTimeout(t); no(e); }); }); }
+  // ONCE: the live screen itself tries again, with what is true by then. A second try that CP.send had left running opened a question again that he had gone on from
+  // (No internet: asked all the same, a device can be wrong about that, but nobody waits long for the answer)
+  var ONCE = /^checkLive(Next|Open|Close)$/;
+  function post(action, data) {
+    return within(same().then(function () { return CP.send(action, Object.assign({ id: id }, RAW && RAW.grace ? { grace: RAW.grace } : {}, data), ONCE.test(action)); }), noNet() ? 2500 : 45000).then(function (r) {
+      if (r && r.ok) return r;
+      throw fault(r);
+    }, function (e) { throw e && e.code ? e : offline(); });
+  }
+  // Things that are asked again after a while, and at once when the internet is back
+  var NAPS = [];
+  function nap(f, ms) { var n = { f: f }; n.t = setTimeout(function () { NAPS.splice(NAPS.indexOf(n), 1); f(); }, ms); NAPS.push(n); return n; }
+  function noNap(n) { if (!n) return; clearTimeout(n.t); if (NAPS.indexOf(n) !== -1) NAPS.splice(NAPS.indexOf(n), 1); }
+  function wake() { var l = NAPS; NAPS = []; l.forEach(function (n) { clearTimeout(n.t); n.f(); }); }
+
+  /* ---------- the questions and answers as the page knows them ---------- */
+  var RAW = null, IDS = [], AT = {}, KNOWN = {};   // what the server sent; the questions' IDs by place and their places by ID; the highest count k for each
+  var OFF = 0;                                     // the server's clock minus this device's
+  function toQ(q) {
+    var o = { id: q.id, num: q.num || '', t: q.at == null ? null : q.at, type: q.note ? 'note' : q.hidden || q.choices ? 'mc' : 'open', text: q.q || '' };
+    if (q.hidden) { o.hidden = true; return o; }
+    if (q.img) { o.img = q.img; o.imgCaption = q.imgCaption || ''; }
+    if (q.choices) { o.choices = q.choices; o.multi = !!q.multi; o.nRight = q.nRight || 1; }
+    if (q.minSentences) o.least = q.minSentences;
+    return o;
+  }
+  // '1,3' <-> '0,2'
+  function shift(a, by) { return String(a == null ? '' : a).split(',').filter(function (x) { return x !== ''; }).map(function (x) { return Number(x) + by; }).join(','); }
+  function toPage(q, a) { return q.type === 'mc' ? shift(a, -1) : String(a == null ? '' : a); }
+  function fromPage(q, a) { return q.type === 'mc' ? shift(a, 1) : String(a == null ? '' : a); }
+  function place(q) { return Object.prototype.hasOwnProperty.call(AT, q) ? AT[q] : -1; }
+  function nextK(q) { var k = Math.ceil(Math.max(now() + OFF, (KNOWN[q] || 0) + 1)); KNOWN[q] = k; return k; }
+  function blank() { return { status: 'blank', message: '' }; }
+  function minePlace(q) { var i = place(q); return i < 0 || S.questions[i].out ? -1 : i; }
+
+  function open(st) {
+    var before = RAW && RAW.email === st.email ? typedNow() : null, seen = {};
+    if (RAW && !before) LINE = [];
+    if (before) IDS.forEach(function (q, i) { if (noteSeen[i]) seen[q] = 1; });
+    RAW = st; IDS = []; AT = {}; KEPT_AS = {};
+    st.questions.forEach(function (q, i) { IDS.push(q.id); AT[q.id] = i; KNOWN[q.id] = Math.max(KNOWN[q.id] || 0, st.k && st.k[q.id] || 0); });
+    if (st.now) OFF = st.now - now();
+    remember();
+    if (st.mode !== 'wait') gather(st, before || {});   // (while a class waits nothing opens: it stays where it is)
+    // the page's own notes about saves on their way are about the state before this one
+    Object.keys(draftTimer).forEach(function (i) { clearTimeout(draftTimer[i]); });
+    window.pending = {}; window.saving = {}; window.saveWant = {}; window.savedChecked = {}; window.draftTimer = {}; window.revealing = {}; ASKING = {}; window.noteSeen = {}; window.progBusy = false; window.progSaved = st.watched || 0;
+    IDS.forEach(function (q, i) { if (seen[q]) noteSeen[i] = true; });
+    LINE.forEach(function (e) { e.cb = []; }); PROG = null; DONE = null; JOIN = null;
+    document.documentElement.classList.toggle('vh-preview', !!st.preview);
+    var qs = st.questions.map(toQ), p = { mode: st.mode, teacher: !!st.preview, message: st.message, title: st.title, intro: st.intro, name: st.preview ? 'the teacher' : st.name, email: st.email,
+      via: st.preview || CP.oneLink ? '' : 'code', numberStyle: st.numberStyle, questions: qs, answers: [], checkedAnswers: [], unchecked: [], results: [], tries: [], turnedIn: st.turnedIn, showGrade: st.showGrade,
+      grade: st.grade, maxPoints: st.maxPoints, blockPaste: st.blockPaste, watched: Math.max(st.watched || 0, st.mode === 'self' && !st.closed ? HAVE.w : 0), dur: st.dur || HAVE.dur || 0, now: st.now, shut: !!st.closed && !st.locked, closedNote: st.closedNote || '',
+      locked: !!(st.closed || st.locked), classroom: st.preview ? '' : st.classroom || '', preventSkip: !(st.video.skip || st.closed), live: null,
+      video: { kind: st.video.kind, id: st.video.vid, url: st.video.link, start: st.video.start || 0, end: st.video.end || 0, error: st.video.error || '' } };
+    qs.forEach(function (q, i) {
+      var a = toPage(q, st.answers[q.id]), d = st.drafts[q.id], mine = q.hidden ? null : local(q.id, st.k && st.k[q.id] || 0);
+      p.checkedAnswers[i] = a; p.answers[i] = mine ? toPage(q, mine.a) : d != null ? toPage(q, d) : a;
+      p.unchecked[i] = !mine && d != null; p.results[i] = st.results[q.id] || blank(); p.tries[i] = st.tries[q.id] || 0;
+    });
+    if (p.locked) p.answers = p.answers.map(function (a, i) { return LINE.some(function (e) { return e.q === IDS[i]; }) ? a : p.unchecked[i] ? a : p.checkedAnswers[i]; });
+    if (st.live) p.live = liveOf(st.live);
+    return p;
+  }
+  function liveOf(l) { return { id: l.id, period: l.period, q: l.q ? place(l.q) : -1, opened: (l.opened || []).map(place).filter(function (i) { return i >= 0; }), room: l.room || '', reach: l.reach || 0 }; }
+  // The newest answer of this question that only this device has: { a, k, ... } or null
+  function local(q, k) {
+    var l = LINE.filter(function (e) { return e.q === q && e.k > k; }), e = l[l.length - 1] || null, t = HAVE.typed[q];
+    return t && t.k > k && (!e || t.k > e.k) ? t : e;
+  }
+  // A question the page hasn't had: he put one in, or the live screen has one this page doesn't know. Its place is after the others
+  function add(raw) {
+    var i = IDS.length, q = toQ(raw);
+    IDS.push(q.id); AT[q.id] = i;
+    S.questions.push(q); S.results[i] = blank(); S.tries[i] = 0; S.answers[i] = ''; cur[i] = saved[i] = draftSaved[i] = '';
+    if (q.t != null) armed[i] = !(P && P.time() > q.t);
+    return i;
+  }
+  // The question came: what was typed for it on this device before goes back in its box
+  function fill(i) {
+    var q = Q(i), mine = local(IDS[i], RAW.k && RAW.k[IDS[i]] || 0);
+    if (q.hidden || answerOf(i) || !mine || S.locked) return;
+    cur[i] = toPage(q, mine.a);
+  }
+  // He took a question out while the page was open: it is no question any more, and nothing waits for it. Its place stays, so the others keep theirs
+  function takeOut(i) {
+    var q = Q(i), was = openQ === i, from = openFrom, slot = $('slot' + i);
+    if (q.out) return;
+    LINE = LINE.filter(function (e) { return e.q !== IDS[i]; });
+    S.questions[i] = { id: q.id, num: q.num, type: 'note', text: '', t: null, out: true };
+    noteSeen[i] = true; cur[i] = saved[i] = ''; S.results[i] = blank(); pending[i] = saving[i] = false; delete saveWant[i]; clearTimeout(draftTimer[i]);
+    if (slot) slot.remove();
+    if (cardEl[i]) { cardEl[i].remove(); delete cardEl[i]; }
+    if (was) { closeQuestionOverlay(); if (from === 'video') { lastT = P.time(); P.play(); } else if (from === 'end') nextEndStep(); }
+    if (was || !q.hidden) toast('Your teacher took question ' + q.num + ' out, so it doesn\'t count.', 5000);
+  }
+  // The questions as they are now
+  var merging = null;
+  function merge() {
+    if (merging) return merging;
+    var st = S;
+    merging = CP.send('checkOpen', { id: id }).then(function (r) {
+      merging = null;
+      if (S !== st || !r || !r.watch || r.watch.email !== RAW.email) return;
+      var has = {};
+      r.watch.questions.forEach(function (n) {
+        has[n.id] = 1;
+        var i = place(n.id), q = i < 0 ? null : Q(i);
+        if (!q || q.out) { if (!q) add(n); return; }
+        q.num = n.num || ''; q.t = n.at == null ? null : n.at;
+        if (!n.hidden && (q.hidden || openQ !== i && JSON.stringify(toQ(n)) !== JSON.stringify(q))) {
+          S.questions[i] = toQ(n); fill(i);
+          if (cardEl[i]) { var slot = $('slot' + i); cardEl[i].remove(); delete cardEl[i]; if (slot && openQ !== i) returnCard(i); }
+        }
+      });
+      IDS.forEach(function (q, i) { if (!has[q]) takeOut(i); });
+      keep(); updateProgress();
+      if (S.mode === 'self') { syncList(true); drawMarkers(); } else if (S.mode === 'live') drawLiveChips();
+    }, function () { merging = null; });
+    return merging;
+  }
+
+  /* ---------- kept on the device ---------- */
+  var HAVE = { typed: {}, w: 0, dur: 0 };   // what an earlier page left here for this student (gather)
+  var TOUCH = {};                           // question ID -> the count of the last change typed or picked
+  function shelf(email) { return KEPT + id + ':' + quickHash(String(email).toLowerCase() + '|' + id) + ':'; }
+  function quickHash(s) { var a = 5381, b = 52711; for (var i = 0; i < s.length; i++) { a = a * 33 ^ s.charCodeAt(i); b = b * 31 ^ s.charCodeAt(i); } return (a >>> 0).toString(36) + (b >>> 0).toString(36); }
+  function typedNow() {   // typed or picked, and nowhere else yet
+    var out = {};
+    if (!S || !S.questions || S.locked || S.mode === 'wait') return out;
+    S.questions.forEach(function (q, i) {
+      var v = q.type === 'note' ? '' : answerOf(i), a = q.hidden ? '' : fromPage(q, v);
+      if (q.hidden && HAVE.typed[IDS[i]]) out[IDS[i]] = HAVE.typed[IDS[i]];
+      if (!a || v === saved[i] || q.type === 'open' && v === draftSaved[i] || LINE.some(function (e) { return e.q === IDS[i] && e.a === a; })) return;
+      out[IDS[i]] = { a: a, k: TOUCH[IDS[i]] || (HAVE.typed[IDS[i]] || {}).k || nextK(IDS[i]) };
+    });
+    return out;
+  }
+  function wNow() { return S && S.mode === 'self' && !S.locked ? Math.round(maxW * 10) / 10 : 0; }
+  function keep() {
+    if (!RAW || RAW.preview || away || !S || S.mode === 'wait') return;
+    var typed = typedNow(), w = wNow(), more = w > progSaved + 1, k = shelf(RAW.email) + TAB;
+    try {
+      if (!LINE.length && !more && !Object.keys(typed).length) { localStorage.removeItem(k); return; }
+      localStorage.setItem(k, JSON.stringify({ list: LINE.map(function (e) { return { q: e.q, a: e.a, k: e.k, d: e.d ? 1 : 0 }; }), typed: typed, w: more ? w : 0, dur: more ? Math.round(endT()) : 0 }));
+    } catch (e) { /* a private window keeps nothing */ }
+  }
+  var keepTimer = 0;
+  function keepSoon() { clearTimeout(keepTimer); keepTimer = setTimeout(keep, 400); }
+  setInterval(function () { if (S && S.mode === 'self' && maxW > progSaved + 1) keep(); }, 4000);
+  function gather(st, typed) {
+    HAVE = { typed: typed, w: 0, dur: 0 }; TOUCH = {};
+    if (st.preview) return;
+    var mine = shelf(st.email);
+    try {
+      Object.keys(localStorage).filter(function (k) { return k.indexOf(KEPT) === 0; }).forEach(function (k) {
+        var at = parseInt(k.split(':').pop(), 36), o;
+        if (!(now() - at < KEPT_DAYS * 86400000)) { localStorage.removeItem(k); return; }
+        if (k.indexOf(mine) !== 0) return;
+        o = JSON.parse(localStorage.getItem(k) || 'null') || {};
+        (o.list || []).forEach(function (e) { if (e && e.q && !LINE.some(function (x) { return x.q === e.q && x.k === e.k; })) LINE.push({ q: String(e.q), a: String(e.a), k: Number(e.k) || 1, d: !!e.d, n: 0, cb: [] }); });
+        Object.keys(o.typed || {}).forEach(function (q) { var t = o.typed[q]; if (t && (!HAVE.typed[q] || t.k > HAVE.typed[q].k)) HAVE.typed[q] = { a: String(t.a), k: Number(t.k) || 1 }; });
+        if (o.w > HAVE.w) { HAVE.w = o.w; HAVE.dur = o.dur || 0; }
+        localStorage.removeItem(k);   // from here on it is this page's (a tab that is still open puts its own back with its next change)
+      });
+    } catch (e) { /* a private window keeps nothing */ }
+    LINE.sort(function (x, y) { return x.k - y.k; });
+    LINE.forEach(function (e) { KNOWN[e.q] = Math.max(KNOWN[e.q] || 0, e.k); });
+    Object.keys(HAVE.typed).forEach(function (q) { KNOWN[q] = Math.max(KNOWN[q] || 0, HAVE.typed[q].k); TOUCH[q] = HAVE.typed[q].k; });
+  }
+
+  /* ---------- saving ---------- */
+  var LINE = [];                    // the changes the server hasn't confirmed, oldest first: { q, a (as the server counts), k, d (a draft), n (rounds it was in that failed), cb }
+  var PROG = null, DONE = null;     // the page waits to hear that how far the video got, or "I'm finished", is saved: { ok, fail }
+  var busy = false, fails = 0, since = 0, HALT = '', nextTry = null, KEEP = null, JOIN = null, LOST = [], told = false;
+  var NEXT = [5000, 15000, 30000, 60000], TELL_AFTER = 60000;
+  function push(q, a, d, cb) {
+    var mine = LINE.filter(function (e) { return e.q === q && e.d === d; }), e = mine[mine.length - 1];
+    if (!e || e.a !== a) {
+      LINE = LINE.filter(function (x) { if (x.q !== q || !x.d) return true; x.cb.forEach(function (c) { c.fail(offline()); }); return false; });   // a newer draft, or a check, takes its place. Every check stays: each one is a try
+      e = { q: q, a: a, k: nextK(q), d: d, n: 0, cb: [] };
+      LINE.push(e);
+    }
+    if (cb) e.cb.push(cb);
+    keep();
+    return e;
+  }
+  function unsent() { var o = {}; LINE.forEach(function (e) { o[e.q] = 1; }); return Object.keys(o).length; }
+  function again() { flush(true); }
+  function flush(due) {   // due: the time to try again has come. While the class has to wait only that asks (once a minute)
+    due = due === true;
+    if (busy || !S || !RAW || away || window.cpCardOpen || S.mode === 'wait' || HALT === 'wait' && !due) return;
+    if (!LINE.length && !PROG && !DONE && !(HALT && due)) { if (!HALT) calm(); return; }
+    noNap(nextTry); nextTry = null;
+    busy = true;
+    // The server answers, but not to this: is it one of the answers? From the third round on they go one question at a time, the ones that failed most last
+    var list = LINE, one = null, st = S, t0 = now();
+    if (fails > 1 && LINE.length) { one = LINE.slice().sort(function (x, y) { return x.n - y.n || x.k - y.k; })[0].q; list = LINE.filter(function (e) { return e.q === one; }); }
+    var prog = PROG, done = !one || list.length === LINE.length ? DONE : null, w = wNow();
+    post('checkWatchSave', body(list, !!done)).then(function (r) {
+      busy = false;
+      if (S !== st) { flush(); return; }   // the page was opened again meanwhile (a live lesson began or ended): sent once more, which changes nothing
+      got(r, list, prog, done, t0, w);
+    }, function (err) {
+      busy = false;
+      if (S !== st) { flush(); return; }
+      missed(err, list, done);
+    });
+  }
+  function body(list, done) {
+    var b = { list: list.map(function (e) { return e.d ? { q: e.q, a: e.a, k: e.k, d: 1 } : { q: e.q, a: e.a, k: e.k }; }) };
+    if (S.mode === 'self' && !S.shut) { b.w = wNow() || Math.round(maxW * 10) / 10; if (endT()) { b.dur = Math.round(endT()); b.of = RAW.video.v; } }   // of: which video is that long (he can put in another one)
+    if (EMBED) { b.w = b.dur = 80000; }
+    if (done) b.done = true;
+    if (S.teacher) b.kept = KEEP;
+    return b;
+  }
+  function calm() { fails = 0; since = 0; told = false; HALT = ''; draw(); }
+  function no(r, k, q) { return (r[k] || []).indexOf(q) !== -1; }
+  function got(r, sent, prog, done, t0, w) {
+    ASKED = now();   // (a save tells the class website that this student is here, as asking does)
+    var ok = [], stay = [], out = { closed: [], locked: [], dropped: [] }, was = told;
+    HALT = '';   // it answers again
+    if (r.now) OFF = Math.round(r.now - (t0 + now()) / 2);
+    if (r.kept) KEEP = r.kept;
+    S.grade = r.grade;
+    if (r.turnedIn) S.turnedIn = r.turnedIn;
+    if (S.mode === 'self') window.progSaved = Math.max(progSaved, Math.min(r.watched || 0, w || r.watched || 0));
+    if (r.dur) S.dur = r.dur;
+    sent.forEach(function (e) {
+      var at = ['closed', 'locked', 'dropped'].filter(function (k) { return no(r, k, e.q); })[0];
+      if (at) { if (out[at].indexOf(e.q) === -1) out[at].push(e.q); }
+      else if (r.k && r.k[e.q] >= e.k) ok.push(e);
+      else { stay.push(e); e.n++; return; }
+      LINE = LINE.filter(function (x) { return x !== e; });
+    });
+    Object.keys(r.results || {}).forEach(function (q) { take(q, r, ok.filter(function (e) { return e.q === q; }), was); });
+    ok.forEach(function (e) { e.cb.splice(0).forEach(function (c) { c.ok(e); }); });
+    // How the other checked answers stand now: he changed the key or gave points while this page was open. Not where something is on its way.
+    // One that isn't the answer this page has was changed on another page: it comes along, so a color is never on an answer it isn't about
+    Object.keys(r.others || {}).forEach(function (q) {
+      var i = place(q), x = r.others[q], res = { status: x.status, message: x.message };
+      if (i < 0 || Q(i).out || Q(i).hidden || !saved[i] || pending[i] || LINE.some(function (e) { return e.q === q; })) return;
+      if (x.a !== (q in KEPT_AS ? KEPT_AS[q] : fromPage(Q(i), saved[i]))) take(q, { answers: one_(q, x.a), results: one_(q, res), k: one_(q, x.k), tries: one_(q, x.n) }, []);
+      else if (JSON.stringify(res) !== JSON.stringify(S.results[i])) setResult(i, res);
+    });
+    if (prog) { PROG = null; prog.ok({ saved: true }); }
+    if (r.mode === 'live' && S.mode === 'self') JOIN = 'live'; else if (r.mode === 'self') { if (JOIN === 'live') JOIN = null; if (S.mode === 'live') liveCheckSoon(); }
+    if (out.dropped.length) { merge(); if (!stay.length) toast('Your teacher changed this Video Check.', 4000); }
+    var lost = out.closed.concat(out.locked);
+    if (r.shut || out.locked.length) shutNow(r, lost, out.locked.length > 0);
+    if (done) { DONE = null; if (r.turnedIn) done.ok({ turnedIn: r.turnedIn, locked: !!r.lock || S.locked }); else done.fail(new Error(r.message || 'This Video Check is closed.')); }
+    keep();
+    if (stay.length) {   // the video isn't there yet as the server sees it, or the class's lesson hasn't opened it: sent again with the next one
+      stay.forEach(function (e) { e.cb.splice(0).forEach(function (c) { c.fail(offline()); }); waits(e.q); });
+      since = since || now(); draw();
+      nextTry = nap(flush, 20000);
+      return;
+    }
+    if (fails > 1 && LINE.length) { since = since || now(); draw(); flush(); return; }   // one at a time until all are through
+    fails = 0;
+    if (!LINE.length) calm(); else draw();
+    if (LINE.length || PROG || DONE) flush();
+  }
+  var KEPT_AS = {};   // question ID -> this page's saved answer, letter for letter as the server keeps it
+  var THEIRS = {};    // question ID -> 1: the saved answer is another page's, so its message isn't about other words that are typed here
+  function one_(q, v) { var o = {}; o[q] = v; return o; }
+  // The server's word on one question. mine: what this page sent about it that is saved now
+  function take(q, r, mine, tell) {
+    var i = place(q);
+    if (i < 0 || Q(i).out) return;
+    var it = Q(i), a = toPage(it, (r.answers || {})[q]), d = (r.drafts || {})[q], res = r.results[q], last = mine[mine.length - 1], box = $('a' + i), wait = LINE.filter(function (e) { return e.q === q; });
+    KNOWN[q] = Math.max(KNOWN[q] || 0, r.k && r.k[q] || 0);
+    S.tries[i] = (r.tries || {})[q] || 0;
+    if (wait.some(function (e) { return !e.d; })) return;   // a newer check is on its way: its own answer says how it stands
+    var had = saved[i], hers = last ? toPage(it, last.a) : null, newer = last && r.k[q] > last.k, now_ = d != null ? toPage(it, d) : a;
+    if (last && !newer) { if (last.d) now_ = hers; else a = now_ = hers; }
+    var s = (r.answers || {})[q] || '', old = q in KEPT_AS ? KEPT_AS[q] : had ? fromPage(it, had) : '', theirs = s !== old && !mine.some(function (e) { return !e.d && e.a === s; });
+    if (s !== old) THEIRS[q] = theirs ? 1 : 0;
+    KEPT_AS[q] = s; saved[i] = a; savedChecked[i] = a; if (saveWant[i] != null) saveWant[i] = a;
+    if (!wait.length) { draftSaved[i] = now_; S.unchecked[i] = now_ !== a; }
+    // changed on another device since: that one is newer, so it is what the page shows (unless something else is typed here)
+    if ((last ? newer && now_ !== hers : had && now_ !== had) && !wait.length && answerOf(i) === (last ? hers : had)) { cur[i] = now_; if (box && it.type === 'open') box.value = now_; toast(qLabel(it.num) + ' was changed on another page. That answer is newer, so it is here now.', 5000); }
+    else if (!last && !it.hidden && !answerOf(i) && now_) cur[i] = now_;
+    setResult(i, res);
+    if (theirs && had && answerOf(i) && answerOf(i) !== a) { setMeta(i, 'Not checked yet. Press Check.', '#b45f06'); toast(qLabel(it.num) + ' was changed on another page. What you have here isn\'t checked yet.', 5000); return; }
+    if (!last || last.cb.length) return;   // (the page says the rest itself)
+    if (last.d) { if (answerOf(i) !== saved[i]) setMeta(i, 'Draft saved ' + stamp() + '. Press Check for feedback.', '#b45f06'); return; }
+    if (answerOf(i) === a) setMeta(i, 'Saved ' + stamp(), '#666');
+    if (tell && a !== had) toast('Question ' + it.num + ' is checked: ' + ({ correct: 'right!', partial: 'partly right.', incorrect: 'not right yet. Try again.' }[res.status] || 'saved.'), 4000);
+  }
+  function waits(q) { var i = place(q); if (i >= 0 && !Q(i).out) { setMeta(i, why(), '#b45f06'); if (openQ === i) updateOverlayButtons(); } }   // (Continue: they may go on)
+  function why() {
+    if (JOIN === 'live') return 'Your class is watching together right now. This answer is kept here and saves after the lesson.';
+    return (noNet() ? 'No internet right now.' : 'The class website is slow right now.') + ' Your answer is kept here and gets checked by itself. You can go on.';
+  }
+  function missed(err, sent, done) {
+    var c = err.code;
+    if (c === 'signin') { done = done || DONE; sent.forEach(function (e) { e.cb.splice(0).forEach(function (x) { x.fail(err); }); }); if (done) { DONE = null; done.fail(err); } signedOut(); return; }
+    sent.forEach(function (e) { e.n++; });
+    fails++; since = since || now(); told = true;
+    if (c === 'missing' || c === 'Not found.' || c === 'notwatch' || c === 'wait') { HALT = c; if (c === 'wait' && window.P && P.state() === 'playing') P.pause(); if (fails > 1) fails = 1; }
+    var list = LINE.slice();
+    list.forEach(function (e) { var l = e.cb.splice(0); l.forEach(function (x) { x.fail(err); }); if (!e.d) waits(e.q); });
+    if (DONE) { done = DONE; DONE = null; done.fail(err); }
+    keep(); draw();
+    nextTry = nap(again, HALT || c === 'limit' ? 60000 : fails > 2 && LINE.some(function (e) { return !e.n; }) ? 1000 : NEXT[Math.min(fails - 1, NEXT.length - 1)]);
+  }
+  // It closed (or it was turned in for good on another page) while this page was open
+  function shutNow(r, lost, locked) {
+    if (!S.locked) {
+      S.locked = true; S.shut = !locked; S.preventSkip = false; S.closedNote = r.message || 'This Video Check is closed.';
+      document.querySelectorAll('textarea, .choice, .row button').forEach(function (x) { x.disabled = true; });
+      closedBar(); updateFinish(); if (S.mode === 'self') { drawChips(); updateOverlayButtons(); }
+    }
+    if (!locked) { S.shut = true; S.closedNote = S.closedNote || r.message || 'This Video Check is closed.'; }   // (answers locked before it closed: it is closed now all the same)
+    if (openQ >= 0 && Q(openQ).hidden) { var f = openFrom; closeQuestionOverlay(); if (f === 'video') P.play(); }   // a question that won't come any more
+    LOST = LOST.concat(lost.map(function (q) { return place(q); }).filter(function (i) { return i >= 0; }));
+    LOST = LOST.filter(function (i, k) { return LOST.indexOf(i) === k; });
+    LOST.forEach(function (i) { cur[i] = saved[i] || ''; var b = $('a' + i); if (b && Q(i).type === 'open') b.value = cur[i]; paintCard(i); setMeta(i, 'Closed before this answer saved, so it doesn\'t count.', '#cc0000'); });
+    draw(); updateProgress();
+  }
+  function lineText() {
+    var n = unsent(), last = n === 1 ? 'One answer isn\'t saved yet.' : n + ' answers aren\'t saved yet.', it = n === 1 ? 'It stays on this device and saves' : 'They stay on this device and save';
+    if (!S || S.mode === 'wait' || away) return '';
+    if (HALT === 'wait') return 'Your teacher wants the class to watch this together first.' + (n ? ' ' + last + ' ' + it + ' when it opens again.' : '');
+    if (HALT === 'notwatch') return 'Your teacher changed this assignment.' + (n ? ' ' + last + ' Tell your teacher.' : '');
+    if (HALT) return 'This Video Check is not on your list right now.' + (n ? ' ' + last + ' ' + it + ' when it is back.' : '') + ' Tell your teacher.';
+    if (JOIN === 'live') return 'Your class is watching this together right now.';
+    if (LOST.length) return 'This closed before ' + (LOST.length === 1 ? 'question ' + Q(LOST[0]).num : LOST.length + ' answers') + ' saved, so ' + (LOST.length === 1 ? 'it doesn\'t' : 'they don\'t') + ' count.';
+    if (n && LINE.some(function (e) { return e.n > 5; }) && LINE.length < 3 && !noNet()) return last + ' Tell your teacher. You can keep going.';
+    if (!n || !since || now() - since < TELL_AFTER) return '';
+    return noNet() ? 'No internet right now. ' + last + ' ' + it + ' when it comes back.' : last + ' Keep this page open: it keeps trying.';
+  }
+  var LINE_BTN = { live: 'Join', wait: 'Go to the waiting page', notwatch: 'Open it again' };
+  function draw() {
+    var text = lineText(), box = $('vhLine'), b = LINE_BTN[HALT] && HALT !== 'missing' ? LINE_BTN[HALT] : JOIN === 'live' ? LINE_BTN.live : '';
+    if (!box) { if (!text) return; box = mk('div', 'vh-line'); box.id = 'vhLine'; box.setAttribute('role', 'status'); box.appendChild(mk('span')); var x = mk('button'); x.type = 'button'; x.onclick = lineGo; box.appendChild(x); $('app').parentNode.insertBefore(box, $('app')); }
+    if (box.firstChild.textContent !== text) box.firstChild.textContent = text;
+    box.lastChild.textContent = b; box.lastChild.hidden = !b;
+    if (box.hidden !== !text) box.hidden = !text;
+    if (draw.tall !== box.offsetHeight) { draw.tall = box.offsetHeight; size(); }
+  }
+  function lineGo() { keep(); if (HALT === 'notwatch') { goTest(); return; } HALT = ''; JOIN = null; leaveFull(); draw(); window.stopTimers(); window.studentBoot(); }
+  setInterval(function () { if (S && since) draw(); }, 5000);
+
+  var BY_ROOM = false, ALL_AT_ONCE = false, HELD = 0, ASKED = 0, ROOM_AT = 0, FRESH = false;   // the class does this at the same moment (he pressed Continue): spread out, Google takes about 30 at a time
+  /* ---------- the student's requests, as the page asks them ---------- */
+  function waitCard(text) {   // the "Loading question 3" card over the video, while the question can't come
+    var sum = document.querySelector('#overlay .sum'), p = $('vhWhy');
+    if (!sum || $('obtns')) return;
+    if (!p) { p = mk('p'); p.id = 'vhWhy'; p.setAttribute('role', 'status'); sum.appendChild(p); }
+    if (p.textContent !== text) p.textContent = text;
+  }
+  // It still isn't there after five times: nobody may be stuck behind a question that doesn't come
+  function wayOn(i) {
+    var sum = document.querySelector('#overlay .sum'), b;
+    if (!sum || $('obtns') || $('vhOn')) return;
+    b = mk('button', 'blue', 'Go on without it'); b.id = 'vhOn'; b.type = 'button'; sum.appendChild(b);
+    b.onclick = function () { var f = openFrom; closeQuestionOverlay(); if (f === 'end') { nextEndStep(); return; } if (f === 'video') { lastT = P.time(); P.play(); } };
+  }
+  var ASKING = {};   // place -> this question is being asked for
+  var ASK = {
+    getStudentState: function (a, ok, no_) {
+      function fail(e) { e.boot = true; no_(e); }
+      if (!CP) return fail(new Error('Class Pass did not load. Reload the page to try again.'));
+      CP.ready(function (s) {
+        if (!s.signedIn) return ok({ needSignIn: true, title: 'Video Check' });
+        var had = handed();
+        if (had) return ok(open(had));
+        within(CP.send('checkOpen', { id: id }), 45000).then(function (r) {
+          if (r && r.watch) return RAW && RAW.email !== r.watch.email && S && S.mode !== 'wait' ? someoneElse({}) : ok(open(r.watch));
+          if (r && r.error === 'signin') return ok({ needSignIn: true, title: 'Video Check', again: true });
+          if (r && r.items) return goTest();   // not a Video Check (any more)
+          fail(fault(r));
+        }).catch(function (e) { fail(e && e.code ? e : offline()); });
+      });
+    },
+    // Check: the answer goes out with everything else that waits, and comes back graded and saved. The page's own second step, checkAnswer, is then done
+    gradeAnswer: function (a, ok, fail) {
+      var i = a[0], q = IDS[i], v = fromPage(Q(i), a[1]);
+      if (!LINE.some(function (e) { return e.q === q; }) && a[1] === saved[i] && S.results[i].status !== 'blank') { ok({ result: S.results[i] }); return; }   // the same answer checked again
+      push(q, v, false, { ok: function () { ok({ result: S.results[i] }); }, fail: function (err) { fail(err); if (err.code === 'signin') setMeta(i, 'Your answer is kept here. Sign in again to save it.', '#b45f06'); else waits(q); } });
+      if (ALL_AT_ONCE) setTimeout(flush, rnd(5000)); else flush();
+    },
+    checkAnswer: function (a, ok) { ok({ result: S.results[a[0]], tries: S.tries[a[0]], grade: S.grade }); },
+    saveDraft: function (a, ok, fail) {
+      push(IDS[a[0]], fromPage(Q(a[0]), a[1]), true, { ok: function () { ok({ saved: true }); }, fail: fail });
+      flush();
+    },
+    saveProgress: function (a, ok, fail) {
+      if (S.shut) return;   // closed: nothing more is saved, and the page needn't ask again
+      PROG = { ok: ok, fail: fail };
+      if (!since) flush();   // else it goes along with the next try
+    },
+    turnIn: function (a, ok, fail) {
+      DONE = { ok: ok, fail: function (err) { fail(err.again ? Object.assign(new Error((noNet() ? 'No internet right now.' : 'The class website is slow right now.') + ' This isn\'t turned in yet. Your answers are saved. Press I\'m finished again in a minute.'), { again: true }) : err); } };
+      flush();
+    },
+    // The next question. It is asked for until it is here: without it the video can't go on
+    revealQuestion: function (a, ok) {
+      var i = a[0], q = IDS[i], st = S, n = 0;
+      if (ASKING[i]) return;
+      ASKING[i] = true;
+      (function ask() {
+        if (S !== st) return;
+        if (!Q(i).hidden) { ASKING[i] = revealing[i] = false; return shown(i); }   // it came another way
+        post('checkWatchShow', S.mode === 'live' ? { q: q } : { q: q, pos: Math.max(a[1], maxW), dur: a[2] || S.dur || 0 }).then(function (r) {
+          if (S !== st) return;
+          ASKING[i] = false;
+          if (HALT) { calm(); if (LINE.length) flush(); }
+          var was = Q(i), q2 = toQ(r.question);
+          if (was.hidden) { S.questions[i] = q2; fill(i); }
+          if (was.num !== q2.num || was.t !== q2.t) merge();   // he changed something: the other questions as they are now, too
+          ok(Q(i));
+          shown(i);
+        }).catch(function (e) {
+          if (S !== st) return;
+          if (!e.code) throw e;   // the page itself has a fault: the console gets it
+          if (e.code === 'signin') { signedOut(ask); return; }
+          if (e.code === 'changed') { merge().then(function () { if (S === st && !Q(i).out) nap(ask, 5000); }); return; }
+          if (e.code === 'closed' && S.mode === 'self') { ASKING[i] = revealing[i] = false; shutNow({ message: e.message }, [], false); return; }   // it closed while they watched: this one won't come any more
+          if (e.code === 'wait' || e.code === 'missing' || e.code === 'Not found.' || e.code === 'notwatch') { HALT = e.code; draw(); }
+          n++;
+          if (e.code === 'notyet' && n > 4 && S.mode === 'self' && openQ === i) wayOn(i);
+          waitCard(e.why === 'net' && noNet() ? 'No internet right now. The question comes up here as soon as it is back. Your answers are safe.' : e.code === 'notyet' ? 'It isn\'t ready yet. Hang on.' : HALT ? lineText() : 'This is taking longer than usual. Hang on.');
+          nap(ask, HALT || e.code === 'limit' ? 60000 : Math.min(e.code === 'notyet' ? 30000 : 6000, 1500 * n + rnd(700)));
+        });
+      })();
+    },
+    livePoll: function (a, ok, fail) {
+      var t = S && S.mode === 'wait' ? 5000 + rnd(3000) : 0, st = S;   // (a waiting class asks every 10 to 15 seconds)
+      setTimeout(function () {
+        if (S !== st) return;
+        var sent = now();
+        post('checkWatchPoll', {}).then(function (r) {
+          if (S !== st) return;
+          if (HALT === 'missing') calm();
+          if (!r.on) {
+            if (S.mode === 'live') window.liveEndedFor = '';   // Google says so: it counts, also when this page heard "over" before and came back
+            return ok({ on: false, open: r.open || r.closed, now: r.now });
+          }
+          if (S.mode !== 'live') { setTimeout(function () { if (S === st) ok({ on: true }); }, rnd(7000)); return; }   // it began: not the whole class in the same seconds
+          var m = { on: true, id: r.id, room: r.room, now: r.now, next: r.next, opened: (r.opened || []).map(place).filter(function (i) { return i >= 0; }), q: -1, question: null, soon: null };
+          if (r.q) { m.q = here(r.q, r.question); m.question = m.q < 0 ? null : Q(m.q).hidden && r.question ? toQ(r.question) : Q(m.q); }
+          if (r.soon && r.soon.question) { var i = here(r.soon.q, r.soon.question); if (i >= 0) m.soon = { q: i, at: r.soon.at, question: Q(i).hidden ? toQ(r.soon.question) : Q(i) }; }
+          // The room went away a moment after it told this page something: Google hears that a second or two later. What the page knows stays, and it asks again soon
+          FRESH = !roomOk() && sent - ROOM_AT < 3500;
+          // The room says it is there but never told this page about the question Google has open (its connection is half dead somewhere): Google is right
+          if (roomOk() && m.question && S.live.q !== m.q && S.live.opened.indexOf(m.q) === -1 && ROOM_AT < sent - 4000) liveGo(m.q, m.question);
+          // The page has a question, or waits for one, that Google doesn't have: the room knows, so the page connects again and hears it (Google can be the slow one)
+          if (roomOk() && !m.question && !r.next && (S.live.q >= 0 || liveSoon) && ROOM_AT < sent - 1500) { dropRoom(RM); FRESH = true; }
+          if (FRESH) { m.q = S.live.q; m.question = m.q < 0 ? null : Q(m.q); m.soon = liveSoon && m.q < 0 ? sameSoon(liveSoon) : null; }
+          ok(m);
+        }, function (e) { if (S !== st) return; if (e.code === 'signin') { signedOut(function () { fail(offline()); }); return; } if (e.code === 'missing') { HALT = e.code; draw(); } fail(e); }).catch(function (e) { setTimeout(function () { throw e; }); });
+      }, t);
+    }
+  };
+  // What this page is waiting for, as Google would say it. This answer can set the page's clock right (liveClock), so the moment is worked out after that:
+  // with the old clock the question would open at once on a device whose clock is wrong
+  function sameSoon(s) { var at = s.at; return { q: s.q, question: s.question, get at() { return at + liveClock.off - 80; } }; }
+  // The place of a question the live lesson names. One this page doesn't have yet goes at the end
+  function here(q, raw) {
+    var i = place(q);
+    if (i < 0 && raw) i = add(raw.type ? { id: q, num: raw.num, at: raw.t, note: raw.type === 'note', hidden: true } : raw);
+    return i;
+  }
+  function shown(i) {
+    setTimeout(function () { if (S && S.mode === 'self' && openQ === i && $('overlay') && !$('obtns') && !Q(i).hidden) openQuestion(i, openFrom); }, 0);   // (the page was already waiting for it on the way in)
+  }
+  // What /pass/test/ asked for a moment ago (self-check.js, playVideo): used once, and only with the same sign-in
+  function handed() {
+    var h = null;
+    try { h = JSON.parse(sessionStorage.getItem(HANDED) || 'null'); sessionStorage.removeItem(HANDED); } catch (e) { h = null; }
+    return h && h.a === id && h.m === CP.mark() && now() - h.at >= 0 && now() - h.at < 60000 && h.s && h.s.questions ? h.s : null;
+  }
+
+  /* ---------- the teacher's live lesson screen ---------- */
+  var TIDS = [];
+  function tQ(q) { var o = toQ(q); if (q.correct) o.correct = q.correct.map(function (n) { return n - 1; }); return o; }
+  function tAt(q) { return TIDS.indexOf(q); }
+  // As Google has it, without a question he went on from here that Google hasn't heard of yet (LEFT_)
+  function tLive(r) { var l = r && r.live, left = !!l && !!l.q && LEFT_.l === l.id && LEFT_.q.indexOf(l.q) !== -1; return l ? { id: l.id, n: l.n || 0, by: l.by || '', period: l.period, left: left, q: l.q && !left ? tAt(l.q) : -1, opened: (l.opened || []).map(tAt).filter(function (i) { return i >= 0; }), reach: l.reach || 0, room: l.room || '' } : null; }
+  function tId(i) { return i >= 0 && TIDS[i] || ''; }
+  var TELL = {
+    getTeacherState: function (a) { return tPost('checkLiveState', {}, function (r) {
+      TIDS = r.questions.map(function (q) { return q.id; });
+      return { title: r.title, video: { kind: r.video.kind, id: r.video.vid, url: r.video.link, v: r.video.v, start: r.video.start || 0, end: r.video.end || 0, error: r.video.error || '' }, questions: r.questions.map(tQ), open: r.open, problems: r.problems || [],
+        studentQuestions: r.studentQuestions.map(function (q) { return Object.assign(toQ(q), { ids: TIDS }); }),   // what the room passes on. ids: this screen's order, so a page with another one finds the right question
+        numberStyle: r.numberStyle, waitForLive: r.waitForLive, periods: r.periods, studentLink: r.studentLink, room: r.room, live: tLive(r) };
+    }); },
+    moreClasses: function () { return Promise.resolve({ classes: [] }); },   // (every class it is assigned to is on the list already)
+    liveStart: function (a) { return pressed('starts', function () { return tPost('checkLiveStart', { period: a[0] }, function (r) {
+      var l = tLive(r); l.host = r.host;
+      if (r.was) setTimeout(function () { toast('The lesson for ' + periodSay(r.was) + ' was never ended, so it is over now' + (T.waitForLive ? ' and its video still waits. To open it, press Open without live.' : '.') + (r.credited ? ' The students who were there keep the part they watched.' : ''), 9000); }, 300);
+      return l;
+    }); }); },
+    // Only the newest word about the coming stop goes out. One that waited while he paused (and played again) would open the question the moment it got there
+    liveNext: function (a) {
+      var l = T.live.id, next = TL.next, at = now() + (a[1] || 0);
+      return until(l, function () { var data = { q: tId(a[0]), live: l }; return tPost('checkLiveNext', data, tLive, function () { data.inMs = Math.max(0, at - now()); return !onIt(l) || TL.next !== next || next.q !== a[0]; }); });
+    },
+    // What failed is sent again until Google has it (until), as long as it is still true. If he went on meanwhile the Open isn't: his Close names the question
+    liveOpen: function (a) { var l = T.live.id; return until(l, function () { return tPost('checkLiveOpen', { q: tId(a[0]), reach: a[1] || 0, live: l }, tLive, function () { return !onIt(l) || TL.open !== a[0]; }); }); },
+    // A Close names what he left, so one that comes late never closes the question that is up by then
+    liveClose: function (a) {
+      var l = T.live.id, q = GOING.map(tId); GOING = [];
+      left_(l, (LEFT_.l === l ? LEFT_.q : []).filter(function (x) { return q.indexOf(x) === -1; }).concat(q));
+      return until(l, function () {
+        var data = { reach: a[0] || 0, live: l };
+        return tPost('checkLiveClose', data, function (r) { if (LEFT_.l === l) left_(l, LEFT_.q.filter(function (x) { return data.q.indexOf(x) === -1; })); return onIt(l) ? tLive(r) : null; }, function () {
+          data.q = onIt(l) ? LEFT_.q : []; data.now = tId(TL.open >= 0 ? TL.open : TL.next.q);
+          return !data.q.length;
+        });
+      });
+    },
+    liveEnd: function (a) { var l = T.live && T.live.id; return !l ? new Promise(function () {}) : pressed('ends', function () { return tPost('checkLiveEnd', { watch: a[0] !== false, reach: a[1] || 0, dur: a[2] || 0, of: T.video.v, live: l }, function (r) { return r.periods; }); }); },
+    liveStatus: function (a) { return tPost('checkLiveStatus', { answers: !!a[0], plays: P && P.ready && P.state() === 'playing' ? 1 : undefined }, function (r) { return r.on ? Object.assign({}, r, { live: tLive(r) }) : { on: false }; }); },
+    setPeriodOpen: function (a) { return tPost('checkLiveClass', { period: a[0], open: !!a[1] }, function (r) { return r.periods; }); }
+  };
+  // Start and End: asked again for a minute or so, then he reads that it didn't work and can press it again. Pressed again meanwhile, it is the same one: a second
+  // try left running behind it would end (or start over) the lesson that is on by then
+  function pressed(what, send) {
+    var till = now() + 75000, n = 0, say = function () { toast('No answer from Google yet. The lesson ' + what + ' as soon as there is one.', 9000); };
+    if (ENDING) { say(); return new Promise(function () {}); }
+    ENDING = true;
+    return (function go() {
+      return send().catch(function (e) {
+        if (!e.again || now() > till) throw e;
+        say(); return new Promise(function (ok) { setTimeout(ok, Math.min(8000, 1500 * ++n) + rnd(500)); }).then(go);
+      });
+    })().then(function (r) { ENDING = false; if (n) $('toast').hidden = true; return r; }, function (e) {
+      ENDING = false; $('toast').hidden = true;
+      if (!e.again) throw e;
+      throw new Error(what === 'ends' ? 'The lesson isn\'t over yet, because Google didn\'t answer. Nothing is lost. Press End live lesson again in a minute.' : said(e));
+    });
+  }
+  function onIt(l) { return !!T && !!T.live && T.live.id === l; }
+  function until(l, send) {
+    var n = 0;
+    return (function go() { return send().catch(function (e) { if (!onIt(l)) return new Promise(function () {}); if (!e.again) throw e; return new Promise(function (ok) { setTimeout(ok, Math.min(8000, 1000 * ++n) + rnd(500)); }).then(go); }); })();
+  }
+  // What he does goes out one at a time and in order: a quick Continue must not get there before the Open of the same question
+  // LEFT_: the ones he left in lesson l that Google hasn't confirmed. Kept for this window: loaded again, the page still knows them
+  var GOING = [], LEFT_ = { l: '', q: [] }, LEAVES = 'ps8-live-left';   // GOING: what he left since the last Close: the question he goes on from, and one he jumped away from
+  try { LEFT_ = JSON.parse(sessionStorage.getItem(LEAVES) || 'null') || LEFT_; } catch (e) { /* none */ }
+  function left_(l, q) { LEFT_ = { l: l, q: q }; try { sessionStorage.setItem(LEAVES, JSON.stringify(LEFT_)); } catch (e) { /* only this page knows */ } }
+  // Two screens can have the same lesson. ME: this one, until it is loaded again (WAS: all it was before that). Google says which screen moved the lesson last (live.by) and
+  // counts the moves (live.n). DRIVES: this one moved it last, so it is the one that talks to the room. SEEN: the last move this screen knows.
+  // OWN: this screen's own that are on their way. MISSED: the last one failed and is tried again
+  var ME = Math.random().toString(36).slice(2, 12), WAS = '';
+  try { WAS = sessionStorage.getItem('ps8-live-me') || ''; } catch (e) { /* none */ }
+  function was_(by) { return !!by && WAS.split(' ').indexOf(by) !== -1; }
+  var DRIVES = false, SEEN = 0, OWN = 0, MISSED = false;
+  var TURN = Promise.resolve(), IN_TURN = /^checkLive(Next|Open|Close|End)$/;
+  function tPost(action, data, give, late) {   // late(): it isn't wanted any more when its turn comes
+    data.by = ME;
+    if (T && T.live && !data.live && action !== 'checkLiveState' && action !== 'checkLiveStart' && action !== 'checkLiveClass') data.live = T.live.id;
+    var sent;
+    if (IN_TURN.test(action)) {
+      OWN++;
+      sent = TURN.then(function () { return late && late() ? null : post(action, data); });
+      TURN = sent.then(function (r) { OWN--; if (r) MISSED = false; }, function () { OWN--; MISSED = true; });
+    } else sent = post(action, data);
+    return sent.then(function (r) {
+      if (!r) return action === 'checkLiveNext' ? null : T && T.live;
+      if (action === 'checkLiveStatus' && !r.on) lessonOver(data.live);
+      if (r.live && r.live.by === ME) SEEN = Math.max(SEEN, r.live.n);
+      return give(r);
+    }, function (e) {
+      if (e.code === 'over') { ENDING = false; lessonOver(data.live); return new Promise(function () {}); }
+      if (e.code !== 'signin') throw e;
+      return new Promise(function (ok, no) { signedOut(function () { tPost(action, data, give, late).then(ok, no); }); });
+    });
+  }
+  // The lesson on this screen isn't on any more: it was ended, or another class's was started, on another screen (or in another tab)
+  var ENDING = false;   // End (or Start) was pressed here and is on its way: the page says so itself
+  function lessonOver(l) {
+    if (ENDING || !T || !T.live || T.live.id !== l || TL.preview) return;
+    var p = T.live.period;
+    T.live = T.room = null;
+    leaveFull(); window.stopTimers();
+    function home(st) {
+      var on = st && st.live;
+      if (st) { T.periods = st.periods; T.open = st.open; }
+      if (T.live) return;   // (a new one was started here meanwhile)
+      window.renderTeacherHome('The live lesson for ' + periodSay(p) + ' is over. ' + (on ? 'One for ' + periodSay(on.period) + ' is on now, on another screen. Reload this page to go to it.' : 'It was ended on another screen.'));
+    }
+    TELL.getTeacherState().then(home, function () { home(null); });
+  }
+  // The projector's page was loaded again in the middle of a lesson: the video goes back to where the class was, not to the beginning
+  var PLACE = 'ps8-live-place', BACK = null, COMING = -1;   // sessionStorage { l: the lesson, t: the video's time }. BACK: { t, end: only the questions after the video that weren't up yet }
+  setInterval(function () {
+    if (!T || !T.live || TL.preview || !window.P || !P.ready || !(P.time() > 0.5)) return;
+    try { sessionStorage.setItem(PLACE, JSON.stringify({ l: T.live.id, t: Math.round(P.time() * 10) / 10 })); } catch (e) { /* then it is the last question's place */ }
+  }, 1000);
+  function backTo() {
+    var l = T.live, h = null, t = l.reach || 0; DRIVES = false; SEEN = l.n;
+    try { sessionStorage.setItem('ps8-live-me', (WAS + ' ' + ME).trim().slice(-400)); } catch (e) { /* none */ }
+    try { h = JSON.parse(sessionStorage.getItem(PLACE) || 'null'); } catch (e) { h = null; }
+    if (h && h.l === l.id && h.t > 0) { t = h.t; DRIVES = true; }   // (this window had the lesson a moment ago)
+    if (l.q >= 0 && T.questions[l.q].t != null) t = T.questions[l.q].t;
+    if (T.video.kind === 'youtube') t = Math.ceil(t + 0.35);   // (it only starts at whole seconds)
+    return t > (T.video.start || 0) + 1 ? { t: t, end: true } : null;
+  }
+  function teacherView() {
+    // He loads the page again a moment before a stop: the video won't get there now, so no student page may open that question by its own clock
+    // (the room and Google: a stop that Google still has would open there by itself)
+    window.addEventListener('pagehide', function () {
+      if (!T || !T.live || TL.preview || TL.open >= 0 || !DRIVES) return;
+      window.teacherRoomSend({ t: 'cancel' }); CP.leave('checkLiveNext', { id: id, q: '', live: T.live.id });
+    });
+    window.periodSay = function (p, every) { return /^test$/i.test(p) ? every ? 'Test class' : 'the Test class' : 'Period ' + p; };
+    wrap('renderTeacherHome', function (was, a) {
+      was(a[0]);
+      var spot = $('vcClasses');
+      if (T.open === false && spot) spot.parentNode.insertBefore(mk('div', 'banner', 'This Video Check is closed, so students can\'t answer. Open it on the Launchpad first, then reload this page.'), spot);
+    });
+    wrap('renderTeacherLive', function (was, a) {
+      BACK = a[0] ? null : backTo(); COMING = a[0] ? -1 : T.live.q;
+      was(a[0]);
+      if (!a[0] && DRIVES && T.live.q < 0) {   // what the page said while it closed may not have got there. If a stop opened by itself meanwhile, it opens here too
+        if (LEFT_.l === T.live.id && LEFT_.q.length) { GOING = []; window.api.run('liveClose', [Math.round(TL.reach)], function (l) { if (l) T.live = l; }, function () {}); }
+        window.sendNext(-1, 0);
+      }
+      $('app').className = 'vh-live';   // everything on one screen: the bar, the video or the question beside it, the timeline
+      if (!BACK) return;
+      var l = T.live;
+      T.questions.forEach(function (q, i) { if (l.opened.indexOf(i) !== -1 && q.t != null && q.t <= BACK.t + 0.6) armed[i] = false; });   // it stops there again only when he goes back
+      if (l.q >= 0 && T.questions[l.q].t == null) { endDone = true; TL.endQueue = window.endOrder(); }
+      else if (l.q < 0) toast('The video is back where the class was. Press play to go on.', 5000);
+    });
+    // (the page opens a question that was up a moment after it drew itself. The room is told so right away: "back to the video" would close it on every page)
+    // One that was open when the page loaded again is told to Google again: it may have opened there by itself, and a stop said since would take its place
+    // (false: that opening a moment later. When he has done something in between, it is not wanted any more)
+    wrap('openTeacherQ', function (was, a) {
+      if (a[1] === false && COMING !== a[0]) return;
+      if (COMING === a[0] && DRIVES) a[1] = true;
+      COMING = -1;
+      if (a[1] && !TL.preview) GOING = GOING.concat(TL.open >= 0 ? TL.open : []).filter(function (i) { return i !== a[0]; });
+      if (a[1] && !TL.preview && LEFT_.q.indexOf(tId(a[0])) !== -1) left_(LEFT_.l, LEFT_.q.filter(function (x) { return x !== tId(a[0]); }));   // he is back at it
+      was(a[0], a[1]); fit();
+    });
+    wrap('paintTeacherQ', function (was) { was(); fit(); });
+    document.addEventListener('load', function (e) { if (T && e.target.tagName === 'IMG') fit(); }, true);
+    // Back in the room (or there for the first time): the one that moved the lesson last says how it stands, all of it. A message can have been lost, and
+    // students may have a question, or a stop that was coming, from Google only. Another screen can have gone on while this one was away: Google knows
+    wrap('teacherRoomSync', function (was) {
+      var r = TRM, done = false;
+      function say() {
+        if (done || TRM !== r || !r.up || !T || !T.live) return;
+        done = true;
+        if (!DRIVES) return;
+        if (COMING >= 0) { window.teacherRoomSend({ t: 'open', q: COMING, question: studentQ(COMING) }); return; }
+        if (TL.open < 0) window.teacherRoomSend({ t: 'cancel' });
+        was();
+      }
+      if (OWN || !r.vhBack) { r.vhBack = true; say(); return; }
+      setTimeout(say, 4000);
+      TELL.liveStatus([]).then(function (s) { if (T && T.live) window.gotStatus(s); say(); }, say);
+    });
+    // What the room was told can have got lost, or another screen spoke in between. So the one that moved the lesson last (mine: Google says so, or nobody did yet), with
+    // Google saying the same, tells the room again: once Google has it, then every 12 seconds, four times in all. Not while a stop is coming. Without an end to
+    // it a screen that he left for another one could say "nothing is open" just when he opens a question there
+    var SAID = { at: 0, n: 0 };
+    function sayAgain(q, mine) {
+      if (!mine || !DRIVES || TL.next.q >= 0 || q !== (TL.open < 0 ? -1 : TL.open) || SAID.n > 3 || SAID.n && now() - SAID.at < 12000) return;
+      var n = SAID.n + 1; window.teacherRoomSend(q < 0 ? { t: 'close' } : { t: 'open', q: q, question: studentQ(q) }); SAID = { at: now(), n: n };
+    }
+    // Another screen moved this lesson: this one goes along and stays paused. It says nothing to anybody until he does something on it
+    var LOOK = 0;
+    wrap('gotStatus', function (was, a) {
+      was(a[0]);
+      var l = a[0] && a[0].on && a[0].live, q = l ? l.q : -1;
+      if (l && T && T.live && T.live.id === l.id && !OWN && !MISSED) {
+        // an Open from before it was loaded again came late, or this one's own late Close took what another screen had put in the place of the question that is up here:
+        // Google is told what is up here
+        if (l.left || l.by === ME && l.n >= SEEN && q < 0 && TL.open >= 0) window.api.run(TL.open >= 0 ? 'liveOpen' : 'liveClose', TL.open >= 0 ? [TL.open, Math.round(TL.reach)] : [Math.round(TL.reach)], function () {}, function () {});
+        if (l.by === ME) DRIVES = true;
+        if (!(l.n > SEEN)) sayAgain(q, !l.by || l.by === ME || was_(l.by));
+      }
+      if (!l || TL.preview || !T || !T.live || T.live.id !== l.id || OWN || MISSED && was_(l.by) || !(l.n > SEEN) || l.by === ME || q >= 0 && q === TL.next.q) return;
+      SEEN = l.n; T.live = l;
+      // The window that moved it can be gone, and the room may never have heard of it. After 10 quiet seconds this one connects again: the room says what it has then,
+      // and is told what Google has when that is something else (teacherRoomConnect)
+      clearTimeout(LOOK); LOOK = setTimeout(function () { if (!DRIVES && TRM && TRM.ws) dropRoom(TRM); }, 10000);
+      var same = q === (TL.open < 0 ? -1 : TL.open);
+      if (!same && TL.next.q >= 0) window.teacherRoomSend({ t: 'cancel' });   // the stop it had said is not coming
+      if (!was_(l.by) && !(same && TL.next.q >= 0)) DRIVES = false;   // (WAS: this screen's own, from just before it was loaded again)
+      if (same) return;   // nothing to follow
+      if (DRIVES) window.teacherRoomSend(q < 0 ? { t: 'close' } : { t: 'open', q: q, question: studentQ(q) });   // the room may not have got it from the page as it was
+      COMING = -1; TL.next.q = -1;
+      if (P) P.pause();
+      if (q < 0) { TL.open = -1; closeOverlayEl($('stage')); toast('The lesson went on on another screen. Press play here to go on from this one.', 8000); return; }
+      var at = qt(q); armed[q] = false;
+      if (at != null) { P.seek(at); lastT = at; }
+      else { endDone = true; TL.endQueue = window.endOrder().filter(function (i) { return l.opened.indexOf(i) === -1; }); }
+      window.openTeacherQ(q, null);
+      window.drawTeacherMarkers();
+    });
+    // The room and Google don't say the same: a Continue or an Open got lost with the window he had. This one, which never had it, tells the room what Google has
+    wrap('teacherRoomConnect', function (was, a) {
+      var r = a[0], ws; was(r); watchOver(r); ws = r && r.ws;
+      if (ws) ws.addEventListener('message', function (e) {
+        var m = null; try { m = JSON.parse(e.data); } catch (x) { return; }
+        // (after 5 seconds when it has gone on from there itself, else after 15: by then another screen's Open is at Google, also when Google is slow. And not when the
+        // other one has moved since: what the room had then says nothing any more, and this one looks again after that move, LOOK)
+        var n = SEEN;
+        if (m && m.t === 'state') [5000, 15000].forEach(function (ms, last) { setTimeout(function () {
+          TELL.liveStatus([]).then(function (s) {
+            var q = s.on ? s.live.q : -2, had = m.q >= 0 || !m.soon ? m.q : m.soon.q;   // (a stop that was coming has opened there by now)
+            if (TRM !== r || r.ws !== ws || !T || !T.live || (DRIVES ? last : !last || s.on && s.live.n !== n) || q === had || q !== (TL.open < 0 ? -1 : TL.open) || TL.next.q >= 0) return;
+            window.teacherRoomSend(q < 0 ? { t: 'close' } : { t: 'open', q: q, question: studentQ(q) });
+          }, function () {});
+        }, ms); });
+      });
+    });
+    wrap('armNext', function (was, a) { window.ARM_AHEAD = 8 * (P && P.rate() || 1); was(a[0], a[1]); });   // 8 real seconds, however fast the video plays
+    wrap('makePlayer', function (was, a) { return was(a[0], a[1], T && BACK ? Object.assign({}, a[2], { start: BACK.t }) : a[2]); });
+    wrap('endOrder', function (was) { var l = was(), b = BACK; if (!T || !b || !b.end) return l; b.end = false; return l.filter(function (i) { return (T.live ? T.live.opened : []).indexOf(i) === -1; }); });
+    // The room drops a message over 60,000 characters with no word: then the pages ask for the question themselves
+    wrap('teacherRoomSend', function (was, a) {
+      var m = a[0], q = m && m.question;
+      if (m && /^(soon|cancel)$/.test(m.t) && !DRIVES && TL.open < 0) was({ t: 'close' });   // it speaks from now on: nothing is open here, whatever the room still has from a window that is gone
+      if (m && /^(soon|cancel|open|close)$/.test(m.t)) { DRIVES = true; SAID = { at: 0, n: 0 }; }
+      return was(q && JSON.stringify(m).length > 55000 ? Object.assign({}, m, { question: { id: q.id, ids: q.ids } }) : m);
+    });
+  }
+  window.cpRun = function (fn, args, ok, fail) {
+    args = args || []; ok = ok || function () {}; fail = fail || function () {};
+    if (ASK[fn]) { ASK[fn](args, ok, fail); return; }
+    if (!TELL[fn]) { fail(new Error('Unknown request.')); return; }
+    TELL[fn](args).then(function (r) { setTimeout(function () { ok(r); }, 0); }, function (e) { setTimeout(function () { fail(e); }, 0); });
+  };
+
+  /* ---------- the page's own functions, where this program does something else ----------
+     Called at the end of the page's script, when all of them are there. */
+  window.cpAppBoot = function (start) {
+    takeOver();
+    if (!CP) { window.cpFail(new Error('Class Pass did not load. Reload the page to try again.')); return; }
+    if (EMBED && ONE) { one(); return; }
+    CP.ready(function (s) {
+      if (LIVE && s.signedIn && CP.isTeacher()) { window.teacherBoot(); return; }
+      start();
+    });
+  };
+  function wrap(name, f) { var was = window[name]; window[name] = function () { return f.call(this, was, arguments); }; }
+  function takeOver() {
+    window.SAYS = { until: 'until it closes', preview: 'This is what students see. Nothing you do here is saved, and only you can skip ahead.',
+      noClass: 'This Video Check isn\'t assigned to a class yet. Pick its classes on the Assign tab, then come back here. You can still preview it below.' };
+    // The teacher's formatting, and a picture as a choice
+    window.words = function (x) {
+      var box = mk('span', 'sck-rich'), t = x && typeof x === 'object' ? x.t : x, im;
+      if (x && x.img) { im = mk('img', 'vh-cpic'); im.alt = t ? '' : 'A picture choice'; im.draggable = false; window.cpPicture(im, x.img); box.appendChild(im); }
+      if (t) window.SCK_RICH.into(box.appendChild(mk('span')), t);
+      return box;
+    };
+    window.isRetryable = function (err) { return !!(err && err.again); };   // (an answer that waits is tried again here, see flush)
+    wrap('RETRY_FAST', function (was, a) { a[0](a[1], a[2]); });
+    window.localGrade = function () { return S.grade; };                    // the server's: late work and points given by hand are in it
+    window.signedOutMidway = function () { if (S && S.mode !== 'wait' && S.questions) signedOut(); else { S = null; window.showSignIn({ title: document.title, again: true }, false); } };
+    window.showError = function (err) {
+      if (!T && !S || $('app').hidden) { window.cpFail(err); return; }
+      if (err && err.boot && err.again) { clearTimeout(openTimer); openTimer = setTimeout(window.studentBoot, 8000 + rnd(4000)); }   // the lesson began or ended, and what comes next didn't open yet
+      var old = $('vhErr'), b = mk('div', 'banner error', said(err)); b.id = 'vhErr'; b.setAttribute('role', 'alert');
+      if (old) old.remove();
+      ($('vhTop') || $('app')).insertBefore(b, ($('vhTop') || $('app')).firstChild);
+      size();
+    };
+    wrap('signOutHere', function (was) {
+      var n = unsent();
+      if (!n) return was();
+      flush();
+      if (!since) { toast('Your answers are still saving. Try again in a few seconds.'); return; }
+      askConfirm('Sign out? ' + (n === 1 ? 'One answer isn\'t saved yet. It stays on this device and saves' : n + ' answers aren\'t saved yet. They stay on this device and save') + ' when you sign in here and open this again.', function () { keep(); leaving = true; window.doSignOut(); }, 'Sign out');
+    });
+    // YouTube's clock runs up to half a second ahead while it plays and steps back when it stops. Without this the video would stop at the same question
+    // again right after Continue. Only going back 2 seconds or more asks it once more; Rewatch always does.
+    var LEFT = -1, onward = function (was, a) { var i = T ? TL.open : openQ; if (T && i >= 0 && !TL.preview) GOING.push(i); was.apply(null, a); if (i >= 0 && i !== (T ? TL.open : openQ)) LEFT = i; };
+    wrap('leaveQuestion', onward); wrap('teacherContinue', onward);
+    window.stopAhead = function (i) { if (i === LEFT && P.time() > qt(i) + 0.4) LEFT = -1; return i === LEFT || i === (T ? TL.open : openQ) ? 2 : 0.4; };
+    // Closed: only what this student already reached can open
+    wrap('reachable', function (was, a) { return !(S.shut && Q(a[0]).hidden) && !Q(a[0]).out && was(a[0]); });
+    wrap('needsStop', function (was, a) { return !(S.shut && Q(a[0]).hidden) && was(a[0]); });
+    wrap('fetchQuestion', function (was, a) { if (S.shut) return; was.apply(null, a); });
+    wrap('drawMarkers', function (was) { was(); if (S) { var l = document.querySelectorAll('#tl .mk'); S.questions.forEach(function (q, i) { if (q.out && l[i]) l[i].remove(); }); } });
+    wrap('updateFinish', function (was) {
+      was();
+      var box = document.querySelector('.finish'), meta = $('finishMeta'), a = box && box.querySelector('.vh-gc');
+      if (!box) return;
+      box.classList.toggle('vh-shut', !!S.shut);
+      if (S.shut) meta.textContent = S.turnedIn ? 'You turned this in.' : 'You didn\'t press I\'m finished, but your teacher has everything you did.';
+      if (S.teacher) meta.textContent = 'Nothing is turned in from here: this is only a look at the page.';
+      if (S.turnedIn && S.classroom && !a) { a = mk('a', 'vh-gc', 'Open Google Classroom'); a.href = S.classroom; a.target = '_blank'; a.rel = 'noopener'; box.appendChild(a); }
+      size();
+    });
+    // Typed and picked answers are kept here a moment later
+    document.addEventListener('input', function (e) { var m = /^a(\d+)$/.exec(e.target && e.target.id || ''); if (m && S && IDS[m[1]]) { TOUCH[IDS[m[1]]] = nextK(IDS[m[1]]); keepSoon(); } }, true);
+    wrap('pick', function (was, a) { was(a[0], a[1]); if (!S.locked) { TOUCH[IDS[a[0]]] = nextK(IDS[a[0]]); keepSoon(); } });
+    // How often to ask while the class watches together: the room tells most of it (DESIGN, the live lesson)
+    window.livePollIn = function (ms) {
+      if (liveBad) ms = 2500 + rnd(2500); else if (ms == null) ms = roomOk() ? 40000 + rnd(20000) : 5000 + rnd(2000);
+      clearTimeout(livePollTimer); window.livePollTimer = setTimeout(livePollRun, ms); timers.push(livePollTimer);
+    };
+    window.livePollDelay = function (r) {
+      if (FRESH) { FRESH = false; return 1500 + rnd(2000); }
+      var usual = 5000 + rnd(2000);
+      if (!r || !r.next || r.q >= 0 || r.soon) return usual;
+      return Math.max(150, Math.min(usual, r.next - liveClock.off - liveClock.rtt / 2 + 60 + rnd(1000) - now()));
+    };
+    // One request at a time from a page: while an answer is on its way, asking how the lesson goes waits for it (4 seconds at most)
+    wrap('livePollRun', function (was) {
+      if (busy && !HELD) HELD = now();
+      if (busy && now() - HELD < 4000) { window.livePollTimer = setTimeout(livePollRun, 400); timers.push(livePollTimer); return; }
+      HELD = 0;
+      if (roomOk() && S && S.live && S.live.q >= 0 && now() - ASKED < 90000) { livePollIn(); return; }   // a question is up: the class is saving, and the room says when he goes on
+      ASKED = now(); was();
+    });
+    wrap('roomConnect', function (was, a) { was(a[0]); watchOver(a[0]); });
+    // Lost the room, the lesson is over, he went on: a whole class does the same thing at that moment. Each page waits its own few seconds
+    window.liveCheckSoon = function () { if (!livePolling) livePollIn(300 + rnd(5000)); };
+    window.endedIn = function () { return BY_ROOM ? 1000 + rnd(13000) : 500 + rnd(5000); };   // (without the room the pages hear of it seconds apart already)
+    wrap('liveGo', function (was, a) { ALL_AT_ONCE = true; try { was(a[0], a[1]); } finally { ALL_AT_ONCE = false; } });
+    // deaf: this page came into the room while no live screen was there, and what the room says then doesn't count. When a screen comes back and has nothing
+    // new to say, the page connects again and hears how it stands. A page that was there before went by Google while no screen was in the room, and what it
+    // heard (a stop that is coming) can be over: it asks Google once more
+    wrap('roomMessage', function (was, a) {
+      var r = a[0], m = a[1];
+      if (!S || !S.live) return;
+      if (/^(soon|cancel|open|close)$/.test(m.t)) { ROOM_AT = now(); r.deaf = false; }
+      if (m.t === 'state') r.deaf = !m.host;
+      was(r, roomSays(m));
+      if (m.t === 'host' && m.on && r.deaf) setTimeout(function () { if (r.deaf && RM === r && r.ws) dropRoom(r); }, 5000);
+      else if (m.t === 'host' && m.on) { ASKED = 0; liveCheckSoon(); }
+    });
+    wrap('liveEnded', function (was) {
+      var h = $('livehost'), l = S && S.live, box;
+      if (!l || liveEndedFor === l.id) return was();
+      BY_ROOM = roomOk();
+      ALL_AT_ONCE = true; try { was(); } finally { ALL_AT_ONCE = false; }
+      JOIN = null;
+      if (!h) return;
+      h.textContent = ''; box = h.appendChild(mk('div', 'livebox'));
+      box.appendChild(mk('h2', null, 'The live lesson is over')); box.appendChild(mk('p', null, 'Your video opens here in a few seconds.'));
+      size();
+    });
+    view(); teacherView();
+  }
+  // A connection can be half dead: nothing arrives, and nobody is told (Wi-Fi that changed hands, a filter that forgot it). So this page asks for a sign of
+  // life every few seconds, and one that doesn't answer, or never opens, is let go and made again. r: the page's own RM or TRM. The room answers "ping" without
+  // being woken.
+  var BEAT = 7000;
+  function watchOver(r) {
+    var ws = r && r.ws, asked = 0, heard = 0, t0 = now(), t = 0;
+    if (!ws || ws.vhSeen) return;
+    ws.vhSeen = true;
+    ws.addEventListener('message', function () { heard = now(); });
+    function ask() { asked = now(); try { ws.send('ping'); } catch (e) { /* closing */ } }
+    ws.addEventListener('open', ask);   // at once: a connection that dies in its first seconds is found out too
+    t = setInterval(function () {
+      if (r.ws !== ws || (T ? TRM : RM) !== r || ws.readyState > 1) { clearInterval(t); return; }
+      if (ws.readyState === 0 ? now() - t0 < 15000 : !(asked > heard && now() - asked > 4000)) {
+        if (ws.readyState === 1 && !(asked > heard)) ask();
+        return;
+      }
+      clearInterval(t);
+      dropRoom(r);
+    }, BEAT);
+  }
+  // The page goes on as if the connection had closed: it asks Google, and connects again
+  function dropRoom(r) {
+    var ws = r.ws, gone = ws.onclose;
+    ws.onopen = ws.onclose = ws.onmessage = ws.onerror = null;
+    try { ws.close(); } catch (e) { /* it is */ }
+    if (gone) gone.call(ws);
+  }
+  // A page open on the student's own video when the class starts watching together: a look now and then, and a line with Join. Saves say it too (got)
+  function lookLive() {
+    if (!S || S.mode !== 'self' || S.teacher || S.shut || EMBED || T || document.hidden || away || window.cpCardOpen || HALT || busy) return;
+    if (now() - ASKED < 40000) return;
+    ASKED = now(); var st = S;
+    post('checkWatchPoll', { look: 1 }).then(function (r) {
+      if (S !== st) return;
+      if (r.on && JOIN !== 'live') toast('Your class is watching this together right now. Press Join.', 8000);
+      JOIN = r.on ? 'live' : JOIN === 'live' ? null : JOIN; draw();
+    }, function () { /* asked again in a minute */ });
+  }
+  setInterval(function () { setTimeout(lookLive, rnd(8000)); }, 12000);
+  // The room counts questions as the teacher's screen has them. This page's own places instead, by the question's ID
+  var ORDER = null;
+  function roomSays(m) {
+    var o = Object.assign({}, m), q = m.question || m.soon && m.soon.question;
+    if (q && Array.isArray(q.ids)) ORDER = q.ids;
+    function mine(n, raw) { var x = raw && raw.id || (ORDER || IDS)[n]; return x == null ? -1 : here(x, raw); }
+    function give(i, raw) {
+      if (i < 0 || !raw) return null;
+      if (!Q(i).hidden || !raw.type) return Q(i);   // (only its name came: it was too long for the room)
+      if (RAW.own) return Q(i);   // this student gets fewer choices: their page asks for their own copy
+      var c = Object.assign({}, raw); delete c.ids; return c;
+    }
+    if (m.q >= 0) { o.q = mine(m.q, m.question); o.question = give(o.q, m.question); if (o.q < 0) { merge(); o.question = null; } }
+    if (m.soon) { var i = mine(m.soon.q, m.soon.question); o.soon = i < 0 ? null : { q: i, inMs: m.soon.inMs, question: give(i, m.soon.question) }; }
+    if (m.opened) o.opened = m.opened.map(function (n) { return mine(n); }).filter(function (x) { return x >= 0; });
+    return o;
+  }
+
+  /* ---------- how it looks: the question beside the video, everything on one screen ----------
+     1366 x 657 is a school Chromebook. From 900 pixels on, the video is on the left and the rest (directions, progress, I'm finished) on the right;
+     an open question takes the right side's place, in full screen too. On a phone it is the old page. */
+  var STEPS = ['', 's1', 's1 s2', 's1 s2 big', 's1 s2 s3 big', 's1 s2 s3 s4 big'], tightest = 0;
+  function isWide() { return window.innerWidth >= 900; }
+  function view() {
+    wrap('renderSelf', function (was) {
+      LOST = [];
+      was();
+      if (S.shut || S.locked && S.closedNote) closedBar();
+      arrange(); captions(S.video); size(); draw();
+      if (LINE.length) { LINE.forEach(function (e) { var i = place(e.q); if (i >= 0 && !e.d) setMeta(i, 'Saving…', '#666'); }); setTimeout(flush, 0); }
+      typedAgain();
+      updateFinish();
+    });
+    wrap('renderStudentLive', function (was) { was(); lines(); typedAgain(); size(); draw(); if (LINE.length) setTimeout(flush, 0); });
+    wrap('renderWait', function (was) { was(); document.querySelector('.livebox').classList.add('vh-wait'); HALT = ''; JOIN = null; draw(); size(); });
+    wrap('stageOverlay', function (was, a) { tightest = 0; var c = was(a[0], a[1]); if (isWide() && !fullEl() && window.scrollY) window.scrollTo(0, 0); size(); return c; });
+    wrap('closeOverlayEl', function (was, a) { was(a[0]); size(); });
+    wrap('paintCard', function (was, a) { var i = a[0], f = $('f' + i); was(i); if (f && S && THEIRS[IDS[i]] && answerOf(i) !== saved[i]) f.textContent = ''; fit(); });
+    wrap('applyStyle', function (was, a) { var s = was(a[0], a[1]); tightest = 0; size(); return s; });
+    wrap('showLiveQ', function (was, a) { tightest = 0; was(a[0]); size(); });
+    wrap('buildCard', function (was, a) {
+      var c = was(a[0], a[1]), t = c.querySelector('textarea'), n = Q(a[0]).least;
+      if (t && n) t.placeholder = 'Type your answer here… (at least ' + n + (n === 1 ? ' complete sentence)' : ' complete sentences)');
+      return c;
+    });
+    // A chip or a dot: beside the video there is room for the question itself, so nothing scrolls. The list under the video stays for looking them all over
+    wrap('openFromNav', function (was, a) {
+      var i = a[0];
+      if (!isWide() || S.mode !== 'self' || !reachable(i)) return was(i);
+      if (openQ === i) return;
+      if (P && P.state() === 'playing') P.pause();
+      openQuestion(i, 'nav');
+    });
+    wrap('clearApp', function (was) { $('app').className = ''; ['toast', 'confirmBox'].forEach(function (x) { document.body.appendChild($(x)); }); return was(); });
+    document.addEventListener('fullscreenchange', function () {   // what the page says must be on the screen too
+      var f = fullEl(), to = f && f === $('stage') ? f : document.body;
+      ['toast', 'confirmBox'].forEach(function (x) { to.appendChild($(x)); });
+      tightest = 0; size();
+    });
+    window.addEventListener('resize', function () { tightest = 0; size(); });
+    document.addEventListener('load', function (e) { if (e.target && e.target.tagName === 'IMG') size(); }, true);
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { tightest = 0; size(); });   // (a style's own font can be wider)
+    guards();
+  }
+  function lines() { var who = document.querySelector('#app > .who'); if (who && S.teacher) who.textContent = 'Teacher preview'; }
+  // Moves the page's own parts into three boxes. The video itself is never moved: a video that is moved starts again
+  function arrange() {
+    var app = $('app'), stage = $('stage'), head = mk('div', 'vh-head'), top = mk('div'), side = mk('div'), e = app.firstChild, n;
+    lines();
+    top.id = 'vhTop'; side.id = 'vhSide'; app.className = 'vh-self';
+    while (e && e !== stage) { n = e.nextSibling; (e.tagName === 'H1' || e.classList.contains('who') ? head : e.classList.contains('directions') ? side : top).appendChild(e); e = n; }
+    if (head.firstChild) head.firstChild.title = head.firstChild.textContent;   // (a long title is cut off on one line)
+    app.insertBefore(head, stage); app.insertBefore(top, stage);
+    [$('progress'), side.querySelector('.directions'), $('chips'), app.querySelector('.skipnote'), app.querySelector('.finish')].forEach(function (x) { if (x) side.appendChild(x); });
+    app.appendChild(side);
+  }
+  function closedBar() {
+    var t = $('vhTop') || $('app'), b = $('vhClosed') || mk('div', 'banner');
+    b.id = 'vhClosed'; b.textContent = S.closedNote || 'This Video Check is closed. You can still look at your work.';
+    if (!b.parentNode) t.insertBefore(b, $('vhTop') ? t.firstChild : $('stage'));
+    size();
+  }
+  function typedAgain() {   // what was typed or picked before the page was opened again
+    S.questions.forEach(function (q, i) { var d = RAW.drafts[q.id]; if (!q.hidden) draftSaved[i] = toPage(q, d != null ? d : RAW.answers[q.id]); });   // (what the server has, not what is only here)
+    Object.keys(HAVE.typed).forEach(function (q) {
+      var i = place(q);
+      if (i < 0 || Q(i).hidden || Q(i).out || S.locked || !answerOf(i) || answerOf(i) === saved[i] || answerOf(i) === draftSaved[i] || LINE.some(function (e) { return e.q === q; })) return;
+      setMeta(i, 'Not checked yet. Press Check.', '#b45f06');
+      if (Q(i).type === 'open') draftTimer[i] = setTimeout(function () { autosave(i); }, 1500);
+    });
+  }
+  function size() {
+    var app = $('app'), stage = $('stage'), side = $('vhSide'), wide = isWide() && !!side && !T;
+    document.documentElement.classList.toggle('vh-wide', isWide() && !T);
+    if (wide && stage && !fullEl()) {
+      var top = Math.round(stage.getBoundingClientRect().top + window.scrollY), under = ($('vhCap') ? $('vhCap').offsetHeight + 6 : 0) + $('tl').offsetHeight + app.querySelector('.times').offsetHeight + 26, W = app.clientWidth, h = window.innerHeight - top - under;
+      var w = Math.max(400, Math.min(W - 18 - 340, Math.floor(h * 16 / 9)));
+      app.style.setProperty('--vh-w', w + 'px'); app.style.setProperty('--vh-s', (W - w - 18) + 'px'); app.style.setProperty('--vh-h', Math.max(300, window.innerHeight - top - 8) + 'px');
+    }
+    fit();
+  }
+  // A long question: a smaller picture, smaller words, then wider over the video, which is paused anyway. Scrolling inside the card is the last way out
+  function fit() {
+    if (T) { fitTeacher(); return; }
+    if (!isWide()) { var o = $('overlay'); if (o) o.className = 'overlay'; return; }
+    var ov = $('overlay'), live = !ov && $('livehost'), n;
+    if (ov) {
+      var it = ov.querySelector('.item') || ov.querySelector('.sum');
+      for (n = tightest; n < STEPS.length; n++) { ov.className = 'overlay ' + STEPS[n]; if (!it || it.scrollHeight <= it.clientHeight + 1 && it.scrollWidth <= it.clientWidth + 1) break; }
+    } else if (live) {
+      for (n = tightest; n < STEPS.length; n++) { live.className = STEPS[n]; if (document.documentElement.scrollHeight <= window.innerHeight + 1) break; }
+    } else return;
+    tightest = Math.min(n, STEPS.length - 1);
+  }
+
+  // The same on the projector: smaller words, then more room for the question and less for the stopped video. Names and answers he opens below it scroll
+  function fitTeacher() {
+    var ov = $('overlay'), st = $('stage'), n;
+    if (!ov || !st || !st.classList.contains('qopen') || !isWide() || $('tMiss') && !$('tMiss').hidden || $('tAnswers') && !$('tAnswers').hidden) return;
+    for (n = 0; n < 4; n++) { [1, 2, 3].forEach(function (k) { st.classList.toggle('t' + k, k === n); }); if (ov.scrollHeight <= ov.clientHeight + 1) break; }
+  }
+
+  /* captions: the words file next to a class video (waves.mp4, waves.vtt), in a bar under the picture like the other assignments' player (video-player.js), so
+     they never cover it. Full screen shows only the video's box: there the browser draws them over it. On or off is remembered */
+  function captions(v) {
+    var vd = document.querySelector('#stage video'), u;
+    if (!vd || !v || v.kind !== 'file') return;
+    try { u = new URL(v.url, location.href); } catch (e) { return; }
+    if (!/\.\w+$/.test(u.pathname)) return;
+    u.pathname = u.pathname.replace(/\.\w+$/, '.vtt'); u.hash = '';
+    fetch(u.href, { credentials: 'omit', referrerPolicy: 'no-referrer' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (text) {
+      if (!/^\uFEFF?WEBVTT/.test(text) || !vd.isConnected) return;
+      var tr = mk('track'), b = mk('button', 'vh-cc', 'CC'), bar = mk('div', 'vh-cap'), on = wanted();
+      tr.kind = 'captions'; tr.label = 'English'; tr.srclang = 'en'; tr.src = URL.createObjectURL(new Blob([text], { type: 'text/vtt' }));
+      vd.appendChild(tr);
+      function wanted() { try { return localStorage.getItem(CAPTIONS) !== 'off'; } catch (e) { return true; } }
+      function apply() {
+        var mode = !on ? 'disabled' : fullEl() ? 'showing' : 'hidden';
+        if (tr.track.mode !== mode) tr.track.mode = mode;
+        if (bar.hidden !== !on) { bar.hidden = !on; size(); }
+        b.setAttribute('aria-pressed', String(on)); b.title = on ? 'Captions: on' : 'Captions: off'; b.setAttribute('aria-label', 'Captions');
+      }
+      function line() { bar.textContent = [].map.call(tr.track.activeCues || [], function (c) { return c.getCueAsHTML ? c.getCueAsHTML().textContent : c.text; }).join(' ').replace(/\s+/g, ' '); }
+      b.type = 'button';
+      b.addEventListener('click', function (e) { e.stopPropagation(); on = !on; apply(); try { localStorage.setItem(CAPTIONS, on ? 'on' : 'off'); } catch (x) { /* for this visit */ } });
+      $('stage').appendChild(b);
+      bar.id = 'vhCap'; bar.hidden = true; $('stage').parentNode.insertBefore(bar, $('stage').nextSibling);
+      tr.track.addEventListener('cuechange', line);
+      apply();
+      vd.textTracks.addEventListener('change', function () { var m = tr.track.mode; if (m === 'showing') on = true; else if (m === 'disabled') on = false; apply(); });   // (the video's own menu has it too)
+      document.addEventListener('fullscreenchange', function () { if (vd.isConnected) apply(); });
+    }).catch(function () { /* no captions this time */ });
+  }
+
+  /* Settings > Stop copying: no copying of a question's words, and the questions are covered while the page isn't the one in use (Google Lens). Never
+     the video, and never for the teacher */
+  function guards() {
+    function card(t) { t = t && t.nodeType !== 1 ? t.parentElement : t; return !!RAW && !RAW.preview && !!t && !!t.closest && !!t.closest('.item') && !t.closest('textarea'); }
+    ['copy', 'cut', 'contextmenu', 'dragstart'].forEach(function (n) {
+      document.addEventListener(n, function (e) {
+        if (!RAW || !RAW.blockCopy || !card(e.target)) return;
+        e.preventDefault();
+        if (n === 'copy' || n === 'cut') toast('Copying is turned off for this assignment. Answer in your own words.');
+      }, true);
+    });
+    var root = document.documentElement, mouse = false;
+    function lens(on) { on = on && !!RAW && !!RAW.lensGuard && !RAW.preview && !T; if (root.classList.contains('vh-lens') !== on) root.classList.toggle('vh-lens', on); }
+    function used() { var a = document.activeElement; return document.hasFocus() || a && a.tagName === 'IFRAME'; }
+    window.addEventListener('blur', function () { setTimeout(function () { if (!used()) lens(true); }, 60); });
+    window.addEventListener('focus', function () { if (!mouse) lens(false); });
+    document.addEventListener('mouseout', function (e) { if (!e.relatedTarget && e.clientY <= 0) { mouse = true; lens(true); } });
+    ['mouseover', 'pointerdown', 'keydown'].forEach(function (n) { document.addEventListener(n, function () { mouse = false; if (used()) lens(false); }, true); });
+  }
+
+  /* ---------- one question, for the editor's preview ---------- */
+  function one() {
+    document.documentElement.classList.add('vh-one');
+    var focus = HTMLElement.prototype.focus, tall = 0;   // the teacher is typing in the editor: this frame never takes the cursor until it is clicked
+    HTMLElement.prototype.focus = function () {};
+    document.addEventListener('pointerdown', function () { HTMLElement.prototype.focus = focus; }, { once: true, capture: true });
+    function tell() { var h = Math.min(900, Math.ceil(document.querySelector('.wrap').getBoundingClientRect().height)); if (h === tall) return; tall = h; try { window.parent.postMessage({ sckEmbedH: h }, location.origin); } catch (e) { /* not in a frame */ } }
+    function note(text) { window.cpFail(new Error(text)); $('loading').querySelector('button').remove(); }
+    window.cpStep(0, 'Loading the question…');
+    if (window.ResizeObserver) new ResizeObserver(tell).observe(document.querySelector('.wrap'));
+    ASK.getStudentState([], function (st) {
+      if (st.needSignIn) return note('Sign in again to see the question.');
+      window.S = st;
+      var i = place(ONE);
+      if (i < 0) return note('Students don\'t get this question in the video. A Video Check asks multiple choice, true or false and written questions that are finished, and shows notes.');
+      post('checkWatchShow', { q: ONE, pos: 80000, dur: 80000 }).then(function (r) {
+        S.questions[i] = toQ(r.question); S.mode = 'self'; S.locked = false;
+        cur = S.answers.slice(); saved = S.checkedAnswers.slice(); draftSaved = S.answers.slice();
+        var app = window.clearApp();
+        document.title = S.title;
+        buildCard(i, app);
+        if (Q(i).t != null) app.appendChild(mk('p', 'vh-at', 'The video stops for this at ' + fmt(Q(i).t) + '.')); else app.appendChild(mk('p', 'vh-at', 'This comes after the video.'));
+        tell();
+      }).catch(function (e) { note(said(e)); });
+    }, function (e) { note(said(e)); });
+  }
+
+  /* ---------- the internet, other tabs, closing the page, new page code ---------- */
+  window.addEventListener('offline', function () { if (S && S.mode !== 'wait' && !T) toast('No internet right now. Your answers are kept here and save when it comes back.', 6000); });
+  window.addEventListener('online', function () { wake(); if (S && (LINE.length || PROG) && !busy) flush(); });
+  window.addEventListener('storage', function (e) { if (e.key !== 'ps8-tests-pass-v1' || !RAW || away) return; same().catch(function () { /* asked again with the next save */ }); });
+  window.addEventListener('pageshow', function (e) { if (e.persisted && CP && CP.mark() !== mark) { leaving = true; location.reload(); } });   // Back, after someone else signed in
+  function typedDrafts() {   // a written answer in the middle of being typed goes along as a draft
+    if (!S || !S.questions || S.locked || S.mode === 'wait' || EMBED) return;
+    S.questions.forEach(function (q, i) { if (q.type === 'open' && !q.hidden && answerOf(i) && answerOf(i) !== saved[i] && answerOf(i) !== draftSaved[i] && !pending[i]) push(IDS[i], answerOf(i), true, null); });
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden || !RAW || RAW.preview || T || away) return; typedDrafts(); if (S && S.mode === 'self' && !PROG) saveProgressNow(); keep(); flush(); });
+  window.addEventListener('pagehide', function () {
+    if (!RAW || RAW.preview || T || away || !S || S.mode === 'wait' || EMBED) return;
+    typedDrafts(); keep();
+    if ((LINE.length || wNow() > progSaved + 0.5) && !HALT && (CP.oneLink || CP.mark() === mark)) CP.leave('checkWatchSave', Object.assign({ id: id }, RAW.grace ? { grace: RAW.grace } : {}, body(LINE, false)));
+  });
+  // Before the page's own (this file comes first). No "Leave site?" box when it is this page that goes on; one more reason for it: a checked answer that waits
+  window.addEventListener('beforeunload', function (e) {
+    if (leaving || away || EMBED) { e.stopImmediatePropagation(); return; }
+    if (S && !S.teacher && LINE.some(function (x) { return !x.d; })) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  // New code (like NEW CODE in self-check-test.js): the build stamps the page's files in /pass/test/version.json. An open page loads itself again only while a
+  // class waits, before the video was started, or long after it ended: never in a video or a live lesson, and never with something that isn't saved
+  var verMine = '', verWant = false, touched = now(), played = false;
+  ['pointerdown', 'keydown', 'wheel', 'touchmove'].forEach(function (n) { document.addEventListener(n, function () { touched = now(); }, { capture: true, passive: true }); });
+  function quiet() {
+    var still = now() - touched;
+    if (!S || T || S.mode === 'live' || LINE.length || busy || PROG || DONE || window.cpCardOpen || away || !$('confirmBox').hidden) return false;
+    if (S.mode === 'wait') return still > 4000;
+    if (Object.keys(typedNow()).length || S.teacher && KEEP || openQ >= 0 || !P || P.state() === 'playing' || P.state() === 'buffering') return false;
+    return !played ? still > 60000 : reachedEnd && maxW <= progSaved + 1 && still > 300000;
+  }
+  function verAsk() {
+    fetch(TEST + 'version.json?t=' + now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      var v = j && typeof j.v === 'string' ? j.v : '';
+      if (v && !verMine) verMine = v; else if (v && v !== verMine) verWant = true;
+    }, function () { /* no internet right now: asked again later */ });
+  }
+  if (!EMBED) {
+    verAsk(); setInterval(verAsk, 180000);
+    setInterval(function () { if (window.P && P.state && P.state() === 'playing') played = true; if (verWant && quiet()) { leaving = true; location.reload(); } }, 1000);
+  }
+})();

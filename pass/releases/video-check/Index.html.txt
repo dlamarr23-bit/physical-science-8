@@ -2091,6 +2091,13 @@ function fmt(sec) {
   var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
   return (h ? h + ":" + (m < 10 ? "0" : "") : "") + m + ":" + (s < 10 ? "0" : "") + s;
 }
+/** Words put on the page: a question's or a choice's, just as typed. The assignments program's page (assessments/web/test/video-host.js) puts its
+    own in place of this one, for bold words and pictures in the choices. */
+function words(text) { return document.createTextNode(text); }
+/** What this page says about how long answers can be fixed, about a preview, and when no class is there yet (the same: video-host.js has other words). */
+var SAYS = { until: "until the due date",
+  preview: "Teacher preview: this is the student view. Your answers save like a student's, and skipping is always allowed for you. Like students, you only see each question once the video reaches it.",
+  noClass: "No classes with a period number in their name were found in Google Classroom. You can still preview below." };
 function stamp() { return new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
 function Q(i) { return (S || T).questions[i]; }
 function answerOf(i) { return String(cur[i] == null ? "" : cur[i]).trim(); }
@@ -2791,7 +2798,7 @@ function buildCard(i, host) {
   var card = el("div", "item");
   var qtx = el("div", "qtext");
   qtx.appendChild(el("span", "qnum" + (q.type === "note" ? " note" : ""), q.type === "note" ? "Note" : qLabel(q.num)));
-  qtx.appendChild(document.createTextNode(q.text));
+  qtx.appendChild(words(q.text));
   if (q.type === "mc" && q.multi) qtx.appendChild(el("div", "multi", chooseText(q)));
   if (q.img) qtx.appendChild(figure(q, i));
   card.appendChild(qtx);
@@ -2799,10 +2806,11 @@ function buildCard(i, host) {
     var ch = el("div", "choices"); ch.id = "a" + i;
     ch.setAttribute("role", "group"); ch.setAttribute("aria-label", "Answer choices");
     q.choices.forEach(function (c, k) {
+      if (c.gone) return;   // (never here: this student gets fewer choices, in the assignments program)
       var b = btn("", "choice", function () { pick(i, k); });
       b.setAttribute("data-k", String(k)); b.disabled = locked;
       b.appendChild(el("span", "let", LETTERS.charAt(k)));
-      b.appendChild(el("span", "ctext", c));
+      b.appendChild(el("span", "ctext")).appendChild(words(c));
       ch.appendChild(b);
     });
     card.appendChild(ch);
@@ -3030,7 +3038,7 @@ function updateFinish() {
   if (!meta) return;
   if (S.turnedIn) {
     meta.textContent = "Turned in " + new Date(S.turnedIn).toLocaleString([], { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }) +
-      (S.locked ? ". Your answers are locked." : ". You can still fix answers until the due date. Your teacher sees your latest work.") +
+      (S.locked ? ". Your answers are locked." : ". You can still fix answers " + SAYS.until + ". Your teacher sees your latest work.") +
       " Don't forget to click Mark as done in Google Classroom.";
     fin.textContent = S.locked ? "Turned in" : "Turn in again";
     fin.disabled = S.locked;
@@ -3215,6 +3223,8 @@ function livePollRun() {
     livePollIn(liveBad <= 3 ? 400 + Math.floor(Math.random() * 800) : undefined);   // a refused check (a busy moment) tries again quickly
   });
 }
+/** How soon after End this page opens the video (the assignments program spreads the class out: video-host.js). */
+function endedIn() { return savesRunning() ? 2500 : 600; }
 /** The teacher ended the live lesson: open the video on this device right away. */
 function liveEnded() {
   if (!S || !S.live) return;
@@ -3225,7 +3235,7 @@ function liveEnded() {
   var q = S.live.q;
   if (q >= 0 && Q(q).type === "open" && answerOf(q) && answerOf(q) !== saved[q]) check(q, false);
   cameFromLive = true;
-  setTimeout(studentBoot, savesRunning() ? 2500 : 600);
+  setTimeout(studentBoot, endedIn());
 }
 function liveOpened(list) {
   S.live.opened = S.live.opened || [];
@@ -3508,7 +3518,7 @@ function renderFixList() { syncList(true); }
 function renderSelf() {
   var app = clearApp();
   header(app, S.title, "Signed in as " + S.name + ". Your work saves automatically.");
-  if (S.teacher) app.appendChild(el("div", "banner blue", "Teacher preview: this is the student view. Your answers save like a student's, and skipping is always allowed for you. Like students, you only see each question once the video reaches it."));
+  if (S.teacher) app.appendChild(el("div", "banner blue", SAYS.preview));
   var v = S.video || { kind: "none" };
   VS = v.start || 0; VE = v.end || 0;
   maxW = Math.max(S.watched || 0, VS);
@@ -3516,7 +3526,7 @@ function renderSelf() {
   if (cameFromLive) {
     cameFromLive = false;
     app.appendChild(el("div", "banner blue", "The live lesson is over, and the video is open for you now. " +
-      (reachedEnd ? "The class watched all of it together, so every question is open below to fix." : "Rewatch any part and fix any answer until the due date.")));
+      (reachedEnd ? "The class watched all of it together, so every question is open below to fix." : "Rewatch any part and fix any answer " + SAYS.until + ".")));
   }
   app.appendChild(el("div", "intro directions", S.intro));
   if (v.error) app.appendChild(el("div", "banner error", v.error));
@@ -3585,6 +3595,8 @@ function reachable(i) {
   return t == null ? reachedEnd : t <= maxW + 1;
 }
 
+/** How far before its question the video has to be for it to stop there (again). */
+function stopAhead(i) { return 0.4; }
 function tickSelf() {
   if (!P || !P.ready) return;
   var t = P.time(), st = P.state(), playing = st === "playing" || st === "buffering", E = endT();
@@ -3600,7 +3612,7 @@ function tickSelf() {
   var order = timedOrder();
   order.forEach(function (i) {
     var at = qt(i);
-    if (t < at - 0.4) armed[i] = true;
+    if (t < at - stopAhead(i)) armed[i] = true;
     else if (!cont && lastT != null && t > at + 0.4) armed[i] = false;   // jumped past it (skipping is allowed)
   });
   // Fetch the next question a few seconds early so it pops up without a wait (the server allows this only just before its time).
@@ -3803,7 +3815,7 @@ function showSummary() {
   var fix = [];
   S.questions.forEach(function (q, i) { if (q.type !== "note" && S.results[i].status !== "correct" && !(q.type === "mc" && S.results[i].status === "partial")) fix.push(i); });
   if (fix.length) {
-    wrap.appendChild(el("p", null, "You can still fix these until the due date. Click one to open it:"));
+    wrap.appendChild(el("p", null, "You can still fix these " + SAYS.until + ". Click one to open it:"));
     var row = el("div", "qchips");
     fix.forEach(function (i) {
       var s = S.results[i].status;
@@ -3842,7 +3854,8 @@ function teacherBoot() {
     if (T.live) renderTeacherLive(false); else renderTeacherHome();
   }, showError);
 }
-function periodLabel(p) { return "Period " + p.period; }
+/** "Period 1" in the live lesson screen's sentences (the assignments program has a Test class, too: video-host.js). every = before the word device. */
+function periodSay(p, every) { return "Period " + p; }
 
 /* His other classes, not linked to this sheet yet (2026.12.24): asked once, after the screen has drawn. null = not asked, [] = none. */
 var MORE = null, MORE_SAY = "", STARTING = false;
@@ -3873,7 +3886,7 @@ function renderTeacherHome(msg) {
   var on = {}; T.periods.forEach(function (p) { on[p.period] = true; });
   var more = MORE.filter(function (c) { return c.used || !on[c.period]; }).sort(function (a, b) { return isTestClass(a) - isTestClass(b); });
   var spot = el("div"); spot.id = "vcClasses"; app.appendChild(spot);
-  if (!T.periods.length && !more.length && !MORE_SAY) app.appendChild(el("div", "banner", "No classes with a period number in their name were found in Google Classroom. You can still preview below."));
+  if (!T.periods.length && !more.length && !MORE_SAY) app.appendChild(el("div", "banner", SAYS.noClass));
   if (T.periods.length || more.length) {
     var tb = el("table", "periods");
     tb.innerHTML = "<thead><tr><th>Period</th><th>Class</th><th>Students</th><th>Watching on their own</th><th></th></tr></thead>";
@@ -3969,7 +3982,7 @@ function renderTeacherLive(preview) {
   var bar = el("div", "tbar");
   var lab = el("span", "live");
   if (preview) lab.textContent = "PREVIEW: students don't see this";
-  else { lab.appendChild(el("span", "pulse")); lab.appendChild(document.createTextNode("LIVE · Period " + T.live.period)); }
+  else { lab.appendChild(el("span", "pulse")); lab.appendChild(document.createTextNode("LIVE · " + periodSay(T.live.period, true))); }
   bar.appendChild(lab);
   var joined = el("span", null, preview ? "" : "Joined: …"); joined.id = "tJoined";
   bar.appendChild(joined);
@@ -4018,7 +4031,7 @@ function tickTeacher() {
   var cont = lastT != null && t >= lastT - 0.05 && t - lastT < 2.5;
   if (t > TL.reach) TL.reach = t;   // played, skipped or fast-forwarded: all of it counts as watched for students who joined
   var order = timedOrder();
-  order.forEach(function (i) { var at = qt(i); if (t < at - 0.4) armed[i] = true; else if (!cont && lastT != null && t > at + 0.4) armed[i] = false; });
+  order.forEach(function (i) { var at = qt(i); if (t < at - stopAhead(i)) armed[i] = true; else if (!cont && lastT != null && t > at + 0.4) armed[i] = false; });
   if (playing && cont && TL.open === -1) {
     for (var n = 0; n < order.length; n++) {
       var i = order[n], at = qt(i);
@@ -4111,7 +4124,7 @@ function teacherEndStep() {
   var wrap = el("div", "sum");
   wrap.appendChild(el("h2", null, "End of the video"));
   wrap.appendChild(el("p", null, TL.preview ? "That's every question." :
-    "When you end the live lesson, Period " + T.live.period + " can watch on their own, rewatch any part, and fix answers until the due date."));
+    "When you end the live lesson, " + periodSay(T.live.period) + " can watch on their own, rewatch any part, and fix answers " + SAYS.until + "."));
   var b = el("div", "obtns");
   b.appendChild(btn("Back to the video", "secondary", function () { TL.open = -1; closeOverlayEl(document.getElementById("stage")); }));
   b.appendChild(el("span", "spacer"));
@@ -4128,7 +4141,7 @@ function openTeacherQ(i, tellStudents) {
   var card = el("div", "item");
   var qtx = el("div", "qtext");
   qtx.appendChild(el("span", "qnum" + (q.type === "note" ? " note" : ""), q.type === "note" ? "Note" : qLabel(q.num)));
-  qtx.appendChild(document.createTextNode(q.text));
+  qtx.appendChild(words(q.text));
   if (q.type === "mc" && q.multi) qtx.appendChild(el("div", "multi", chooseText(q)));
   if (q.img) qtx.appendChild(figure(q, i));
   card.appendChild(qtx);
@@ -4138,7 +4151,7 @@ function openTeacherQ(i, tellStudents) {
       var b = el("div", "choice"); b.setAttribute("data-k", String(k));
       b.appendChild(el("span", "tbarfill"));
       b.appendChild(el("span", "let", LETTERS.charAt(k)));
-      b.appendChild(el("span", "ctext", c));
+      b.appendChild(el("span", "ctext")).appendChild(words(c));
       b.appendChild(el("span", "tcount", ""));
       ch.appendChild(b);
     });
@@ -4228,11 +4241,11 @@ function teacherContinue() {
 }
 function endLive() {
   var p = T.live.period;
-  askConfirm("End the live lesson for Period " + p + "?\n\nThe video opens on every Period " + p + " device right away. Students who joined get credit for everything the class watched together, and can fix answers until the due date.", function () {
+  askConfirm("End the live lesson for " + periodSay(p) + "?\n\nThe video opens on every " + periodSay(p, true) + " device right away. Students who joined get credit for everything the class watched together, and can fix answers " + SAYS.until + ".", function () {
     withRetry(call("liveEnd", [true, Math.round(TL.reach), Math.round(endT())]), function (periods) {
       teacherRoomSend({ t: "end" });   // LIVE ROOM: only now, so pages that reload find the lesson over
       T.live = null; T.room = null; T.periods = periods;
-      renderTeacherHome("Live lesson ended. The video is now open for Period " + p + " to rewatch and fix answers.");
+      renderTeacherHome("Live lesson ended. The video is now open for " + periodSay(p) + " to rewatch and fix answers.");
     }, showError);
   }, "End live lesson");
 }
@@ -4242,7 +4255,7 @@ function paintNotJoined() {
   box.hidden = !TL.showNotJoined;
   if (!TL.showNotJoined) return;
   box.textContent = !s ? "Checking who's here…" :
-    s.notJoined && s.notJoined.length ? "Not joined yet (" + s.notJoined.length + "): " + s.notJoined.join(", ") : "Everyone in Period " + T.live.period + " has joined.";
+    s.notJoined && s.notJoined.length ? "Not joined yet (" + s.notJoined.length + "): " + s.notJoined.join(", ") : "Everyone in " + periodSay(T.live.period) + " has joined.";
 }
 var tPollTimer = null;
 function pollTeacher() {

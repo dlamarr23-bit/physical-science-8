@@ -1,0 +1,200 @@
+/* The Video Check page in the assignments program (/pass/test/video/): what video-host.js draws (loading, sign-in, the line at the top), the screen from
+   900 pixels on (the video on the left, the rest or an open question on the right), the teacher's formatting in the words (self-check-rich.js) and the
+   editor's one-question preview. The page's own look, its styles and the live lesson screen are in video-check/Index.html. */
+
+/* loading */
+.vh-bar{ height:8px; max-width:320px; margin:14px auto 0; border-radius:999px; background:#d5ddea; overflow:hidden; }
+.vh-bar span{ display:block; width:35%; height:100%; border-radius:999px; background:#1b4587; animation:vh-go 1.4s ease-in-out infinite alternate; }
+@keyframes vh-go{ from{ transform:translateX(-30%); } to{ transform:translateX(215%); } }
+.vh-note{ margin-top:12px; font-size:14px; font-weight:400; min-height:20px; }
+.vh-again{ margin-top:10px; min-height:44px; padding:0 20px; border:0; border-radius:10px; background:#1b4587; color:#fff; font-size:15px; }
+
+/* signing in: the whole page, or over the video when a sign-in ran out */
+#vhSignIn .modal-card, .vh-other{ background:#fff; color:#111; }
+#vhSignIn h2{ margin:0 0 6px; font-size:20px; }
+#vhSignIn .modal-card p{ margin:0 0 6px; font-weight:400; }
+.vh-spot{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:12px; }
+.vh-other .vh-spot{ justify-content:center; }
+.vh-spot .cp-msg{ flex:1 0 100%; margin:0; }
+.vh-spot .sck-btn{ display:inline-flex; align-items:center; gap:10px; min-height:44px; padding:0 18px; border:2px solid #1b4587; border-radius:8px; background:#1b4587; color:#fff; font-size:15px; font-weight:700; }
+.vh-spot .tp-g{ display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:50%; background:#fff; color:#1b4587; font-weight:800; }
+.cp-msg.bad{ color:#a51f2e; font-weight:700; }
+button.linkbtn{ border:0; background:none; color:inherit; padding:0 2px; font:inherit; font-weight:600; text-decoration:underline; }
+
+/* the line at the top: what isn't saved, the class's lesson, a list this isn't on */
+.vh-line{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; margin:0 0 8px; padding:8px 14px; border-radius:8px; background:#7a3e00; color:#fff; font-size:14px; font-weight:600; line-height:1.4; }
+.vh-line[hidden]{ display:none; }
+.vh-wide .vh-line{ margin-right:246px; }   /* the Style menu is there */
+.vh-line button{ background:#fff; color:#111; border-color:#fff; padding:4px 14px; }
+
+/* the end */
+.vh-shut #finishBtn, .vh-preview #finishBtn{ display:none; }
+.vh-gc{ display:inline-flex; align-items:center; min-height:40px; margin-top:8px; padding:0 16px; border:2px solid #1b4587; border-radius:8px; background:#fff; color:#1b4587; font-size:14px; font-weight:700; text-decoration:none; }
+.vh-gc:hover{ text-decoration:underline; }
+
+/* captions */
+.vh-cc{ position:absolute; top:8px; right:54px; z-index:2; width:40px; height:40px; padding:0; border:0; border-radius:6px; background:rgba(0,0,0,.45); color:#fff; opacity:.85; font-size:13px; font-weight:700; letter-spacing:.03em; box-shadow:none; }
+.vh-cc:hover, .vh-cc:focus-visible{ opacity:1; background:rgba(0,0,0,.85); }
+.vh-cc[aria-pressed="true"]{ box-shadow:inset 0 0 0 2px #fff; opacity:1; }
+.vh-cap{ min-height:44px; margin-top:6px; padding:6px 12px; border-radius:6px; background:#111; color:#fff; font-size:15px; font-weight:500; line-height:1.4; text-align:center; }
+.vh-cap[hidden]{ display:none; }
+.stage video::cue{ background:rgba(0,0,0,.8); color:#fff; font-family:Poppins, Arial, sans-serif; }
+
+/* formatted words, and a picture as a choice. A color was picked for a white page, so a colored word brings its own white behind it */
+.sck-rich ul, .sck-rich ol{ margin:.35em 0 .35em 1.4em; padding:0; text-align:left; }
+.sck-rich li{ margin:.15em 0; }
+.sck-rich sup, .sck-rich sub{ font-size:.75em; line-height:0; }
+.sck-rich .sck-big{ font-size:1.25em; }
+.sck-rich .sck-huge{ font-size:1.6em; font-weight:800; }
+.sck-rich .sck-small{ font-size:.85em; }
+.sck-rich [data-color]{ background:#fff; border-radius:4px; padding:0 .18em; box-decoration-break:clone; -webkit-box-decoration-break:clone; }
+.sck-rich .sck-mark{ color:#111; border-radius:4px; padding:0 .12em; }
+@supports (color:oklch(from red l c h)){ .sck-rich .sck-mark{ color:oklch(from #111 clamp(var(--mk-lo, 0), l, var(--mk-hi, 1)) c h); } }
+.sck-rich .sck-mark [data-color], .sck-rich [data-color] [data-color]{ background:none; padding:0; }
+.sck-rich a{ color:inherit; text-decoration:underline; }
+.sck-rich img.sck-rpic{ display:block; max-width:100%; max-height:min(30vh, 240px); margin:.3em 0; border-radius:6px; background:#fff; }
+.sck-table{ border-collapse:collapse; margin:.4em 0; max-width:100%; }
+.sck-table td, .sck-table th{ border:1px solid currentColor; padding:3px 10px; text-align:left; vertical-align:top; min-width:40px; }
+.qtext{ overflow-wrap:break-word; }
+.ctext{ min-width:0; overflow-wrap:anywhere; }
+.vh-cpic{ display:block; max-width:100%; max-height:110px; border-radius:4px; background:#fff; }
+
+/* ---------- on a phone: the page's own order, as it always was ---------- */
+#app.vh-self{ display:flex; flex-direction:column; }
+#app.vh-self:not([hidden]) > *{ flex:none; }
+#app[hidden]{ display:none; }
+html:not(.vh-wide) .wrap:has(.vh-self) .vcstyle{ float:none; width:max-content; max-width:100%; margin:0 0 6px auto; }   /* (beside a floating menu the whole page would be half as wide) */
+#vhSide{ display:contents; }
+.vh-self > .vh-head{ order:1; } .vh-self > #vhTop{ order:2; } #vhSide > .directions{ order:3; } .vh-self > #stage, .vh-self > .vh-cap{ order:4; } .vh-self > .tl{ order:5; } .vh-self > .times{ order:6; }
+#vhSide > .skipnote{ order:7; } #vhSide > .qchips{ order:8; } #vhSide > .progress{ order:9; } .vh-self > .fixlist{ order:10; } #vhSide > .finish{ order:11; }
+
+/* ---------- from 900 pixels on: one screen, 1366 x 657 on a school Chromebook ---------- */
+.vh-wide .wrap{ max-width:1700px; padding:6px 16px 12px; }
+.vh-wide .wrap{ position:relative; }
+.vh-wide .vcstyle{ position:absolute; top:6px; right:16px; float:none; margin:0; z-index:3; }
+.vh-wide h1{ margin:4px 250px 2px 0; font-size:24px; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.vh-wide .who{ margin-bottom:6px; }
+.vh-wide .vh-self .vh-head{ display:flex; align-items:baseline; gap:4px 16px; min-width:0; padding-right:250px; grid-column:1 / 3; grid-row:1; }
+.vh-wide .vh-self .vh-head h1{ flex:0 1 auto; min-width:0; margin-right:0; }
+.vh-wide .vh-self .vh-head .who{ flex:none; margin:0; }
+.vh-wide .vh-self .banner{ margin:4px 0 6px; padding:7px 12px; }
+.vh-wide #app.vh-self{ display:grid; grid-template-columns:var(--vh-w, 60%) minmax(0, 1fr); column-gap:18px; align-items:start; }
+.vh-wide #vhTop{ grid-column:1 / 3; grid-row:2; }
+.vh-wide .vh-self > #stage{ grid-column:1; grid-row:3; overflow:visible; }
+.vh-wide .vh-self > .vh-cap{ grid-column:1; grid-row:4; height:32px; min-height:0; padding:4px 12px; line-height:24px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.vh-wide .vh-self > .tl{ grid-column:1; grid-row:5; margin:8px 9px 0; }
+.vh-wide .vh-self > .times{ grid-column:1; grid-row:6; }
+.vh-wide .vh-self > .fixlist{ grid-column:1; grid-row:7; }
+.vh-wide #vhSide{ display:flex; flex-direction:column; gap:10px; grid-column:2; grid-row:3 / span 5; position:sticky; top:8px; max-height:var(--vh-h, 80vh); overflow:auto; min-width:0; }
+.vh-wide #vhSide > *{ flex:none; margin:0; }
+.vh-wide #vhSide > .progress{ position:static; gap:8px 12px; }
+.vh-wide #vhSide > .progress .bar{ flex:1 1 100%; }
+.vh-wide #vhSide > .directions{ font-size:14px; line-height:1.45; padding:9px 12px; }
+.vh-wide #vhSide > .finish{ padding:4px 0 6px; }
+.vh-wide .vh-self > #stage > video, .vh-wide .vh-self > #stage > iframe{ border-radius:5px; }
+.vh-wide .vh-self > #stage.qopen ~ #vhSide{ visibility:hidden; }
+
+/* an open question: the right side, as tall as the screen allows. Its buttons always show */
+.vh-wide #stage > .overlay{ inset:auto; top:-2px; left:calc(100% + 20px); width:var(--vh-s, 38%); height:auto; max-height:var(--vh-h, 80vh); padding:0; background:none; overflow:visible; display:flex; }
+.vh-wide #stage > .overlay .ocard{ max-width:none; margin:0; display:flex; flex-direction:column; max-height:inherit; }
+.vh-wide #stage > .overlay .ocard > div{ display:flex; flex-direction:column; min-height:0; flex:0 1 auto; }
+.vh-wide #stage > .overlay .item{ border:0; box-shadow:none; border-radius:0; margin:0; }
+.vh-wide #stage > .overlay .item, .vh-wide #stage > .overlay .sum{ flex:0 1 auto; min-height:0; overflow:auto; }
+.vh-wide #stage > .overlay .obtns{ flex:none; }
+.vh-wide #stage > .overlay .obtns button{ padding:7px 12px; }
+.vh-wide .overlay textarea{ min-height:150px; }
+.vh-wide .overlay .qimg img, .vh-wide #livehost .qimg img{ max-height:230px; }
+.vh-wide .overlay .fb{ min-height:58px; }
+/* a tight one, step by step (fit in video-host.js) */
+.vh-wide .s1 .qimg img{ max-height:150px; }
+.vh-wide .s1 .vh-cpic{ max-height:78px; }
+.vh-wide .s1 textarea{ min-height:96px; }
+.vh-wide .s1 .choices{ gap:6px; padding:8px 10px; }
+.vh-wide .s1 .choice{ padding:5px 10px; }
+.vh-wide .s2 .qtext, .vh-wide .s2 .choice{ font-size:14px; line-height:1.35; }
+.vh-wide .s2 .fb{ font-size:13px; padding:6px 12px; min-height:46px; }
+.vh-wide .s2 .row{ padding:5px 12px; }
+.vh-wide .s2 .choice .let{ width:24px; height:24px; font-size:12px; }
+.vh-wide .s2 textarea{ min-height:72px; }
+.vh-wide #stage > .overlay.big{ left:auto; right:calc(-1 * var(--vh-s, 38%) - 20px); width:calc(var(--vh-s, 38%) + 20px + var(--vh-w, 60%) * .72); }
+.vh-wide .big .item:has(> .fb){ display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); grid-template-rows:auto auto 1fr; align-items:start; background:var(--s-card, #fff); }
+.vh-wide .big .item:has(> .fb) > .qtext{ grid-column:1; grid-row:1 / 4; align-self:stretch; }
+.vh-wide .big .item:has(> .fb) > :not(.qtext){ grid-column:2; }
+.vh-wide .big .item:has(> .fb) > .choices, .vh-wide .big .item:has(> .fb) > textarea{ border-top:0; }
+.vh-wide .big .qimg img{ max-height:230px; }
+.vh-wide .s3 .qtext, .vh-wide .s3 .choice{ font-size:13px; line-height:1.3; }
+.vh-wide .s3 .qimg img{ max-height:180px; }
+.vh-wide .s4 .qtext, .vh-wide .s4 .choice{ font-size:12px; }
+.vh-wide .s4 .qimg img{ max-height:130px; }
+.vh-wide .s4 .choice{ padding:3px 8px; }
+
+/* full screen: the same, beside the video (the page's rules for the teacher's screen) */
+.vh-wide #stage:fullscreen.qopen > video, .vh-wide #stage:fullscreen.qopen > iframe{ width:62%; right:auto; }
+.vh-wide #stage:fullscreen > .overlay{ top:0; right:0; left:62%; width:auto; height:100%; max-height:none; background:var(--s-card, #fff); }
+.vh-wide #stage:fullscreen > .overlay .ocard{ border-width:0 0 0 2px; border-radius:0; max-height:100%; height:100%; }
+.vh-wide #stage:fullscreen > .overlay .ocard > div{ flex:1 1 auto; }
+.vh-wide #stage:fullscreen > .overlay .item{ flex:1 1 auto; }
+.vh-wide #stage:fullscreen > .overlay .obtns{ margin-top:auto; }
+.vh-wide #stage:fullscreen > .overlay.big{ left:28%; right:0; width:auto; }
+.vh-wide #stage:fullscreen.qopen .fsbtn{ right:calc(38% + 8px); }
+.vh-wide #stage:fullscreen.qopen .vh-cc{ right:calc(38% + 54px); }
+
+.vh-wide #stage:fullscreen.qopen > #toast{ left:31%; max-width:56%; }   /* over the video, not over the buttons */
+
+/* the class watches together: the student's page */
+.vh-wide #livehost .strip{ margin:8px 0; padding:7px 12px; font-size:15px; }
+.vh-wide .wrap:has(#livehost), .vh-wide .wrap:has(.vh-wait){ max-width:1100px; }
+.vh-wide .wrap:has(#livehost) .progress{ margin:6px 0; padding:7px 12px; }
+.vh-wide .wrap:has(#livehost) .waitnote{ margin-top:8px; }
+.vh-wide .wrap:has(#livehost) .qchips{ margin:8px 0 0; }
+
+/* the questions are covered while this page isn't the one in use (Settings, Hide questions from Google Lens). Never the video */
+.vh-lens .item .qtext > *, .vh-lens .item .choice, .vh-lens .item .fb, .vh-lens .fixlist .item > *{ opacity:0; }
+.vh-lens .item{ position:relative; }
+.vh-lens .item::after{ content:'Click here to see your question.'; position:absolute; inset:0; display:flex; justify-content:center; padding-top:16px; font-weight:700; font-size:15px; color:var(--s-ink, #111); pointer-events:none; }
+
+/* the editor's preview of one question */
+.vh-one .vcstyle{ display:none; }
+.vh-one .wrap{ max-width:820px; padding:10px 12px 14px; }
+.vh-one #loading{ padding:24px 0; }
+.vh-one .vh-at{ margin:8px 2px 0; font-size:13px; color:#555; }
+
+@media (prefers-reduced-motion: reduce){
+  .vh-bar span{ animation:none; width:100%; opacity:.5; }
+  .bar span, textarea, .fixlist .slot.flash .item{ transition:none; }
+}
+
+/* his live lesson screen: the video takes the height there is, so the question's buttons and the timeline are on the screen without scrolling */
+@media (min-width:900px){
+  body.teacher:not(.vfull) .wrap:has(#app.vh-live){ max-width:none; height:100vh; padding-top:12px; padding-bottom:6px; display:flex; flex-direction:column; }
+  body.teacher:not(.vfull) #app.vh-live{ flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
+  body.teacher:not(.vfull) #app.vh-live > *{ flex:none; }
+  body.teacher:not(.vfull) #app.vh-live > .stage{ flex:1 1 auto; min-height:0; aspect-ratio:auto; }
+  body.teacher:not(.vfull) .wrap:has(#app.vh-live){ position:relative; }
+  body.teacher:not(.vfull) .wrap:has(#app.vh-live) .vcstyle{ position:absolute; top:16px; right:16px; margin:0; }
+  body.teacher:not(.vfull) #app.vh-live > .tbar{ margin-right:240px; }
+  /* a long question scrolls beside the video. Continue and the other buttons stay in sight */
+  body.teacher #app.vh-live .stage.qopen .ocard{ overflow:clip; }
+  body.teacher #app.vh-live .stage.qopen .ocard .obtns{ position:sticky; bottom:0; z-index:2; }
+}
+@media (min-width:900px) and (max-height:760px){
+  body.teacher #app.vh-live .stage.qopen .ocard .qtext{ font-size:20px; padding:8px 14px; }
+  body.teacher #app.vh-live .stage.qopen .ocard .choice{ font-size:18px; padding:5px 12px; }
+  body.teacher #app.vh-live .stage.qopen .ocard .choices{ gap:6px; padding:8px 10px; }
+  body.teacher #app.vh-live .stage.qopen .ocard .qimg img{ max-height:150px; }
+}
+/* still too tall: step by step (fitTeacher in video-host.js) */
+@media (min-width:900px){
+  body.teacher #app.vh-live .stage.t1 .ocard .qtext, body.teacher #app.vh-live .stage.t2 .ocard .qtext{ font-size:18px; line-height:1.3; padding:7px 12px; }
+  body.teacher #app.vh-live .stage.t1 .ocard .choice, body.teacher #app.vh-live .stage.t2 .ocard .choice{ font-size:16px; line-height:1.25; padding:4px 10px; }
+  body.teacher #app.vh-live .stage.t3 .ocard .qtext{ font-size:17px; line-height:1.3; padding:6px 12px; }
+  body.teacher #app.vh-live .stage.t3 .ocard .choice{ font-size:15px; line-height:1.2; padding:3px 10px; }
+  body.teacher #app.vh-live .stage:is(.t1, .t2, .t3) .ocard .choices{ gap:5px; padding:6px 10px; }
+  body.teacher #app.vh-live .stage:is(.t1, .t2, .t3) .ocard .tstats{ padding:4px 14px; }
+  body.teacher #app.vh-live .stage:is(.t1, .t2, .t3) .ocard .obtns{ padding:6px 10px; }
+  body.teacher #app.vh-live .stage:is(.t1, .t2, .t3) .ocard .obtns button{ padding:7px 12px; font-size:14px; }
+  body.teacher #app.vh-live .stage.t2 video, body.teacher #app.vh-live .stage.t2 iframe{ width:50%; }
+  body.teacher #app.vh-live .stage.t2 .overlay{ left:50%; }
+  body.teacher #app.vh-live .stage.t3 video, body.teacher #app.vh-live .stage.t3 iframe{ width:40%; }
+  body.teacher #app.vh-live .stage.t3 .overlay{ left:40%; }
+}

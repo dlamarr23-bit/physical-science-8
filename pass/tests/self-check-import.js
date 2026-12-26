@@ -11,6 +11,7 @@
      clue, example, video -> Hint, Hint 2, Hint 3; each box's hint -> Box hints; [Row] in an Idea hint -> Rubric rows
      the article, two simulations and the video beside the questions -> Settings (make() then reads the article's Google Doc)
      blue section strips -> Section, sentence starters and word banks -> Writing help
+     a Video Check stays one: its stops -> Pause at, its hints, video and settings -> the same ones here (watchSheet, asWatch)
    SC_IMPORT.convert(data) is plain work on the data (no page, no Google), so dev/import-check.mjs runs the same file in Node.
      data: what checkSelfCheckRead answers { title, link, head, rows, settings, temp }; file: true for a Questions.csv (csv-import.js)
      -> { title, rows: [{ cells, kind, n, row }], settings, points, pics, temp, counts,
@@ -140,6 +141,7 @@
     return out;
   }
   function convert(data) {
+    if (data.watch) return watchSheet(data);
     data = data || {};
     var file = !!data.file, there = file ? 'in the file' : 'in the Sheet';
     var heads = (data.head || []).map(lc), rowsIn = data.rows || [], set = data.settings || {};
@@ -530,6 +532,98 @@
     c.rows = rows; c.settings = set || {}; c.article = ''; c.play = true;
     return c;
   }
+
+  /* ---------------- a Video Check (2026-12-24, DESIGN-video-check.md) ---------------- */
+  var AT = 'Pause at (m:ss)';
+  // Its rows (the heads first) as the columns a Self-Check has: { rows, times, miss }. The kinds are read as the old page read them (normalizeItem_).
+  function fromVideo(rows) {
+    var h = rows[0].map(lc), at = function (re) { for (var i = 0; i < h.length; i++) if (re.test(h[i])) return i; return -1; };
+    var C = { t: at(/^(pause at|time|stop at)\b/), type: at(/^type/), q: at(/^question$/), ch: at(/^choices/), hint: at(/^hint when wrong/) }, keep = [];
+    h.forEach(function (x, i) { if (/^(picture|idea \d+ |points|explanation)/.test(x)) keep.push(i); });
+    var head = ['Question', 'Answer type', 'Right choice'], i, times = [], miss = [];
+    for (i = 1; i <= 12; i++) head.push('Choice ' + i);
+    keep.forEach(function (k) { head.push(rows[0][k]); });
+    var out = [head];
+    rows.slice(1).forEach(function (r) {
+      var ty = lc(r[C.type]), list = str(r[C.ch]).split(/\r?\n/), right = [];
+      if (list.length === 1 && list[0].indexOf('|') !== -1) list = list[0].split('|');
+      list = list.map(function (x) { return x.trim(); }).filter(function (x) { return x.replace(/^\*\s*/, ''); }).slice(0, 12).map(function (x, j) { if (x.charAt(0) === '*') { right.push(j + 1); return x.replace(/^\*\s*/, ''); } return x; });
+      var note = /^(note|n$|info|message|pause)/.test(ty), multi = !note && list.length && (/^(mc|multiple|choice|m$|checkbox)|select/.test(ty) || !/^(open|o$|short|text|written|free|typed)/.test(ty));
+      var row = [r[C.q], multi ? (right.length > 1 ? 'select all' : 'multiple choice') : note ? 'note' : '', multi ? right.join(', ') : ''];
+      for (i = 0; i < 12; i++) row.push(multi ? list[i] || '' : '');
+      keep.forEach(function (k) { row.push(r[k]); });
+      times.push(str(r[C.t]).trim()); miss.push(multi ? str(r[C.hint]).trim() : '');
+      out.push(row);
+    });
+    return { rows: out, times: stops(times), miss: miss };
+  }
+  // Times out of a file, as m:ss. A spreadsheet can write 1:05 as 1:05:00 (an hour and five minutes): that is 1:05, unless other times in it have hours too.
+  function stops(times) {
+    var hours = times.some(function (t) { return /^\d+:\d{2}:(?!00$)\d{2}$/.test(t); });
+    return times.map(function (t) {
+      var m = !hours && /^(\d+):(\d{2}):00$/.exec(t), s = m ? Number(m[1]) * 60 + Number(m[2]) : root.ASG_VT ? root.ASG_VT.read(t) : NaN;
+      return s == null || isNaN(s) || !root.ASG_VT ? t : root.ASG_VT.clock(s);
+    });
+  }
+  // What checkSelfCheckRead sends for an old Video Check: its questions, and every setting it had
+  function watchSheet(data) {
+    var v = fromVideo([data.head].concat(data.rows)), c = convert({ title: data.title, link: data.link, head: v.rows[0], rows: v.rows.slice(1), settings: {}, temp: data.temp, more: data.more, file: true });
+    var set = data.settings || {}, s = {}, notes = [], has = function (k) { return str(set[k]).trim() !== ''; }, yes = function (k) { return /^(true|yes|y|1|x|on)$/i.test(str(set[k]).trim()); };
+    var part = function (k) { var t = str(set[k]).trim(), n = parseFloat(t); return isNaN(n) || n < 0 ? null : /%$/.test(t) || n > 1 ? n / 100 : n; };
+    var url = str(set['video link']).trim(), drive = /^https:\/\/(drive|docs)\.google\.com\//i.test(url);
+    if (url && !drive) s.vdLink = url;
+    [['start video at', 'vdStart'], ['end video at', 'vdEnd'], ['question number style', 'numberStyle']].forEach(function (k) { if (has(k[0])) s[k[1]] = str(set[k[0]]).trim(); });
+    [['wait for the live lesson', 'vdWait'], ['full credit for multiple choice fixed on a later try', 'vdRetry'], ['show running grade to students', 'showGrade'], ['lock answers after i\'m finished', 'lockAfterTurnIn'],
+      ['give 0 to students who never started', 'zeroForMissing'], ['block pasting into answers', 'blockPaste']].forEach(function (k) { if (has(k[0])) s[k[1]] = yes(k[0]); });
+    if (has('prevent skipping ahead')) s.vdSkip = !yes('prevent skipping ahead');
+    [['credit for green', 'creditGreen'], ['credit for yellow', 'creditYellow'], ['credit for red', 'creditRed'], ['full credit at', 'fullCreditAt']].forEach(function (k) { var p = part(k[0]); if (p != null) s[k[1]] = Math.round(p * 100) + '%'; });
+    var min = parseFloat(set['minimum characters for green']), round = parseFloat(set['round grades to nearest']), pts = parseFloat(set['points possible']);
+    if (min >= 0) s.minLength = Math.round(min);
+    if (round > 0) s.roundTo = round;
+    if (str(set.instructions).trim()) s.intro = words(str(set.instructions).trim());
+    if (has('classroom instructions')) s.classroomText = str(set['classroom instructions']).trim();
+    c.points = pts > 0 && pts <= 1000 ? pts : 10;
+    c.watch = { times: v.times, miss: v.miss, settings: s, link: url, drive: drive };
+    return asWatch(c);
+  }
+  // The questions as a Video Check's: the stops and the hints on them, and nothing a video doesn't use. conv.watch is there only when they came from one.
+  // A file has no settings, and its video is picked afterwards.
+  function asWatch(conv) {
+    var w = conv.watch, c = {}, notes = [], after = 0, asked = 0, pt = function (x) { return parseFloat(x) + '%'; };
+    Object.keys(conv).forEach(function (k) { c[k] = conv[k]; });
+    c.rows = conv.rows.map(function (r) {
+      var cells = {}, t = r.cells[AT] || w.times && w.times[r.row - 2] || '', hint = w.miss && w.miss[r.row - 2];
+      Object.keys(r.cells).forEach(function (h) { if (!/^(Students can check|Grade by hand)$/.test(h)) cells[h] = r.cells[h]; });
+      if (t) cells[AT] = t;
+      if (hint) cells['Feedback if missed'] = words(hint);
+      if (r.kind !== 'note') { asked++; if (!t) after++; }
+      return { cells: cells, kind: r.kind, n: r.n, row: r.row };
+    });
+    var some = function (re) { return c.rows.filter(function (r) { return Object.keys(r.cells).some(function (h) { return re.test(h); }); }).length; }, n, parts = [];
+    if ((n = conv.pics.length + (w.pics || 0))) parts.push(plural(n, 'picture'));
+    if ((n = some(/^Feedback if missed$/))) parts.push('hints on ' + plural(n, 'question'));
+    if ((n = some(/^Idea \d+ key words$/))) parts.push('key words on ' + plural(n, 'question'));
+    if (conv.counts.note) parts.push(plural(conv.counts.note, 'note'));
+    notes.push('What comes over: ' + (asked === 1 ? 'the question' : 'all ' + asked + ' questions') + ' with the times the video stops' + (after ? ' (' + (after === asked ? 'all of them come' : after === 1 ? '1 comes' : after + ' come') + ' after the video)' : '') + ', the right answers' + (parts.length ? ', ' + parts.join(', ') : '') + '.');
+    if (w.settings) {
+      var s = w.settings;
+      if (w.drive) notes.unshift('ITS VIDEO DOES NOT COME OVER. It is in Google Drive, and Google Drive videos can\'t stop for a class at once. On Settings, pick the class video or paste a YouTube link. If it isn\'t on the class video site yet, put it there first. The old one was ' + w.link);
+      else notes.push(w.link ? 'The video comes over too' + (s.vdStart ? ', starting at ' + s.vdStart : '') + (s.vdEnd ? ', ending at ' + s.vdEnd : '') + ': ' + w.link : 'It had no video link. Pick the video on Settings.');
+      notes.push('Its settings: worth ' + plural(conv.points, 'point') + (s.creditYellow ? ', yellow earns ' + pt(s.creditYellow) + (s.creditRed ? ' and red ' + pt(s.creditRed) : '') : '') + (s.fullCreditAt ? ', full points at ' + pt(s.fullCreditAt) : '') +
+        (s.vdSkip !== undefined ? ', students ' + (s.vdSkip ? 'can' : 'can\'t') + ' skip ahead' : '') + (s.vdWait !== undefined ? ', ' + (s.vdWait ? 'the class watches it together first' : 'they can watch it on their own right away') : '') + '.');
+      notes.unshift('The old one and its scores stay where they are. Nobody has started this one yet.');
+    } else notes.push('The video doesn\'t come with the file. Pick it on Settings, or paste a YouTube link. The usual settings are on: the class watches it together first, then on their own.');
+    c.notes = notes.concat(conv.notes.filter(function (t) { return /^That Sheet has more than|^\d+ pictures? (is|are) in your Google Drive/.test(t); }));
+    // the old page graded these the same way, so nothing changed
+    c.changed = conv.changed.filter(function (x) { return !/no key words/i.test(x.text); });
+    c.settings = w.settings || {}; c.article = ''; c.video = true;
+    return c;
+  }
+  function watchTick(on) { return '<label class="si-game"><input type="checkbox" id="siWatch"' + (on ? ' checked' : '') + '><span><b>Keep it a Video Check</b><small>The video stops at each question, like the old one. Unticked = ordinary Classwork with the same questions.</small></span></label>'; }
+  // What it is called, on the button and in the words above it
+  function makeWords(c) { return c.play ? 'Make the game' : c.video ? 'Make the Video Check' : 'Make the Classwork'; }
+  function whatWords(c) { return c.play ? 'a review game (labeled Classwork)' : c.video ? 'a Video Check (labeled Classwork)' : 'labeled Classwork'; }
+
   // The tick box in both boxes that copy (this one and csv-import.js)
   function gameTick(on) { return '<label class="si-game"><input type="checkbox" id="siGame"' + (on ? ' checked' : '') + '><span><b>Keep it a review game</b><small>Students play it for points, like the old one. Unticked = ordinary Classwork.</small></span></label>'; }
   function noTags(t) { return str(t).replace(/[<>]/g, '').replace(/\s+/g, ' ').trim(); }
@@ -544,7 +638,7 @@
 
   function open(ctx) {
     ctx = ctx || {};
-    var ask = ctx.askNow || ctx.ask, doc = root.document, list = null, busy = false, dead = false, before = doc.activeElement;
+    var ask = ctx.askNow || ctx.ask, doc = root.document, list = null, videos = [], busy = false, dead = false, before = doc.activeElement;
     if (doc.getElementById('scImport')) return;
     var problem = function (x) { if (ctx.problem) { try { var p = ctx.problem(x); if (p) return p; } catch (e) { /* ours below */ } } return x && x.message && typeof x.message === 'string' ? x.message : 'That didn\'t work. Check your internet, then try again.'; };
     var layer = doc.createElement('div'); layer.className = 'asg asg-layer'; layer.id = 'scImport';
@@ -576,7 +670,7 @@
 
     /* ---- step 1: which one ---- */
     var pick = function () {
-      show('<h2 id="siHead">Copy from Self-Check</h2><p class="lede">Pick an old Self-Check. Its questions are copied into a new Classwork here. The old Google Sheet and your students\' work in it are not changed.</p>' +
+      show('<h2 id="siHead">Copy from Self-Check</h2><p class="lede">Pick an old Self-Check, review game or Video Check. Its questions are copied into a new Classwork here. The old Google Sheet and your students\' work in it are not changed.</p>' +
         '<div class="form-row"><label for="siLink">Paste the link of its Google Sheet</label><input id="siLink" type="text" placeholder="https://docs.google.com/spreadsheets/d/..." autocomplete="off" autofocus></div>' +
         '<p id="siSay" class="gf-tip" aria-live="polite"></p>' +
         '<div class="form-row"><label for="siFind">Or pick one from your Google Drive</label><input id="siFind" type="text" placeholder="Type part of its name" autocomplete="off"></div>' +
@@ -587,15 +681,18 @@
       Promise.resolve(ask('checkSelfCheckList', {})).then(function (x) {
         list = x && x.ok ? x : { list: [], note: problem(x) };
       }, function (x) { list = { list: [], note: problem(x) }; }).then(function () { if (!dead) drawList(); });
+      // His old Video Checks, a list of their own: they join when they come
+      Promise.resolve(ask('checkSelfCheckList', { watch: true })).then(function (x) { videos = x && x.ok && x.list || []; }, function () { videos = []; }).then(function () { if (!dead) drawList(); });
     };
     var drawList = function () {
       var box = $('siList'); if (!box) return;
       if (!list) { box.innerHTML = '<p class="faint">Looking in your Google Drive...</p>'; return; }
-      var f = lc(($('siFind') || {}).value), hit = list.list.filter(function (a) { return lc(a.name).indexOf(f) !== -1; });
+      var got = list.list.concat(videos.map(function (a) { return { name: a.name, link: a.link, changed: a.changed, video: true }; })).sort(function (a, b) { return videos.length ? b.changed - a.changed : 0; });
+      var f = lc(($('siFind') || {}).value), hit = got.filter(function (a) { return lc(a.name).indexOf(f) !== -1; });
       box.innerHTML = hit.slice(0, 60).map(function (a) {
-        return '<button type="button" class="b" data-si="one" data-link="' + esc(a.link) + '" style="display:flex;width:100%;justify-content:space-between;gap:12px;text-align:left;margin:0 0 6px"' + (busy ? ' disabled' : '') + '><span>' + esc(a.name || 'No name') + '</span><span class="faint" style="white-space:nowrap">' + esc(a.changed ? dateWords(a.changed) : '') + '</span></button>';
+        return '<button type="button" class="b" data-si="one" data-link="' + esc(a.link) + '" style="display:flex;width:100%;justify-content:space-between;gap:12px;text-align:left;margin:0 0 6px"' + (busy ? ' disabled' : '') + '><span>' + esc(a.name || 'No name') + (a.video ? ' <small class="faint">Video Check</small>' : '') + '</span><span class="faint" style="white-space:nowrap">' + esc(a.changed ? dateWords(a.changed) : '') + '</span></button>';
       }).join('') + (hit.length > 60 ? '<p class="faint">' + (hit.length - 60) + ' more. Type part of the name to find one.</p>' : '') +
-        (!hit.length ? '<p class="faint">' + esc(list.note || (list.list.length ? 'No Self-Check has that in its name.' : 'None were found in your Google Drive. Paste the link instead.')) + '</p>' : '');
+        (!hit.length ? '<p class="faint">' + esc(list.note || (got.length ? 'No Self-Check has that in its name.' : 'None were found in your Google Drive. Paste the link instead.')) + '</p>' : '');
     };
     var read = function (link) {
       if (busy) return;
@@ -616,7 +713,7 @@
     var leftHtml = function () { return ul(conv.left.map(function (c) { return '<b>' + (c.n ? 'Question ' + c.n : 'Row ' + c.row) + '</b> "' + esc(c.q) + '": ' + esc(c.text); })); };
     // The part of the box that depends on the tick box
     var saysHtml = function (c) {
-      return '<p class="lede">It will be ' + (c.play ? 'a review game (labeled Classwork)' : 'labeled Classwork') + ', worth ' + c.points + ' points, and closed. Students can\'t open it until you assign it and open it.</p>' +
+      return '<p class="lede">It will be ' + whatWords(c) + ', worth ' + c.points + ' points, and closed. Students can\'t open it until you assign it and open it.</p>' +
         (c.left.length ? '<p class="lede"><b>Not copied</b></p>' + leftHtml() : '') +
         (c.changed.length ? '<p class="lede"><b>Changed on the way in</b></p>' + changedHtml() : '') +
         '<p class="lede"><b>Good to know</b></p>' + ul(c.notes.map(withLinks));
@@ -631,13 +728,13 @@
         return;
       }
       var units = (typeof ctx.units === 'function' ? ctx.units() : ctx.units) || [];
-      show('<h2 id="siHead">Copy from Self-Check</h2><p class="lede big"><b>' + esc(c.title || 'Self-Check') + '</b>: ' + plural(qs, 'question') + ' (' + esc(kinds) + ')' +
-        (c.counts.note ? ', ' + plural(c.counts.note, 'reading card') : '') + (c.left.length ? '. <b>' + plural(c.left.length, 'question') + (c.left.length === 1 ? ' stays' : ' stay') + ' behind.</b>' : '.') +
+      show('<h2 id="siHead">' + (c.video ? 'Copy an old Video Check' : 'Copy from Self-Check') + '</h2><p class="lede big"><b>' + esc(c.title || 'Self-Check') + '</b>: ' + plural(qs, 'question') + ' (' + esc(kinds) + ')' +
+        (c.counts.note ? ', ' + plural(c.counts.note, c.video ? 'note' : 'reading card') : '') + (c.left.length ? '. <b>' + plural(c.left.length, 'question') + (c.left.length === 1 ? ' stays' : ' stay') + ' behind.</b>' : '.') +
         (c.pics.length ? ' ' + plural(c.pics.length, 'picture') + ' will be copied into your Question pictures folder.' : '') + '</p>' +
         '<div class="form-row"><label for="siTitle">Name</label><input id="siTitle" type="text" value="' + esc(c.title) + '" maxlength="150" autofocus></div>' +
         '<div class="form-row"><label for="siUnit">Unit <span class="faint">(optional)</span></label><input id="siUnit" type="text" list="siUnits" placeholder="Like: Forces and motion"><datalist id="siUnits">' + units.map(function (u) { return '<option value="' + esc(u) + '">'; }).join('') + '</datalist></div>' +
         (raw.game ? gameTick(true) : '') + '<div id="siSays">' + saysHtml(c) + '</div>' +
-        '<p id="siSay" class="gf-tip" aria-live="polite"></p><div class="dlg-foot"><button class="b" type="button" data-si="back">Back</button><button class="b" type="button" data-si="close">Cancel</button><button class="b main" type="button" data-si="make">' + (c.play ? 'Make the game' : 'Make the Classwork') + '</button></div>');
+        '<p id="siSay" class="gf-tip" aria-live="polite"></p><div class="dlg-foot"><button class="b" type="button" data-si="back">Back</button><button class="b" type="button" data-si="close">Cancel</button><button class="b main" type="button" data-si="make">' + makeWords(c) + '</button></div>');
     };
 
     /* ---- step 3: make it ---- */
@@ -655,6 +752,7 @@
     var done = function (t, r) {
       var h = '<h2 id="siHead">Copied ' + plural(r.added, 'question') + '</h2><p class="lede big">' + esc(t) + ' is on your Launchpad, ' + (r.closed ? 'closed' : 'not assigned yet') + '. Students can\'t see it until you assign it' + (r.closed ? ' and open it' : '') + '.</p>';
       if (conv.play) h += '<p class="lede">It is a review game with the old one\'s settings. The old game and its scores are still in its Google Sheet, unchanged.</p>';
+      if (conv.video) h += '<p class="lede">It is a Video Check with the old one\'s stops and settings. The old one and its scores are still in its Google Sheet, unchanged.</p>' + (conv.watch.link && !conv.watch.drive ? '' : '<div class="warn">It has no video yet' + (conv.watch.drive ? ', because the old one was in Google Drive' : '') + '. Pick it on Settings.</div>');
       if (r.err) h += '<div class="warn">Not everything came over: ' + esc(r.err) + ' The questions that did are on the Questions tab. To try again, delete this one and copy it again.</div>';
       if (r.setErr) h += '<div class="warn">Its settings didn\'t save: ' + esc(r.setErr) + ' Look at the Settings tab before you assign it.</div>';
       if (r.artErr) h += '<div class="warn">The article is not showing yet: ' + esc(r.artErr) + ' You can try again in Settings, with Refresh the article.</div>';
@@ -678,7 +776,7 @@
       if (a === 'look') { close(); if (ctx.openAssignment) ctx.openAssignment(b.getAttribute('data-id'), 'questions'); }
     });
     layer.addEventListener('input', function (e) { if (e.target.id === 'siFind') drawList(); });
-    layer.addEventListener('change', function (e) { if (e.target.id !== 'siGame') return; conv = e.target.checked ? asGame(raw) : raw; $('siSays').innerHTML = saysHtml(conv); layer.querySelector('[data-si="make"]').textContent = conv.play ? 'Make the game' : 'Make the Classwork'; });
+    layer.addEventListener('change', function (e) { if (e.target.id !== 'siGame') return; conv = e.target.checked ? asGame(raw) : raw; $('siSays').innerHTML = saysHtml(conv); layer.querySelector('[data-si="make"]').textContent = makeWords(conv); });
     layer.addEventListener('keydown', function (e) {
       if (e.key !== 'Enter' || busy) return;
       if (e.target.id === 'siLink') { e.preventDefault(); read(e.target.value.trim()); }
@@ -696,9 +794,10 @@
     // one request: its answer, or a failure for anything but ok
     var send = function (action, data) { return Promise.resolve(ask(action, data)).then(function (x) { if (!x || !x.ok) throw x; return x; }); };
     var chunks = function (list, size, one) { var at = 0, next = function () { if (at >= list.length) return null; var part = list.slice(at, at + size); at += part.length; return one(part, at).then(next); }; return Promise.resolve().then(next); };
-    say(conv.play ? 'Making the game...' : 'Making the Classwork...');
+    say(conv.play ? 'Making the game...' : conv.video ? 'Making the Video Check...' : 'Making the Classwork...');
     var fresh = { title: title, kind: 'Assessment', type: 'Classwork', group: unit, periods: 'Test' };
     if (conv.play) fresh.game = true;
+    if (conv.video) fresh.watch = true;
     return send('checkMake', fresh).then(function (x) {
       r.id = x.id;
       return send('checkEdit', { ids: [r.id], set: { open: false, points: conv.points } }).then(function () { r.closed = true; }, function (e) { r.setErr = problem(e); });
@@ -742,5 +841,5 @@
     }).then(function () { return r; });
   }
 
-  root.SC_IMPORT = { convert: convert, asGame: asGame, gameTick: gameTick, open: open, make: make, names: NAMES, newId: newId, json: json };
+  root.SC_IMPORT = { convert: convert, asGame: asGame, gameTick: gameTick, fromVideo: fromVideo, asWatch: asWatch, watchTick: watchTick, makeWords: makeWords, whatWords: whatWords, open: open, make: make, names: NAMES, newId: newId, json: json };
 })(typeof window !== 'undefined' ? window : globalThis);
