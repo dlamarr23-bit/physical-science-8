@@ -930,6 +930,12 @@
     window.SAYS = { until: 'until it closes', preview: 'This is what students see. Nothing you do here is saved, and only you can skip ahead.',
       noClass: 'This Video Check isn\'t assigned to a class yet. Pick its classes on the Assign tab, then come back here. You can still preview it below.' };
     // The teacher's formatting, and a picture as a choice
+    // His preview saves nothing, so it never says Saved (the same words as the other assignments' preview)
+    var meta = window.setMeta;
+    window.setMeta = function (i, text, color) {
+      if (RAW && RAW.preview) text = String(text || '').replace(/^Saved \d.*$/, 'Checked (preview: not saved)').replace(/^(Draft saved|Saved as a draft).*$/, 'Not checked yet. Press Check.');
+      meta(i, text, color);
+    };
     window.words = function (x) {
       var box = mk('span', 'sck-rich'), t = x && typeof x === 'object' ? x.t : x, im;
       if (x && x.img) { im = mk('img', 'vh-cpic'); im.alt = t ? '' : 'A picture choice'; im.draggable = false; window.cpPicture(im, x.img); box.appendChild(im); }

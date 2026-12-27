@@ -795,7 +795,7 @@
     var send = function (action, data) { return Promise.resolve(ask(action, data)).then(function (x) { if (!x || !x.ok) throw x; return x; }); };
     var chunks = function (list, size, one) { var at = 0, next = function () { if (at >= list.length) return null; var part = list.slice(at, at + size); at += part.length; return one(part, at).then(next); }; return Promise.resolve().then(next); };
     say(conv.play ? 'Making the game...' : conv.video ? 'Making the Video Check...' : 'Making the Classwork...');
-    var fresh = { title: title, kind: 'Assessment', type: 'Classwork', group: unit, periods: 'Test' };
+    var fresh = { title: title, kind: 'Assessment', type: 'Classwork', group: unit, periods: 'Test', closed: true };   // closed from the start: the Launchpad reads its row at once
     if (conv.play) fresh.game = true;
     if (conv.video) fresh.watch = true;
     return send('checkMake', fresh).then(function (x) {
