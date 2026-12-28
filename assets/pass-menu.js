@@ -44,6 +44,7 @@
    links (replacements to pick) and how much of each free limit the site has used.
    Lesson Plans (Donny, 2026-11-25): the teacher's menu links to lesson-plans.html, his day-by-day plans (moved from his
    LESSON PLANS Google Doc), saved through the bridge (lessonPlans, saveLessonPlans).
+   Class videos (Donny, 2026-12-28): the teacher's menu links to class-videos.html, every video on the class video site.
 
    window.PS8Pass: view(), onChange(fn), ask(message) (a question for the bridge; resolves with its answer),
    theme(), setTheme("light" | "dark"), studentView(), setStudentView(on), feedback() (opens the panel). */
@@ -417,6 +418,7 @@
       }
       if(view.teacher) item("Assignment Launchpad", p + "launchpad.html");
       if(view.teacher) item("Lesson Plans", p + "lesson-plans.html");
+      if(view.teacher) item("Class videos", p + "class-videos.html");
       if(view.teacher) item("Feedback inbox", p + "feedback.html");
       if(view.teacher) item("Site check", p + "site-check.html");
       if(view.teacher) item("Student view").addEventListener("click", function(){ closeMenu(); setStudentView(true); });

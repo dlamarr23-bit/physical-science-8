@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Class videos · Physical Science 8</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="/assets/favicon-512.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="stylesheet" href="/assets/style.css">
+<script>/* dark mode chosen in the Class Pass menu (pass-menu.js), set before the page draws */try{if(localStorage.getItem("ps8-theme")==="dark")document.documentElement.setAttribute("data-theme","dark")}catch(e){}</script>
+<script src="/assets/icons.js" defer></script>
+<script src="/assets/app.js" defer></script>
+<link rel="stylesheet" href="/pass/test/assets/question-kinds.css">
+<link rel="stylesheet" href="/pass/test/assets/video-player.css">
+<script src="/assets/pass-menu.js" defer></script>
+<script src="/pass/test/assets/test-pass.js" defer></script><!-- the Launchpad's sign-in (IS8ClassPass): the list of videos comes from the Assessments web app -->
+<script src="/pass/test/assets/video-player.js" defer></script>
+<style>
+  .cv{ max-width:900px; }
+  .cv h1{ font-size:1.9rem; margin:0 0 4px; }
+  .cv-sub{ color:var(--ink-soft); margin:0 0 18px; }
+  .cv [hidden]{ display:none !important; }
+  .cv-panel{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px 22px; margin:0 0 22px; box-shadow:var(--shadow-sm); }
+  .cv-tools{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:0 0 10px; }
+  .cv-tools input{ flex:1 1 260px; min-width:0; min-height:42px; padding:8px 14px; border:1.5px solid var(--line); border-radius:10px; font:inherit; background:var(--card); color:var(--ink); }
+  .cv-btn{ white-space:nowrap; min-height:36px; padding:7px 14px; border-radius:999px; font:inherit; font-size:.85rem; font-weight:700; cursor:pointer; border:1.5px solid var(--line); background:var(--card); color:var(--ink); }
+  .cv-btn:hover{ border-color:var(--accent); color:var(--accent-dark); }
+  .cv-btn:disabled{ opacity:.6; cursor:default; }
+  .cv-btn.main{ background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+  .cv-list{ list-style:none; margin:0; padding:0; }
+  .cv-list li{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; padding:10px 0; border-top:1px solid var(--line); }
+  .cv-list b{ flex:1 1 260px; min-width:0; overflow-wrap:anywhere; }
+  .cv-list small{ color:var(--ink-soft); margin-right:6px; }
+  .cv-dlg{ width:min(860px, calc(100vw - 24px)); max-height:calc(100vh - 24px); overflow:auto; padding:16px 18px; border:0; border-radius:16px; background:var(--card); color:var(--ink); box-shadow:0 18px 60px rgba(0,0,0,.35); }
+  .cv-dlg::backdrop{ background:rgba(15,20,35,.6); }
+  .cv-dlg-head{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 10px; }
+  .cv-dlg-head h2{ font-size:1.2rem; margin:0; }
+  /* the picture leaves room for the words and buttons under it */
+  .cv-dlg .qkv:not(.full) .qk-frame{ width:min(100%, calc((100vh - 230px) * var(--qkv-r))); margin:0 auto; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/index.html" style="text-decoration:none;">
+            <img class="mascot" src="/assets/mascot.png" alt="Physical Science 8 mascot: a cartoon scientist heating a sample over a Bunsen burner">
+      <span>Mr. LaMarr&rsquo;s Physical Science Classroom<small>Placerita Junior High - Grade 8</small></span>
+    </a>
+    <nav class="inline-links" aria-label="Site">
+      <a href="/index.html">Home</a>
+      <a href="/flashcards.html">Review</a>
+      <a href="/sims.html">Sims</a>
+      <a href="/extra-credit.html">Extra Credit</a>
+      <a href="/glossary.html">Glossary</a>
+      <a href="/leaderboard.html" class="nav-board">Leaderboard</a>
+    </nav>
+    <button class="menu-btn" id="openDrawer" aria-label="Open table of contents">&#9776; Contents</button>
+    <div class="cp-menu" id="cpMenu"><button class="cp-chip" type="button" aria-haspopup="true" aria-expanded="false"><span class="cp-tag">Class Pass</span><span class="cp-who">Sign in</span></button></div>
+  </div>
+</div>
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+<div class="drawer" id="drawer">
+  <button class="drawer-close" id="closeDrawer" aria-label="Close">&times;</button>
+  <h3>Table of Contents</h3>
+  <div class="unit-block">
+      <a class="unit-title" href="/energy-of-motion.html">Unit 1: Energy of Motion</a>
+      <ul><li><a class="" href="/frames-of-reference.html"><span class="check" data-chapter="u1-t1"></span> Frames of Reference</a></li><li><a class="" href="/speed-and-distance-time-graphs.html"><span class="check" data-chapter="u1-t2"></span> Speed and Distance/Time Graphs</a></li><li><a class="" href="/inertia-and-net-forces.html"><span class="check" data-chapter="u1-t3"></span> Inertia and Net Forces</a></li><li><a class="" href="/energy-transfer-via-friction.html"><span class="check" data-chapter="u1-t4"></span> Energy Transfer via Friction</a></li><li><a class="" href="/mass-and-acceleration.html"><span class="check" data-chapter="u1-t5"></span> Mass and Acceleration</a></li><li><a class="" href="/collisions-and-newtons-third-law.html"><span class="check" data-chapter="u1-t6"></span> Collisions and Newton&#x27;s Third Law</a></li></ul>
+    </div><div class="unit-block">
+      <a class="unit-title" href="/gravity-and-energy-related-to-position.html">Unit 2: Gravity &amp; Energy Related to Position</a>
+      <ul><li><a class="" href="/gravitational-potential-energy.html"><span class="check" data-chapter="u2-t1"></span> Gravitational Potential Energy</a></li><li><a class="" href="/universal-law-of-gravity.html"><span class="check" data-chapter="u2-t2"></span> Universal Law of Gravity</a></li><li><a class="" href="/gravitational-potential-energy-to-kinetic-energy.html"><span class="check" data-chapter="u2-t3"></span> Gravitational Potential Energy to Kinetic Energy</a></li></ul>
+    </div><div class="unit-block">
+      <a class="unit-title" href="/electricity-and-magnetism.html">Unit 3: Electricity &amp; Magnetism</a>
+      <ul><li><a class="" href="/magnetism.html"><span class="check" data-chapter="u3-t1"></span> Magnetism</a></li><li><a class="" href="/electromagnetic-fields.html"><span class="check" data-chapter="u3-t2"></span> Electromagnetic Fields</a></li></ul>
+    </div><div class="unit-block">
+      <a class="unit-title" href="/waves-transmitting-energy-and-information.html">Unit 4: Waves Transmitting Energy &amp; Information</a>
+      <ul><li><a class="" href="/intro-to-wave-properties.html"><span class="check" data-chapter="u4-t1"></span> Intro to Wave Properties</a></li><li><a class="" href="/light-waves.html"><span class="check" data-chapter="u4-t2"></span> Light Waves</a></li><li><a class="" href="/waves-and-information-technology.html"><span class="check" data-chapter="u4-t3"></span> Waves &amp; Information Technology</a></li></ul>
+    </div><div class="unit-block">
+      <a class="unit-title" href="/thermal-energy-and-heat-flow.html">Unit 5: Thermal Energy &amp; Heat Flow</a>
+      <ul><li><a class="" href="/energy-transfer-and-temperature.html"><span class="check" data-chapter="u5-t1"></span> Energy Transfer and Temperature</a></li><li><a class="" href="/changes-in-energy-at-the-molecular-level.html"><span class="check" data-chapter="u5-t2"></span> Changes in Energy at the Molecular Level</a></li><li><a class="" href="/phase-changes-and-energy-transfer.html"><span class="check" data-chapter="u5-t3"></span> Phase Changes and Energy Transfer</a></li></ul>
+    </div><div class="unit-block">
+      <a class="unit-title" href="/chemical-energy-and-reactions.html">Unit 6: Chemical Energy &amp; Reactions</a>
+      <ul><li><a class="" href="/molecular-composition.html"><span class="check" data-chapter="u6-t1"></span> Molecular Composition</a></li><li><a class="" href="/physical-and-chemical-properties.html"><span class="check" data-chapter="u6-t2"></span> Physical and Chemical Properties</a></li><li><a class="" href="/conservation-of-matter.html"><span class="check" data-chapter="u6-t3"></span> Conservation of Matter</a></li><li><a class="" href="/synthetic-vs-natural.html"><span class="check" data-chapter="u6-t4"></span> Synthetic vs. Natural</a></li></ul>
+    </div>
+</div>
+<main class="container cv">
+  <h1>Class videos</h1>
+  <p class="cv-sub">Every video on your class video site. Only you can see this page.</p>
+  <p class="cp-msg" id="cvStatus" role="status">Opening your videos...</p>
+  <div class="cv-panel" id="cvLocked" hidden>
+    <p id="cvLockedText"></p>
+    <button class="btn" type="button" id="cvSignIn"></button>
+  </div>
+  <div class="cv-panel" id="cvMain" hidden>
+    <div class="cv-tools">
+      <input type="search" id="cvFind" placeholder="Type to find a video" aria-label="Find a video" autocomplete="off">
+      <button class="cv-btn" type="button" id="cvAgain">Look again</button>
+    </div>
+    <p class="cp-msg" id="cvCount" role="status"></p>
+    <ul class="cv-list" id="cvList"></ul>
+  </div>
+</main>
+<script>
+/* Class videos (Donny, 2026-12-28): the teacher's page with every video on the class video site (ps8-videos.pages.dev), opened from
+   his menu. The list is private: it comes from the Assessments web app (checkClassVideos in SelfCheckVideo.gs, the same list as Pick
+   a class video), which answers only his sign-in. Never put the list or its address in this file: anyone can read the file. */
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var videos = null, loading = false, go = null;
+  function el(tag, cls, text){ var n = document.createElement(tag); if(cls) n.className = cls; if(text != null) n.textContent = text; return n; }
+  function button(text, cls, fn){ var b = el("button", cls, text); b.type = "button"; b.addEventListener("click", function(){ fn(b); }); return b; }
+  function clock(s){ return Math.floor(s / 60) + ":" + ("0" + s % 60).slice(-2); }
+  function flat(t){ return String(t).toLowerCase().replace(/[\u2018\u2019']/g, "").replace(/[^a-z0-9]+/g, " ").trim(); }
+  function status(text, bad){ var s = $("cvStatus"); s.className = "cp-msg" + (bad ? " bad" : ""); s.textContent = text || ""; }
+
+  function teacher(){ var v = window.PS8Pass.view(); return Boolean(v && v.teacher); }
+  function shut(text, label, fn){
+    videos = null;
+    $("cvList").textContent = "";
+    var d = document.querySelector(".cv-dlg"); if(d) d.close();
+    $("cvMain").hidden = true;
+    $("cvLocked").hidden = false;
+    $("cvLockedText").textContent = text;
+    $("cvSignIn").textContent = label;
+    go = fn;
+    status("");
+  }
+  function toLaunchpad(){
+    shut("Your videos use the Launchpad's sign-in, and it isn't on in this browser. Open the Launchpad, sign in there, then come back to this page.",
+      "Open the Launchpad", function(){ location.href = "/launchpad.html"; });
+  }
+  function look(){
+    if(!teacher()){
+      var sv = Boolean(window.PS8Pass.studentView());
+      return shut(sv ? "You are in student view, and students can't open this page. Leave student view to see it." : "This page is only for Mr. LaMarr. Sign in with the teacher password to see it.",
+        sv ? "Leave student view" : "Teacher sign in", function(){ if(sv) window.PS8Pass.setStudentView(false); else window.PS8Pass.teacherSignIn(); });
+    }
+    if(!videos) load(false);
+  }
+  function load(fresh){
+    var CP = window.IS8ClassPass, st = CP && CP.who();
+    if(!st) return status("The sign-in didn't load. Reload this page.", true);
+    if(!st.signedIn || !st.teacher) return toLaunchpad();
+    if(loading) return;
+    loading = true;
+    $("cvLocked").hidden = true;
+    $("cvAgain").disabled = true;
+    status("Getting your videos...");
+    CP.send("checkClassVideos", {fresh: fresh}).then(function(r){
+      if(!teacher()) return;
+      if(r && r.error === "signin") return toLaunchpad();
+      if(!r || !r.ok) return status(r && r.message || "The list did not load. Try again in a minute.", true);
+      if(!r.setUp) return status("Your video list isn't connected yet. In an assignment, open Settings, press Pick a class video, and paste your list address there once.", true);
+      videos = r.videos;
+      status("");
+      $("cvMain").hidden = false;
+      draw();
+    }, function(){ status("No answer. Check the internet and reload this page.", true); })
+      .then(function(){ loading = false; $("cvAgain").disabled = false; });
+  }
+
+  function draw(){
+    var words = flat($("cvFind").value).split(" ").filter(String), ul = $("cvList"), n = 0;
+    ul.textContent = "";
+    (videos || []).forEach(function(v){
+      var t = flat(v.t + " " + v.g);
+      if(!words.every(function(w){ return t.indexOf(w) !== -1; })) return;
+      n++;
+      var li = el("li");
+      li.appendChild(el("b", null, v.t));
+      li.appendChild(el("small", null, (v.secs ? clock(v.secs) + " \u00b7 " : "") + (v.cap ? "Captions" : "No captions")));
+      var w = button("Watch", "cv-btn main", function(){ watch(v); }), c = button("Copy link", "cv-btn", function(b){ copy(v, b); });
+      w.setAttribute("aria-label", "Watch " + v.t);
+      c.setAttribute("aria-label", "Copy the link to " + v.t);
+      li.appendChild(w); li.appendChild(c);
+      ul.appendChild(li);
+    });
+    $("cvCount").textContent = !videos.length ? "There are no videos on your class video site yet." : !n ? "No video with those words." :
+      words.length ? n + " of " + videos.length + " videos" : n + (n === 1 ? " video" : " videos");
+  }
+  function copy(v, b){
+    var no = function(){ window.prompt("Copy this link:", v.link); };
+    if(!navigator.clipboard) return no();
+    navigator.clipboard.writeText(v.link).then(function(){ b.textContent = "Copied"; setTimeout(function(){ b.textContent = "Copy link"; }, 1800); }, no);
+  }
+  function watch(v){
+    var d = el("dialog", "cv-dlg"), head = el("div", "cv-dlg-head"), h = el("h2", null, v.t), box = el("div", "qk-video");
+    h.id = "cvDlgTitle"; d.setAttribute("aria-labelledby", "cvDlgTitle");
+    head.appendChild(h);
+    head.appendChild(button("Close", "cv-btn", function(){ d.close(); }));
+    d.appendChild(head); d.appendChild(box);
+    d.addEventListener("click", function(e){ if(e.target === d) d.close(); });
+    d.addEventListener("close", function(){ var p = d.querySelector("video"); if(p){ p.pause(); p.removeAttribute("src"); p.load(); } d.remove(); });
+    window.VIDEO_PLAYER.make({src: v.link, link: v.link}, box, function(link, cls, words){
+      var a = el("a", cls, words.replace("small window", "new tab")); a.href = link; a.target = "_blank"; a.rel = "noopener noreferrer"; return a;
+    });
+    document.body.appendChild(d);
+    d.showModal();
+  }
+
+  $("cvSignIn").addEventListener("click", function(){ if(go) go(); });
+  $("cvAgain").addEventListener("click", function(){ load(true); });
+  $("cvFind").addEventListener("input", draw);
+  // the other scripts are deferred, so they run after this one
+  document.addEventListener("DOMContentLoaded", function(){ window.PS8Pass.onChange(look); look(); });
+})();
+</script>
+</body>
+</html>
