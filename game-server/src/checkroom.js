@@ -28,6 +28,7 @@ export class CheckRoom {
     this.ctx = game.ctx;
     this.pack = null;      // { at, v, key, p }: the questions, read once
     this.hmac = null;
+    this.now = new Map();  // each student's checks as they are this moment (the storage has the same a little later)
   }
 
   async load() {
@@ -85,10 +86,11 @@ export class CheckRoom {
     if (!(t.x > Date.now())) return say({ error: 'ticket' });
     if (t.no && t.no.includes(String(r.q))) return say({ error: 'google' });   // his own points or a dispute: only Google knows
     if (t.pv) return say(this.out(check(pack.p, t, {}, r)));
-    // From here to the put nothing else runs in this room, so two checks at once count as two
-    const at = 'qcs:' + t.c, had = await this.ctx.storage.get(at), st = join(had && had.e === t.e ? had.st : null, t.st || {});
+    const at = 'qcs:' + t.c, kept = this.now.get(at) || await this.ctx.storage.get(at);
+    // From here to this.now.set nothing waits, so two checks at once count as two
+    const had = this.now.get(at) || kept, st = join(had && had.e === t.e ? had.st : null, t.st || {});
     const out = check(pack.p, t, st, r);
-    if (out.check || out.result) await this.ctx.storage.put(at, { e: t.e, st: keep(st) });
+    if (out.check || out.result) { const next = { e: t.e, st: keep(st) }; this.now.set(at, next); await this.ctx.storage.put(at, next); }
     return say(this.out(out));
   }
   out(o) {
@@ -99,6 +101,7 @@ export class CheckRoom {
 
   async alarm() {
     this.pack = null;
+    this.now.clear();
     await this.ctx.storage.deleteAll();
   }
 }
