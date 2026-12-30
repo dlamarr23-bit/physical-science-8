@@ -1,6 +1,6 @@
 // MADE BY class-tools scripts/test-fast.js (npm run build there) from the assignments program's own grading code. Never edit this file.
 // It grades one pressed "Check answer" for checkroom.js. There is no answer key in it: the questions are only in the room.
-export const GRADER = '811a8f9e0749';
+export const GRADER = '96fff27a894a';
 // The MD5 the program uses to keep a long answer short (scHash). The letters outside plain English are handled as Google does it: UTF-8.
 function scHash(s) {
   const b = new TextEncoder().encode(String(s)), n = ((b.length + 8) >> 6) + 1, w = new Int32Array(n * 16), K = scHash.K || (scHash.K = Int32Array.from({ length: 64 }, (_, i) => Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) | 0));
@@ -123,7 +123,7 @@ function scFsCheck(p, t, st, req) {
 function scFsWatch(it, req, st) {
   if (!it || it.kind === 'note') return { error: 'nocheck', message: SC_TS_NOTES.noCheck };
   var seen = st.vn = st.vn || {}, had = seen[it.id] || { n: 0, a: '' }, text = scVdText1(it, req.a), n = Math.max(had.n, Math.min(40, Math.floor(Number(req.n)) || 0)), tries = {};
-  if (scVdWrong(it, text)) seen[it.id] = { n: had.a === text ? had.n : Math.min(40, n + 1), a: String(text).slice(0, 60) };
+  if (scVdWrong(it, text)) seen[it.id] = { n: had.a === String(text).slice(0, 90) ? had.n : Math.min(40, n + 1), a: String(text).slice(0, 90) };
   tries[it.id] = []; while (tries[it.id].length < n) tries[it.id].push(tries[it.id].length + 1);
   return { result: scVdRes(scGrade(it, text, { code: '', answers: {}, extra: { vd: { n: tries } } })) };
 }
@@ -1278,7 +1278,7 @@ function scRlCredited(item, answer, rec) {
   if (!text) return false;
   if (item.fullAll) return true;
   var name = scRlName(rec.name), per = scRlPeriodKey(rec.period);
-  return item.full.some(function (e) { return (e.c ? e.c === rec.code : e.n === name && (!e.p || e.p === per)) && e.a === text; });
+  return item.full.some(function (e) { return (e.c ? e.c === String(rec.code).replace(/~2$/, '') : e.n === name && (!e.p || e.p === per)) && e.a === text; });
 }
 function scRlFullResult(res) {
   var out = {};
@@ -2291,10 +2291,28 @@ function scUpGrade(item, answer, rec) {
   return { status: 'correct', message: scUpSaid[item.kind] || scUpSaid.upload };
 }
 function scVdPicks(item) { return !(item.ts && item.ts.lesson) && item.kind === 'choice' || item.kind === 'truefalse'; }
-function scVdWrong(item, text) { if (!scVdPicks(item) || !text) return false; var p = scTrPicks(item, text); return p.length > 0 && !scTrSame(p, item.right); }
+var SC_VD_PARTS = { match: 1, sort: 1, order: 1, dragwords: 1, labeldrag: 1, dropdown: 1, grid: 1, mixed: 0, boxes: 0, table: 0, exact: 0, elements: 0 };
+function scVdParts(item) { return !(item.ts && item.ts.lesson) && SC_VD_PARTS.hasOwnProperty(item.kind); }
+function scVdWrong(item, text) {
+  if (!text) return false;
+  if (scVdParts(item)) return SC_VD_PARTS[item.kind] === 1 && scVdPartsGrade(item, text).status === 'incorrect';
+  if (!scVdPicks(item)) return false;
+  var p = scTrPicks(item, text); return p.length > 0 && !scTrSame(p, item.right);
+}
+function scVdPartsGrade(item, s) {
+  var h = SC_KINDS[item.kind], raw = h.grade(item, s, null) || {}, g = scTsGrade(item, s, raw), out = { status: g.status };
+  if (item.kind === 'boxes' && raw.message) g.message = raw.message;
+  if (g.status === 'blank') return { status: 'blank', message: '' };
+  if (g.status !== 'correct') out.status = g.credit >= 0.5 ? 'partial' : 'incorrect';
+  out.message = out.status === 'correct' ? 'Correct, nice work!' : (out.status === 'partial' ? 'Partly right. ' : 'Not quite. ') + [String(g.message || '').replace(/^(Partly right|Not quite)\.\s*/, '').replace(/^Score: \d+\/\d+\.\s*/, ''), g.said ? '' : item.missFb || ''].filter(String).join(' ');
+  out.message = out.message.trim();
+  if (g.marks) out.marks = g.marks;
+  return out;
+}
 function scVdText1(item, answer) {
   if (item.ts && item.ts.lesson) return scLsText(item, answer);
   if (scVdPicks(item)) return scTrPicks(item, answer).map(function (n) { return n + 1; }).join(',');
+  if (scVdParts(item) && SC_KINDS[item.kind].clean) return SC_KINDS[item.kind].clean(item, answer);
   return String(answer == null ? '' : answer).slice(0, SC_MAX_ANSWER).trim();
 }
 function scVdTries(rec, id) { var vd = rec && rec.extra && rec.extra.vd, n = vd && vd.n && vd.n[id]; return n ? n.length : 0; }
@@ -2314,6 +2332,11 @@ function scVdGrade(item, answer, rec, res) {
       out.message = 'Not quite. ' + (fb ? fb + ' ' : '') + (many && p.length !== n ? 'This question has ' + n + ' right answers, and you picked ' + p.length + '. ' : '') +
         (many ? 'Pick the ' + n + ' right answers, then press Check again.' : 'Pick another answer and press Check again.');
     }
+  } else if (scVdParts(item)) {
+    var w = scVdPartsGrade(item, s), late = w.status === 'correct' && SC_VD_PARTS[item.kind] === 1 && scVdTries(rec, item.id) > 0 && !item.ts.retry;
+    out.status = late ? 'partial' : w.status;
+    out.message = late ? 'Correct now! It took more than one try, so this one counts for partial credit.' : w.message;
+    if (w.marks) out.marks = w.marks;
   } else {
     var g = item.kind === 'short' ? scTrShort(item, s) : res || {};
     out.status = g.status || 'blank';
@@ -2323,7 +2346,7 @@ function scVdGrade(item, answer, rec, res) {
   out.credit = item.grading.credit[out.status] || 0;
   return out;
 }
-function scVdRes(res) { return { status: res.status, message: res.message }; }
+function scVdRes(res) { var o = { status: res.status, message: res.message }; if (res.marks) o.marks = res.marks; return o; }
 function scWnRules(v) { return { progress: v.tsProgress === true, wins: v.tsWins === true, winsPic: String(v.tsWinsPic || '').trim(), sayIt: v.tsSay === true, levels: v.tsLevels === true, levelsLock: v.tsLevelsLock !== false }; }
 function scWnTitle(t, k) {
   var m = /^\s*(stage|level)\s*(\d+)\s*[:.)\-]\s*(.*)$/i.exec(t), b = /^\s*boss(\s*level)?\s*[:.)\-]\s*(.*)$/i.exec(t);
