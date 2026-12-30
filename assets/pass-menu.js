@@ -45,6 +45,7 @@
    Lesson Plans (Donny, 2026-11-25): the teacher's menu links to lesson-plans.html, his day-by-day plans (moved from his
    LESSON PLANS Google Doc), saved through the bridge (lessonPlans, saveLessonPlans).
    Class videos (Donny, 2026-12-28): the teacher's menu links to class-videos.html, every video on the class video site.
+   Another teacher can watch there with the viewing code from that page's own button (2026-12-30); it opens no other page.
 
    window.PS8Pass: view(), onChange(fn), ask(message) (a question for the bridge; resolves with its answer),
    theme(), setTheme("light" | "dark"), studentView(), setStudentView(on), feedback() (opens the panel). */

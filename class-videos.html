@@ -35,6 +35,13 @@
   .cv-list b{ flex:1 1 260px; min-width:0; overflow-wrap:anywhere; }
   .cv-list small{ color:var(--ink-soft); margin-right:6px; }
   .cv-dlg{ width:min(860px, calc(100vw - 24px)); max-height:calc(100vh - 24px); overflow:auto; padding:16px 18px; border:0; border-radius:16px; background:var(--card); color:var(--ink); box-shadow:0 18px 60px rgba(0,0,0,.35); }
+  .cv-code{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:18px 0 0; padding:16px 0 0; border-top:1px solid var(--line); }
+  .cv-code label{ flex:1 0 100%; font-weight:700; }
+  .cv-code input{ flex:1 1 220px; min-width:0; min-height:42px; padding:8px 14px; border:1.5px solid var(--line); border-radius:10px; font:inherit; background:var(--card); color:var(--ink); }
+  .cv-code p{ flex:1 0 100%; margin:0; }
+  .cv-now{ font-size:1.5rem; font-weight:800; margin:14px 0; overflow-wrap:anywhere; user-select:all; }
+  .cv-row{ display:flex; flex-wrap:wrap; gap:10px; }
+  .cv-dlg.small{ width:min(560px, calc(100vw - 24px)); }
   .cv-dlg::backdrop{ background:rgba(15,20,35,.6); }
   .cv-dlg-head{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 10px; }
   .cv-dlg-head h2{ font-size:1.2rem; margin:0; }
@@ -87,16 +94,24 @@
 </div>
 <main class="container cv">
   <h1>Class videos</h1>
-  <p class="cv-sub">Every video on your class video site. Only you can see this page.</p>
-  <p class="cp-msg" id="cvStatus" role="status">Opening your videos...</p>
+  <p class="cv-sub" id="cvSub">Mr. LaMarr&rsquo;s class videos.</p>
+  <p class="cp-msg" id="cvStatus" role="status">Opening the videos...</p>
   <div class="cv-panel" id="cvLocked" hidden>
     <p id="cvLockedText"></p>
     <button class="btn" type="button" id="cvSignIn"></button>
+    <form class="cv-code" id="cvCodeForm" hidden>
+      <label for="cvCode">Another teacher? Type your viewing code.</label>
+      <input type="text" id="cvCode" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button class="cv-btn" type="submit" id="cvCodeGo">Open the videos</button>
+      <p class="cp-msg" id="cvCodeMsg" role="status"></p>
+    </form>
   </div>
   <div class="cv-panel" id="cvMain" hidden>
     <div class="cv-tools">
       <input type="search" id="cvFind" placeholder="Type to find a video" aria-label="Find a video" autocomplete="off">
       <button class="cv-btn" type="button" id="cvAgain">Look again</button>
+      <button class="cv-btn" type="button" id="cvShare" hidden>Viewing code</button>
+      <button class="cv-btn" type="button" id="cvOut" hidden>Sign out</button>
     </div>
     <p class="cp-msg" id="cvCount" role="status"></p>
     <ul class="cv-list" id="cvList"></ul>
@@ -105,11 +120,28 @@
 <script>
 /* Class videos (Donny, 2026-12-28): the teacher's page with every video on the class video site (ps8-videos.pages.dev), opened from
    his menu. The list is private: it comes from the Assessments web app (checkClassVideos in SelfCheckVideo.gs, the same list as Pick
-   a class video), which answers only his sign-in. Never put the list or its address in this file: anyone can read the file. */
+   a class video), which answers only his sign-in. Never put the list or its address in this file: anyone can read the file.
+   Another teacher can look (Donny, 2026-12-30: viewing only): his Viewing code button makes a code, which they type here once. It
+   opens this list from the site's own server (/api/class-videos) with Watch and no Copy link, and nothing else on the site. The key
+   the code gives is kept on their device (ps8-videos-view-v1); a new code, or Turn off, stops the old one. */
 (function(){
   "use strict";
   var $ = function(id){ return document.getElementById(id); };
-  var videos = null, loading = false, go = null;
+  var videos = null, loading = false, go = null, viewer = false;   // viewer: another teacher, with the viewing code
+  var KEY = "ps8-videos-view-v1", mem = "";
+  function key(){ try { return localStorage.getItem(KEY) || mem; } catch(e){ return mem; } }
+  function keep(k){ mem = k; try { if(k) localStorage.setItem(KEY, k); else localStorage.removeItem(KEY); } catch(e){ /* this visit only */ } }
+  // the site's own server: the answer, or an Error with words to show and .status
+  function api(method, path, body, k){
+    var h = {"X-IS8-Editor": "1"};
+    if(body) h["Content-Type"] = "application/json";
+    if(k) h["X-Video-Guest"] = k;
+    return fetch("/api/class-videos" + path, {method: method, headers: h, body: body ? JSON.stringify(body) : undefined, credentials: "same-origin", cache: "no-store"})
+      .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(d){
+        if(r.ok) return d;
+        var err = new Error(d.error || "That did not work. Try again in a minute."); err.status = r.status; throw err;
+      }); }, function(){ throw new Error("No answer. Check the internet and try again."); });
+  }
   function el(tag, cls, text){ var n = document.createElement(tag); if(cls) n.className = cls; if(text != null) n.textContent = text; return n; }
   function button(text, cls, fn){ var b = el("button", cls, text); b.type = "button"; b.addEventListener("click", function(){ fn(b); }); return b; }
   function clock(s){ return Math.floor(s / 60) + ":" + ("0" + s % 60).slice(-2); }
@@ -117,8 +149,10 @@
   function status(text, bad){ var s = $("cvStatus"); s.className = "cp-msg" + (bad ? " bad" : ""); s.textContent = text || ""; }
 
   function teacher(){ var v = window.PS8Pass.view(); return Boolean(v && v.teacher); }
-  function shut(text, label, fn){
+  function shut(text, label, fn, code){
     videos = null;
+    $("cvSub").textContent = "Mr. LaMarr\u2019s class videos.";
+    $("cvCodeForm").hidden = !code;
     $("cvList").textContent = "";
     var d = document.querySelector(".cv-dlg"); if(d) d.close();
     $("cvMain").hidden = true;
@@ -135,10 +169,44 @@
   function look(){
     if(!teacher()){
       var sv = Boolean(window.PS8Pass.studentView());
-      return shut(sv ? "You are in student view, and students can't open this page. Leave student view to see it." : "This page is only for Mr. LaMarr. Sign in with the teacher password to see it.",
-        sv ? "Leave student view" : "Teacher sign in", function(){ if(sv) window.PS8Pass.setStudentView(false); else window.PS8Pass.teacherSignIn(); });
+      if(!sv && key()) return loadViewer(false);
+      viewer = false;
+      return shut(sv ? "You are in student view, and students can't open this page. Leave student view to see it." : "This page is only for Mr. LaMarr and teachers he shares it with.",
+        sv ? "Leave student view" : "Teacher sign in", function(){ if(sv) window.PS8Pass.setStudentView(false); else window.PS8Pass.teacherSignIn(); }, !sv);
     }
+    if(viewer) videos = null;   // he signed in where a viewing code was used
+    viewer = false;
     if(!videos) load(false);
+  }
+  // another teacher, with the key their viewing code gave
+  function loadViewer(fresh){
+    if(loading || (videos && viewer && !fresh)) return;
+    loading = viewer = true;
+    $("cvLocked").hidden = true;
+    $("cvAgain").disabled = true;
+    status("Getting the videos...");
+    var k = key();
+    api("GET", "", null, k).then(function(r){
+      if(!viewer || key() !== k) return;
+      videos = r.videos || [];
+      open();
+    }, function(err){
+      if(!viewer) return;
+      if(err.status !== 401) return status(err.message, true);
+      keep("");
+      look();
+      codeMsg(err.message, true);
+    }).then(function(){ loading = false; $("cvAgain").disabled = false; if(teacher() && !videos) look(); });
+  }
+  function codeMsg(text, bad){ var m = $("cvCodeMsg"); m.className = "cp-msg" + (bad ? " bad" : ""); m.textContent = text || ""; }
+  function open(){
+    status("");
+    $("cvSub").textContent = viewer ? "Every video on Mr. LaMarr\u2019s class video site. You are signed in to watch." : "Every video on your class video site. Only you and teachers with your viewing code can see this page.";
+    $("cvShare").hidden = viewer;
+    $("cvOut").hidden = !viewer;
+    $("cvLocked").hidden = true;
+    $("cvMain").hidden = false;
+    draw();
   }
   function load(fresh){
     var CP = window.IS8ClassPass, st = CP && CP.who();
@@ -155,9 +223,7 @@
       if(!r || !r.ok) return status(r && r.message || "The list did not load. Try again in a minute.", true);
       if(!r.setUp) return status("Your video list isn't connected yet. In an assignment, open Settings, press Pick a class video, and paste your list address there once.", true);
       videos = r.videos;
-      status("");
-      $("cvMain").hidden = false;
-      draw();
+      open();
     }, function(){ status("No answer. Check the internet and reload this page.", true); })
       .then(function(){ loading = false; $("cvAgain").disabled = false; });
   }
@@ -175,10 +241,11 @@
       var w = button("Watch", "cv-btn main", function(){ watch(v); }), c = button("Copy link", "cv-btn", function(b){ copy(v, b); });
       w.setAttribute("aria-label", "Watch " + v.t);
       c.setAttribute("aria-label", "Copy the link to " + v.t);
-      li.appendChild(w); li.appendChild(c);
+      li.appendChild(w);
+      if(!viewer) li.appendChild(c);
       ul.appendChild(li);
     });
-    $("cvCount").textContent = !videos.length ? "There are no videos on your class video site yet." : !n ? "No video with those words." :
+    $("cvCount").textContent = !videos.length ? "There are no videos on the class video site yet." : !n ? "No video with those words." :
       words.length ? n + " of " + videos.length + " videos" : n + (n === 1 ? " video" : " videos");
   }
   function copy(v, b){
@@ -186,23 +253,93 @@
     if(!navigator.clipboard) return no();
     navigator.clipboard.writeText(v.link).then(function(){ b.textContent = "Copied"; setTimeout(function(){ b.textContent = "Copy link"; }, 1800); }, no);
   }
-  function watch(v){
-    var d = el("dialog", "cv-dlg"), head = el("div", "cv-dlg-head"), h = el("h2", null, v.t), box = el("div", "qk-video");
+  // a window over the page with a title and Close
+  function windowFor(title){
+    var d = el("dialog", "cv-dlg"), head = el("div", "cv-dlg-head"), h = el("h2", null, title);
     h.id = "cvDlgTitle"; d.setAttribute("aria-labelledby", "cvDlgTitle");
     head.appendChild(h);
     head.appendChild(button("Close", "cv-btn", function(){ d.close(); }));
-    d.appendChild(head); d.appendChild(box);
+    d.appendChild(head);
     d.addEventListener("click", function(e){ if(e.target === d) d.close(); });
+    return d;
+  }
+  function watch(v){
+    var d = windowFor(v.t), box = el("div", "qk-video");
+    d.appendChild(box);
     d.addEventListener("close", function(){ var p = d.querySelector("video"); if(p){ p.pause(); p.removeAttribute("src"); p.load(); } d.remove(); });
     window.VIDEO_PLAYER.make({src: v.link, link: v.link}, box, function(link, cls, words){
+      if(viewer){ var none = el("span"); none.hidden = true; return none; }   // watching here only, no link to the file
       var a = el("a", cls, words.replace("small window", "new tab")); a.href = link; a.target = "_blank"; a.rel = "noopener noreferrer"; return a;
     });
     document.body.appendChild(d);
     d.showModal();
   }
 
+  /* the teacher's Viewing code window */
+  var WORDS = ["wave", "magnet", "rocket", "photon", "atom", "orbit", "spark", "prism", "comet", "quark", "joule", "newton"];
+  function newCode(){
+    var a = new Uint32Array(4), left = WORDS.slice(), out = [];
+    crypto.getRandomValues(a);
+    for(var i = 0; i < 3; i++) out.push(left.splice(a[i] % left.length, 1)[0]);
+    return out.join("-") + "-" + (1000 + a[3] % 9000);
+  }
+  function share(){
+    var d = windowFor("Viewing code"), now = el("p", "cv-now"), row = el("div", "cv-row"), msg = el("p", "cp-msg"), code = "";
+    d.classList.add("small");
+    d.appendChild(el("p", null, "Give this code to another teacher. They can find and watch your class videos on this page, and nothing else on your site. Anyone who has the code can use it."));
+    msg.setAttribute("role", "status");
+    var copyBtn = button("Copy directions to send", "cv-btn main", function(){
+      var text = "Mr. LaMarr's class videos\n1. Open " + location.origin + "/class-videos\n2. Type this viewing code: " + code + "\n3. Click Open the videos";
+      var no = function(){ window.prompt("Copy this:", text); };
+      if(!navigator.clipboard) return no();
+      navigator.clipboard.writeText(text).then(function(){ say("Copied. Paste it in an email to the other teacher."); }, no);
+    });
+    var makeBtn = button("", "cv-btn", function(){
+      if(code && !window.confirm("Make a new code? The old code stops working for everyone who has it.")) return;
+      save(newCode(), "Your new code is ready.");
+    });
+    var offBtn = button("Turn off", "cv-btn", function(){
+      if(window.confirm("Turn off the viewing code? Nobody but you will be able to open this page.")) save("", "Turned off. Only you can open this page now.");
+    });
+    function say(text, bad){ msg.className = "cp-msg" + (bad ? " bad" : ""); msg.textContent = text; }
+    function busy(on){ copyBtn.disabled = makeBtn.disabled = offBtn.disabled = on; }
+    function show(){
+      now.textContent = code;
+      now.hidden = copyBtn.hidden = offBtn.hidden = !code;
+      makeBtn.textContent = code ? "Make a new code" : "Make a code";
+      makeBtn.classList.toggle("main", !code);
+      row.hidden = false;
+      busy(false);
+    }
+    function bad(err){ busy(false); say(err.status === 401 ? "Your teacher sign-in ran out. Close this, sign in again from the menu, then come back." : err.message, true); }
+    function save(c, done){
+      busy(true); say("Saving...");
+      api("PUT", "/code", {code: c}).then(function(r){ code = String(r.code || ""); show(); say(done + " It can take a minute to start working everywhere."); }, bad);
+    }
+    row.hidden = true;
+    [copyBtn, makeBtn, offBtn].forEach(function(b){ row.appendChild(b); });
+    [now, row, msg].forEach(function(n){ d.appendChild(n); });
+    now.hidden = true;
+    d.addEventListener("close", function(){ d.remove(); });
+    document.body.appendChild(d);
+    d.showModal();
+    say("Loading...");
+    api("GET", "/code").then(function(r){ code = String(r.code || ""); show(); say(code ? "This code is on." : "No code yet, so only you can open this page."); }, bad);
+  }
+
+  $("cvShare").addEventListener("click", share);
+  $("cvOut").addEventListener("click", function(){ keep(""); viewer = false; codeMsg(""); look(); });
+  $("cvCodeForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var code = $("cvCode").value.trim();
+    if(!code) return;
+    $("cvCodeGo").disabled = true;
+    codeMsg("Checking...");
+    api("POST", "", {code: code}).then(function(r){ $("cvCode").value = ""; codeMsg(""); keep(r.key); look(); }, function(err){ codeMsg(err.message, true); $("cvCode").select(); })
+      .then(function(){ $("cvCodeGo").disabled = false; });
+  });
   $("cvSignIn").addEventListener("click", function(){ if(go) go(); });
-  $("cvAgain").addEventListener("click", function(){ load(true); });
+  $("cvAgain").addEventListener("click", function(){ if(viewer) loadViewer(true); else load(true); });
   $("cvFind").addEventListener("input", draw);
   // the other scripts are deferred, so they run after this one
   document.addEventListener("DOMContentLoaded", function(){ window.PS8Pass.onChange(look); look(); });

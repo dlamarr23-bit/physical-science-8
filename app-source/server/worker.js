@@ -32,6 +32,9 @@
 //     (/api/classlist/sync, with the Class list key; /api/classlist for the teacher)
 //   - keeps the guest code that lets a teacher from another school into that
 //     site without Class Pass (/api/guest, /api/guest/code for the teacher)
+//   - keeps the viewing code that lets another teacher watch the videos on
+//     that site's /class-videos page, and nothing else (/api/class-videos,
+//     /api/class-videos/code for the teacher)
 //   - takes that site's bug reports and ideas (/api/pass/feedback, anyone)
 //     for the teacher's Feedback inbox there (/api/feedback, teacher only)
 //   - shows the teacher the nightly check of that site's videos and links
@@ -598,6 +601,8 @@ async function api(request, env, url) {
 
   // A guest's way into the physical science site (the guest code; no teacher password needed).
   if (a === 'guest' && !b) return guestApi(request, env);
+  // Another teacher's way into the Class videos page (the viewing code; it opens nothing else).
+  if (a === 'class-videos' && !b) return classVideosApi(request, env);
   if (a === 'login' && method === 'POST') return login(request, env);
   if (a === 'logout' && method === 'POST') return signedCookies(json({ ok: true }), '', 0);
   if (!(await isEditor(request, env))) return json({ error: 'Sign in with the teacher password first.' }, 401);
@@ -625,7 +630,8 @@ async function api(request, env, url) {
   if (a === 'lesson-plans' && b === 'earlier' && !c && method === 'GET') return getLessonPlansEarlier(env);
   if (a === 'extra-credit-books' && !b && method === 'PUT') return putExtraCreditBooks(request, env);
   if (a === 'extra-credit-books' && b === 'earlier' && !c && method === 'GET') return getExtraCreditBooksEarlier(env);
-  if (a === 'guest' && b === 'code' && !c) return guestCodeApi(request, env);
+  if (a === 'guest' && b === 'code' && !c) return guestCodeApi(request, env, 'guest-pass');
+  if (a === 'class-videos' && b === 'code' && !c) return guestCodeApi(request, env, 'video-guest');
   if (a === 'roster') return rosterApi(request, env, url, b);
   if (a === 'feedback' && !c) return feedbackApi(request, env, url, b);
   if (a === 'links' && !c) return linksApi(request, env, b);
@@ -1021,21 +1027,52 @@ async function guestApi(request, env) {
     const key = String(request.headers.get('X-Guest') || '');
     return json({ guest: Boolean(saved && /^[0-9a-f]{64}$/.test(key) && same(key, saved.key)) });
   }
+  return codeForKey(request, saved, 'That guest code is not right. Check it and try again.');
+}
+
+// The right code gives its key, which the device keeps.
+async function codeForKey(request, saved, wrong) {
   if (request.method !== 'POST') return json({ error: 'Not found.' }, 404);
   let body;
   try { body = await request.json(); } catch { body = null; }
   const given = guestPlain(body && body.code);
   if (!saved || !given || !same(given, saved.code)) {
     await new Promise((r) => setTimeout(r, 700));
-    return json({ error: 'That guest code is not right. Check it and try again.' }, 401);
+    return json({ error: wrong }, 401);
   }
   return json({ key: saved.key });
 }
 
-// The teacher sees the code and changes it; an empty code turns guests off.
-async function guestCodeApi(request, env) {
+// The Class videos page for another teacher (Donny, 2026-12-30: view only). The viewing code (KV video-guest, made the
+// same way as the guest code) gives a key that opens this list and nothing else. The list's private address is in KV
+// (class-video-list), never in a file: it is the same one Pick a class video uses.
+async function classVideosApi(request, env) {
+  const saved = await env.FLASHCARDS.get('video-guest', 'json');
+  if (request.method !== 'GET') return codeForKey(request, saved, 'That viewing code is not right. Check it and try again.');
+  const key = String(request.headers.get('X-Video-Guest') || '');
+  if (!saved || !/^[0-9a-f]{64}$/.test(key) || !same(key, saved.key)) return json({ error: 'That viewing code has been changed or turned off. Ask Mr. LaMarr for the new one.' }, 401);
+  const late = () => json({ error: 'The list of videos did not load. Try again in a minute.' }, 502);
+  const address = await env.FLASHCARDS.get('class-video-list');
+  if (!address) return late();
+  let list;
+  try {
+    const res = await fetch(address, { redirect: 'manual' });
+    list = res.ok ? (await res.json()).videos : null;
+  } catch { list = null; }
+  if (!Array.isArray(list)) return late();
+  // the same shape and order as checkClassVideos (class-tools SelfCheckVideo.gs)
+  const videos = list.map((v) => ({
+    t: String((v && v.title) || '').slice(0, 120) || 'Video', link: String((v && v.link) || ''),
+    secs: Math.max(0, Math.round(Number(v && v.seconds) || 0)), cap: Boolean(v && v.captions === true), g: String((v && v.group) || '').slice(0, 60)
+  })).filter((v) => /^https:\/\/[^\s"'<>\\]+\.(mp4|webm|m4v)$/i.test(v.link))
+    .sort((x, y) => (x.t.toLowerCase() < y.t.toLowerCase() ? -1 : 1));
+  return json({ videos });
+}
+
+// The teacher sees a code and changes it; an empty code turns its guests off. name: the KV entry, guest-pass or video-guest.
+async function guestCodeApi(request, env, name) {
   if (request.method === 'GET') {
-    const saved = await env.FLASHCARDS.get('guest-pass', 'json');
+    const saved = await env.FLASHCARDS.get(name, 'json');
     return json({ code: (saved && saved.code) || '' });
   }
   if (request.method !== 'PUT') return json({ error: 'Not found.' }, 404);
@@ -1043,14 +1080,14 @@ async function guestCodeApi(request, env) {
   try { body = await request.json(); } catch { body = null; }
   const code = guestPlain(body && body.code);
   if (!code) {
-    await env.FLASHCARDS.delete('guest-pass');
+    await env.FLASHCARDS.delete(name);
     return json({ code: '' });
   }
   if (!GUEST_CODE.test(code)) return json({ error: 'Use 8 to 40 letters, numbers, spaces or dashes.' }, 400);
   // the same code saved again keeps its key, so its guests stay in
-  const saved = await env.FLASHCARDS.get('guest-pass', 'json');
+  const saved = await env.FLASHCARDS.get(name, 'json');
   if (saved && saved.code === code) return json({ code });
-  await env.FLASHCARDS.put('guest-pass', JSON.stringify({ code, key: hex(crypto.getRandomValues(new Uint8Array(32))), saved: Date.now() }));
+  await env.FLASHCARDS.put(name, JSON.stringify({ code, key: hex(crypto.getRandomValues(new Uint8Array(32))), saved: Date.now() }));
   return json({ code });
 }
 
