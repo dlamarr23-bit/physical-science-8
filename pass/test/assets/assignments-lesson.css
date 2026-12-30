@@ -1,0 +1,10 @@
+/* The Live Lesson's Questions tab (assignments-lesson.js). The slides under it are the sheet editor's (tests/sheet-editor.css). */
+.asg .k-ll{ background:#e3f3ee; color:#14614a; }
+.asg .ls-top{ margin-bottom:14px; padding:14px 16px; background:#fff; border:1px solid #d9dfeb; border-left:5px solid var(--blue); border-radius:10px; }
+.asg .ls-row{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; } .asg .ls-row .field{ flex:1; min-width:260px; } .asg .ls-row a.b{ text-decoration:none; }
+.asg .ls-top .se-lab{ margin-top:0; } .asg .ls-top .warn{ margin-top:10px; }
+.asg .ls-job b{ display:block; } .asg .ls-bar{ height:10px; margin:8px 0 4px; border-radius:99px; background:#e4e9f3; overflow:hidden; } .asg .ls-bar span{ display:block; height:100%; border-radius:99px; background:var(--blue); transition:width .4s; }
+.asg .ls-ed .se-about{ padding:8px 14px; }
+.asg .ls-ed .se-head{ position:sticky; top:0; z-index:20; background:#fff; padding:8px 0; }
+.asg .ls-ed .se-slide img{ width:100%; }
+.asg .vdx .gm-as li > b{ white-space:nowrap; }

@@ -21,7 +21,8 @@
   var many = function (n, one, more) { return n + ' ' + (n === 1 ? one : more || one + 's'); };
   var letter = function (i) { return String.fromCharCode(65 + i); };
 
-  // o: { box: where it goes, ask(action, data), problem(answer), pic: { shrink, pick, src }, IN }
+  // o: { box: where it goes, ask(action, data), problem(answer), pic: { shrink, pick, src }, IN }. inside: part of an assignment's own page (assignments-lesson.js: a Live
+  // Lesson made on the site): no name and links on top, and open(id) says which one, not the address
   window.SHEET_EDITOR = function (o) {
     var box = o.box, html = document.documentElement;
     var id = '', d = null, rows = [], open = '', find = '', undos = [], names = 0, say = { t: '', bad: false }, line = Promise.resolve(), busy = 0, timer = 0, wait = 0, pics = {}, asked = {}, burst = null, vid = { u: '', t: 0 };
@@ -322,6 +323,12 @@
       return who + ', and this ' + KIND[d.kind] + ' remembers their answers by question number. So you can fix words, choices and right answers, but questions students got to can\'t be moved or deleted, and new ones go at the end (students who finished get the new one too, so their score can go down until they answer it). To change everything, the students\' answers have to go first: in the Google Sheet, ' + (d.kind === 'video' ? 'Video Check' : 'Self-Check') + ' > Start a new school year (clear student data). That erases their work here, so do it only when you are done with it.';
     }
     function shell() {
+      if (o.inside) {
+        box.innerHTML = '<div class="se-head"><div class="se-tools"><input class="field" type="search" data-find placeholder="Find words, or type a slide number" aria-label="Find words, or a slide number"><span class="qe-pts se-count" hidden></span><span class="pt-grow"></span><span class="saved se-saved" role="status"></span><button type="button" class="b sm" data-act="undo">Undo</button></div></div>' +
+          '<div class="qe"><div class="qe-col">' + (d.students ? '<div class="se-about"><p>' + lockedText() + '</p></div>' : '') + '<div class="se-list"></div></div></div><div class="se-toasts" aria-live="polite"></div>';
+        list(); status();
+        return;
+      }
       var info = o.IN && o.IN.sheetInfo ? o.IN.sheetInfo(id) : null, link = info && info.link || d.link || '';
       if (!/^https:\/\//.test(link)) link = '';
       var name = info && info.title || d.title;
@@ -360,6 +367,7 @@
     function peek() { if (!d || !isLive()) return; Array.prototype.forEach.call(box.querySelectorAll('.se-slide'), function (n) { if (pics[n.getAttribute('data-slide')]) return; if (seen) seen.observe(n); else want(n.getAttribute('data-slide')); }); }
     function want(u) {
       if (pics[u] || asked['s' + u]) return;
+      var r = byU(u); if (r && r.src && !r.noSrc) { pics[u] = r.src; Array.prototype.forEach.call(box.querySelectorAll('.se-slide'), function (n) { if (n.getAttribute('data-slide') === u) n.outerHTML = slidePic(r); }); return; }
       asked['s' + u] = 1; wants.push(u);
       clearTimeout(wantT); wantT = setTimeout(more, 60);
     }
@@ -381,7 +389,7 @@
       return p;
     }
     function take(x, i) { return { u: x.u || 'q' + (++names), row: x.row, cells: x.cells, now: copy(x.cells), at: x.at, done: x.done, fixed: x.fixed || {} }; }
-    function takeSlide(s) { return { u: s.id, slide: s.n, cells: s.mark, now: copy(s.mark), done: s.done, words: s.words, cut: s.cut, pic: s.pic, fixed: {}, at: 0 }; }
+    function takeSlide(s) { return { u: s.id, slide: s.n, cells: s.mark, now: copy(s.mark), done: s.done, words: s.words, cut: s.cut, pic: s.pic, src: s.src, fixed: {}, at: 0 }; }
     // The Sheet as it is now, put onto the questions of this page: each keeps its name here, what is typed and not saved yet, and its Undo. The
     // Sheet may have changed meanwhile, so a question is found by all it holds, then by its words, and by its row number alone only last (its
     // words were changed there). What is typed never goes onto another question, and never over a box changed in the Sheet: that one asks.
@@ -406,7 +414,7 @@
         mine = changed(r);
         other = r.cells.q === undefined && !live ? [] : live ? (J(r.cells) === J(n.cells) ? [] : ['mark']) : Object.keys(n.cells).filter(function (k) { return !same(r.cells[k], n.cells[k]); });
         if (other.length) undos = undos.filter(function (s) { return s.u !== r.u || s.del || s.add || s.move; });   // Undo must not bring back what the Sheet had before
-        ['row', 'cells', 'at', 'done', 'fixed', 'slide', 'words', 'cut', 'pic'].forEach(function (k) { r[k] = n[k]; });
+        ['row', 'cells', 'at', 'done', 'fixed', 'slide', 'words', 'cut', 'pic', 'src'].forEach(function (k) { if (k === 'src' && n.src !== r.src) { delete pics[r.u]; delete asked['s' + r.u]; r.noSrc = false; } r[k] = n[k]; });
         r.now = live ? (mine ? r.now : n.now) : Object.assign(copy(n.cells), mine || {});
         r.isNew = false;
         if (!changed(r)) r.clash = '';
@@ -628,7 +636,8 @@
     function choicePic(r, i) { return function (u) { var l = choicesOf(r); if (!l[i]) return; remember(r, ''); l[i].v = u; putChoices(r, l); }; }
     // A Drive picture this browser may not open: its data from the server, once for each
     box.addEventListener('error', function (e) {
-      var n = e.target, v = n && n.getAttribute && n.getAttribute('data-link');
+      var n = e.target, v = n && n.getAttribute && n.getAttribute('data-link'), sl = n && n.tagName === 'IMG' && n.closest('.se-slide'), sr = sl && byU(sl.getAttribute('data-slide'));
+      if (sr && sr.src && !sr.noSrc) { sr.noSrc = true; delete pics[sr.u]; want(sr.u); return; }   // Google's picture address doesn't answer here: from the program itself
       if (!v || n.tagName !== 'IMG' || n.getAttribute('data-tried')) return;
       n.setAttribute('data-tried', '1');
       if (!/drive\.google\.com|googleusercontent\.com/.test(v)) { n.className += ' qe-nopic'; n.alt = 'This picture didn\'t open'; return; }
@@ -830,10 +839,10 @@
         }
         id = to; if (to) load(); else { d = null; rows = []; box.innerHTML = ''; } });
     }
-    window.addEventListener('hashchange', route);
-    route();
+    function openHere(to) { if (id && d) flush(); line.then(function () { id = to; load(); }); }
+    if (!o.inside) { window.addEventListener('hashchange', route); route(); }
     // reload: signed in again. What isn't saved is sent; with nothing waiting, everything is read again.
-    return { reload: function () { if (!id) return; if (d && rows.some(function (r) { return changed(r); })) flush(); else load(); }, busy: function () { return busy > 0; } };
+    return { reload: function () { if (!id) return; if (d && rows.some(function (r) { return changed(r); })) flush(); else load(); }, busy: function () { return busy > 0; }, open: openHere };
   };
   window.SHEET_EDITOR.at = function () { var m = RE.exec(location.hash); return m ? m[1] : ''; };
 })();

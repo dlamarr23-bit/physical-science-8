@@ -40,8 +40,10 @@
   // A Video Check (2026-12-24, SelfCheckWatch.gs) is a Classwork whose video stops for questions ("Stop a video for questions" on), never a
   // game at the same time (assignments-video.js draws its Settings card and its Results).
   function watchOf(a) { return !!(a && a.watch) && labelOf(a) === 'Classwork' && !gameOf(a); }
-  function wordOf(a) { return gameOf(a) ? 'Review game' : watchOf(a) ? 'Video Check' : labelOf(a); }
-  function tagOf(a) { return gameOf(a) ? 'k-rg' : watchOf(a) ? 'k-vc' : labelTag(labelOf(a)); }
+  // A Live Lesson (2026-12-29, SelfCheckLesson.gs) the same way: his Google Slides on every student's screen ("Teach slides live" on)
+  function lessonOf(a) { return !!(a && a.lesson) && labelOf(a) === 'Classwork' && !gameOf(a) && !watchOf(a); }
+  function wordOf(a) { return gameOf(a) ? 'Review game' : watchOf(a) ? 'Video Check' : lessonOf(a) ? 'Live Lesson' : labelOf(a); }
+  function tagOf(a) { return gameOf(a) ? 'k-rg' : watchOf(a) ? 'k-vc' : lessonOf(a) ? 'k-ll' : labelTag(labelOf(a)); }
   // The Answer type cell for each kind of question, and how it reads here
   var QTYPES = [
     ['typed', 'written', '✍️', 'Written answer', 'a sentence or two, checked by key words'],
@@ -291,7 +293,7 @@
       clearTimeout(renderTimer);
       renderTimer = setTimeout(function () {
         if (DPX && DPX.held()) { renderSoon(); return; }   // Results > Disputes: a click is on its way
-        if (edLive()) { render(); return; }   // the question editor looks after the box with the cursor itself
+        if (edLive() || lcLive()) { render(); return; }   // the question editor looks after the box with the cursor itself
         var f = document.activeElement;
         if (f && main.contains(f) && (/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName) || f.isContentEditable) && f.type !== 'checkbox') {
           if (!f.dataset.waitDraw) { f.dataset.waitDraw = '1'; f.addEventListener('blur', function once() { f.removeEventListener('blur', once); delete f.dataset.waitDraw; setTimeout(renderSoon, 0); }); }
@@ -304,6 +306,8 @@
     // and the editor changes what it has to, so the cursor, the open card and the scroll stay where they are.
     var ED = null;
     function edLive() { var sp = ED && route.view === 'a' && route.tab === 'questions' && main.querySelector('#asgQed'); return !!(sp && sp.dataset.a === route.id && ED.on(route.id)); }
+    // A Live Lesson's slides (assignments-lesson.js) the same way
+    function lcLive() { var sp = LC && route.view === 'a' && route.tab === 'questions' && main.querySelector('#asgLesson'); return !!(sp && sp.dataset.a === route.id && lessonOf(find(route.id))); }
     function edPlace() {
       var spot = main.querySelector('#asgQed'), a = spot && find(route.id);
       if (!spot || !a) { if (ED) ED.stop(); return; }
@@ -320,6 +324,7 @@
     }
     function render(top) {
       var ea = !top && edLive() && find(route.id);
+      if (!top && lcLive()) { headPaint(find(route.id)); paintSaved(); pvPlace(); LC.place(); return; }
       if (ea && D(ea.id).q) { headPaint(ea); ED.sync(); paintSaved(); pvPlace(); return; }
       var act = document.activeElement, fk = act && main.contains(act) && act.dataset ? act.dataset.fk : null, sel = null;
       if (fk && act.selectionStart != null) try { sel = [act.selectionStart, act.selectionEnd]; } catch (e) { sel = null; }
@@ -345,7 +350,7 @@
         }
       }
       if (route.view === 'a' && route.tab === 'questions') { paintTry(); gfPlaceSide(); }
-      pvPlace(); lvPlace(); rxPlace(); dpPlace(); edPlace(); if (VC) VC.place();
+      pvPlace(); lvPlace(); rxPlace(); dpPlace(); edPlace(); if (VC) VC.place(); if (LC) LC.place();
     }
     // The test's Results views: one element of their own, moved into the spot each redraw leaves (never rebuilt by it)
     var RX = null, GX = null, VX = null;
@@ -356,11 +361,11 @@
         if (!GX) GX = window.ASG_GAME_RESULTS({ askNow: askNow, problem: problem, toast: toast, className: className, history: function (id, k) { GR.history(id, k.code, k.name, null); } });
         GX.mount(gSpot, ga, /^(questions|live)$/.test(ui.rtab) ? ui.rtab : 'students');
       }
-      var vSpot = main.querySelector('#asgVideo'), va = vSpot && find(route.id);   // a Video Check's own Results (assignments-video.js)
+      var vSpot = main.querySelector('#asgVideo'), va = vSpot && find(route.id);   // a Video Check's or a Live Lesson's own Results (assignments-video.js)
       if (VX && !va) VX.stop();
       if (va) {
         if (!VX) VX = window.ASG_VIDEO_RESULTS({ askNow: askNow, problem: problem, toast: toast, className: className, history: function (id, k) { GR.history(id, k.code, k.name, null); } });
-        VX.mount(vSpot, va, /^(questions|live)$/.test(ui.rtab) ? ui.rtab : 'students');
+        VX.mount(vSpot, va, /^(questions|live)$/.test(ui.rtab) ? ui.rtab : 'students', lessonOf(va));
       }
       if (!spot) { if (RX) RX.stop(); return; }
       if (!RX) RX = window.ASG_RESULTS({ askNow: askNow, problem: problem, toast: toast, setTab: function (t) { ui.rtab = t; render(); }, history: function (id, k) { GR.history(id, k.code, k.name, function () { RX.reload(); }); } });
@@ -383,6 +388,8 @@
     var GC = window.ASG_GAME({ root: document, ask: askNow, problem: problem, toast: toast, render: renderSoon });
     // The Video Check's Settings card and its player (assignments-video.js)
     var VC = window.ASG_VIDEO && window.ASG_VIDEO({ root: document, main: main, ask: askNow, problem: problem, toast: toast, render: renderSoon, sv: sv, set: setS });
+    // The Live Lesson's Settings card, and its slides on the Questions tab (assignments-lesson.js)
+    var LC = window.ASG_LESSON && window.ASG_LESSON({ main: main, ask: askNow, problem: problem, toast: toast, pic: { shrink: null, pick: null, src: null }, IN: IN, changed: function (id) { clearTimeout(lessonT); lessonT = setTimeout(function () { loadQuestions(id); }, 1500); } }), lessonT = 0;
     // The type pictures (assignments-pictures.js): the icon in front of a name, and the picture Google Classroom shows
     var PIC = window.ASG_PICS({ root: document, find: find, problem: problem, toast: toast, render: renderSoon, saving: saving, label: labelOf, layer: function (h, c) { openLayer(h, c); }, close: function () { closeLayer(); },
       send: function (req) { var p = editChain.then(function () { return askNow('checkLook', req); }); editChain = p.then(function () {}, function () {}); return p; } });
@@ -513,6 +520,7 @@
     function needsFix(a) {
       var d = S.D[a.id];
       // how many questions aren't finished: the same ones the question cards mark (gfProblems)
+      if (d && d.q && lessonOf(a)) return (d.q.problems || []).length;
       if (d && d.q) return d.q.rows.reduce(function (n, r) { return n + (gfProblems(d.q, r, gfKindOf(d.q, r)).length ? 1 : 0); }, 0) + (d.q.problems || []).length;
       var s = ' ' + String(a.status || ''), i = s.indexOf(' Problems: ');
       return i === -1 ? (/problem|could not|no questions/i.test(s) && !/look good/i.test(s) ? 1 : 0) : s.slice(i + 11).split(' | ').filter(function (x) { return x.trim(); }).length;
@@ -671,7 +679,7 @@
     function tabCount(a) {
       var d = S.D[a.id], fix = needsFix(a), sm = a.summary || {};
       return {
-        questions: d && d.q ? (fix ? '<i class="bad">⚠ ' + fix + '</i>' : '<i>' + d.q.rows.filter(function (r) { return gfKindOf(d.q, r) !== 'note'; }).length + '</i>') : (fix ? '<i class="bad">⚠ ' + fix + '</i>' : ''),
+        questions: lessonOf(a) ? (fix ? '<i class="bad">⚠</i>' : '') : d && d.q ? (fix ? '<i class="bad">⚠ ' + fix + '</i>' : '<i>' + d.q.rows.filter(function (r) { return gfKindOf(d.q, r) !== 'note'; }).length + '</i>') : (fix ? '<i class="bad">⚠ ' + fix + '</i>' : ''),
         settings: '', assign: periodsOf(a).length ? '' : '<i class="bad">!</i>',
         results: sm.roster ? '<i>' + Math.min(sm.turnedIn || 0, sm.roster) + ' / ' + sm.roster + '</i>' : ''
       };
@@ -681,7 +689,7 @@
       var h = '<div class="ap-crumb"><button type="button" data-act="toList">' + (IN && IN.framed ? '‹ Launchpad' : '‹ All assignments') + '</button> · <button type="button" data-act="label" data-id="' + esc(a.id) + '" title="Click to change its unit or label">' + (a.group ? esc(a.group) + ' ✎' : 'Pick a unit ✎') + '</button></div>';
       h += '<div class="ap-head"><div class="ap-title"><textarea class="h1in auto" rows="1" data-fk="title" data-in="title" aria-label="The assignment\'s name" spellcheck="false">' + esc(a.title) + '</textarea>';
       h += '<button type="button" class="pill ' + (a.open ? 'open' : 'shut') + '" data-act="toggleOpen" data-id="' + esc(a.id) + '" title="Click to ' + (a.open ? 'close' : 'open') + ' it">' + (a.open ? 'Accepting responses' : 'Closed') + '</button>';
-      h += '<span class="ap-meta"><button type="button" class="kind ' + tagOf(a) + '" data-act="label" data-id="' + esc(a.id) + '" title="Click to change its label or unit">' + wordOf(a) + ' ✎</button>' + (watchOf(a) ? '<a class="b sm vd-live" href="' + esc(ASG_VT.live(a.id)) + '" target="_blank" rel="noopener" title="Play it for the whole class, on the projector. It opens in a new tab.">▶ Live lesson</a>' : '') + (d.q ? '<span class="ap-count" title="Its questions add up to ' + plural(qSum(d.q), 'point') + '. The assignment is worth ' + plural(a.points, 'point') + ' (Assign tab).">' + plural(d.q.rows.filter(function (r) { return gfKindOf(d.q, r) !== 'note'; }).length, 'question') + ' · ' + plural(qSum(d.q), 'point') + '</span>' : '<span class="ap-count">' + plural(a.points, 'point') + '</span>') + '</span>';
+      h += '<span class="ap-meta"><button type="button" class="kind ' + tagOf(a) + '" data-act="label" data-id="' + esc(a.id) + '" title="Click to change its label or unit">' + wordOf(a) + ' ✎</button>' + (watchOf(a) ? '<a class="b sm vd-live" href="' + esc(ASG_VT.live(a.id)) + '" target="_blank" rel="noopener" title="Play it for the whole class, on the projector. It opens in a new tab.">▶ Live lesson</a>' : '') + (lessonOf(a) ? ASG_LT.buttons(a.id) : '') + (d.q && !lessonOf(a) ? '<span class="ap-count" title="Its questions add up to ' + plural(qSum(d.q), 'point') + '. The assignment is worth ' + plural(a.points, 'point') + ' (Assign tab).">' + plural(d.q.rows.filter(function (r) { return gfKindOf(d.q, r) !== 'note'; }).length, 'question') + ' · ' + plural(qSum(d.q), 'point') + '</span>' : '<span class="ap-count">' + plural(a.points, 'point') + '</span>') + '</span>';
       h += '<span class="pt-grow"></span><span class="saved" role="status">✓ Saved</span>';
       h += '<a class="b" href="/pass/test/?a=' + encodeURIComponent(a.id) + '" target="_blank" rel="noopener">👁 <span>Preview</span></a>';
       h += '<button class="b" type="button" data-act="copyLink"><span>Copy<span class="long2"> student</span> link</span></button>';
@@ -693,7 +701,7 @@
       if (route.tab === 'questions' && useEditor(a) && d.q) h += '<span class="pt-grow"></span>' + '<span class="qe-top" id="asgQeTop">' + (ED ? ED.tools(a) : '') + '</span>';
       return h + '</div></div>';
     }
-    function useEditor(a) { return !!window.ASG_EDITOR && kindOf(a) === 'Assessment'; }
+    function useEditor(a) { return !!window.ASG_EDITOR && kindOf(a) === 'Assessment' && !lessonOf(a); }
     function pageHtml(a) {
       if (route.tab === 'questions' && useEditor(a) && !ED) ED = window.ASG_EDITOR(edCtx());
       var h = headHtml(a) + '<div class="ap-body' + (route.tab === 'questions' && useEditor(a) ? ' qe-body' : '') + '">';
@@ -1156,6 +1164,7 @@
     function gfPts(Q, r) { var p = points(Q, r); return p === 1 ? '1 point' : num(p) + ' points'; }
 
     function questionsHtml(a) {
+      if (lessonOf(a) && LC) return '<div id="asgLesson" data-a="' + esc(a.id) + '"></div>';
       var d = D(a.id), Q = d.q;
       if (!Q) return '<div class="empty">' + (d.qErr ? esc(d.qErr) + '<br><button class="b" type="button" data-act="reloadQ">Try again</button>' : 'Loading the questions...') + '</div>';
       if (useEditor(a)) return '<div id="asgQed" data-a="' + esc(a.id) + '"></div>';
@@ -1927,7 +1936,8 @@
        to the site once the clicking stops (checkQuickPush). If Class Pass says no, the old value comes back. */
     var SV = {};
     function svState(id) { return SV[id] = SV[id] || { values: {}, was: {}, timer: 0, busy: false, push: 0, sticky: false, waiting: false }; }
-    var STICKY = ['kind', 'layout', 'smallWins', 'levels', 'wordBank', 'tsLeave', 'disputes', 'tsFix', 'lockAfterTurnIn', 'tsWins', 'tsLevels', 'tsGame', 'tsWatch'];
+    var STICKY = ['kind', 'layout', 'smallWins', 'levels', 'wordBank', 'tsLeave', 'disputes', 'tsFix', 'lockAfterTurnIn', 'tsWins', 'tsLevels', 'tsGame', 'tsWatch', 'tsLesson'];
+    var ONE_OF = ['tsGame', 'tsWatch', 'tsLesson'];   // played, watched or taught: never two at once
     function setS(id, values, words) {
       var st = S.D[id] && S.D[id].settings, s = svState(id), undo = {};
       if (!st) return;
@@ -1945,10 +1955,10 @@
         s.values[k] = values[k];
         if (STICKY.indexOf(k) !== -1 || (k === 'intro' && !String(values[k]).trim())) s.sticky = true;   // (no directions: the ready-made ones show again)
         row.value = localValue(row, values[k]);
-        if (k === 'tsGame' || k === 'tsWatch') {
-          // a game or a Video Check, never both: turning one on turns the other off, here now and on the server the same way (scVdOneOf)
-          var not = st.byKey[k === 'tsGame' ? 'tsWatch' : 'tsGame'];
-          if (row.value === true && not && not.value === true) { if (!(not.key in undo)) undo[not.key] = true; if (!(not.key in s.was) && !(not.key in s.values)) s.was[not.key] = true; s.values[not.key] = false; not.value = false; }
+        if (ONE_OF.indexOf(k) !== -1) {
+          // a game, a Video Check or a Live Lesson, never two: turning one on turns the other off, here now and on the server the same way (scVdOneOf)
+          ONE_OF.forEach(function (n) { var not = n !== k && st.byKey[n];
+          if (row.value === true && not && not.value === true) { if (!(not.key in undo)) undo[not.key] = true; if (!(not.key in s.was) && !(not.key in s.values)) s.was[not.key] = true; s.values[not.key] = false; not.value = false; } });
           gameAt[id] = Date.now(); gameSet(id);
         }
       });
@@ -1960,7 +1970,7 @@
     }
     // Turned into a game or a Video Check, or back: the list's own mark follows at once
     var gameAt = {};
-    function gameSet(id) { var a = find(id); if (a) { a.game = sv(id, 'tsGame') === true; a.watch = !a.game && sv(id, 'tsWatch') === true; } }
+    function gameSet(id) { var a = find(id); if (a) { a.game = sv(id, 'tsGame') === true; a.watch = !a.game && sv(id, 'tsWatch') === true; a.lesson = !a.game && !a.watch && sv(id, 'tsLesson') === true; } }
     function sendS(id) {
       var s = svState(id);
       if (s.busy) return;
@@ -1975,12 +1985,12 @@
         var st = S.D[id] && S.D[id].settings;
         if (!x || !x.ok) {
           Object.keys(was).forEach(function (k) { if (!(k in s.values) && st && st.byKey[k]) st.byKey[k].value = was[k]; });
-          if ('tsGame' in was || 'tsWatch' in was) gameSet(id);
+          if (ONE_OF.some(function (n) { return n in was; })) gameSet(id);
           lastBad = problem(x); toast('Not saved: ' + lastBad, null, true); paintSaved(); renderSoon();
         } else {
           lastBad = '';
           if (st) Object.keys(x.values || {}).forEach(function (k) { if (!(k in s.values) && st.byKey[k]) st.byKey[k].value = x.values[k]; });
-          if ('tsGame' in values || 'tsWatch' in values) gameAt[id] = Date.now();   // a list on its way now can still be the old one
+          if (ONE_OF.some(function (n) { return n in values; })) gameAt[id] = Date.now();   // a list on its way now can still be the old one
           if (x.settings && x.settings.ok) { S.D[id].settings = x.settings; indexSettings(x.settings); overlaySettings(id); renderSoon(); }
           if ('kind' in values) { var a = find(id); if (a) a.kind = sv(id, 'kind'); renderSoon(); }
         }
@@ -2179,6 +2189,11 @@
       return card('🎬', 'Video Check', '', VC.card(a, { sv: sv, tg: tg, numIn: numIn, textIn: textIn, solo: solo, all: n.all, after: n.after, left: n.left,
         seg: function (id, key, opts) { return segOf(id, key, opts).replace(/data-act="setv"/g, 'data-act="setv" data-bool="1"'); } }));
     }
+    function lessonCard(a) {
+      if (labelOf(a) !== 'Classwork' || !has(a.id, 'tsLesson') || !LC) return '';
+      used.lsDeck = 1;
+      return card('🧑‍🏫', 'Live Lesson', '', LC.card(a, { sv: sv, tg: tg, numIn: numIn, solo: solo, seg: function (id, key, opts) { return segOf(id, key, opts).replace(/data-act="setv"/g, 'data-act="setv" data-bool="1"'); } }));
+    }
     function watchCopyCard(a) {
       return card('🛡️', 'Stop copying', '', tg(a.id, 'blockPaste', 'No pasting into answers', 'They have to type in their own words.') + tg(a.id, 'blockCopy', 'No copying from the page', 'Read aloud tools like Read&Write still work.') + tg(a.id, 'hideFromLens', 'Hide questions from Google Lens', 'The questions go blank when the page loses focus.'));
     }
@@ -2334,19 +2349,20 @@
       var d = D(a.id), st = d.settings;
       if (!st || !st.byKey) { if (st) indexSettings(st); else return '<div class="empty">' + (d.settingsErr ? esc(d.settingsErr) + '<br><button class="b" type="button" data-act="reloadS">Try again</button>' : 'Loading the settings...') + '</div>'; }
       used = {}; jumps = [];
-      var k = kindOf(a), h = '<div class="cols"><div>', game = gameOf(a), watch = watchOf(a);
+      var k = kindOf(a), h = '<div class="cols"><div>', game = gameOf(a), watch = watchOf(a), les = lessonOf(a);
       h += labelCard(a);
-      h += (watch ? watchCard(a) : '') + gameCard(a) + (watch ? '' : watchCard(a));
+      h += (watch ? watchCard(a) : '') + (les ? lessonCard(a) : '') + gameCard(a) + (watch ? '' : watchCard(a)) + (les ? '' : lessonCard(a));
+      if (les) h += '<p class="vd-off">Time limits, tools, tries, corrections, writing help and disputes don\'t do anything in a Live Lesson, so those cards are hidden. They come back when you turn it off.</p>';
       if (watch) h += '<p class="vd-off">Time limits, tools, tries, corrections, writing help and disputes don\'t do anything in a Video Check, so those cards are hidden. They come back when you turn it off.</p>';
       if (game) h += '<p class="gm-off">Time limits, tools, checks, corrections, writing help and disputes don\'t do anything in a review game, so those cards are hidden. They come back when you turn the game off.</p>';
-      if (!game && !watch) h += kindCard(a, k);
+      if (!game && !watch && !les) h += kindCard(a, k);
       if (k !== 'Assessment' || watch) h += gradingCard(a);
       if (k !== 'Assessment') h += triesCard(a);
       h += lateCard(a);   // a late penalty counts in a test's grade too
       if (k !== 'Assessment') h += helpCard(a);
       if (k === 'Self-Check' || k === 'Escape room') h += funCard(a);
       if (k !== 'Assessment') h += layoutCard(a);   // a test has no reading or simulation beside it
-      h += game ? gameCopyCard(a) : watch ? watchCopyCard(a) : copyCard(a);
+      h += game ? gameCopyCard(a) : watch ? watchCopyCard(a) : les ? '' : copyCard(a);
       if (k !== 'Assessment') h += afterCard(a);
       if (!game) h += otherCard(a);
       used.kind = 1;
@@ -2375,6 +2391,10 @@
         o.push(sv(id, 'vdWait') === true ? 'They watch it <b>with the class first</b>, then on their own' : 'They watch it <b>on their own</b>');
         o.push(sv(id, 'vdSkip') === true ? 'Can skip ahead' : 'Can go back, but not skip ahead');
         o.push('Full points at <b>' + pct(sv(id, 'fullCreditAt')) + '%</b> of the credit');
+      } else if (lessonOf(a)) {
+        o.push('Your <b>slides</b>, with your questions beside them');
+        o.push(sv(id, 'lsWait') === true ? '<b>With the class first</b>, then Self Paced' : '<b>Self Paced</b> right away');
+        o.push('<b>' + pct(1 - Number(sv(id, 'lsStay'))) + '%</b> of the grade for answers, <b>' + pct(sv(id, 'lsStay')) + '%</b> for being there');
       } else if (k === 'Assessment') {
         var m = Number(sv(id, 'tsMinutes')) || 0, at = Number(sv(id, 'tsAttempts'));
         o.push(m ? '<b>' + m + ' minutes</b> once they press Start' : '<b>No time limit</b>');
@@ -2387,9 +2407,9 @@
         if (a.due && sv(id, 'latePenalty') !== undefined) o.push(lp ? 'Points earned late count <b>' + Math.round((1 - lp) * 100) + '%</b>' : 'Late work counts the same');
       }
       var extras = [];
-      if (sv(id, 'sayIt')) extras.push('the <b>Say it</b> microphone'); if (sv(id, 'smallWins') && k !== 'Assessment') extras.push('<b>small wins</b>'); if (sv(id, 'levels')) extras.push('<b>levels with stars</b>'); if (sv(id, 'showGrade') && (k !== 'Assessment' || gameOf(a) || watchOf(a))) extras.push('their <b>grade as they go</b>');
+      if (sv(id, 'sayIt')) extras.push('the <b>Say it</b> microphone'); if (sv(id, 'smallWins') && k !== 'Assessment') extras.push('<b>small wins</b>'); if (sv(id, 'levels')) extras.push('<b>levels with stars</b>'); if (sv(id, 'showGrade') && (k !== 'Assessment' || gameOf(a) || watchOf(a) || lessonOf(a))) extras.push('their <b>grade as they go</b>');
       if (extras.length) o.push('Get ' + list(extras));
-      var lim = []; if (sv(id, 'blockPaste') && !gameOf(a)) lim.push('paste answers in'); if (sv(id, 'blockCopy')) lim.push('copy the page');
+      var lim = []; if (sv(id, 'blockPaste') && !gameOf(a)) lim.push('paste answers in'); if (sv(id, 'blockCopy') && !lessonOf(a)) lim.push('copy the page');
       if (lim.length) o.push('Can\'t ' + lim.join(' or '));
       return o;
     }
@@ -2674,10 +2694,11 @@
         h += '<div class="rseg" role="tablist">' + [['students', 'Students'], ['questions', 'Questions'], ['live', 'Live now']].map(function (t) { return '<button type="button" role="tab" aria-selected="' + (gt === t[0]) + '" class="' + (gt === t[0] ? 'on' : '') + '" data-act="rtab" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' + GR.sendHtml(a) + '</div>';
         return h + '<div id="asgGame" class="rspot"></div>';
       }
-      if (watchOf(a) && window.ASG_VIDEO_RESULTS) {
+      if ((watchOf(a) || lessonOf(a)) && window.ASG_VIDEO_RESULTS) {
+        var ls = lessonOf(a);
         var vt = /^(questions|live)$/.test(ui.rtab) ? ui.rtab : 'students';
-        h += '<div class="card livecard"><div class="inl livehd"><h3 class="h3s grow">The class right now</h3><span class="why">Each answer turns green, yellow or red when they check it. The grade follows by itself.</span><a class="b main vd-live" href="' + esc(ASG_VT.live(a.id)) + '" target="_blank" rel="noopener">▶ Live lesson</a></div>';
-        h += '<div class="rseg" role="tablist">' + [['students', 'Students'], ['questions', 'Questions'], ['live', 'Live now']].map(function (t) { return '<button type="button" role="tab" aria-selected="' + (vt === t[0]) + '" class="' + (vt === t[0] ? 'on' : '') + '" data-act="rtab" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' + GR.sendHtml(a) + '</div>';
+        h += '<div class="card livecard"><div class="inl livehd"><h3 class="h3s grow">The class right now</h3><span class="why">' + (ls ? 'The grade follows their answers and their time in the live lesson by itself.' : 'Each answer turns green, yellow or red when they check it. The grade follows by itself.') + '</span>' + (ls ? ASG_LT.buttons(a.id, true) : '<a class="b main vd-live" href="' + esc(ASG_VT.live(a.id)) + '" target="_blank" rel="noopener">▶ Live lesson</a>') + '</div>';
+        h += '<div class="rseg" role="tablist">' + [['students', 'Students'], ['questions', ls ? 'Slides' : 'Questions'], ['live', 'Live now']].map(function (t) { return '<button type="button" role="tab" aria-selected="' + (vt === t[0]) + '" class="' + (vt === t[0] ? 'on' : '') + '" data-act="rtab" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' + GR.sendHtml(a) + '</div>';
         return h + '<div id="asgVideo" class="rspot"></div>';
       }
       if (k === 'Assessment' && has(a.id, 'tsReleased')) {
@@ -3106,7 +3127,7 @@
       var f = layer.querySelector('[autofocus], input, button.pick, .b.main'); if (f) f.focus();
     }
     function closeLayer() { layer.innerHTML = ''; nw = null; lb = null; pendingYes = null; }
-    var nw = null, pendingYes = null, GAME = 'Review game', VIDEO = 'Video Check';   // GAME, VIDEO: the other choices in the New box (Classwork that is played, and Classwork with a video that stops)
+    var nw = null, pendingYes = null, GAME = 'Review game', VIDEO = 'Video Check', LESSON = 'Live Lesson';   // GAME, VIDEO, LESSON: the other choices in the New box (Classwork that is played, and Classwork with a video that stops)
     function newDlg() {
       if (!nw) nw = { step: KIND_ORDER.length > 1 ? 1 : 2, kind: KIND_ORDER.length > 1 ? null : KIND_ORDER[0], title: '', unit: '', label: 'Test', classes: [] };
       var h = KIND_ORDER.length < 2 ? '' : '<div class="steps"><span class="' + (nw.step === 1 ? 'on' : '') + '">1. What are you making?</span><span>›</span><span class="' + (nw.step === 2 ? 'on' : '') + '">2. Name it</span></div>';
@@ -3116,9 +3137,9 @@
         h += '</div><div class="dlg-foot"><button class="b" type="button" data-act="close">Cancel</button><button class="b main" type="button" data-act="nwNext"' + (nw.kind ? '' : ' disabled') + '>Next</button></div>';
       } else {
         var units = []; unitNames().forEach(function (u) { if (u) units.push(u); });
-        h += '<h2>' + KINDS[nw.kind].icon + ' New ' + (KIND_ORDER.length < 2 ? 'assignment' : esc(lc(kname(nw.kind)))) + '</h2><p class="lede">' + (nw.label === GAME ? 'Students play it for points: one question at a time, with streaks, power-ups and a leaderboard. Their best game is the grade. It has no due date and never closes unless you pick one.' : nw.label === VIDEO ? 'A video that stops for questions, live with the whole class or on their own. You pick the video and add the questions next.' : nw.label === 'Classwork' ? 'It has no time limit, shows scores right away, and closes at the end of the quarter, unless you saved your own Classwork defaults.' : 'It starts with your usual settings.') + ' You can change everything after.</p>';
+        h += '<h2>' + KINDS[nw.kind].icon + ' New ' + (KIND_ORDER.length < 2 ? 'assignment' : esc(lc(kname(nw.kind)))) + '</h2><p class="lede">' + (nw.label === GAME ? 'Students play it for points: one question at a time, with streaks, power-ups and a leaderboard. Their best game is the grade. It has no due date and never closes unless you pick one.' : nw.label === VIDEO ? 'A video that stops for questions, live with the whole class or on their own. You pick the video and add the questions next.' : nw.label === LESSON ? 'Your Google Slides on every student\'s screen, with questions on the slides. You paste the link of your deck next.' : nw.label === 'Classwork' ? 'It has no time limit, shows scores right away, and closes at the end of the quarter, unless you saved your own Classwork defaults.' : 'It starts with your usual settings.') + ' You can change everything after.</p>';
         h += '<div class="form-row"><label for="nwTitle">Name</label><input id="nwTitle" type="text" value="' + esc(nw.title) + '" placeholder="Like: Newton\'s Third Law" data-nw="title" autofocus></div>';
-        h += '<div class="form-row"><label>Label <span class="faint">(what it is called)</span></label><div class="cchips">' + LABELS.map(function (l) { return l[0]; }).concat(GAME, VIDEO).map(function (l) { var on = nw.label === l; return '<button type="button" class="cchip' + (on ? ' on' : '') + '" data-act="nwLabel" data-v="' + l + '" aria-pressed="' + on + '">' + l + '</button>'; }).join('') + '</div></div>';
+        h += '<div class="form-row"><label>Label <span class="faint">(what it is called)</span></label><div class="cchips">' + LABELS.map(function (l) { return l[0]; }).concat(GAME, VIDEO, LESSON).map(function (l) { var on = nw.label === l; return '<button type="button" class="cchip' + (on ? ' on' : '') + '" data-act="nwLabel" data-v="' + l + '" aria-pressed="' + on + '">' + l + '</button>'; }).join('') + '</div></div>';
         h += '<div class="form-row"><label for="nwUnit">Unit <span class="faint">(optional)</span></label><input id="nwUnit" type="text" list="asgUnits" value="' + esc(nw.unit) + '" placeholder="Like: Forces and motion" data-nw="unit"><datalist id="asgUnits">' + units.map(function (u) { return '<option value="' + esc(u) + '">'; }).join('') + '</datalist></div>';
         h += '<div class="form-row"><label>Classes <span class="faint">(you can change these later on Assign)</span></label><div class="cchips">' + allPeriods().map(function (c) { var on = nw.classes.indexOf(c) !== -1; return '<button type="button" class="cchip' + (on ? ' on' : '') + '" data-act="nwCls" data-v="' + esc(c) + '" aria-pressed="' + on + '">' + esc(className(c)) + '</button>'; }).join('') + '</div><small class="why">None picked = only the test class (' + esc(className('Test')) + ') for now.</small></div>';
         h += '<div class="dlg-foot">' + (KIND_ORDER.length < 2 ? '<button class="b" type="button" data-act="close">Cancel</button>' : '<button class="b" type="button" data-act="nwBack">Back</button>') + '<button class="b main" type="button" data-act="nwMake"' + (nw.busy ? ' disabled' : '') + '>' + (nw.busy ? 'Making it... (a few seconds)' : 'Make it') + '</button></div>';
@@ -3157,10 +3178,12 @@
     }
     // A Test is never a game, so a game students have played would lose its best tries: he says yes first, like with the switch in Settings
     var WATCH_WORDS = 'the video doesn\'t stop any more, and what each student watched and the credit for a later try are gone from the grades. ';
+    var LESSON_WORDS = 'students lose the slides and their answers on them, and their grades change. ';
     var OFF_WORDS = 'each grade goes by the game they are on now, not their best one, and points and the leaderboard are gone. ';
     function gameFirst(ids, label, go) {
-      var had = label !== 'Test' ? [] : ids.map(find).filter(function (a) { var s = a && a.summary || {}; return a && (a.game || a.watch) && (s.started || s.turnedIn); }), vid = had.length && had.every(function (a) { return !a.game; });
+      var had = label !== 'Test' ? [] : ids.map(find).filter(function (a) { var s = a && a.summary || {}; return a && (a.game || a.watch || a.lesson) && (s.started || s.turnedIn); }), vid = had.length && had.every(function (a) { return !a.game; });
       if (!had.length) { go(); return; }
+      if (had.every(lessonOf)) { confirmDlg('Make ' + (had.length > 1 ? 'these Live Lessons Tests?' : 'this Live Lesson a Test?'), 'Students have worked on ' + list(had.map(function (a) { return '"' + esc(a.title) + '"'; })) + '. A Test can\'t be a Live Lesson: ' + LESSON_WORDS + 'Label it Classwork again to bring all of that back.', had.length > 1 ? 'Make them Tests' : 'Make it a Test', go); return; }
       if (vid) {
         confirmDlg('Make ' + (had.length > 1 ? 'these Video Checks Tests?' : 'this Video Check a Test?'), 'Students have worked on ' + list(had.map(function (a) { return '"' + esc(a.title) + '"'; })) + '. A Test can\'t be a Video Check: ' + WATCH_WORDS + 'Label it Classwork again to bring all of that back.', had.length > 1 ? 'Make them Tests' : 'Make it a Test', go);
         return;
@@ -3359,9 +3382,10 @@
         case 'nwMake':
           if (!nw.title.trim()) { nw.err = 'Type a name for it first.'; newDlg(); var t0 = document.getElementById('nwTitle'); if (t0) t0.focus(); return; }
           nw.busy = true; nw.err = ''; newDlg();
-          var nwAsk = { title: nw.title.trim(), kind: nw.kind, type: nw.label === 'Test' ? '' : nw.label === GAME || nw.label === VIDEO ? 'Classwork' : nw.label, group: nw.unit.trim(), periods: nw.classes.length ? nw.classes.join(', ') : 'Test' };
+          var nwAsk = { title: nw.title.trim(), kind: nw.kind, type: nw.label === 'Test' ? '' : nw.label === GAME || nw.label === VIDEO || nw.label === LESSON ? 'Classwork' : nw.label, group: nw.unit.trim(), periods: nw.classes.length ? nw.classes.join(', ') : 'Test' };
           if (nw.label === GAME) nwAsk.game = true;
           if (nw.label === VIDEO) nwAsk.watch = true;
+          if (nw.label === LESSON) nwAsk.lesson = true;
           askNow('checkMake', nwAsk).then(function (x) {
             if (!x || !x.ok) { if (nw) { nw.busy = false; nw.err = problem(x); newDlg(); } return; }
             closeLayer(); toast('Made "' + x.title + '".');
@@ -3578,6 +3602,7 @@
           if (el.dataset.k === 'tsGame' && !on && (gs.started || gs.turnedIn)) { confirmDlg('Stop playing it as a game?', 'Students have played it. As ordinary Classwork, ' + OFF_WORDS + 'Turn the game back on to bring all of that back.', 'Turn the game off', function () { setS(id, { tsGame: false }); render(); }); return; }
           if ((el.dataset.k === 'tsWatch' && !on || el.dataset.k === 'tsGame' && on && watchOf(a)) && (gs.started || gs.turnedIn)) { confirmDlg(on ? 'Make this Video Check a game?' : 'Stop using it as a Video Check?', 'Students have worked on it. ' + (on ? 'As a game, ' : 'As ordinary Classwork, ') + WATCH_WORDS + 'Turn the Video Check back on to bring all of that back.', on ? 'Make it a game' : 'Turn it off', function () { setS(id, set1(el.dataset.k, on)); render(); }); return; }
           if (el.dataset.k === 'tsWatch' && on && gameOf(a) && (gs.started || gs.turnedIn)) { confirmDlg('Make this game a Video Check?', 'Students have played it. As a Video Check, ' + OFF_WORDS + 'Turn the game back on to bring all of that back.', 'Make it a Video Check', function () { setS(id, { tsWatch: true }); render(); }); return; }
+          if (lessonOf(a) && (el.dataset.k === 'tsLesson' && !on || /^ts(Game|Watch)$/.test(el.dataset.k) && on) && (gs.started || gs.turnedIn)) { confirmDlg('Stop using it as a Live Lesson?', 'Students have worked on it. If you do, ' + LESSON_WORDS + 'Turn Teach slides live back on to bring all of that back.', 'Turn it off', function () { setS(id, set1(el.dataset.k, on)); render(); }); return; }
           setS(id, set1(el.dataset.k, on)); render(); return;
         case 'setv':
           var sr = srow(id, el.dataset.k); if (!sr) return;

@@ -71,6 +71,13 @@
     location.replace('/pass/test/video/' + location.search + location.hash);
   }
 
+  // And for a Live Lesson (SelfCheckLesson.gs): /pass/test/lesson/, lesson-host.js. His remote and the board have a page of their own
+  function playLesson(lesson, teacher) {
+    if (teacher && /[?&]mode=(remote|board)\b/.test(location.search)) { location.replace('/pass/test/lesson/teacher/' + location.search); return; }
+    try { sessionStorage.setItem('ps8-lesson-open', JSON.stringify({ a: id, at: Date.now(), m: CP.mark(), s: lesson })); } catch (e) { /* the page asks by itself */ }
+    location.replace('/pass/test/lesson/' + location.search + location.hash);
+  }
+
   function signInCard(s) {
     root.innerHTML = '';
     root.appendChild(el('h1', null, 'Assignments'));
@@ -117,6 +124,7 @@
       if (!r || !r.items) return say(problem(r));
       if (r.game && !(r.test && r.test.teacher && /[?&]live=1\b/.test(location.search))) return playGame(r.game);   // (live=1 is the teacher's Live class view, which stays here)
       if (r.watch && !(r.test && r.test.teacher && /[?&]live=1\b/.test(location.search))) return playVideo(r.watch);
+      if (r.lesson && !(r.test && r.test.teacher && /[?&]live=1\b/.test(location.search))) return playLesson(r.lesson, !!(r.test && r.test.teacher));
       var kind = r.settings && r.settings.kind;
       if (kind && kind !== 'Self-Check' && MODES[kind]) return MODES[kind].draw(s, r, baseApi(r));
       draw(s, r);

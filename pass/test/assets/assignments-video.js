@@ -248,6 +248,7 @@
     function outOf() { var d = R.tab === 'live' ? R.live : R.data; return d ? d.outOf : 0; }
     function byName(x, y) { return String(x.name).localeCompare(String(y.name)); }
     function begun(k) { return !!(k.vd && (k.vd.w > 0 || k.vd.checked) || k.score != null); }
+    function W(video, lesson) { return R.lesson ? lesson : video; }   // a Live Lesson's Results are these too, with its own words
 
     function paint() {
       var f = document.activeElement;
@@ -266,7 +267,7 @@
       var h = '<div class="rs-bar"><span class="gm-sum">' + summary() + '</span>';
       if (pers.length > 1) h += pick('per', R.per, [['all', 'All classes']].concat(pers.map(function (p) { return [p, ctx.className(p)]; })), 'Which class');
       if (R.tab === 'questions') h += pick('qsort', R.qsort, [['order', 'In order'], ['hard', 'Hardest first']], 'Sort the questions');
-      else h += pick('sort', R.sort, [['az', 'A to Z'], ['low', 'Lowest grade first'], ['less', 'Watched the least first']], 'Sort the students');
+      else h += pick('sort', R.sort, [['az', 'A to Z'], ['low', 'Lowest grade first'], ['less', W('Watched the least first', 'In the live lesson the least')]], 'Sort the students');
       return h + '<button class="b sm" type="button" data-v2="reload" data-k="reload">↻ ' + (R.busy ? 'Checking...' : 'Check again') + '</button></div>';
     }
     function summary() {
@@ -287,24 +288,25 @@
     function grade(k) { return k.score == null ? '<span class="faint">-</span>' : '<b>' + num(k.score) + '</b> <span class="faint">/ ' + num(outOf()) + '</span>'; }
     // How far into the video: a bar when its length is known (their page sends it), else the minutes and seconds
     function watched(k) {
-      var v = k.vd; if (!v || !(v.w > 0)) return '<span class="faint">Not yet</span>';
+      var v = k.vd; if (!v || !(v.w > 0)) return '<span class="faint">' + W('Not yet', 'Not there') + '</span>';
       if (v.share == null) return '<b>' + clock(Math.floor(v.w)) + '</b>';
       var p = Math.round(v.share * 100);
+      if (R.lesson) return '<span class="gm-pct"><b>' + p + '%</b><i><i class="' + (p >= 100 ? 'ok' : 'wait') + '" style="width:' + Math.min(100, p) + '%"></i></i></span>';
       return '<span class="gm-pct" title="' + clock(Math.floor(v.w)) + (v.of ? ' of ' + clock(Math.floor(v.of)) : '') + '"><b>' + p + '%</b><i><i class="' + (p >= 100 ? 'ok' : 'wait') + '" style="width:' + p + '%"></i></i></span>';
     }
     function checked(k) { return k.vd ? k.vd.checked + ' <span class="faint">of ' + k.vd.count + '</span>' : '<span class="faint">-</span>'; }
-    function where(k) { return k.sub ? '<span class="rs-badge ok">Finished</span>' : k.vd && k.vd.live ? '<span class="rs-badge wait">In the live lesson</span>' : k.vd && k.vd.checked ? '<span class="rs-badge wait">Working</span>' : '<span class="rs-badge wait">Watching</span>'; }
+    function where(k) { return k.sub ? '<span class="rs-badge ok">Finished</span>' : k.vd && k.vd.live ? '<span class="rs-badge wait">In the live lesson</span>' : k.vd && k.vd.checked ? '<span class="rs-badge wait">Working</span>' : '<span class="rs-badge wait">' + W('Watching', 'Opened it') + '</span>'; }
 
     /* Students: how much they watched, the grade and their tries. A row opens to their answers. */
     function studentsTab() {
       var l = sorted(kids());
       if (!l.length) return '<div class="rs-empty">No students in this class yet.</div>';
-      var h = '<div class="card gm-tablebox"><table class="gm-table"><thead><tr><th>Student</th><th>Grade</th><th>Watched</th><th>Checked</th><th title="Multiple choice answers that were wrong">Wrong tries</th><th></th></tr></thead><tbody>';
+      var h = '<div class="card gm-tablebox"><table class="gm-table"><thead><tr><th>Student</th><th>Grade</th><th>' + W('Watched', 'Live lesson') + '</th><th>' + W('Checked', 'Slides answered') + '</th>' + W('<th title="Multiple choice answers that were wrong">Wrong tries</th>', '') + '<th></th></tr></thead><tbody>';
       l.forEach(function (k) {
         var has = begun(k), can = !!k.cells, on = R.open === k.code && can;
         h += '<tr class="' + (has ? 'has' : 'off') + (on ? ' on' : '') + '"><td>' + (can ? '<button type="button" class="gm-name" data-v2="kid" data-v="' + esc(k.code) + '" data-k="kid-' + esc(k.code) + '" aria-expanded="' + !!on + '"><span aria-hidden="true">' + (on ? '▾' : '▸') + '</span> ' + esc(k.name) + '</button>' : '<span class="gm-name">' + esc(k.name) + '</span>') + per(k) + '</td>';
         if (!has) h += '<td class="faint" colspan="5">Hasn\'t started yet</td></tr>';
-        else h += '<td data-sc="' + esc(k.code) + '">' + grade(k) + (k.late ? ' <span class="rs-badge half" title="Late work lost points">late</span>' : '') + '</td><td>' + watched(k) + '</td><td>' + checked(k) + '</td><td>' + (k.vd && k.vd.tries || 0) + '</td><td>' + where(k) + (Object.keys(k.again || {}).length ? ' <span class="rs-badge again" title="They fixed an answer after you gave it points">Changed</span>' : '') + '</td></tr>';
+        else h += '<td data-sc="' + esc(k.code) + '">' + grade(k) + (k.late ? ' <span class="rs-badge half" title="Late work lost points">late</span>' : '') + '</td><td>' + watched(k) + '</td><td>' + checked(k) + '</td>' + (R.lesson ? '' : '<td>' + (k.vd && k.vd.tries || 0) + '</td>') + '<td>' + where(k) + (Object.keys(k.again || {}).length ? ' <span class="rs-badge again" title="They fixed an answer after you gave it points">Changed</span>' : '') + '</td></tr>';
         if (on) h += '<tr class="gm-more"><td colspan="6">' + answers(k) + '</td></tr>';
       });
       return h + '</tbody></table></div>';
@@ -314,6 +316,9 @@
       if (!it.choices) return String(raw || '');
       return String(raw || '').split(',').map(function (p) { return Number(p) - 1; }).filter(function (n) { return n >= 0 && it.choices[n] != null; }).map(function (n) { return letter(n) + '. ' + it.choices[n]; }).join(', ');
     }
+    function ask1(it) { return R.lesson ? String(it.q || '').replace(/^Slide \d+: ?/, '') : it.q; }
+    function nm(it) { return R.lesson ? 'Slide ' + (it.slide || it.n) : 'Q' + it.n; }
+    function shownA(it, raw) { return R.lesson && it.does === 'drag' ? 'Placed them on the slide' : esc(words(it, raw)); }
     function rightWords(it) { return it.choices ? (it.right || []).map(function (n) { return letter(n) + '. ' + (it.choices[n] || ''); }).join(', ') : it.rightText || ''; }
     // Points he gives by hand: blank goes back to the points it earned by itself
     function ptsBox(k, it, c) {
@@ -323,14 +328,14 @@
     }
     function answers(k) {
       var mine = R.data.items, miss = mine.filter(function (it) { return /^[wp]$/.test((k.cells[it.id] || ['b'])[0]); });
-      var h = '<div class="gm-hd"><span>' + (k.vd && k.vd.w > 0 ? 'Watched to <b>' + clock(Math.floor(k.vd.w)) + '</b>' + (k.vd.of ? ' of ' + clock(Math.floor(k.vd.of)) : '') + '. ' : '') + 'Change the points of an answer in its box.</span>';
-      h += '<span class="rs-pills"><button type="button" class="rs-pill' + (R.miss ? '' : ' on') + '" data-v2="miss" data-v="" data-k="m0">All ' + mine.length + '</button><button type="button" class="rs-pill' + (R.miss ? ' on' : '') + '" data-v2="miss" data-v="1" data-k="m1">Yellow or red ' + miss.length + '</button><button type="button" class="b sm" data-v2="hist" data-v="' + esc(k.code) + '" data-k="hist">Answer history</button></span></div>';
+      var h = '<div class="gm-hd"><span>' + (R.lesson ? (k.vd && k.vd.share ? 'In the live lesson <b>' + Math.round(k.vd.share * 100) + '%</b> of the time. ' : '') : k.vd && k.vd.w > 0 ? 'Watched to <b>' + clock(Math.floor(k.vd.w)) + '</b>' + (k.vd.of ? ' of ' + clock(Math.floor(k.vd.of)) : '') + '. ' : '') + 'Change the points of an answer in its box.</span>';
+      h += '<span class="rs-pills"><button type="button" class="rs-pill' + (R.miss ? '' : ' on') + '" data-v2="miss" data-v="" data-k="m0">All ' + mine.length + '</button><button type="button" class="rs-pill' + (R.miss ? ' on' : '') + '" data-v2="miss" data-v="1" data-k="m1">' + W('Yellow or red ', 'Doesn\'t count yet ') + miss.length + '</button><button type="button" class="b sm" data-v2="hist" data-v="' + esc(k.code) + '" data-k="hist">Answer history</button></span></div>';
       if (k.late && window.ASG_GRADES) h += window.ASG_GRADES.late(k, outOf());
       var shown = R.miss ? miss : mine;
-      if (!shown.length) return h + '<p class="why">' + (R.miss ? 'Nothing yellow or red.' : 'No questions yet.') + '</p>';
+      if (!shown.length) return h + '<p class="why">' + (R.miss ? W('Nothing yellow or red.', 'Every answer counts.') : 'No questions yet.') + '</p>';
       return h + '<ul class="gm-as">' + shown.map(function (it) {
         var c = k.cells[it.id] || ['b', 0, ''], s = STATE[c[0]] || 'blank', ag = k.again && k.again[it.id];
-        return '<li class="' + s + '"><b>Q' + it.n + '</b><span class="q">' + esc(it.q) + '</span><span class="a">' + (c[0] === 'b' ? '<span class="faint">Not answered yet</span>' : esc(words(it, c[2])) + (s === 'ok' || s === 'wait' || !rightWords(it) ? '' : '<small>' + (it.choices ? 'Right: ' : 'A strong answer: ') + esc(rightWords(it)) + '</small>') + (ag ? '<small class="ag">Changed after you gave it points</small>' : '')) + '</span><span class="p">' + ptsBox(k, it, c) + '</span></li>';
+        return '<li class="' + s + '"><b>' + nm(it) + '</b><span class="q">' + esc(ask1(it)) + '</span><span class="a">' + (c[0] === 'b' ? '<span class="faint">Not answered yet</span>' : shownA(it, c[2]) + (s === 'ok' || s === 'wait' || !rightWords(it) ? '' : '<small>' + (it.choices ? 'Right: ' : 'A strong answer: ') + esc(rightWords(it)) + '</small>') + (ag ? '<small class="ag">Changed after you gave it points</small>' : '')) + '</span><span class="p">' + ptsBox(k, it, c) + '</span></li>';
       }).join('') + '</ul>';
     }
 
@@ -348,12 +353,12 @@
     }
     function questionsTab() {
       var l = R.data.items.map(function (it) { return { it: it, s: stat(it) }; });
-      if (!l.length) return '<div class="rs-empty">This video has no questions students can get yet.</div>';
+      if (!l.length) return '<div class="rs-empty">' + W('This video has no questions students can get yet.', 'No slide has a question yet.') + '</div>';
       if (R.qsort === 'hard') l.sort(function (x, y) { return (x.s.pct == null ? 101 : x.s.pct) - (y.s.pct == null ? 101 : y.s.pct) || x.it.n - y.it.n; });
-      var h = '<p class="why nm">Click a question to see what they answered.</p><div class="card gm-tablebox"><table class="gm-table q"><thead><tr><th>Question</th><th>Green, yellow, red</th><th>Points earned</th><th class="r">Answered by</th></tr></thead><tbody>';
+      var h = '<p class="why nm">Click a ' + W('question', 'slide') + ' to see what they answered.</p><div class="card gm-tablebox"><table class="gm-table q"><thead><tr><th>' + W('Question', 'Slide') + '</th><th>' + W('Green, yellow, red', 'Counts, not yet') + '</th><th>Points earned</th><th class="r">Answered by</th></tr></thead><tbody>';
       l.forEach(function (x) {
         var it = x.it, s = x.s, on = R.q === it.id, w = function (n, c) { return n ? '<i class="' + c + '" style="width:' + n / s.n * 100 + '%"></i>' : ''; };
-        h += '<tr class="has' + (on ? ' on' : '') + '"><td><button type="button" class="gm-name" data-v2="q" data-v="' + esc(it.id) + '" data-k="q-' + esc(it.id) + '" aria-expanded="' + on + '"><span aria-hidden="true">' + (on ? '▾' : '▸') + '</span> <b>Q' + it.n + '</b> <span class="gm-qt">' + esc(it.q) + '</span></button>' + (it.full ? ' <span class="rs-badge ok">full points</span>' : '') + '</td>';
+        h += '<tr class="has' + (on ? ' on' : '') + '"><td><button type="button" class="gm-name" data-v2="q" data-v="' + esc(it.id) + '" data-k="q-' + esc(it.id) + '" aria-expanded="' + on + '"><span aria-hidden="true">' + (on ? '▾' : '▸') + '</span> <b>' + nm(it) + '</b> <span class="gm-qt">' + esc(ask1(it)) + '</span></button>' + (it.full ? ' <span class="rs-badge ok">full points</span>' : '') + '</td>';
         h += '<td>' + (s.n ? '<span class="vd-mix" role="img" aria-label="' + s.r + ' green, ' + s.p + ' yellow, ' + s.w + ' red" title="' + s.r + ' green, ' + s.p + ' yellow, ' + s.w + ' red">' + w(s.r, 'ok') + w(s.p, 'half') + w(s.w, 'no') + '</span>' : '<span class="faint">-</span>') + '</td><td>' + (s.pct == null ? '<span class="faint">-</span>' : '<b class="' + color(s.pct) + '">' + s.pct + '%</b>') + '</td><td class="r">' + s.n + '</td></tr>';
         if (on) h += '<tr class="gm-more"><td colspan="4">' + spread(it, s) + '</td></tr>';
       });
@@ -367,7 +372,7 @@
       }).join('');
       else {
         var l = kids().filter(function (k) { var c = k.cells && k.cells[it.id]; return c && c[0] !== 'b'; }).sort(byName);
-        h = (it.rightText ? '<p class="why nm">A strong answer: ' + esc(it.rightText) + '</p>' : '') + (l.length ? '<ul class="gm-as">' + l.map(function (k) { var c = k.cells[it.id]; return '<li class="' + (STATE[c[0]] || 'blank') + ' w"><span class="q"><b>' + esc(k.name) + '</b>' + per(k) + '</span><span class="a">' + esc(c[2]) + '</span><span class="p">' + ptsBox(k, it, c) + '</span></li>'; }).join('') + '</ul>' : '<p class="why">Nobody has answered it yet.</p>');
+        h = (it.rightText ? '<p class="why nm">A strong answer: ' + esc(it.rightText) + '</p>' : '') + (l.length ? '<ul class="gm-as">' + l.map(function (k) { var c = k.cells[it.id]; return '<li class="' + (STATE[c[0]] || 'blank') + ' w"><span class="q"><b>' + esc(k.name) + '</b>' + per(k) + '</span><span class="a">' + shownA(it, c[2]) + '</span><span class="p">' + ptsBox(k, it, c) + '</span></li>'; }).join('') + '</ul>' : '<p class="why">Nobody has answered it yet.</p>');
       }
       return h + '<p class="nm mt4"><button type="button" class="b sm" data-v2="full" data-v="' + esc(it.id) + '" data-k="full">' + (it.full ? '✓ Everyone has full points. Take it back' : 'Give everyone who answered full points') + '</button></p>';
     }
@@ -377,7 +382,7 @@
     function liveTab() {
       var l = sorted(kids());
       if (!l.length) return '<div class="rs-empty">No students in this class yet.</div>';
-      var h = '<div class="card gm-tablebox"><table class="gm-table live"><thead><tr><th>Student</th><th>Now</th><th>Watched</th><th>Checked</th><th>Grade</th><th>Last save</th></tr></thead><tbody>';
+      var h = '<div class="card gm-tablebox"><table class="gm-table live"><thead><tr><th>Student</th><th>Now</th><th>' + W('Watched', 'Live lesson') + '</th><th>' + W('Checked', 'Slides answered') + '</th><th>Grade</th><th>Last save</th></tr></thead><tbody>';
       l.forEach(function (k) {
         var has = begun(k);
         h += '<tr class="' + (has ? '' : 'off') + '"><td><span class="gm-name">' + esc(k.name) + '</span>' + per(k) + (k.accom ? ' <small class="faint" title="Accommodations">' + esc(k.accom) + '</small>' : '') + '</td>';
@@ -402,7 +407,7 @@
           t.disabled = true; t.textContent = 'Saving...';
           ctx.askNow('checkFullAll', { id: id, q: it.id, on: on }).then(function (x) {
             if (!x || !x.ok) { ctx.toast('Not saved: ' + ctx.problem(x), null, true); paint(); return; }
-            ctx.toast(on ? 'Everyone who answered Q' + it.n + ' has full points.' : 'Q' + it.n + ' goes by its own answers again.');
+            ctx.toast(on ? 'Everyone who answered ' + nm(it) + ' has full points.' : nm(it) + ' goes by its own answers again.');
             load(true);
           }, function () { ctx.toast('Not saved: ' + ctx.problem(null), null, true); paint(); });
       }
@@ -414,7 +419,7 @@
       ctx.askNow('checkTestGrade', { id: R.id, code: key[0], qid: it.id, pts: pts, key: t.dataset.key || undefined }).then(function (x) {
         t.classList.remove('saving');
         if (!x || !x.ok) { t.defaultValue = was; t.value = was; ctx.toast(x && x.error === 'changed' ? ctx.problem(x) : 'Not saved: ' + ctx.problem(x), null, true); if (x && x.error === 'changed') load(true); return; }
-        ctx.toast(pts == null ? 'Q' + it.n + ' goes by its own points again.' : 'Saved: ' + num(pts) + ' / ' + num(it.of) + ' on Q' + it.n + '.');
+        ctx.toast(pts == null ? nm(it) + ' goes by its own points again.' : 'Saved: ' + num(pts) + ' / ' + num(it.of) + ' on ' + nm(it) + '.');
         load(true);
       }, function () { t.classList.remove('saving'); t.defaultValue = was; t.value = was; ctx.toast('Not saved: ' + ctx.problem(null), null, true); });
     }
@@ -425,9 +430,9 @@
 
     return {
       node: node,
-      mount: function (spot, a, tab) {
-        var fresh = R.id !== a.id, turned = R.tab !== tab;
-        if (fresh) { R.id = a.id; R.data = R.live = null; R.err = ''; R.per = 'all'; R.open = R.q = ''; R.miss = false; }
+      mount: function (spot, a, tab, lesson) {
+        var fresh = R.id !== a.id || R.lesson !== !!lesson, turned = R.tab !== tab;
+        if (fresh) { R.lesson = !!lesson; R.id = a.id; R.data = R.live = null; R.err = ''; R.per = 'all'; R.open = R.q = ''; R.miss = false; }
         R.tab = tab;
         if (node.parentNode !== spot) spot.appendChild(node);
         if (fresh || turned || !R.timer) { paint(); load(!!all()); }

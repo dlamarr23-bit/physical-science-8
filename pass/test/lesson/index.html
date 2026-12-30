@@ -1,0 +1,1362 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- Made by scripts/test-lesson.js (npm run build). Never edit this file: change live-lesson/Index.html or Teacher.html, or assessments/web/test/lesson-host.js and .css (this program's part). -->
+<head>
+<title>Live Lesson</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="/favicon.ico">
+<meta charset="utf-8">
+<style>
+  /* LIVE LESSON student page (2026-12-16). Built for a school Chromebook (1366 x 657 inside the browser): the slide on the left,
+     the answer beside it, nothing to scroll. Theme = the class website (cream paper, navy painted buttons, hand-drawn icons). */
+  :root { --ink: #2f2a26; --navy: #081c2b; --cream: #f3ead7; --paper: #fbf7ee; --sage: #9db08a; --mustard: #efb84a; --slate: #86a5bd;
+          --terra: #d9785f; --pale: #c9dbe7; --ok: #d9ead3; --okline: #4c8a3f; --some: #fff2cc; --grain: url(/assets/paper-grain.png); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 15px/1.4 "Poppins", Arial, sans-serif; color: var(--ink); background: #e9e1cf; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  #loading { padding: 40px; font-size: 18px; font-weight: 600; }
+  .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--navy); color: #fff; padding: 9px 16px; border-radius: 10px; z-index: 50; font-weight: 600; max-width: 90vw; }
+  .toast[hidden] { display: none; }
+  .navybtn { border: 0; border-radius: 10px; padding: 9px 16px; font-weight: 700; color: #fff; background: var(--grain), radial-gradient(circle at 30% 0%, #1d4060, var(--navy) 75%); }
+  .navybtn[disabled] { opacity: .5; cursor: default; }
+  .plain { border: 2px solid var(--ink); border-radius: 10px; background: #fff; padding: 6px 12px; font-weight: 600; }
+  .linkbtn { border: 0; background: none; padding: 0; text-decoration: underline; color: inherit; font-weight: 600; }
+
+  /* ---------- the stage: slide | answer ---------- */
+  .stage { height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) 380px; }
+  .left { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 10px 8px 8px 12px; gap: 8px; }
+  .slidebox { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  .sl { position: relative; overflow: hidden; background: #fff; border: 2px solid var(--ink); border-radius: 10px; box-shadow: 0 4px 0 rgba(47, 42, 38, .25); }
+/* videos, GIFs and our bar over a slide (2026.12.17) */
+  .fx { position: absolute; inset: 0; pointer-events: none; }
+  .fx > * { position: absolute; box-sizing: border-box; }
+  .fxgif { display: block; }
+  .fxtop { overflow: hidden; }
+  .fxtop img { position: absolute; display: block; max-width: none; }
+  .fxbar { background: var(--paper); border-top: 2px solid var(--ink); display: flex; align-items: center; gap: 1.5%; padding: 0 2%; container-type: size; color: var(--ink); overflow: hidden; }
+  .fxbar .ic { height: 72cqh; width: 72cqh; flex: none; display: block; }
+  .fxbar .ic svg { width: 100%; height: 100%; display: block; }
+  .fxbar span:last-child { font-weight: 800; font-size: 40cqh; white-space: nowrap; }
+  .fxvid { pointer-events: auto; z-index: 3; display: flex; align-items: center; justify-content: center; }
+  .fxplay { width: 16%; min-width: 46px; aspect-ratio: 1; border-radius: 50%; background: #d62828; border: 3px solid #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, .45);
+            cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
+  .fxplay:hover { transform: scale(1.06); }
+  .fxplay svg { width: 46%; height: 46%; margin-left: 8%; display: block; }
+  .fxtag { position: absolute; left: 10px; bottom: 10px; background: rgba(8, 28, 43, .88); color: #fff; font-weight: 700; font-size: 13px; line-height: 1;
+           padding: 7px 11px; border-radius: 999px; white-space: nowrap; }
+  .fxplaying { position: fixed; z-index: 30; background: #000; }   /* under the paused cover, pop-ups and messages */
+  .fxplaying iframe { width: 100%; height: 100%; border: 0; display: block; }
+  .fxclose { position: absolute; top: -16px; right: -16px; width: 36px; height: 36px; border-radius: 50%; background: #fff; color: var(--ink); border: 2px solid var(--ink);
+             font-size: 22px; font-weight: 800; line-height: 1; cursor: pointer; padding: 0; box-shadow: 0 2px 6px rgba(0, 0, 0, .35); }
+  .sl img.pic { width: 100%; display: block; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+  .sl .wait { position: absolute; inset: 0; display: grid; place-items: center; color: #7d736a; font-weight: 600; background: var(--paper); }
+  .sl canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  .sl canvas.on { cursor: crosshair; }
+  .sl .layer { position: absolute; inset: 0; }
+  .lockcard { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 30px; background: var(--grain), var(--cream); }
+  .lockcard .ic { width: 90px; height: 90px; margin: 0 auto 10px; }
+  .lockcard b { display: block; font-size: 22px; margin-bottom: 6px; }
+  .quickcard { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 40px; background: var(--grain), var(--paper); }
+  .quickcard b { font-size: 30px; line-height: 1.25; }
+  .quickcard small { display: block; color: #7d736a; font-weight: 600; margin-bottom: 10px; letter-spacing: .04em; }
+  .lnav { display: flex; align-items: center; gap: 8px; min-height: 38px; }
+  .lnav .arrow { width: 44px; height: 36px; font-size: 20px; padding: 0; }
+  .dots { flex: 1; display: flex; gap: 4px; overflow-x: auto; padding: 2px; }
+  .dot { flex: 0 0 auto; min-width: 30px; height: 30px; border-radius: 8px; border: 2px solid var(--ink); background: #fff; font-size: 12px; font-weight: 700; padding: 0 4px; }
+  .dot.q { background: var(--some); }
+  .dot.ok { background: var(--ok); border-color: var(--okline); }
+  .dot.lk { background: #e6ded0; color: #8a7f74; border-style: dashed; }
+  .dot.on { outline: 3px solid var(--mustard); outline-offset: 1px; }
+
+  .side { display: flex; flex-direction: column; min-height: 0; padding: 10px 12px 10px 4px; gap: 8px; }
+  .who { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: #5b524a; }
+  .who b { color: var(--ink); }
+  .note { display: flex; gap: 8px; align-items: flex-start; border: 2px solid var(--ink); border-radius: 10px; padding: 6px 8px 6px 10px; font-size: 13px; font-weight: 600; background: var(--pale); }
+  .note.yel { background: #fff3cf; border-color: #b98a1d; }
+  .note.red { background: #fde8e1; border-color: var(--terra); }
+  .note span { flex: 1; }
+  .note .x { border: 0; background: none; font-size: 15px; line-height: 1; padding: 2px; color: #5b524a; }
+  .card { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; border: 2px solid var(--ink); border-radius: 12px; background: #fff; padding: 10px 12px; }
+  .card h3 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 16px; }
+  .card h3 .ic { width: 38px; height: 38px; flex: 0 0 auto; border: 1.5px solid var(--ink); border-radius: 9px; padding: 2px; background: var(--cream); }
+  .card h3 .ic svg, .lockcard .ic svg, .tray .tok svg { width: 100%; height: 100%; display: block; }
+  .card .ask { font-size: 13px; color: #5b524a; margin: 0; }
+  .card textarea { flex: 1; min-height: 60px; resize: none; border: 2px solid #b9ae9f; border-radius: 10px; padding: 8px 10px; background: var(--paper); font-size: 16px; }
+  .card textarea:focus, .card input:focus { outline: 3px solid var(--mustard); border-color: var(--ink); }
+  .card input.num { border: 2px solid #b9ae9f; border-radius: 10px; padding: 8px 10px; background: var(--paper); font-size: 22px; width: 100%; }
+  .starters { display: flex; flex-wrap: wrap; gap: 5px; }
+  .starters button { border: 1.5px solid #2c7a72; background: #e2f3f0; color: #1d4f4a; border-radius: 999px; padding: 2px 10px; font-size: 13px; font-weight: 600; }
+  .choices { display: flex; flex-direction: column; gap: 6px; overflow: auto; min-height: 0; }
+  .choice { display: flex; align-items: center; gap: 10px; text-align: left; border: 2px solid var(--ink); border-radius: 10px; background: var(--paper); padding: 7px 10px; font-weight: 600; }
+  .choice .l { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--ink); display: grid; place-items: center; flex: 0 0 auto; background: #fff; font-size: 13px; }
+  .choice.on { background: var(--grain), radial-gradient(circle at 30% 0%, #1d4060, var(--navy) 75%); color: #fff; border-color: var(--navy); }
+  .choice.on .l { background: var(--mustard); color: var(--ink); border-color: var(--mustard); }
+  .choice[disabled] { cursor: default; }
+  .tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .sw { width: 30px; height: 30px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px var(--ink); padding: 0; }
+  .sw.on { box-shadow: 0 0 0 3px var(--mustard), 0 0 0 5px var(--ink); }
+  .tool { border: 2px solid var(--ink); border-radius: 9px; background: var(--paper); padding: 4px 9px; font-size: 13px; font-weight: 600; }
+  .tool.on { background: var(--mustard); }
+  .tray { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; border: 2px dashed #b9ae9f; border-radius: 10px; min-height: 56px; background: var(--paper); }
+  .tok { width: 38px; height: 38px; touch-action: none; cursor: grab; user-select: none; }
+  .tok.word { width: auto; height: auto; padding: 3px 10px; border-radius: 8px; color: #fff; font-weight: 700; font-size: 14px; border: 2px solid var(--ink); }
+  .tok.placed { position: absolute; transform: translate(-50%, -50%); filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .35)); }
+  .tok.ghost { opacity: .25; cursor: default; }
+  .meter { font-size: 13px; font-weight: 600; color: #5b524a; }
+  .status { font-size: 13px; font-weight: 600; min-height: 18px; }
+  .status.ok { color: var(--okline); }
+  .status.bad { color: #a12b16; }
+  .tnote { border-left: 4px solid var(--slate); background: #eef4f8; padding: 5px 8px; font-size: 13px; border-radius: 0 8px 8px 0; }
+  .check { border: 2px solid var(--ink); border-radius: 10px; padding: 8px 10px; font-weight: 600; }
+  .check.right { background: var(--ok); border-color: var(--okline); }
+  .check.wrong { background: #fde8e1; border-color: var(--terra); }
+  .sfoot { display: flex; align-items: center; gap: 10px; justify-content: space-between; font-size: 13px; font-weight: 600; }
+  .sfoot .prog { flex: 1; }
+  .bar { height: 8px; border-radius: 6px; background: #e6ded0; border: 1.5px solid var(--ink); overflow: hidden; margin-top: 3px; }
+  .bar i { display: block; height: 100%; background: var(--sage); }
+
+  .cover { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; text-align: center; color: #fff; background: var(--grain), radial-gradient(circle at 50% 20%, #1d4060, var(--navy) 70%); }
+  .cover[hidden] { display: none; }
+  .cover b { font-size: 46px; display: block; }
+  .waitbox { max-width: 560px; margin: 60px auto; background: #fff; border: 2px solid var(--ink); border-radius: 14px; padding: 24px 26px; }
+  .waitbox h1 { margin: 0 0 6px; font-size: 24px; }
+  .modal { position: fixed; inset: 0; background: rgba(0, 0, 0, .45); display: grid; place-items: center; z-index: 60; padding: 20px; }
+  .modal[hidden] { display: none; }
+  .modal-card { background: #fff; border: 2px solid var(--ink); border-radius: 12px; max-width: 440px; width: 100%; padding: 20px; }
+  .modal-card p { margin: 0 0 18px; font-size: 16px; font-weight: 600; white-space: pre-line; }
+  .modal-btns { display: flex; justify-content: flex-end; gap: 10px; }
+
+  /* a phone or a narrow window: one column, scrolling allowed */
+  @media (max-width: 820px) {
+    .stage { height: auto; grid-template-columns: 1fr; }
+    .slidebox { flex: none; }
+    .card { min-height: 260px; }
+  }
+</style>
+<link rel="stylesheet" href="../lesson-host.css">
+</head>
+<body>
+<div id="loading">Loading the lesson…</div>
+<div id="app" hidden></div>
+<div id="cover" class="cover" hidden><div><b>Eyes up front</b>Mr. LaMarr has paused the screens.</div></div>
+<div id="toast" class="toast" hidden></div>
+<div class="modal" id="confirmBox" hidden role="dialog" aria-modal="true" aria-labelledby="confirmText">
+  <div class="modal-card">
+    <p id="confirmText"></p>
+    <div class="modal-btns"><button class="plain" id="confirmNo" type="button">Cancel</button><button class="navybtn" id="confirmYes" type="button">OK</button></div>
+  </div>
+</div>
+
+<script>
+/*@@ART-BEGIN*/
+// LIVE LESSON ARTWORK (2026-12-16): the question-type buttons, drawn like the class website's hand-drawn icons
+// (thick dark outline, muted sage / mustard / slate blue / cream fills, a little paper grain).
+// Used by the Class Pass panel in Google Slides, the teacher remote and the student page. Edit here only.
+var CP_ART = (function () {
+  var O = "#2f2a26", SAGE = "#9db08a", MUST = "#efb84a", BLUE = "#86a5bd", CREAM = "#f3ead7", RED = "#d9785f", PALE = "#c9dbe7";
+  var GRAIN = '<filter id="cpGrain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="2" seed="7" result="n"/>' +
+    '<feColorMatrix in="n" type="matrix" values="0 0 0 0 .18 0 0 0 0 .14 0 0 0 0 .1 0 0 0 -.7 .42" result="s"/>' +
+    '<feComposite in="s" in2="SourceGraphic" operator="in" result="sp"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="sp"/></feMerge></filter>';
+  function svg(fills, lines) {
+    return '<svg class="cp-art" viewBox="0 0 66 66" aria-hidden="true" focusable="false"><defs>' + GRAIN + '</defs>' +
+      '<g filter="url(#cpGrain)">' + fills + '</g>' +
+      '<g fill="none" stroke="' + O + '" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">' + lines + '</g></svg>';
+  }
+  function txt(x, y, s) {
+    return '<text x="' + x + '" y="' + y + '" text-anchor="middle" font-family="Poppins,Arial,sans-serif" font-weight="800" font-size="17" fill="' + O + '">' + s + '</text>';
+  }
+  var card = "M10 13 Q9.5 10.5 12 10.6 L51 10 Q54 10 54.2 13 L54.6 48.5 Q54.6 51.6 51.5 51.6 L12.4 52.2 Q9.4 52.2 9.4 49 Z";
+  var A = {
+    text: svg('<path d="' + card + '" fill="' + CREAM + '"/><path d="M36 54 L52 37.5 L58.4 43.6 L42.2 60 Z" fill="' + MUST + '"/>' +
+        '<path d="M52 37.5 L55 34.5 Q57.2 32.4 59.4 34.5 L61.4 36.4 Q63.5 38.6 61.4 40.6 L58.4 43.6 Z" fill="' + RED + '"/><path d="M36 54 L42.2 60 L32.6 62.6 Z" fill="' + CREAM + '"/>',
+      '<path d="' + card + '"/><path d="M16.5 21.5 L44 20.8"/><path d="M16.5 29.6 L46.5 29.2"/><path d="M16.5 37.8 L33 37.6"/>' +
+        '<path d="M36 54 L52 37.5 L58.4 43.6 L42.2 60 Z"/><path d="M52 37.5 L55 34.5 Q57.2 32.4 59.4 34.5 L61.4 36.4 Q63.5 38.6 61.4 40.6 L58.4 43.6"/>' +
+        '<path d="M36 54 L32.6 62.6 L42.2 60"/><path d="M33.6 60 L32.6 62.6 L35.4 61.8" stroke-width="2.4"/>'),
+    number: svg('<rect x="5" y="22" width="22" height="22" rx="5" transform="rotate(-7 16 33)" fill="' + SAGE + '"/>' +
+        '<rect x="22" y="13" width="22" height="22" rx="5" transform="rotate(4 33 24)" fill="' + MUST + '"/>' +
+        '<rect x="39" y="25" width="22" height="22" rx="5" transform="rotate(-3 50 36)" fill="' + PALE + '"/>' +
+        '<g transform="rotate(-7 16 33)">' + txt(16, 39, "1") + '</g><g transform="rotate(4 33 24)">' + txt(33, 30, "2") + '</g><g transform="rotate(-3 50 36)">' + txt(50, 42, "3") + '</g>',
+      '<rect x="5" y="22" width="22" height="22" rx="5" transform="rotate(-7 16 33)"/><rect x="22" y="13" width="22" height="22" rx="5" transform="rotate(4 33 24)"/>' +
+        '<rect x="39" y="25" width="22" height="22" rx="5" transform="rotate(-3 50 36)"/><path d="M9 55 Q30 52.5 57 55.5" stroke-width="2.6"/>'),
+    choice: svg('<path d="' + card + '" fill="' + CREAM + '"/><circle cx="19" cy="31" r="5.6" fill="' + SAGE + '"/>',
+      '<path d="' + card + '"/><circle cx="19" cy="19.5" r="5"/><circle cx="19" cy="31" r="5.6"/><circle cx="19" cy="42.5" r="5"/>' +
+        '<path d="M16.4 31 L18.6 33.4 L22.4 28.6" stroke-width="2.6"/><path d="M29 19.5 L46 19"/><path d="M29 31 L47 30.6"/><path d="M29 42.5 L43 42.3"/>'),
+    poll: svg('<path d="M10.5 54 L10.8 35.5 Q11 32.5 14 32.4 L19.4 32.3 Q22.4 32.4 22.4 35.4 L22.6 54 Z" fill="' + PALE + '"/>' +
+        '<path d="M27 54 L27.2 19.5 Q27.4 16.4 30.5 16.4 L36 16.5 Q39 16.6 39 19.6 L38.8 54 Z" fill="' + MUST + '"/>' +
+        '<path d="M43.6 54 L43.5 28.4 Q43.6 25.4 46.6 25.4 L52 25.6 Q55 25.6 55 28.6 L55.2 54 Z" fill="' + SAGE + '"/>',
+      '<path d="M10.5 54 L10.8 35.5 Q11 32.5 14 32.4 L19.4 32.3 Q22.4 32.4 22.4 35.4 L22.6 54"/><path d="M27 54 L27.2 19.5 Q27.4 16.4 30.5 16.4 L36 16.5 Q39 16.6 39 19.6 L38.8 54"/>' +
+        '<path d="M43.6 54 L43.5 28.4 Q43.6 25.4 46.6 25.4 L52 25.6 Q55 25.6 55 28.6 L55.2 54"/><path d="M6 54.4 Q33 53.2 60 54.6"/>'),
+    draw: svg('<path d="M39.3 31.7 L50.6 10.6 L58.6 14.8 L47.3 35.9 Z" fill="' + MUST + '"/><path d="M50.6 10.6 L53 6.2 Q54.6 3.6 57.6 5 L59.8 6.2 Q62.4 7.8 61 10.6 L58.6 14.8 Z" fill="' + RED + '"/>' +
+        '<path d="M39.3 31.7 L47.3 35.9 L40 41 Z" fill="' + CREAM + '"/>',
+      '<path d="M6 51 C11 37 19.5 58 25.5 45 S35.5 34.5 39.6 40.4" stroke="' + BLUE + '" stroke-width="4.4"/>' +
+        '<path d="M39.3 31.7 L50.6 10.6 L58.6 14.8 L47.3 35.9 Z"/><path d="M50.6 10.6 L53 6.2 Q54.6 3.6 57.6 5 L59.8 6.2 Q62.4 7.8 61 10.6 L58.6 14.8"/><path d="M39.3 31.7 L40 41 L47.3 35.9"/>' +
+        '<path d="M39.2 37.6 L40 41 L42.8 39" stroke-width="2.4"/>'),
+    drag: svg('<ellipse cx="40" cy="53" rx="9" ry="2.6" fill="' + O + '" opacity=".22"/><path d="M40 8 C30.5 8 24.5 14.8 24.5 23.6 C24.5 34.6 40 48.4 40 48.4 C40 48.4 55.5 34.6 55.5 23.6 C55.5 14.8 49.5 8 40 8 Z" fill="' + RED + '"/>' +
+        '<circle cx="40" cy="23.4" r="6" fill="' + CREAM + '"/>',
+      '<path d="M40 8 C30.5 8 24.5 14.8 24.5 23.6 C24.5 34.6 40 48.4 40 48.4 C40 48.4 55.5 34.6 55.5 23.6 C55.5 14.8 49.5 8 40 8 Z"/><circle cx="40" cy="23.4" r="6"/>' +
+        '<path d="M5 58 Q14 44 27 50" stroke-dasharray="1 6.5" stroke-width="3.6"/><path d="M22 47 L27.4 50.4 L22.6 54.6" stroke-width="2.8"/>'),
+    answer: svg('<path d="M9 30 Q9 27.4 11.8 27.4 L41.4 27 Q44.2 27 44.2 29.8 L44.6 51.2 Q44.6 54 41.8 54 L11.6 54.4 Q8.8 54.4 8.8 51.6 Z" fill="' + BLUE + '"/>' +
+        '<circle cx="48" cy="48" r="11.5" fill="' + SAGE + '"/>',
+      '<path d="M9 30 Q9 27.4 11.8 27.4 L41.4 27 Q44.2 27 44.2 29.8 L44.6 51.2 Q44.6 54 41.8 54 L11.6 54.4 Q8.8 54.4 8.8 51.6 Z"/>' +
+        '<path d="M17 27.2 L17 18.6 C17 8.4 33.6 6.6 36.4 15.6"/><circle cx="26.6" cy="38.4" r="3"/><path d="M26.6 41.4 L26.6 46"/>' +
+        '<circle cx="48" cy="48" r="11.5"/><path d="M42.6 48.2 L46.4 52 L53.4 44.4"/>'),
+    none: svg('<path d="M8 11.4 Q8 9 10.6 9 L53.6 8.6 Q56.2 8.6 56.2 11.2 L56.4 39.6 Q56.4 42.2 53.8 42.2 L10.8 42.6 Q8.2 42.6 8.2 40 Z" fill="' + CREAM + '"/>' +
+        '<circle cx="44" cy="19.5" r="4.6" fill="' + MUST + '"/><path d="M13 38 L25.6 22.4 L34 32 L39.4 26.4 L51.4 38 Z" fill="' + SAGE + '"/>',
+      '<path d="M8 11.4 Q8 9 10.6 9 L53.6 8.6 Q56.2 8.6 56.2 11.2 L56.4 39.6 Q56.4 42.2 53.8 42.2 L10.8 42.6 Q8.2 42.6 8.2 40 Z"/>' +
+        '<circle cx="44" cy="19.5" r="4.6" stroke-width="2.6"/><path d="M13 38 L25.6 22.4 L34 32 L39.4 26.4 L51.4 38" stroke-width="2.6"/>' +
+        '<path d="M22.6 42.6 L16.4 59"/><path d="M41.8 42.4 L48 59"/><path d="M32.2 42.6 L32.2 53"/>')
+  };
+  A.names = { text: "Text", number: "Number", choice: "Choice", poll: "Poll", draw: "Draw", drag: "Draggable", answer: "Answer slide", none: "No question" };
+  return A;
+})();
+/*@@ART-END*/
+/*@@MARKS-BEGIN*/
+// LIVE LESSON MARKS (2026-12-16): what a slide asks students to do, kept in the slide's speaker notes.
+// One shared copy for the Slides panel, the lesson sheet and the student page (the build splices it in). Edit here only.
+//
+// In the notes, a marked slide starts with two lines the panel writes (and rewrites on every save):
+//   Class Pass: Choice. 16 cm (correct), 24 cm, 32 cm.          <- for people: the presenter view shows it
+//   Class Pass data: {"t":"choice","o":["16 cm","24 cm","32 cm"],"c":[0]}   <- what the code reads
+// The rest of the notes (the teacher's own) stays as it is. A slide with no data line falls back to Pear Deck's
+// own lines ("🍐 This is a Pear Deck Multiple Choice Slide", "🍐🍐 Correct options are: A: 16 cm"), so an old deck works as it is.
+//
+// A mark (short keys, since it lives in the notes):
+//   text   { t, w: words needed, st: [sentence starters] }
+//   number { t, a: [accepted numbers as text], r: must be right }
+//   choice { t, o: [options], c: [indexes of correct options], r: must be right }
+//   poll   { t, o: [options], m: can pick more than one }
+//   draw   { t, k: marks (strokes) needed }
+//   drag   { t, i: [{ s: dot|star|check|x|arrow|word, c: "#rrggbb", w: words on a word label }] }
+//   answer { t, f: slide id of the question it answers }
+//   none   { t }
+var CP_MARK_TYPES = ["text", "number", "choice", "poll", "draw", "drag", "answer", "none"];
+var CP_MARK_QUESTIONS = ["text", "number", "choice", "poll", "draw", "drag"];
+var CP_MARK_NAMES = { text: "Text", number: "Number", choice: "Choice", poll: "Poll", draw: "Draw", drag: "Draggable", answer: "Answer slide", none: "No question" };
+var CP_MARK_SHAPES = ["dot", "star", "check", "x", "arrow", "word"];
+var CP_MARK_COLORS = ["#d62828", "#1d4ed8", "#1f9d55", "#111111", "#e0a100"];
+var CP_MARK_LIMITS = { opts: 6, pollOpts: 10, drag: 10, starters: 6, numbers: 5, text: 120, words: [1, 60], marks: [1, 30] };
+var CP_MARK_LINE = "Class Pass: ";
+var CP_MARK_DATA = "Class Pass data: ";
+
+function cpMarkIsQuestion(m) { return !!m && CP_MARK_QUESTIONS.indexOf(m.t) !== -1; }
+
+/** A fresh mark of a type, with the panel's starting settings. */
+function cpMarkNew(t) {
+  if (t === "text") return { t: t, w: 6, st: [] };
+  if (t === "number") return { t: t, a: [], r: false };
+  if (t === "choice") return { t: t, o: ["Option 1", "Option 2"], c: [], r: false };
+  if (t === "poll") return { t: t, o: ["Option 1", "Option 2"], m: false };
+  if (t === "draw") return { t: t, k: 3 };
+  if (t === "drag") return { t: t, i: [{ s: "dot", c: CP_MARK_COLORS[0], w: "" }] };
+  if (t === "answer") return { t: t, f: "" };
+  return { t: "none" };
+}
+
+function cpMarkText_(s, max) { return String(s == null ? "" : s).replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max || CP_MARK_LIMITS.text); }
+function cpMarkInt_(n, range, dflt) { n = Math.round(Number(n)); if (!isFinite(n)) n = dflt; return Math.max(range[0], Math.min(range[1], n)); }
+
+/** Any object in, a mark that is safe to store and use out (unknown type = null). */
+function cpMarkClean(m) {
+  if (!m || typeof m !== "object" || CP_MARK_TYPES.indexOf(m.t) === -1) return null;
+  var t = m.t, out = { t: t }, L = CP_MARK_LIMITS;
+  var list = function (a, max) { return (Array.isArray(a) ? a : []).map(function (x) { return cpMarkText_(x); }).filter(function (x) { return x; }).slice(0, max); };
+  if (t === "text") { out.w = cpMarkInt_(m.w, L.words, 6); out.st = list(m.st, L.starters); }
+  if (t === "number") {
+    out.a = list(m.a, L.numbers).map(function (x) { return x.replace(/,/g, ""); }).filter(function (x) { return cpMarkNumber_(x) != null; });
+    out.r = !!m.r && out.a.length > 0;
+  }
+  if (t === "choice") {
+    out.o = list(m.o, L.opts);
+    out.c = (Array.isArray(m.c) ? m.c : []).map(Number).filter(function (i, k, a) { return i >= 0 && i < out.o.length && Math.floor(i) === i && a.indexOf(i) === k; }).sort();
+    out.r = !!m.r && out.c.length > 0;
+  }
+  if (t === "poll") { out.o = list(m.o, L.pollOpts); out.m = !!m.m; }
+  if (t === "draw") out.k = cpMarkInt_(m.k, L.marks, 3);
+  if (t === "drag") {
+    out.i = (Array.isArray(m.i) ? m.i : []).slice(0, L.drag).map(function (x) {
+      x = x || {};
+      var s = CP_MARK_SHAPES.indexOf(x.s) !== -1 ? x.s : "dot";
+      var c = /^#[0-9a-f]{6}$/i.test(String(x.c || "")) ? String(x.c).toLowerCase() : CP_MARK_COLORS[0];
+      return { s: s, c: c, w: s === "word" ? (cpMarkText_(x.w, 24) || "Label") : "" };
+    });
+  }
+  if (t === "answer") out.f = cpMarkText_(m.f, 80);
+  return out;
+}
+
+/** "16", "-3.5", "1,200", "2e3" -> a number; anything else -> null. */
+function cpMarkNumber_(s) {
+  s = String(s == null ? "" : s).replace(/,/g, "").trim();
+  if (!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s)) return null;
+  var n = Number(s);
+  return isFinite(n) ? n : null;
+}
+
+/** Notes text -> { mark, from: "classpass" | "peardeck" | "" }. A broken data line counts as no mark (never throws). */
+function cpMarkRead(notes) {
+  var lines = String(notes || "").split(/\r?\n/);
+  for (var i = 0; i < lines.length; i++) {
+    var l = lines[i].trim();
+    if (l.indexOf(CP_MARK_DATA) === 0) {
+      var m = null;
+      try { m = cpMarkClean(JSON.parse(l.slice(CP_MARK_DATA.length))); } catch (e) { m = null; }
+      if (m) return { mark: m, from: "classpass" };
+    }
+  }
+  var pd = cpPearDeck(notes);
+  return pd ? { mark: pd, from: "peardeck" } : { mark: null, from: "" };
+}
+
+/** Pear Deck's own speaker-note lines -> a mark (Website and Audio slides come back as "none": not in round 1). */
+function cpPearDeck(notes) {
+  var text = String(notes || ""), kind = /🍐\s*This is a Pear Deck\s+(.+?)\s+Slide/i.exec(text);
+  if (!kind) return null;
+  var k = kind[1].toLowerCase();
+  var opts = function (label) {
+    var got = new RegExp("🍐🍐\\s*" + label + "\\s*:?\\s*(.*)", "i").exec(text);
+    if (!got) return null;
+    return got[1].split(/,\s*(?=[A-Z]\s*:\s)/).map(function (x) { return x.replace(/^[A-Z]\s*:\s*/, "").trim(); }).filter(function (x) { return x; });
+  };
+  if (/draw/.test(k)) return cpMarkClean({ t: "draw", k: 3 });
+  if (/text/.test(k)) return cpMarkClean({ t: "text", w: 6, st: [] });
+  if (/number/.test(k)) return cpMarkClean({ t: "number", a: [], r: false });
+  if (/drag/.test(k)) return cpMarkClean({ t: "drag", i: [{ s: "dot", c: CP_MARK_COLORS[0] }] });
+  if (/choice/.test(k)) {
+    var o = opts("Your current options are") || [], right = opts("Correct options are") || [];
+    var c = right.map(function (r) { return o.indexOf(r); }).filter(function (i) { return i >= 0; });
+    if (!o.length) o = ["Option 1", "Option 2"];
+    return c.length ? cpMarkClean({ t: "choice", o: o, c: c, r: false }) : cpMarkClean({ t: "poll", o: o, m: false });
+  }
+  return { t: "none" };
+}
+
+/** The line people read. slideNum(id) names an answer slide's question ("slide 7"). */
+function cpMarkSummary(m, slideNum) {
+  m = cpMarkClean(m);
+  if (!m) return "";
+  var n = CP_MARK_NAMES[m.t];
+  if (m.t === "text") return n + ". At least " + m.w + " word" + (m.w === 1 ? "" : "s") + "." + (m.st.length ? " Starters: " + m.st.join(" / ") : "");
+  if (m.t === "number") return n + "." + (m.a.length ? " Right answer" + (m.a.length > 1 ? "s: " : ": ") + m.a.join(", ") + "." : "") + (m.r ? " Must be right." : " Any number counts.");
+  if (m.t === "choice") return n + ". " + m.o.map(function (o, i) { return o + (m.c.indexOf(i) !== -1 ? " (correct)" : ""); }).join(", ") + "." + (m.r ? " Must be right." : " Any pick counts.");
+  if (m.t === "poll") return n + ". " + m.o.join(", ") + "." + (m.m ? " Pick any." : "");
+  if (m.t === "draw") return n + ". At least " + m.k + " mark" + (m.k === 1 ? "" : "s") + ".";
+  if (m.t === "drag") return n + ". " + m.i.map(function (x) { return x.s === "word" ? '"' + x.w + '"' : x.s; }).join(", ") + ".";
+  if (m.t === "answer") { var q = m.f && slideNum ? slideNum(m.f) : 0; return n + (q ? " for slide " + q + "." : ". (Pick its question in the panel.)"); }
+  return n + ".";
+}
+
+/** Notes with this mark written in (null = take the mark out). The teacher's own lines stay; Pear Deck's are left alone. */
+function cpMarkWrite(notes, m, slideNum) {
+  var keep = String(notes || "").split(/\r?\n/).filter(function (l) {
+    var s = l.trim();
+    return s.indexOf(CP_MARK_LINE) !== 0 && s.indexOf(CP_MARK_DATA) !== 0;
+  });
+  while (keep.length && !keep[0].trim()) keep.shift();
+  m = cpMarkClean(m);
+  if (!m) return keep.join("\n");
+  return [CP_MARK_LINE + cpMarkSummary(m, slideNum), CP_MARK_DATA + JSON.stringify(m)].concat(keep).join("\n").replace(/\n+$/, "");
+}
+
+/** Pear Deck's "interactive slide" bar (a picture along the bottom, titled "This is a Pear Deck interactive slide ...").
+ *  els = [{ title, description, top, height }] in points; pageH = the slide's height. Returns the share of the slide
+ *  height to leave off the bottom of a student's copy (0 = none). */
+function cpPearBarCut(els, pageH) {
+  var cut = 0;
+  (els || []).forEach(function (e) {
+    var name = String((e && (e.title || e.description)) || "");
+    if (!/Pear Deck interactive slide/i.test(name) || !(pageH > 0)) return;
+    var top = Number(e.top) / pageH, bottom = (Number(e.top) + Number(e.height)) / pageH;
+    if (bottom >= 0.97 && top > 0.6 && top < 1) cut = Math.max(cut, 1 - top);
+  });
+  return Math.round(cut * 10000) / 10000;
+}
+
+/** Pear Deck's bar, found by its place (2026.12.17: newer bars have no title): a picture Pear Deck put in through the Slides API
+ *  (object ID "SLIDES_API...", or the old title), or (2026.12.18: a copied slide's bar has a new ID) a picture shaped like it (about 13 times
+ *  as wide as tall), that runs the whole width along the bottom (2026.12.18: some sit a little above the very bottom). els = [{ id, image, title, description,
+ *  left, top, width, height }] in points. Returns [x, y, w, h] as shares of the slide's width and height, or null. */
+function cpPearBar(els, pageW, pageH) {
+  var out = null;
+  if (!(pageW > 0) || !(pageH > 0)) return null;
+  (els || []).forEach(function (e) {
+    if (!e || !e.image) return;
+    var name = String(e.title || e.description || ""), shape = Number(e.width) / Math.max(0.001, Number(e.height));
+    var pear = /Pear Deck interactive slide/i.test(name) || /^SLIDES_API/.test(String(e.id || "")) || (shape > 11 && shape < 15);
+    var x = Number(e.left) / pageW, y = Number(e.top) / pageH, w = Number(e.width) / pageW, h = Number(e.height) / pageH;
+    if (pear && x < 0.02 && w > 0.95 && y > 0.7 && y < 0.97 && y + h > 0.93 && h > 0.02 && h < 0.2) out = [x, y, w, h].map(function (v) { return Math.round(v * 10000) / 10000; });
+  });
+  return out;
+}
+
+/** Does this answer count for the participation grade? Returns { ok, why } (why = what the student still needs). */
+function cpAnswerCounts(m, a) {
+  m = cpMarkClean(m);
+  if (!cpMarkIsQuestion(m)) return { ok: false, why: "" };
+  if (a == null || a === "") return { ok: false, why: "Not answered yet." };
+  if (m.t === "text") {
+    var w = (String(a).trim().match(/\S+/g) || []).length;
+    return w >= m.w ? { ok: true, why: "" } : { ok: false, why: w + " of " + m.w + " words." };
+  }
+  if (m.t === "number") {
+    var n = cpMarkNumber_(a);
+    if (n == null) return { ok: false, why: "Type a number." };
+    if (!m.r) return { ok: true, why: "" };
+    var right = m.a.some(function (x) { var k = cpMarkNumber_(x); return k != null && Math.abs(k - n) <= Math.max(1e-9, Math.abs(k) * 1e-6); });
+    return right ? { ok: true, why: "" } : { ok: false, why: "Only a correct answer counts on this slide." };
+  }
+  if (m.t === "choice") {
+    var i = Number(a);
+    if (!(i >= 0 && i < m.o.length)) return { ok: false, why: "Pick an answer." };
+    return !m.r || m.c.indexOf(i) !== -1 ? { ok: true, why: "" } : { ok: false, why: "Only a correct answer counts on this slide." };
+  }
+  if (m.t === "poll") {
+    var picks = (Array.isArray(a) ? a : [a]).map(Number).filter(function (k) { return k >= 0 && k < m.o.length; });
+    return picks.length ? { ok: true, why: "" } : { ok: false, why: "Pick an answer." };
+  }
+  if (m.t === "draw") {
+    var k = Array.isArray(a) ? a.length : Number(a) || 0;
+    return k >= m.k ? { ok: true, why: "" } : { ok: false, why: k + " of " + m.k + " marks." };
+  }
+  if (m.t === "drag") {
+    var moved = (Array.isArray(a) ? a : []).filter(function (p) { return p && p.on; }).length;
+    return moved ? { ok: true, why: "" } : { ok: false, why: "Drag at least one onto the slide." };
+  }
+  return { ok: false, why: "" };
+}
+
+if (typeof module !== "undefined") module.exports = { cpMarkNew: cpMarkNew, cpMarkClean: cpMarkClean, cpMarkRead: cpMarkRead, cpPearDeck: cpPearDeck,
+  cpMarkSummary: cpMarkSummary, cpMarkWrite: cpMarkWrite, cpPearBarCut: cpPearBarCut, cpPearBar: cpPearBar, cpAnswerCounts: cpAnswerCounts, cpMarkIsQuestion: cpMarkIsQuestion };
+/*@@MARKS-END*/
+</script>
+<script>
+/* ============================== BASICS ============================== */
+var S = null;                 // the student's state from the sheet
+var A = {};                   // answers on this page: { slideId: value } (a drawing = its strokes)
+var SAVE = {};                // per slide: { timer, busy, again, tries }
+var PICS = {};                // slide pictures: { slideId: object URL }
+var AT = 0;                   // the slide on screen (index into S.slides)
+var QUICK = {};               // the teacher's quick questions: { id: answer }
+var LETTERS = "ABCDEFGHIJ";
+var TOKEN_ARGS = { getStudentState: 0, saveAnswer: 2, turnIn: 0, livePoll: 1, getSlidePictures: 1, signOut: 0 };
+
+</script>
+<script src="../assets/test-pass.js"></script>
+<script src="../lesson-host.js"></script>
+<script>
+
+var CP_HOST = {
+  tokenKey: "livelesson-signin",
+  tokenArgs: TOKEN_ARGS,
+  clear: function (title) { stopTimers(); var app = clearApp(); var box = el("div", "waitbox"); box.appendChild(el("h1", null, title || document.title)); app.appendChild(box); return box; }
+};
+var api = { run: function (fn, args, ok, fail) { cpRun(fn, args, ok, fail || showError); } };
+function isSignInError(err) { return cpIsSignInError(err); }
+
+function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function btn(label, cls, onClick) { var b = el("button", cls || "", label); b.type = "button"; if (onClick) b.addEventListener("click", onClick); return b; }
+function svgBox(cls, svg) { var s = el("span", cls); s.innerHTML = svg || ""; return s; }
+var toastTimer = null;
+function toast(msg, ms) {
+  var t = document.getElementById("toast");
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, ms || 3500);
+}
+function errText(err) { return String((err && err.message) || err || "").replace(/^(NOT OPEN|CLOSED|BUSY|NETWORK|DRAWFULL): /, ""); }
+function showError(err) {
+  var msg = errText(err), ld = document.getElementById("loading");
+  if (document.getElementById("app").hidden) { cpStatus(msg); return; }
+  toast(msg, 7000);
+}
+function askConfirm(text, onYes, yesLabel) {
+  var box = document.getElementById("confirmBox"), yes = document.getElementById("confirmYes"), no = document.getElementById("confirmNo");
+  document.getElementById("confirmText").textContent = text;
+  yes.textContent = yesLabel || "OK";
+  box.hidden = false; yes.focus();
+  function close(go) { box.hidden = true; yes.onclick = no.onclick = null; if (go) onYes(); }
+  yes.onclick = function () { close(true); };
+  no.onclick = function () { close(false); };
+}
+function clearApp() {
+  document.getElementById("loading").hidden = true;
+  var app = document.getElementById("app");
+  app.hidden = false; app.innerHTML = "";
+  return app;
+}
+var timers = [];
+function stopTimers() { timers.forEach(function (t) { clearTimeout(t); }); timers = []; }
+function later(fn, ms) { var t = setTimeout(fn, ms); timers.push(t); return t; }
+
+/* ============================== START ============================== */
+function studentBoot() {
+  if (document.getElementById("app").hidden) cpStep(CP_SITE ? 3 : 0, CP_SITE ? "Opening your lesson…" : "Loading the lesson…");
+  var handed = cpTakeState();
+  if (handed) return gotState(handed);
+  api.run("getStudentState", [], gotState, function (err) {
+    if (CP_SITE && /^NETWORK/.test(String(err && err.message))) err = new Error(err.message + " If it still won't open, please tell your teacher.");
+    showError(err);
+  });
+}
+function gotState(state) {
+  if (state && state.needSignIn) { S = null; if (!cpNeedSignIn(state)) showSignIn(state); return; }
+  stopTimers();
+  S = state;
+  document.title = S.title || "Live Lesson";
+  if (S.mode === "wait") return renderWait();
+  A = {};
+  Object.keys(S.answers || {}).forEach(function (k) { A[k] = S.answers[k]; });
+  S.counts = S.counts || {}; S.why = S.why || {};
+  var keepId = S.slides[AT] ? S.slides[AT].id : "";
+  AT = 0;
+  if (S.mode === "live") AT = Math.max(0, idxOf(S.live.cur));
+  else if (keepId && idxOf(keepId) >= 0) AT = idxOf(keepId);
+  render();
+  loadPictures(S.slides.filter(function (s) { return s.pic && !s.locked && !PICS[s.id]; }).map(function (s) { return s.id; }), true);
+  startPolling();
+}
+function showSignIn(info, midway) {
+  var box = midway ? null : CP_HOST.clear(info.title);
+  if (midway) { box = el("div", "waitbox"); document.body.appendChild(box); box.style.position = "fixed"; box.style.inset = "40px auto auto 50%"; box.style.transform = "translateX(-50%)"; box.style.zIndex = 70; }
+  cpCard(box, info, { midway: midway, done: function (r, card) {
+    if (!midway) { document.getElementById("app").hidden = true; studentBoot(); }
+    else { box.remove(); toast("You're signed in again.", 4000); retryAllSaves(); }
+  } });
+}
+var signInShown = false;
+function signedOutMidway() {
+  if (signInShown) return;
+  signInShown = true;
+  api.run("getStudentState", [], function (st) { signInShown = false; if (st && st.needSignIn) showSignIn(st, true); }, function () { signInShown = false; });
+}
+function signOutHere() {
+  askConfirm("Sign out of this lesson on this computer?", function () {
+    api.run("signOut", [], function () { cpSignOut(); location.reload(); }, function () { cpSignOut(); location.reload(); });
+  }, "Sign out");
+}
+
+function idxOf(id) { for (var i = 0; i < S.slides.length; i++) if (S.slides[i].id === id) return i; return -1; }
+function slide() { return S.slides[AT]; }
+function isQ(s) { return s && cpMarkIsQuestion(s.mark); }
+function canAnswer() { return !S.locked && S.mode !== "closed"; }
+
+/* ============================== WAITING ============================== */
+function renderWait() {
+  var app = clearApp(), box = el("div", "waitbox");
+  box.appendChild(el("h1", null, S.title));
+  box.appendChild(el("p", null, S.message || "This lesson isn't open yet."));
+  box.appendChild(el("p", "meta", "This page checks by itself. When your class's lesson starts, it opens right here."));
+  var who = el("p", "meta", "Signed in as " + (S.name || S.email) + ". ");
+  if (S.via === "code") who.appendChild(btn("Not you? Sign out", "linkbtn", signOutHere));
+  box.appendChild(who);
+  app.appendChild(box);
+  (function poll() {
+    later(function () {
+      api.run("livePoll", [vis()], function (r) { if (r && (r.on || r.open)) studentBoot(); else poll(); },
+        function (err) { if (isSignInError(err)) signedOutMidway(); poll(); });
+    }, 5000 + Math.floor(Math.random() * 2500));
+  })();
+}
+
+/* ============================== THE STAGE ============================== */
+var UI = {};
+function render() {
+  var app = clearApp();
+  var stage = el("div", "stage");
+  var left = el("div", "left"), side = el("div", "side");
+  UI.box = el("div", "slidebox");
+  UI.sl = el("div", "sl");
+  UI.box.appendChild(UI.sl);
+  UI.nav = el("div", "lnav");
+  left.appendChild(UI.box); left.appendChild(UI.nav);
+  UI.who = el("div", "who");
+  UI.notes = el("div");
+  UI.notes.style.display = "flex"; UI.notes.style.flexDirection = "column"; UI.notes.style.gap = "6px";
+  UI.card = el("div", "card");
+  UI.foot = el("div", "sfoot");
+  side.appendChild(UI.who); side.appendChild(UI.notes); side.appendChild(UI.card); side.appendChild(UI.foot);
+  stage.appendChild(left); stage.appendChild(side);
+  app.appendChild(stage);
+  drawNotes();
+  showSlide();
+  drawFoot();
+}
+window.addEventListener("resize", function () { if (UI.sl && S && S.slides) { fitSlide(); redrawInk(); placeTokens(); } });
+
+/** The messages at the top of the answer side. Each can be closed (it comes back when the lesson changes mode). */
+function drawNotes() {
+  UI.notes.innerHTML = "";
+  var list = [];
+  if (S.mode === "live") list.push({ k: "live", c: "", t: "Live lesson: your screen follows Mr. LaMarr. Answer on this side." });
+  if (S.mode === "self") list.push({ k: "self", c: "yel", t: S.wasLive ? "Self Paced: go back to any slide and add to your answers." : "Self Paced: you can do the whole lesson here. Answer every question slide to get full credit." });
+  if (S.mode === "closed") list.push({ k: "closed", c: "red", t: S.message || "This lesson is closed. You can look at your answers." });
+  if (S.turnedIn && S.mode !== "live") list.push({ k: "done", c: "", t: "You finished this lesson. You can still add to your answers" + (S.locked ? " (they're locked now)." : ".") });
+  list.forEach(function (n) {
+    var key = "ll-note:" + S.email + ":" + n.k + ":" + S.mode;
+    try { if (sessionStorage.getItem(key)) return; } catch (e) {}
+    var box = el("div", "note " + n.c);
+    box.appendChild(el("span", null, n.t));
+    box.appendChild(btn("✕", "x", function () { box.remove(); try { sessionStorage.setItem(key, "1"); } catch (e) {} }));
+    box.lastChild.setAttribute("aria-label", "Close this message");
+    UI.notes.appendChild(box);
+  });
+}
+
+function drawWho() {
+  UI.who.innerHTML = "";
+  var a = el("span"); a.appendChild(el("b", null, S.name || S.email));
+  if (S.period) a.appendChild(document.createTextNode(" · Period " + S.period));
+  if (S.via === "code") { a.appendChild(document.createTextNode(" · ")); a.appendChild(btn("Sign out", "linkbtn", signOutHere)); }
+  UI.who.appendChild(a);
+  var s = slide();
+  UI.who.appendChild(el("span", null, quickOn() ? "Quick question" : "Slide " + s.n + " of " + S.slides[S.slides.length - 1].n));
+}
+
+function quickOn() { return S.mode === "live" && S.live && S.live.quick && /^quick:/.test(S.live.cur || ""); }
+
+function showSlide() {
+  stopInk(); UI.sl.innerHTML = ""; UI.tokens = null;
+  drawWho();
+  if (quickOn()) { showQuick(); drawNav(); return; }
+  var s = slide();
+  if (s.locked) {
+    var lc = el("div", "lockcard");
+    var inner = el("div");
+    inner.appendChild(svgBox("ic", CP_ART.answer));
+    inner.appendChild(el("b", null, "Answer slide"));
+    inner.appendChild(el("div", null, "It opens after you answer slide " + (s.forN || "before it") + "."));
+    lc.appendChild(inner);
+    UI.sl.appendChild(lc);
+  } else if (PICS[s.id]) {
+    var img = el("img", "pic"); img.src = PICS[s.id]; img.alt = s.prompt || ("Slide " + s.n);
+    UI.sl.appendChild(img);
+  } else {
+    UI.sl.appendChild(el("div", "wait", s.pic ? "Loading the slide…" : "This slide has no picture yet."));
+  }
+  if (!s.locked) {
+    // a video plays on a student's own screen only in Self Paced (live, it plays on the board for everyone)
+    addFx(UI.sl, s, S.mode === "live" ? { tag: "Watch the video on the board" } : { play: true });
+    fxWant([s, S.slides[AT + 1]], function (keys, ok, fail) {
+      api.run("getSlideMedia", [keys], ok, function (err) { if (isSignInError(err)) signedOutMidway(); fail(err); });
+    });
+  }
+  fitSlide();
+  drawCard();
+  drawNav();
+}
+
+/** The slide as big as it fits, its shape kept (minus Pear Deck's bar along the bottom, if the slide had one). */
+function fitSlide() {
+  var s = quickOn() ? { cut: 0 } : slide(), cut = Math.min(0.5, Math.max(0, Number(s.cut) || 0));
+  var base = Number(S.ratio) > 0.5 && Number(S.ratio) < 4 ? Number(S.ratio) : 16 / 9;   // the deck's shape (2026.12.16e)
+  var ratio = base / (1 - cut), bw = UI.box.clientWidth, bh = UI.box.clientHeight;
+  if (!bw || !bh) return;
+  var w = Math.min(bw, bh * ratio), h = w / ratio;
+  UI.sl.style.width = Math.floor(w) + "px"; UI.sl.style.height = Math.floor(h) + "px";
+  fxPlace();
+}
+
+function drawNav() {
+  UI.nav.innerHTML = "";
+  if (S.mode === "live") {
+    UI.nav.appendChild(el("span", "meta", quickOn() ? "Answer Mr. LaMarr's quick question on the right." : "Mr. LaMarr moves the slides."));
+    return;
+  }
+  UI.nav.appendChild(btn("‹", "plain arrow", function () { go(AT - 1); }));
+  var dots = el("div", "dots");
+  S.slides.forEach(function (s, i) {
+    var c = "dot" + (s.locked ? " lk" : isQ(s) ? (S.counts[s.id] ? " ok" : " q") : "") + (i === AT ? " on" : "");
+    var d = btn(String(s.n), c, function () { go(i); });
+    d.title = "Slide " + s.n + (isQ(s) ? ": " + CP_MARK_NAMES[s.mark.t] + (S.counts[s.id] ? " (counts)" : "") : s.locked ? ": answer slide (locked)" : "");
+    dots.appendChild(d);
+  });
+  UI.nav.appendChild(dots);
+  UI.nav.appendChild(btn("›", "plain arrow", function () { go(AT + 1); }));
+  var on = dots.children[AT];
+  if (on && on.scrollIntoView) on.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+function go(i) {
+  if (S.mode === "live" || i < 0 || i >= S.slides.length || i === AT) return;
+  saveNow(slide().id);
+  AT = i;
+  showSlide();
+}
+document.addEventListener("keydown", function (e) {
+  if (!S || !S.slides || S.mode === "live" || /^(TEXTAREA|INPUT|SELECT)$/.test((e.target && e.target.tagName) || "")) return;
+  if (e.key === "ArrowRight" || e.key === "PageDown") go(AT + 1);
+  if (e.key === "ArrowLeft" || e.key === "PageUp") go(AT - 1);
+});
+
+/* ============================== THE ANSWER SIDE ============================== */
+function drawCard() {
+  var s = slide(), c = UI.card, m = s.mark;
+  c.innerHTML = "";
+  var h = el("h3");
+  h.appendChild(svgBox("ic", CP_ART[m.t] || CP_ART.none));
+  h.appendChild(document.createTextNode(m.t === "none" ? "No question on this slide" : m.t === "answer" ? "Answer slide" : CP_MARK_NAMES[m.t] + " question"));
+  c.appendChild(h);
+  if (m.t === "none") { c.appendChild(el("p", "ask", S.mode === "live" ? "Listen and think. A question is coming." : "Read the slide, then go on with ›.")); }
+  else if (m.t === "answer") drawAnswerSlide(c, s);
+  else if (m.t === "text") drawText(c, s);
+  else if (m.t === "number") drawNumber(c, s);
+  else if (m.t === "choice" || m.t === "poll") drawChoices(c, s, m, A[s.id], function (v) { setAnswer(s.id, v, 0); });
+  else if (m.t === "draw") drawDraw(c, s);
+  else if (m.t === "drag") drawDrag(c, s);
+  if (isQ(s)) { UI.status = el("div", "status"); c.appendChild(UI.status); paintStatus(s); }
+  var tn = S.notes && S.notes[s.id];
+  if (tn) c.appendChild(el("div", "tnote", "Mr. LaMarr: " + tn));
+}
+function paintStatus(s) {
+  if (!UI.status || slide() !== s) return;
+  var st = SAVE[s.id] || {};
+  if (A[s.id] == null || A[s.id] === "" || (Array.isArray(A[s.id]) && !A[s.id].length) || (s.mark.t === "drag" && !SAVE[s.id] && !A[s.id].some(function (p) { return p && p.on; }))) { UI.status.textContent = ""; UI.status.className = "status"; return; }
+  if (st.busy || st.timer) { UI.status.textContent = "Saving…"; UI.status.className = "status"; return; }
+  if (st.err) { UI.status.textContent = st.err; UI.status.className = "status bad"; return; }
+  if (S.counts[s.id]) { UI.status.textContent = "Saved. This slide counts ✓"; UI.status.className = "status ok"; return; }
+  UI.status.textContent = "Saved. " + (S.why[s.id] || "Keep going to make it count.");
+  UI.status.className = "status";
+}
+
+function drawText(c, s) {
+  var m = s.mark;
+  c.appendChild(el("p", "ask", "Type your answer. It counts at " + m.w + " word" + (m.w === 1 ? "" : "s") + "."));
+  var ta = el("textarea");
+  ta.value = A[s.id] || ""; ta.disabled = !canAnswer(); ta.setAttribute("aria-label", "Your answer");
+  ta.placeholder = "Type here…";
+  if ((m.st || []).length && canAnswer()) {
+    var st = el("div", "starters");
+    m.st.forEach(function (t) {
+      var b = btn(t, "", function () { insertAtCaret(ta, t + " "); });
+      b.addEventListener("mousedown", function (e) { e.preventDefault(); });
+      st.appendChild(b);
+    });
+    c.appendChild(st);
+  }
+  c.appendChild(ta);
+  var meter = el("div", "meter");
+  c.appendChild(meter);
+  function count() { var n = (ta.value.trim().match(/\S+/g) || []).length; meter.textContent = n + " of " + m.w + " words"; }
+  count();
+  ta.addEventListener("input", function () { count(); setAnswer(s.id, ta.value, 1500); });
+  ta.addEventListener("blur", function () { saveNow(s.id); });
+  if (S.blockPaste) ta.addEventListener("paste", function (e) { e.preventDefault(); toast("Type it in your own words."); });
+}
+function insertAtCaret(ta, t) {
+  var a = ta.selectionStart || 0, b = ta.selectionEnd || 0;
+  ta.value = ta.value.slice(0, a) + t + ta.value.slice(b);
+  ta.focus(); ta.selectionStart = ta.selectionEnd = a + t.length;
+  ta.dispatchEvent(new Event("input"));
+}
+function drawNumber(c, s) {
+  c.appendChild(el("p", "ask", "Type a number." + (s.mark.r ? " It counts when it's right." : "")));
+  var inp = el("input", "num");
+  inp.type = "text"; inp.inputMode = "decimal"; inp.value = A[s.id] || ""; inp.disabled = !canAnswer(); inp.setAttribute("aria-label", "Your number");
+  inp.addEventListener("input", function () { setAnswer(s.id, inp.value, 1200); });
+  inp.addEventListener("blur", function () { saveNow(s.id); });
+  c.appendChild(inp);
+}
+/** Choice (one pick) and Poll (one, or several when the teacher allowed it). */
+function drawChoices(c, s, m, value, onPick) {
+  var many = m.t === "poll" && m.m;
+  c.appendChild(el("p", "ask", m.t === "choice" ? "Pick one answer." : many ? "Vote: pick as many as you like." : "Vote: pick one."));
+  var box = el("div", "choices"), picks = many ? [].concat(value || []) : value;
+  (m.o || []).forEach(function (o, i) {
+    var on = many ? picks.indexOf(i) !== -1 : (m.t === "poll" ? [].concat(picks == null ? [] : picks)[0] === i : Number(picks) === i && picks !== "" && picks != null);
+    var b = btn("", "choice" + (on ? " on" : ""), function () {
+      if (!canAnswer()) return;
+      var v;
+      if (many) { v = picks.indexOf(i) === -1 ? picks.concat([i]) : picks.filter(function (k) { return k !== i; }); }
+      else v = m.t === "poll" ? [i] : i;
+      onPick(v);
+      c.innerHTML = ""; drawCard();
+    });
+    b.disabled = !canAnswer();
+    b.appendChild(el("span", "l", LETTERS.charAt(i)));
+    b.appendChild(el("span", null, o));
+    box.appendChild(b);
+  });
+  c.appendChild(box);
+}
+
+function drawAnswerSlide(c, s) {
+  if (s.locked) {
+    c.appendChild(el("p", "ask", "This slide shows the answer to slide " + (s.forN || "before it") + ". Answer that slide first, then come back."));
+    var qi = idxOf(s.mark.f);
+    if (qi >= 0 && S.mode !== "live") c.appendChild(btn("Go to slide " + S.slides[qi].n, "navybtn", function () { go(qi); }));
+    return;
+  }
+  c.appendChild(el("p", "ask", "Compare the answer on the slide with yours. You can go back and add to your answer."));
+  var q = S.slides[idxOf(s.mark.f)];
+  if (s.check) {
+    var k = el("div", "check " + (s.check.right ? "right" : "wrong"), "You answered: " + s.check.picked + (s.check.right ? ". That matches ✓" : ". That doesn't match. Look at why."));
+    c.appendChild(k);
+  } else if (q && A[q.id] != null && A[q.id] !== "") {
+    c.appendChild(el("div", "check", "Your answer: " + answerWords(q, A[q.id])));
+  }
+  if (q && S.mode !== "live") c.appendChild(btn("Back to slide " + q.n, "plain", function () { go(idxOf(q.id)); }));
+}
+function answerWords(q, v) {
+  var m = q.mark;
+  if (m.t === "choice") return m.o[Number(v)] || "";
+  if (m.t === "poll") return [].concat(v).map(function (k) { return m.o[k]; }).join(", ");
+  if (m.t === "draw") return "your drawing";
+  if (m.t === "drag") return "where you put the pieces";
+  return String(v);
+}
+
+/* ============================== SAVING ============================== */
+/** A new answer on this page; it saves after `wait` ms of no changes (0 = now). */
+function setAnswer(id, v, wait) {
+  A[id] = v;
+  var st = SAVE[id] = SAVE[id] || {};
+  st.err = "";
+  clearTimeout(st.timer); st.timer = 0;
+  if (wait) st.timer = setTimeout(function () { st.timer = 0; saveNow(id); }, wait);
+  else saveNow(id);
+  var s = S.slides[idxOf(id)];
+  if (s) { S.counts[id] = cpAnswerCounts(s.mark, v).ok || false; paintStatus(s); drawNavMarks(); drawFoot(); }
+}
+function saveNow(id) {
+  var st = SAVE[id];
+  if (!st || (!st.timer && !st.dirty && st.sent === JSON.stringify(A[id]))) return;
+  clearTimeout(st.timer); st.timer = 0;
+  if (st.busy) { st.again = true; return; }
+  var v = A[id], body = JSON.stringify(v);
+  if (st.sent === body) return;
+  st.busy = true; st.again = false;
+  var s = S.slides[idxOf(id)];
+  if (s) paintStatus(s);
+  api.run("saveAnswer", [id, v], function (r) {
+    st.busy = false; st.sent = body; st.tries = 0; st.err = "";
+    if (s) { S.counts[id] = !!r.ok; S.why[id] = r.why || ""; }
+    if (r.grade != null) S.grade = r.grade;
+    if (st.again || JSON.stringify(A[id]) !== body) { st.again = false; saveNow(id); }
+    if (s) { paintStatus(s); drawNavMarks(); drawFoot(); unlockAnswersFor(id); }
+  }, function (err) {
+    st.busy = false;
+    var msg = String((err && err.message) || err);
+    if (isSignInError(err)) { st.err = "Not saved: sign in again."; signedOutMidway(); }
+    else if (/^(CLOSED|NOT OPEN|DRAWFULL)/.test(msg)) { st.err = errText(err); st.sent = body; }
+    else {   // busy or the network: try again by itself, a little later each time
+      st.tries = (st.tries || 0) + 1;
+      st.err = st.tries > 2 ? "Not saved yet. Trying again…" : "";
+      st.timer = setTimeout(function () { st.timer = 0; st.dirty = true; saveNow(id); }, Math.min(30000, 1500 * st.tries + Math.random() * 2000));
+    }
+    if (s) paintStatus(s);
+  });
+}
+function retryAllSaves() { Object.keys(SAVE).forEach(function (id) { SAVE[id].dirty = true; SAVE[id].err = ""; saveNow(id); }); }
+function savesRunning() { return Object.keys(SAVE).some(function (id) { var st = SAVE[id]; return st.busy || st.timer || (st.sent !== JSON.stringify(A[id]) && A[id] != null); }); }
+function drawNavMarks() { if (S.mode !== "live") drawNav(); }
+window.addEventListener("beforeunload", function (e) {
+  if (!S || !S.slides) return;
+  Object.keys(SAVE).forEach(saveNow);
+  if (savesRunning()) { e.preventDefault(); e.returnValue = ""; }
+});
+
+/** After a question saves (Self Paced): its answer slides open. Their pictures come now (the sheet checks it's allowed). */
+function unlockAnswersFor(qid) {
+  var ids = S.slides.filter(function (s) { return s.locked && s.mark.t === "answer" && s.mark.f === qid; }).map(function (s) { return s.id; });
+  if (ids.length && S.mode !== "live") loadPictures(ids, false);
+}
+
+/* ---------- slide pictures kept on this device (2026.12.16e) ----------
+   IndexedDB "livelesson-pics", key "<slide id>:<picture length>": a slide whose picture changed gets a new key.
+   A return visit shows every slide at once. Kept 60 days. Anything that fails = ask the sheet, as before. */
+var PICDB = null, PICDB_WAIT = [];
+function picDb(cb) {
+  if (PICDB !== null) return cb(PICDB);
+  PICDB_WAIT.push(cb);
+  if (PICDB_WAIT.length > 1) return;
+  var done = function (db) { PICDB = db; var w = PICDB_WAIT; PICDB_WAIT = []; w.forEach(function (f) { f(db); }); };
+  try {
+    var rq = indexedDB.open("livelesson-pics", 1);
+    rq.onupgradeneeded = function () { rq.result.createObjectStore("p"); };
+    rq.onsuccess = function () { done(rq.result); picPrune(); };
+    rq.onerror = rq.onblocked = function () { done(false); };
+  } catch (e) { done(false); }
+}
+function picKey(s) { return s.id + ":" + s.v; }
+/** list = slides with v; cb({ id: Blob }). */
+function picsFromDevice(list, cb) {
+  list = list.filter(function (s) { return s && s.v; });
+  if (!list.length) return cb({});
+  picDb(function (db) {
+    var out = {}, left = list.length, fin = function () { if (--left === 0) cb(out); };
+    if (!db) return cb({});
+    try {
+      var st = db.transaction("p", "readonly").objectStore("p");
+      list.forEach(function (s) {
+        var g = st.get(picKey(s));
+        g.onsuccess = function () { if (g.result && g.result.b) out[s.id] = g.result.b; fin(); };
+        g.onerror = fin;
+      });
+    } catch (e) { cb({}); }
+  });
+}
+/** items = [{ s: slide, b: Blob }]. */
+function picsToDevice(items) {
+  items = items.filter(function (x) { return x.s && x.s.v; });
+  if (!items.length) return;
+  picDb(function (db) {
+    if (!db) return;
+    try { var st = db.transaction("p", "readwrite").objectStore("p"); items.forEach(function (x) { st.put({ b: x.b, at: Date.now() }, picKey(x.s)); }); } catch (e) {}
+  });
+}
+function picPrune() {
+  try {
+    var old = Date.now() - 60 * 86400000, st = PICDB.transaction("p", "readwrite").objectStore("p"), c = st.openCursor();
+    c.onsuccess = function () { var k = c.result; if (!k) return; if (!k.value || !(k.value.at > old)) k.delete(); k.continue(); };
+  } catch (e) {}
+}
+function picBlob(p) {
+  var bin = atob(p.data), arr = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], { type: p.mime || "image/png" });
+}
+
+
+/* ---------- videos, GIFs and the Pear Deck bar (2026.12.17) ----------
+   Google's slide picture is a still: a YouTube video shows its first frame and a GIF stands still. s.fx = { bar, media } (from the sheet's
+   _slide media tab) says where each one sits, as shares of the slide; the page puts the real thing over its spot. Pear Deck's bar along
+   the bottom is covered by our own, with the question's icon. A playing video lives outside the page's redraws (moving an iframe
+   restarts it) and follows its spot. */
+var MEDIA = {}, MEDIA_V = {}, MEDIA_ASK = {}, FX_PLAY = null;   // MEDIA_V = which version each picture is (a new one after Update students' copy)
+function mediaHas(m) { return !!MEDIA[m.key] && MEDIA_V[m.key] === m.v; }
+var FX_WORDS = { text: "Type your answer", number: "Type a number", choice: "Pick an answer", poll: "Vote", draw: "Draw your answer", drag: "Drag the pieces", answer: "Answer slide" };
+var FX_PLAY_ART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5v17l14.5-8.5z" fill="#fff"/></svg>';
+function fxBox(node, b, cut, rot) {
+  var vis = 1 - cut;
+  node.style.left = (b[0] * 100) + "%"; node.style.top = (b[1] / vis * 100) + "%";
+  node.style.width = (b[2] * 100) + "%"; node.style.height = (b[3] / vis * 100) + "%";
+  if (rot) node.style.transform = "rotate(" + rot + "deg)";
+}
+/** opts.play = a play button on each video; opts.tag = words on a video instead (it plays somewhere else). */
+function addFx(sl, s, opts) {
+  var fx = s && s.fx;
+  if (!fx) return;
+  opts = opts || {};
+  var cut = Math.min(0.5, Math.max(0, Number(s.cut) || 0)), lay = el("div", "fx");
+  (fx.media || []).forEach(function (m) {
+    if (m.k === "top") {
+      // what sits on top of the GIF before it (2026.12.18): the whole slide's top things, seen only over the GIF's box
+      var tb = el("div", "fxtop"), ti = el("img");
+      fxBox(tb, m.box, cut, 0);
+      ti.alt = ""; ti.setAttribute("data-media", m.key);
+      ti.style.width = (100 / m.box[2]) + "%"; ti.style.height = (100 / m.box[3]) + "%";
+      ti.style.left = (-m.box[0] / m.box[2] * 100) + "%"; ti.style.top = (-m.box[1] / m.box[3] * 100) + "%";
+      if (mediaHas(m)) ti.src = MEDIA[m.key]; else ti.hidden = true;
+      tb.appendChild(ti);
+      lay.appendChild(tb);
+    } else if (m.k === "gif") {
+      var im = el("img", "fxgif");
+      im.alt = ""; im.setAttribute("data-media", m.key);
+      if (mediaHas(m)) im.src = MEDIA[m.key]; else im.hidden = true;
+      fxBox(im, m.box, cut, m.rot);
+      lay.appendChild(im);
+    } else if (m.k === "yt" || m.k === "drive") {
+      var key = s.id + "|" + m.e, v = el("div", "fxvid");
+      v.setAttribute("data-vid", key);
+      fxBox(v, m.box, cut, m.rot);
+      if (opts.play) { var b = btn("", "fxplay", function () { playVideo(key, m); }); b.innerHTML = FX_PLAY_ART; b.title = "Play the video"; b.setAttribute("aria-label", "Play the video"); v.appendChild(b); }
+      else if (opts.tag) v.appendChild(el("span", "fxtag", opts.tag));
+      lay.appendChild(v);
+    }
+  });
+  if (fx.bar) {   // last: Pear Deck's bar sits on top of everything in the deck
+    var bar = el("div", "fxbar"), t = s.mark && s.mark.t;
+    fxBox(bar, fx.bar, cut, 0);
+    if (t && FX_WORDS[t] && CP_ART[t]) { bar.appendChild(svgBox("ic", CP_ART[t])); bar.appendChild(el("span", null, FX_WORDS[t])); }
+    lay.appendChild(bar);
+  }
+  sl.appendChild(lay);
+}
+function playVideo(key, m) {
+  stopVideo();
+  var wrap = el("div", "fxplaying"), f = document.createElement("iframe");
+  f.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture"; f.allowFullscreen = true;
+  f.referrerPolicy = "strict-origin-when-cross-origin";
+  f.src = m.k === "yt"
+    ? "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(m.id) + "?autoplay=1&rel=0&playsinline=1" + (m.s ? "&start=" + m.s : "") + (m.end ? "&end=" + m.end : "") + (m.mute ? "&mute=1" : "")
+    : "https://drive.google.com/file/d/" + encodeURIComponent(m.id) + "/preview";
+  wrap.appendChild(f);
+  var x = btn("×", "fxclose", stopVideo); x.title = "Close the video"; x.setAttribute("aria-label", "Close the video");
+  wrap.appendChild(x);
+  document.body.appendChild(wrap);
+  FX_PLAY = { key: key, wrap: wrap };
+  fxPlace();
+}
+function stopVideo() { if (FX_PLAY) { FX_PLAY.wrap.remove(); FX_PLAY = null; } }
+/** Keeps the playing video over its spot (call after every redraw); its slide gone = it stops. */
+function fxPlace() {
+  if (!FX_PLAY) return;
+  var spots = document.querySelectorAll("[data-vid]"), spot = null;
+  for (var i = 0; i < spots.length; i++) if (spots[i].getAttribute("data-vid") === FX_PLAY.key && spots[i].offsetWidth) spot = spots[i];
+  if (!spot) { stopVideo(); return; }
+  var r = spot.getBoundingClientRect(), sl = spot.closest(".sl"), c = sl ? sl.getBoundingClientRect() : r;
+  var left = Math.max(r.left, c.left), top = Math.max(r.top, c.top), right = Math.min(r.right, c.right), bottom = Math.min(r.bottom, c.bottom);
+  var w = FX_PLAY.wrap.style;
+  w.left = left + "px"; w.top = top + "px"; w.width = Math.max(0, right - left) + "px"; w.height = Math.max(0, bottom - top) + "px";
+}
+window.addEventListener("resize", function () { setTimeout(fxPlace, 50); });
+window.addEventListener("scroll", fxPlace, true);
+/** The GIFs of these slides: from this device, else the sheet (one or two per trip). fetchOne(keys, ok(r), fail) asks the sheet. */
+function fxWant(slides, fetchOne) {
+  var want = [];
+  slides.forEach(function (s) { ((s && s.fx && s.fx.media) || []).forEach(function (m) { if ((m.k === "gif" || m.k === "top") && !mediaHas(m) && MEDIA_ASK[m.key] !== m.v) want.push({ id: m.key, v: m.v }); }); });
+  if (!want.length) return;
+  want.forEach(function (x) { MEDIA_ASK[x.id] = x.v; });
+  picsFromDevice(want, function (got) {
+    want.forEach(function (x) { if (got[x.id]) fxGot(x.id, got[x.id], x.v); });
+    var left = want.filter(function (x) { return !got[x.id]; });
+    var next = function () {
+      if (!left.length) return;
+      var x = left.shift();
+      fetchOne([x.id], function (r) {
+        var p = r && r.media && r.media[x.id];
+        if (!p) { delete MEDIA_ASK[x.id]; return next(); }
+        var b = picBlob(p);
+        if (!/\|top$/.test(x.id)) { fxGot(x.id, b, x.v); picsToDevice([{ s: x, b: b }]); return next(); }
+        seeThrough(b, function (c) { if (c) { fxGot(x.id, c, x.v); picsToDevice([{ s: x, b: c }]); } next(); });
+      }, function () { delete MEDIA_ASK[x.id]; left.forEach(function (y) { delete MEDIA_ASK[y.id]; }); });
+    };
+    next();
+  });
+}
+/** The top things' picture: its magenta background made see-through (edges blended with magenta get their own color back). */
+function seeThrough(blob, cb) {
+  var img = new Image(), u = URL.createObjectURL(blob);
+  img.onerror = function () { URL.revokeObjectURL(u); cb(null); };
+  img.onload = function () {
+    try {
+      var c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+      var g = c.getContext("2d"); g.drawImage(img, 0, 0);
+      var d = g.getImageData(0, 0, c.width, c.height), p = d.data, k = function (v) { return v < 0 ? 0 : v > 255 ? 255 : v; };
+      for (var i = 0; i < p.length; i += 4) {
+        var r = p[i], gr = p[i + 1], b = p[i + 2], a = Math.max(255 - r, gr, 255 - b) / 255;
+        if (a < 0.06) { p[i + 3] = 0; continue; }
+        if (a < 1) { p[i] = k((r - 255 * (1 - a)) / a); p[i + 1] = k(gr / a); p[i + 2] = k((b - 255 * (1 - a)) / a); }
+        p[i + 3] = Math.round(a * 255);
+      }
+      g.putImageData(d, 0, 0);
+      URL.revokeObjectURL(u);
+      c.toBlob(function (out) { cb(out); }, "image/png");
+    } catch (e) { URL.revokeObjectURL(u); cb(null); }
+  };
+  img.src = u;
+}
+function fxGot(key, blob, v) {
+  if (MEDIA[key]) { try { URL.revokeObjectURL(MEDIA[key]); } catch (e) {} }
+  MEDIA[key] = URL.createObjectURL(blob); MEDIA_V[key] = v;
+  var imgs = document.querySelectorAll("img[data-media]");
+  for (var i = 0; i < imgs.length; i++) if (imgs[i].getAttribute("data-media") === key) { imgs[i].src = MEDIA[key]; imgs[i].hidden = false; }
+}
+
+/** Slide pictures. first = the first load: the slide on screen comes first. A slide this device already has shows at once (an answer
+ *  slide still locked always asks the sheet, which says whether it may open); the rest come from the sheet a few per trip. */
+function loadPictures(ids, first) {
+  if (!ids.length) return;
+  if (first) { var cur = slide() ? slide().id : ""; ids.sort(function (a, b) { return (b === cur) - (a === cur); }); }
+  var mine = ids.map(function (id) { return S.slides[idxOf(id)]; }).filter(function (s) { return s && !s.locked && !PICS[s.id]; });
+  picsFromDevice(mine, function (got) {
+    Object.keys(got).forEach(function (id) { PICS[id] = URL.createObjectURL(got[id]); });
+    var c = slide();
+    if (c && got[c.id]) showSlide();
+    fetchPictures(ids.filter(function (id) { var s = S.slides[idxOf(id)]; return s && (s.locked || !PICS[id]); }), first);
+  });
+}
+function fetchPictures(ids, first) {
+  if (!ids.length) return;
+  var batch = ids.slice(0, first ? 1 : 6), later = ids.slice(batch.length);
+  api.run("getSlidePictures", [batch], function (r) {
+    var keep = [];
+    Object.keys(r.pics || {}).forEach(function (id) {
+      var b = picBlob(r.pics[id]);
+      PICS[id] = URL.createObjectURL(b);
+      keep.push({ s: S.slides[idxOf(id)], b: b });
+    });
+    picsToDevice(keep);
+    var redraw = false;
+    Object.keys(r.open || {}).forEach(function (id) {
+      var s = S.slides[idxOf(id)];
+      if (s && s.locked) { s.locked = false; s.prompt = r.open[id].prompt || ""; s.check = r.open[id].check; redraw = true; }
+      else if (s) s.check = r.open[id].check;
+    });
+    var cur = slide();
+    if (cur && (r.pics[cur.id] || redraw)) showSlide(); else if (redraw) drawNav();
+    fetchPictures((r.next || []).concat(later), false);
+  }, function (err) { if (isSignInError(err)) signedOutMidway(); else setTimeout(function () { fetchPictures(ids, false); }, 4000); });
+}
+
+/* ============================== DRAW ============================== */
+var INK = { color: CP_MARK_COLORS[0], size: 6, hi: false, erase: false, strokes: null, cv: null, live: null };
+function drawDraw(c, s) {
+  if (!Array.isArray(A[s.id])) A[s.id] = [];
+  INK.strokes = A[s.id];
+  c.appendChild(el("p", "ask", "Draw on the slide. It counts at " + s.mark.k + " mark" + (s.mark.k === 1 ? "" : "s") + "."));
+  var tools = el("div", "tools");
+  CP_MARK_COLORS.forEach(function (col) {
+    var b = btn("", "sw" + (col === INK.color && !INK.erase ? " on" : ""), function () { INK.color = col; INK.erase = false; drawCard(); });
+    b.style.background = col; b.setAttribute("aria-label", "Color");
+    tools.appendChild(b);
+  });
+  c.appendChild(tools);
+  var t2 = el("div", "tools");
+  [["Thin", 3], ["Thick", 8]].forEach(function (z) { t2.appendChild(btn(z[0], "tool" + (INK.size === z[1] && !INK.hi ? " on" : ""), function () { INK.size = z[1]; INK.hi = false; INK.erase = false; drawCard(); })); });
+  t2.appendChild(btn("Highlighter", "tool" + (INK.hi ? " on" : ""), function () { INK.hi = !INK.hi; INK.erase = false; drawCard(); }));
+  t2.appendChild(btn("Eraser", "tool" + (INK.erase ? " on" : ""), function () { INK.erase = !INK.erase; drawCard(); }));
+  t2.appendChild(btn("Undo", "tool", function () { if (!canAnswer()) return; INK.strokes.pop(); inkChanged(s); }));
+  t2.appendChild(btn("Clear", "tool", function () { if (!canAnswer() || !INK.strokes.length) return; askConfirm("Clear your whole drawing?", function () { INK.strokes.length = 0; inkChanged(s); }, "Clear"); }));
+  c.appendChild(t2);
+  UI.inkMeter = el("div", "meter");
+  c.appendChild(UI.inkMeter);
+  startInk(s);
+}
+function inkChanged(s) { setAnswer(s.id, INK.strokes, 1500); redrawInk(); }
+function startInk(s) {
+  if (!INK.cv || !UI.sl.contains(INK.cv)) {
+    INK.cv = el("canvas", canAnswer() ? "on" : "");
+    UI.sl.appendChild(INK.cv);
+    var cv = INK.cv, pts = null;
+    var at = function (e) { var r = cv.getBoundingClientRect(); return [Math.round(Math.min(1000, Math.max(0, (e.clientX - r.left) / r.width * 1000))), Math.round(Math.min(1000, Math.max(0, (e.clientY - r.top) / r.height * 1000)))]; };
+    cv.addEventListener("pointerdown", function (e) {
+      if (!canAnswer()) return;
+      e.preventDefault(); cv.setPointerCapture(e.pointerId);
+      if (INK.erase) { eraseAt(at(e), s); pts = "erase"; return; }
+      pts = [at(e)];
+      INK.live = { c: INK.color, w: INK.hi ? 18 : INK.size, h: INK.hi ? 1 : 0, pts: pts };
+      redrawInk();
+    });
+    cv.addEventListener("pointermove", function (e) {
+      if (!pts) return;
+      if (pts === "erase") { eraseAt(at(e), s); return; }
+      var p = at(e), q = pts[pts.length - 1];
+      if (Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) < 3) return;
+      pts.push(p); redrawInk();
+    });
+    var end = function () {
+      if (!pts) return;
+      if (pts !== "erase" && INK.live) {
+        if (pts.length === 1) pts.push([pts[0][0] + 1, pts[0][1] + 1]);
+        INK.strokes.push({ c: INK.live.c, w: INK.live.w, h: INK.live.h, p: pts.map(function (q) { return q[0] + "," + q[1]; }).join(" ") });
+        INK.live = null;
+        inkChanged(s);
+      }
+      pts = null;
+    };
+    cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+  }
+  redrawInk();
+}
+function stopInk() { INK.cv = null; INK.live = null; }
+function eraseAt(p, s) {
+  var hit = -1;
+  INK.strokes.forEach(function (st, i) {
+    st.p.split(" ").forEach(function (q) { var xy = q.split(","); if (Math.abs(xy[0] - p[0]) < 18 && Math.abs(xy[1] - p[1]) < 18) hit = i; });
+  });
+  if (hit >= 0) { INK.strokes.splice(hit, 1); inkChanged(s); }
+}
+/** Draws strokes (x and y from 0 to 1000 of the slide) on a canvas the size of the slide. Also used for the answer slide's look-back. */
+function paintStrokes(cv, strokes, live) {
+  var r = cv.getBoundingClientRect(), k = window.devicePixelRatio || 1;
+  cv.width = Math.max(1, Math.round(r.width * k)); cv.height = Math.max(1, Math.round(r.height * k));
+  var g = cv.getContext("2d"), sx = cv.width / 1000, sy = cv.height / 1000, unit = cv.width / 1000;
+  g.lineCap = "round"; g.lineJoin = "round";
+  (strokes || []).concat(live ? [live] : []).forEach(function (st) {
+    var pts = st.pts || st.p.split(" ").map(function (q) { return q.split(",").map(Number); });
+    g.globalAlpha = st.h ? 0.35 : 1;
+    g.strokeStyle = st.c; g.lineWidth = Math.max(1.5, st.w * unit * 1.6);
+    g.beginPath();
+    pts.forEach(function (q, i) { if (i) g.lineTo(q[0] * sx, q[1] * sy); else g.moveTo(q[0] * sx, q[1] * sy); });
+    g.stroke();
+  });
+  g.globalAlpha = 1;
+}
+function redrawInk() {
+  if (!INK.cv || !UI.sl.contains(INK.cv)) return;
+  paintStrokes(INK.cv, INK.strokes, INK.live);
+  if (UI.inkMeter) { var s = slide(); UI.inkMeter.textContent = INK.strokes.length + " of " + (s.mark.k || 1) + " marks"; }
+}
+
+/* ============================== DRAG ============================== */
+var SHAPE_SVG = {
+  dot: '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="13" fill="C" stroke="#2f2a26" stroke-width="3"/></svg>',
+  star: '<svg viewBox="0 0 40 40"><path d="M20 3l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z" fill="C" stroke="#2f2a26" stroke-width="2.6" stroke-linejoin="round"/></svg>',
+  check: '<svg viewBox="0 0 40 40"><path d="M7 21l9 9 17-19" fill="none" stroke="#2f2a26" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 21l9 9 17-19" fill="none" stroke="C" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  x: '<svg viewBox="0 0 40 40"><path d="M9 9l22 22M31 9L9 31" stroke="#2f2a26" stroke-width="10" stroke-linecap="round"/><path d="M9 9l22 22M31 9L9 31" stroke="C" stroke-width="5.5" stroke-linecap="round"/></svg>',
+  arrow: '<svg viewBox="0 0 40 40"><path d="M5 20h22M19 10l11 10-11 10" fill="none" stroke="#2f2a26" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 20h22M19 10l11 10-11 10" fill="none" stroke="C" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+};
+function tokenEl(item) {
+  if (item.s === "word") { var w = el("div", "tok word", item.w || "Label"); w.style.background = item.c; return w; }
+  return svgBox("tok", (SHAPE_SVG[item.s] || SHAPE_SVG.dot).replace(/="C"/g, '="' + item.c + '"'));
+}
+function drawDrag(c, s) {
+  var items = s.mark.i || [];
+  c.appendChild(el("p", "ask", "Drag each piece onto the slide. Drag it back here to take it off."));
+  UI.tray = el("div", "tray");
+  c.appendChild(UI.tray);
+  UI.layer = el("div", "layer");
+  UI.sl.appendChild(UI.layer);
+  UI.tokens = items.map(function (it, i) {
+    var t = tokenEl(it); t.dataset.i = i;
+    t.addEventListener("pointerdown", function (e) { if (canAnswer()) startDrag(e, s, i); });
+    return t;
+  });
+  placeTokens();
+}
+function placeTokens() {
+  if (!UI.tokens || !UI.layer) return;
+  var s = slide(), v = dragValue(s);
+  UI.tokens.forEach(function (t, i) {
+    var p = v[i] || {};
+    if (p.on) { t.classList.add("placed"); t.style.left = (p.x * 100) + "%"; t.style.top = (p.y * 100) + "%"; UI.layer.appendChild(t); }
+    else { t.classList.remove("placed"); t.style.left = t.style.top = ""; UI.tray.appendChild(t); }
+  });
+}
+/** Where each piece is now: [{ x, y, on }] one per piece (a copy). */
+function dragValue(s) {
+  var v = (Array.isArray(A[s.id]) ? A[s.id] : []).map(function (p) { return { x: p.x, y: p.y, on: !!p.on }; });
+  while (v.length < (s.mark.i || []).length) v.push({ x: 0, y: 0, on: false });
+  return v;
+}
+function startDrag(e, s, i) {
+  e.preventDefault();
+  var t = UI.tokens[i], ghost = t.cloneNode(true);
+  ghost.classList.add("placed"); ghost.style.position = "fixed"; ghost.style.zIndex = 30; ghost.style.pointerEvents = "none";
+  document.body.appendChild(ghost);
+  t.classList.add("ghost");
+  var move = function (ev) { ghost.style.left = ev.clientX + "px"; ghost.style.top = ev.clientY + "px"; };
+  move(e);
+  var up = function (ev) {
+    document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up);
+    ghost.remove(); t.classList.remove("ghost");
+    var r = UI.sl.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height;
+    var v = dragValue(s);
+    v[i] = (x >= 0 && x <= 1 && y >= 0 && y <= 1) ? { x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000, on: true } : { x: 0, y: 0, on: false };
+    setAnswer(s.id, v, 800);
+    placeTokens();
+  };
+  document.addEventListener("pointermove", move); document.addEventListener("pointerup", up);
+}
+
+/* ============================== QUICK QUESTION (live) ============================== */
+function showQuick() {
+  var q = S.live.quick, card = el("div", "quickcard"), inner = el("div");
+  inner.appendChild(el("small", null, "QUICK QUESTION"));
+  inner.appendChild(el("b", null, q.prompt || "Answer on the right."));
+  card.appendChild(inner);
+  UI.sl.appendChild(card);
+  fitSlide();
+  var c = UI.card, key = q.id, m = { t: q.t, o: q.o || [], m: !!q.m };
+  c.innerHTML = "";
+  var h = el("h3"); h.appendChild(svgBox("ic", CP_ART[q.t] || CP_ART.text)); h.appendChild(document.createTextNode("Quick question")); c.appendChild(h);
+  var send = function (v, wait) {
+    QUICK[key] = v;
+    clearTimeout(QUICK["t" + key]);
+    QUICK["t" + key] = setTimeout(function () {
+      api.run("saveAnswer", ["quick:" + key, v], function () { if (UI.qs) UI.qs.textContent = "Sent ✓"; }, function (err) { if (UI.qs) UI.qs.textContent = errText(err); });
+    }, wait || 0);
+    if (UI.qs) UI.qs.textContent = "Sending…";
+  };
+  if (q.t === "choice" || q.t === "poll") drawChoices(c, { id: "quick" }, m, QUICK[key], function (v) { send(v, 0); setTimeout(showQuick, 0); });
+  else if (q.t === "draw") {
+    c.appendChild(el("p", "ask", "Draw your answer on the left."));
+    if (!Array.isArray(QUICK[key])) QUICK[key] = [];
+    var cv = el("canvas", "on"); card.appendChild(cv); var pts = null, strokes = QUICK[key];
+    var at = function (e) { var r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / r.width * 1000), Math.round((e.clientY - r.top) / r.height * 1000)]; };
+    cv.addEventListener("pointerdown", function (e) { pts = [at(e)]; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener("pointermove", function (e) { if (pts) { pts.push(at(e)); paintStrokes(cv, strokes, { c: "#111111", w: 6, pts: pts }); } });
+    cv.addEventListener("pointerup", function () { if (!pts) return; strokes.push({ c: "#111111", w: 6, h: 0, p: pts.map(function (p) { return p.join(","); }).join(" ") }); pts = null; paintStrokes(cv, strokes); send(strokes, 1200); });
+    setTimeout(function () { paintStrokes(cv, strokes); }, 0);
+    c.appendChild(btn("Clear", "tool", function () { strokes.length = 0; paintStrokes(cv, strokes); send(strokes, 0); }));
+  } else {
+    var ta = el(q.t === "number" ? "input" : "textarea", q.t === "number" ? "num" : "");
+    ta.value = QUICK[key] || "";
+    ta.addEventListener("input", function () { send(ta.value, 1200); });
+    c.appendChild(ta);
+    setTimeout(function () { ta.focus(); }, 50);
+  }
+  UI.qs = el("div", "status"); c.appendChild(UI.qs);
+  c.appendChild(el("p", "ask", "Quick questions don't change your grade."));
+}
+
+/* ============================== FOOTER: progress, grade, I'm finished ============================== */
+function drawFoot() {
+  if (!UI.foot) return;
+  UI.foot.innerHTML = "";
+  var qs = S.slides.filter(isQ), done = qs.filter(function (s) { return S.counts[s.id]; }).length;
+  var prog = el("div", "prog");
+  prog.appendChild(el("div", null, done + " of " + qs.length + " question slides count" + (S.showGrade && S.grade != null && S.mode !== "live" ? " · " + S.grade + " / " + S.maxPoints + " points" : "")));
+  var bar = el("div", "bar"), fill = el("i"); fill.style.width = (qs.length ? Math.round(100 * done / qs.length) : 0) + "%"; bar.appendChild(fill); prog.appendChild(bar);
+  UI.foot.appendChild(prog);
+  if (S.mode === "self" && !S.locked) UI.foot.appendChild(btn(S.turnedIn ? "Finished ✓" : "I'm finished", "navybtn", finish));
+}
+function finish() {
+  var b = this;
+  Object.keys(SAVE).forEach(saveNow);
+  var left = S.slides.filter(function (s) { return isQ(s) && !S.counts[s.id]; });
+  var go = function () {
+    b.disabled = true; b.textContent = "Saving…";
+    var t0 = Date.now();
+    (function wait() {
+      if (savesRunning() && Date.now() - t0 < 90000) { Object.keys(SAVE).forEach(saveNow); return setTimeout(wait, 600); }
+      if (savesRunning()) { b.disabled = false; b.textContent = "I'm finished"; toast("Some answers haven't saved yet. Keep this page open and press I'm finished again in a minute.", 8000); return; }
+      api.run("turnIn", [], function (r) { S.turnedIn = r.turnedIn; if (r.grade != null) S.grade = r.grade; if (r.locked) S.locked = true; toast("Finished. Nice work!", 4000); drawNotes(); drawFoot(); },
+        function (err) { b.disabled = false; b.textContent = "I'm finished"; showError(err); });
+    })();
+  };
+  if (left.length) askConfirm(left.length + " question slide" + (left.length === 1 ? " doesn't" : "s don't") + " count yet (slide " + left.map(function (s) { return s.n; }).join(", ") + "). Finish anyway?", go, "Finish");
+  else go();
+}
+
+/* ============================== FOLLOWING THE LESSON ============================== */
+function vis() { return document.visibilityState === "visible" && (!document.hasFocus || document.hasFocus()); }
+var lastNote = "";
+function startPolling() {
+  var bad = 0;
+  (function poll(ms) {
+    later(function () {
+      api.run("livePoll", [vis()], function (r) {
+        bad = 0;
+        if (!r) return poll();
+        if (r.nt && lastNote && r.nt !== lastNote) { lastNote = r.nt; Object.keys(SAVE).forEach(saveNow); return later(studentBoot, 800); }   // a note from the teacher
+        lastNote = r.nt || lastNote || "-";
+        if (S.mode === "live" && !r.on) { Object.keys(SAVE).forEach(saveNow); toast("The live lesson ended. You're Self Paced now.", 5000); return later(studentBoot, savesRunning() ? 2500 : 700); }
+        if (S.mode !== "live" && r.on) { Object.keys(SAVE).forEach(saveNow); return later(studentBoot, 500); }
+        if ((S.mode === "closed") !== !!r.closed) return later(studentBoot, 500);
+        if (r.da && r.da !== S.deckAt) { Object.keys(SAVE).forEach(saveNow); return later(studentBoot, savesRunning() ? 2500 : 700); }   // the teacher updated the slides
+        if (S.mode === "live") followLive(r.live);
+        poll();
+      }, function (err) {
+        if (isSignInError(err)) signedOutMidway();
+        bad++;
+        poll(bad <= 3 ? 600 + Math.floor(Math.random() * 900) : undefined);
+      });
+    }, ms != null ? ms : S.mode === "live" ? 2500 + Math.floor(Math.random() * 1000) : 20000 + Math.floor(Math.random() * 10000));
+  })();
+}
+function followLive(L) {
+  if (!L) return;
+  var was = S.live || {}, moved = L.cur !== was.cur || (L.quick && (!was.quick || was.quick.id !== L.quick.id));
+  document.getElementById("cover").hidden = !L.lock;
+  var newly = (L.opened || []).filter(function (id) { return (was.opened || []).indexOf(id) === -1; });
+  S.live = L;
+  // answer slides the teacher opened: their pictures come now
+  var want = newly.concat([L.cur]).filter(function (id) { var s = S.slides[idxOf(id)]; return s && s.pic && (!PICS[id] || s.locked); });
+  if (want.length) loadPictures(want, false);
+  if (moved) {
+    var old = slide();
+    if (old) saveNow(old.id);
+    if (!/^quick:/.test(L.cur)) AT = Math.max(0, idxOf(L.cur));
+    showSlide();
+  }
+}
+
+(function boot() {
+  if (CP_SITE) return cpAppBoot(studentBoot);
+  studentBoot();
+})();
+</script>
+</body>
+</html>

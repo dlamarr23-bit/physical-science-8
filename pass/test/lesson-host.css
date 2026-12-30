@@ -1,0 +1,17 @@
+/* The Live Lesson pages in the assignments program (/pass/test/lesson/): only what lesson-host.js draws (loading, sign-in, the line about saving).
+   The pages' own look is in live-lesson/Index.html and Teacher.html. */
+.lh-bar{ height:8px; width:260px; max-width:80vw; margin:14px auto; border-radius:999px; background:#d5cdb9; overflow:hidden; }
+.lh-bar span{ display:block; width:35%; height:100%; border-radius:999px; background:#081c2b; animation:lh-go 1.4s ease-in-out infinite alternate; }
+@keyframes lh-go{ from{ transform:translateX(-30%); } to{ transform:translateX(215%); } }
+@media (prefers-reduced-motion:reduce){ .lh-bar span{ animation-duration:6s; } }
+.lh-again{ min-height:44px; margin-top:12px; padding:0 20px; border:0; border-radius:10px; background:#081c2b; color:#fff; font:700 15px Poppins, Arial, sans-serif; cursor:pointer; }
+.lh-over{ position:fixed; inset:0; z-index:90; display:flex; align-items:center; justify-content:center; padding:20px; background:rgba(8,28,43,.6); }
+.lh-card{ width:100%; max-width:440px; padding:22px 24px; border-radius:14px; background:#fbf7ee; color:#2f2a26; }
+.lh-card h2{ margin:0 0 6px; font-size:20px; }
+.lh-spot{ display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; justify-content:center; }
+.lh-spot .sck-btn, .lh-spot button{ display:inline-flex; align-items:center; gap:10px; min-height:44px; padding:0 18px; border:0; border-radius:10px; background:#081c2b; color:#fff; font:700 15px Poppins, Arial, sans-serif; cursor:pointer; }
+.lh-spot .tp-g{ display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:50%; background:#fff; color:#081c2b; font-weight:800; }
+.cp-msg.bad{ color:#a51f2e; font-weight:700; }
+.lh-pill{ position:fixed; left:50%; bottom:14px; z-index:60; display:flex; align-items:center; gap:10px; max-width:92vw; padding:8px 8px 8px 16px; transform:translateX(-50%); border-radius:999px; background:#7a3e00; color:#fff; font-weight:600; font-size:14px; }
+.lh-pill[hidden]{ display:none; }
+.lh-pill button{ width:32px; height:32px; border:0; border-radius:50%; background:rgba(255,255,255,.2); color:#fff; cursor:pointer; }
