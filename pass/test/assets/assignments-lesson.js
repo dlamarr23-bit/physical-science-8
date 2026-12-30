@@ -15,6 +15,7 @@
 
   // ctx: { main, ask, problem, toast, confirm(title, text, yes, go), pic, IN, changed(id) }
   root.ASG_LESSON = function (ctx) {
+    var VIEWS = root.LESSON_VIEWS && root.LESSON_VIEWS({ id: function () { return X.id; }, deck: function () { return X.d; } });
     var X = { id: '', d: null, err: '', job: null, other: false, typed: '' }, node = null, ED = null, wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
 
     /* ================= Settings ================= */
@@ -62,7 +63,7 @@
       var id = X.id;
       if (action === 'checkSheetOpen') return ctx.ask('checkLessonSlides', { id: id }).then(function (r) {
         if (!r || !r.ok) return r;
-        X.d = r; paint();
+        X.d = r; paint(); if (VIEWS) { VIEWS.fresh(); moving(id, r); }
         return { ok: true, kind: 'live', title: r.title, link: '', deck: r.link, cols: [], last: -1, video: {}, students: r.slides.reduce(function (n, s) { return Math.max(n, s.done || 0); }, 0),
           slides: r.slides.map(function (s) { return { id: s.id, n: s.n, mark: s.mark, done: s.done, words: s.prompt || '', cut: s.cut, pic: true, src: s.u }; }) };
       });
@@ -70,10 +71,19 @@
       if (action === 'checkSheetSlidePics') return ctx.ask('checkLessonPics', { id: id, slides: q.slides });
       return Promise.resolve({ error: 'bad', message: 'Unknown request.' });
     }
+    // The views also need the videos and moving pictures, which only what his remote gets has: they come a moment later
+    function moving(id, d) {
+      if (!d.slides.some(function (s) { return s.moving; })) return;
+      ctx.ask('checkLessonState', { id: id }).then(function (r) {
+        if (!r || !r.ok || X.d !== d) return;
+        var by = {}; (r.slides || []).forEach(function (s) { by[s.id] = s; });
+        d.slides.forEach(function (s) { var t = by[s.id]; if (t && t.fx && t.v === s.v) s.fx = t.fx; }); VIEWS.fresh();
+      }, function () { /* the views stand still */ });
+    }
     function load() {
       var id = X.id;
       if (ED) { ED.open(id); return; }
-      ED = root.SHEET_EDITOR({ box: node.querySelector('.ls-ed'), ask: ask, problem: function (r) { X.err = ctx.problem(r); if (!X.d) paint(); return ctx.problem(r); }, pic: ctx.pic, IN: ctx.IN, inside: true });
+      ED = root.SHEET_EDITOR({ box: node.querySelector('.ls-ed'), ask: ask, problem: function (r) { X.err = ctx.problem(r); if (!X.d) paint(); return ctx.problem(r); }, pic: ctx.pic, IN: ctx.IN, inside: true, views: VIEWS });
       ED.open(id);
     }
     // The deck, step by step: read it, its pictures a few at a time (Google makes about one a second), then what moves

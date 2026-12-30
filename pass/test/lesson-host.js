@@ -10,6 +10,7 @@
   var CP = window.IS8ClassPass, TEST = '/pass/test/', HANDED = 'ps8-lesson-open', KEPT = 'livelesson-pending:ps8:', KEPT_DAYS = 14, DIED = 'missing notlesson changed bad period slides deck setup'.split(' ');
   var id = (/[?&]a=([a-z0-9]{4,20})\b/.exec(location.search) || [])[1] || '', TEACH = /\/lesson\/teacher\//.test(location.pathname), leaving = false;
   if (!id) { location.replace('/404.html'); return; }
+  var SHOW = /[?&]show=1\b/.test(location.search) && window.parent !== window;   // one slide on his Questions tab (assets/lesson-views.js)
   function $(x) { return document.getElementById(x); }
   function mk(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function now() { return Date.now(); }
@@ -143,6 +144,37 @@
     window.fetchPictures = function (ids) { loadPics(ids); };
   }
 
+  /* ---------- SHOW: how one slide looks, inside his Questions tab ----------
+     The page around it (this website only) hands over the lesson and says which slide. Nothing is asked of Google but a picture, and nothing is ever saved. */
+  function shows(draw) {
+    pictures();
+    window.addEventListener('message', function (e) {
+      if (e.origin !== location.origin || e.source !== window.parent || !e.data || !e.data.lsShow) return;
+      sweep(e.data.lsShow.slides); draw(e.data.lsShow); window.parent.postMessage({ ls: 'drawn' }, location.origin);
+    });
+    document.addEventListener('keydown', function (e) { if ((e.key === 'Escape' || /^Arrow(Left|Right)$/.test(e.key)) && !/^(TEXTAREA|INPUT|SELECT)$/.test(e.target.tagName || '')) window.parent.postMessage({ ls: 'key', key: e.key }, location.origin); });
+    window.parent.postMessage({ ls: 'ready' }, location.origin);
+  }
+  function showStudent() {
+    window.cpRun = function (fn, a, ok, fail) {
+      if (fn === 'getSlideMedia') return media(a[0], ok, fail);
+      if (fn === 'saveAnswer') { var s = S.slides[window.idxOf(a[0])]; setTimeout(function () { ok(window.cpAnswerCounts(s && s.mark, a[1])); }, 0); }
+    };
+    shows(function (d) {
+      window.cpTakeState = function () { return { mode: 'live', title: d.title, ratio: d.ratio, name: 'A student', email: 'show', period: '', via: '', slides: d.slides, answers: {}, counts: {}, why: {}, notes: {}, live: { id: 'show', n: 1, cur: d.at, slide: d.at, opened: [d.at], lock: false, quick: null, room: '' } }; };
+      window.SAVE = {}; window.studentBoot();
+    });
+  }
+  function showBoard() {
+    try { if (window.CH) CH.close(); } catch (e) { /* none */ } window.CH = null;   // a lesson he really teaches in this browser never moves it
+    window.api = function (fn, keys) { return new Promise(function (ok, no) { if (fn === 'teacherMedia') media(keys, ok, no); }); };
+    window.periodName = function () { return 'Your class'; };
+    shows(function (d) {
+      window.T = { title: d.title, slides: d.slides, periods: [], closed: false, live: { id: 'show', n: 1, period: '', cur: d.at, opened: [d.at], lock: false, show: false, names: false, key: false, quick: null } };
+      window.ST = null; window.setRatio(d.ratio); loadPics([d.at]); window.draw();
+    });
+  }
+
   /* ---------- the room ---------- */
   var RM = null;
   function roomOk() { return !!(RM && RM.up && RM.host); }
@@ -239,7 +271,7 @@
   }
   setInterval(function () {
     var t = now(), d = (t - tickAt) / 1000; tickAt = t;
-    if (TEACH || !window.S || S.mode !== 'live' || document.visibilityState !== 'visible') return;
+    if (TEACH || SHOW || !window.S || S.mode !== 'live' || document.visibilityState !== 'visible') return;
     CLK.s += Math.min(5, Math.max(0, d));
     try { sessionStorage.setItem('ps8-lesson-clock', JSON.stringify(CLK)); } catch (e) { /* only until a reload */ }
   }, 1000);
@@ -361,6 +393,7 @@
 
   window.cpAppBoot = function (start) {
     if (!CP) { window.cpStatus('Class Pass did not load. Reload the page to try again.'); return; }
+    if (SHOW) { showStudent(); return; }
     pictures();
     window.signedOutMidway = signedOut;
     // Every poll in the live lesson draws nothing by itself: the room and follow() do
@@ -436,6 +469,7 @@
   };
   window.lsTeacherBoot = function (start) {
     if (!CP) { $('loading').textContent = 'Class Pass did not load. Reload the page to try again.'; return; }
+    if (SHOW) { showBoard(); return; }
     pictures();
     window.api = function (fn) {
       var a = [].slice.call(arguments, 1);
@@ -462,6 +496,7 @@
   var ver = '', want = false, touched = now();
   ['pointerdown', 'keydown'].forEach(function (n) { document.addEventListener(n, function () { touched = now(); }, true); });
   function verAsk() { fetch(TEST + 'version.json?t=' + now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { var v = j && typeof j.v === 'string' ? j.v : ''; if (v && !ver) ver = v; else if (v && v !== ver) want = true; }, function () { /* later */ }); }
+  if (SHOW) return;
   verAsk(); setInterval(verAsk, 180000);
   setInterval(function () {
     if (!want || card || away || LINE.length || busy || DONE) return;

@@ -8,3 +8,29 @@
 .asg .ls-ed .se-head{ position:sticky; top:0; z-index:20; background:#fff; padding:8px 0; }
 .asg .ls-ed .se-slide img{ width:100%; }
 .asg .vdx .gm-as li > b{ white-space:nowrap; }
+/* What the class sees for each slide (lesson-views.js): the two small views are a part of the card, but outside what the editor draws again */
+.asg .ls-ed .se-w.lv{ display:grid; grid-template-columns:auto minmax(0, 1fr); background:#fff; border:1px solid #d9dfeb; border-radius:10px; box-shadow:0 1px 2px rgba(24,39,75,.05); contain-intrinsic-size:auto 190px; }
+.asg .ls-ed .se-w.lv[hidden]{ display:none; }
+.asg .ls-ed .se-w.lv:has(.qe-card:not(.open):hover){ border-color:#a9bfe6; box-shadow:0 2px 10px rgba(24,39,75,.1); }
+.asg .ls-ed .se-w.lv:has(.qe-card.bad:not(.open)){ border-left:4px solid #d98a00; }
+.asg .ls-ed .se-w.lv:has(.qe-card.open){ border-color:var(--blue); box-shadow:0 0 0 3px var(--glow), 0 6px 22px rgba(24,39,75,.13); }
+.asg .ls-ed .lv .lv-in{ min-width:0; } .asg .ls-ed .lv .qe-card, .asg .ls-ed .lv .qe-card:hover{ height:100%; background:none; border:0; box-shadow:none; } .asg .ls-ed .lv .qe-card.open{ height:auto; padding-top:14px; } .asg .ls-ed .lv .se-sl, .asg .ls-ed .lv .se-sl.open{ display:block; }
+.lv-pair{ --h:124px; display:flex; gap:10px; padding:14px 0 12px 14px; } 
+/* open: one over the other, and they stay on the screen while he types beside them */
+.se-w:has(.qe-card.open) > .lv-pair{ position:sticky; top:62px; align-self:start; flex-direction:column; gap:8px; width:clamp(240px, 27vw, 372px); padding:16px 0 14px 16px; }
+.se-w:has(.qe-card.open) > .lv-pair .lv-box{ height:auto; } html:not(.in-lp) .se-w:has(.qe-card.open) > .lv-pair{ top:112px; }
+.lv-v{ position:relative; } .lv-box{ position:relative; overflow:hidden; background:#eef2f9; border-radius:8px; box-shadow:0 0 0 1px #c9d2e3; } .lv-v .lv-box{ height:var(--h); } .lv-board .lv-box{ aspect-ratio:1280/720; } .lv-student .lv-box{ aspect-ratio:1366/657; }
+.lv-box iframe{ position:absolute; left:0; top:0; max-width:none; border:0; transform-origin:0 0; opacity:0; pointer-events:none; } .lv-box.on iframe{ opacity:1; }
+.lv-box > img{ width:100%; height:100%; object-fit:contain; } .lv-box.on > img{ visibility:hidden; }
+.lv-cap{ display:block; margin-top:4px; font-size:.8rem; font-weight:600; text-align:center; color:#4a5568; }
+.lv-go{ position:absolute; inset:0; padding:0; border:0; border-radius:8px; background:none; cursor:zoom-in; } .lv-go:hover{ box-shadow:0 0 0 3px #7f9fdc; } .lv-go:focus-visible{ outline:3px solid #2f5fc4; outline-offset:2px; }
+.lv-big{ width:min(1420px, 97vw); max-width:none; height:96vh; max-height:none; padding:0; border:0; border-radius:12px; background:#fff; color:#17233c; } .lv-big[open]{ display:flex; flex-direction:column; } .lv-big::backdrop{ background:rgba(10,20,40,.62); }
+.lv-top{ display:flex; align-items:center; gap:10px; padding:10px 12px; } .lv-where{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.lv-top button{ min-width:44px; min-height:40px; padding:0 14px; border:1px solid #c2cbdc; border-radius:8px; background:#fff; color:inherit; font:600 1rem Poppins, Arial, sans-serif; cursor:pointer; } .lv-top button:disabled{ opacity:.4; cursor:default; } .lv-top button:focus-visible{ outline:3px solid #2f5fc4; outline-offset:2px; }
+.lv-top .lv-ar{ padding:0; font-size:1.5rem; line-height:1; } .lv-top .lv-x{ margin-left:auto; padding:0; }
+.lv-seg{ display:flex; } .lv-top .lv-seg button{ border-radius:8px 0 0 8px; } .lv-top .lv-seg button + button{ margin-left:-1px; border-radius:0 8px 8px 0; } .lv-top .lv-seg [aria-pressed="true"]{ background:#17315f; border-color:#17315f; color:#fff; }
+.lv-stage{ flex:1; min-height:0; margin:0 12px; display:flex; align-items:center; justify-content:center; } .lv-stage .lv-box[hidden]{ display:none; } .lv-stage iframe{ pointer-events:auto; }
+.lv-say{ margin:0; padding:8px 14px 10px; font-size:.92rem; text-align:center; color:#4a5568; }
+@media (max-width:900px){
+  .asg .ls-ed .se-w.lv{ display:block; } .se-w > .lv-pair, html .se-w:has(.qe-card.open) > .lv-pair{ position:static; display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.167fr); width:auto; padding:14px 14px 0; } .lv-pair .lv-box, .lv-v .lv-box{ height:auto; }
+}

@@ -22,9 +22,10 @@
   var letter = function (i) { return String.fromCharCode(65 + i); };
 
   // o: { box: where it goes, ask(action, data), problem(answer), pic: { shrink, pick, src }, IN }. inside: part of an assignment's own page (assignments-lesson.js: a Live
-  // Lesson made on the site): no name and links on top, and open(id) says which one, not the address
+  // Lesson made on the site): no name and links on top, and open(id) says which one, not the address.
+  // views: how each slide looks to the class (test/assets/lesson-views.js), in the place of its picture. They stay as they are when a card is drawn again
   window.SHEET_EDITOR = function (o) {
-    var box = o.box, html = document.documentElement;
+    var box = o.box, html = document.documentElement, V = o.views || null;
     var id = '', d = null, rows = [], open = '', find = '', undos = [], names = 0, say = { t: '', bad: false }, line = Promise.resolve(), busy = 0, timer = 0, wait = 0, pics = {}, asked = {}, burst = null, vid = { u: '', t: 0 };
     var going = {}, drawing = false, stale = false, drafts = {};   // going: adding, moving or deleting that isn't done yet. drafts: what wasn't saved when he left a Sheet
     var CLASH = 'This question was changed in the Google Sheet after you opened it here, so your change was not saved over it.';
@@ -215,7 +216,7 @@
       if (m.t === 'choice' || m.t === 'poll') return choicesClosed(m.o.map(function (x, i) { return { v: x, ok: m.t === 'choice' && m.c.indexOf(i) !== -1 }; }));
       return '<p class="se-say"><b>' + MARKS.filter(function (x) { return x[0] === m.t; })[0][1] + '</b> ' + (m.t === 'text' ? 'At least ' + many(m.w, 'word') + (m.st.length ? '. Starters: ' + esc(m.st.join(' / ')) : '') : m.t === 'number' ? (m.a.length ? 'Right answer: ' + esc(m.a.join(' or ')) : 'Any number') : m.t === 'draw' ? 'At least ' + many(m.k, 'mark') + ' with the pen' : m.t === 'drag' ? m.i.map(function (x) { return x.s === 'word' ? '"' + esc(x.w) + '"' : x.s; }).join(', ') : m.t === 'answer' && byU(m.f) ? 'for slide ' + byU(m.f).slide : '') + '</p>';
     }
-    function slidePic(r) { return r.pic ? '<div class="se-slide" data-slide="' + esc(r.u) + '">' + (pics[r.u] ? '<img src="' + pics[r.u] + '" alt="Slide ' + r.slide + '"' + (r.cut ? ' style="clip-path:inset(0 0 ' + Math.round(r.cut * 100) + '% 0)"' : '') + '>' : '<span>Slide ' + r.slide + '</span>') + '</div>' : ''; }
+    function slidePic(r) { return V ? '' : r.pic ? '<div class="se-slide" data-slide="' + esc(r.u) + '">' + (pics[r.u] ? '<img src="' + pics[r.u] + '" alt="Slide ' + r.slide + '"' + (r.cut ? ' style="clip-path:inset(0 0 ' + Math.round(r.cut * 100) + '% 0)"' : '') + '>' : '<span>Slide ' + r.slide + '</span>') + '</div>' : ''; }
 
     function note(r) {   // what is wrong with it, under the question
       var why = missing(r), h = '';
@@ -281,7 +282,8 @@
       return strip + '<article class="qe-card' + (on ? ' open' : '') + (missing(r) || r.clash || r.refused ? ' bad' : '') + '" data-open="' + (on ? '' : r.u) + '" data-u="' + r.u + '"' + (on ? '' : ' tabindex="0"') + '>' + (!held(r) && !isLive() && !r.isNew ? '<button type="button" class="qe-grip" draggable="true" data-grip="1" title="Drag to move this question" aria-label="Drag to move this question">' + I.grip + '</button>' : '') + (on ? openCard(r) : closedCard(r)) + '</article>';
     }
     function draw(r) {   // one question again
-      var w = box.querySelector('[data-w="' + r.u + '"]');
+      var w = box.querySelector('[data-w="' + r.u + '"]' + (V ? ' > .lv-in' : ''));
+      if (V) V.changed(r.u);
       if (w) keep(function () { w.innerHTML = cardHtml(r); });
       peek();
     }
@@ -303,7 +305,7 @@
     function hit(r) { return !find || /^\d+$/.test(find) || (isLive() ? r.words + ' ' + J(r.now) : Object.keys(r.now).map(function (k) { return r.now[k]; }).join(' ')).toLowerCase().indexOf(find.toLowerCase()) !== -1; }
     function list() {
       number();
-      var n = 0, h = rows.map(function (r) { var on = hit(r) || r.u === open; if (on) n++; return '<div class="se-w" data-w="' + r.u + '"' + (on ? '' : ' hidden') + '>' + cardHtml(r) + '</div>'; }).join('');
+      var n = 0, h = rows.map(function (r) { var on = hit(r) || r.u === open; if (on) n++; return '<div class="se-w' + (V ? ' lv' : '') + '" data-w="' + r.u + '"' + (on ? '' : ' hidden') + '>' + (V ? '<div class="lv-pair" data-lv="' + esc(r.u) + '"></div><div class="lv-in">' + cardHtml(r) + '</div>' : cardHtml(r)) + '</div>'; }).join('');
       if (find && !n) h += '<div class="qe-none">No question has those words.</div>';
       if (!rows.length) h += '<div class="qe-none">No questions yet.</div>';
       if (!isLive() && d.kind !== 'escape' && !find) h += '<div class="qe-end"><button type="button" class="b main big" data-act="add">+ Add a question</button></div>';
@@ -364,7 +366,7 @@
     // The slides' pictures, a few at a time, as they come into view
     var seen = window.IntersectionObserver ? new IntersectionObserver(function (l) { l.forEach(function (e) { if (e.isIntersecting) want(e.target.getAttribute('data-slide')); }); }, { rootMargin: '400px' }) : null;
     var wants = [], wantT = 0;
-    function peek() { if (!d || !isLive()) return; Array.prototype.forEach.call(box.querySelectorAll('.se-slide'), function (n) { if (pics[n.getAttribute('data-slide')]) return; if (seen) seen.observe(n); else want(n.getAttribute('data-slide')); }); }
+    function peek() { if (!d || !isLive()) return; if (V) { V.look(box, byU); return; } Array.prototype.forEach.call(box.querySelectorAll('.se-slide'), function (n) { if (pics[n.getAttribute('data-slide')]) return; if (seen) seen.observe(n); else want(n.getAttribute('data-slide')); }); }
     function want(u) {
       if (pics[u] || asked['s' + u]) return;
       var r = byU(u); if (r && r.src && !r.noSrc) { pics[u] = r.src; Array.prototype.forEach.call(box.querySelectorAll('.se-slide'), function (n) { if (n.getAttribute('data-slide') === u) n.outerHTML = slidePic(r); }); return; }
@@ -537,7 +539,7 @@
     }
     function set(r, k, v, quiet) { if (!quiet) remember(r, k); r.now[k] = v; r.refused = ''; }
     function notes(r) { var n = box.querySelector('[data-u="' + r.u + '"] .se-note'); if (n) n.innerHTML = note(r); status(); }
-    function edited(r, redraw) { if (redraw) draw(r); else notes(r); later(); }
+    function edited(r, redraw) { if (V) V.changed(r.u); if (redraw) draw(r); else notes(r); later(); }
     function setGame(r, l) {   // [{ c, v, ok }] back into the Choice columns, in their places
       choiceCols().forEach(function (c) { r.now['c' + c] = ''; });
       r.blanks = [];
