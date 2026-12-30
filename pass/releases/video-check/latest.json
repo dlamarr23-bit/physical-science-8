@@ -1,7 +1,7 @@
 {
   "kind": "video-check",
-  "version": "2026.12.24",
-  "optional": "",
+  "version": "2026.12.29",
+  "optional": "nothing changes in this video; it only keeps the version number in step with a Live Lesson update.",
   "files": {
     "Code.gs": "Code.gs.txt",
     "Index.html": "Index.html.txt",

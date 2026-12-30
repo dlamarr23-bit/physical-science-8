@@ -43,6 +43,7 @@
       else h += '<div class="ls-row"><b class="ls-deck">' + esc(d.title || 'Your deck') + '</b><span class="why">' + many(d.slides.length, 'slide') + ', ' + many(d.slides.filter(function (s) { return !/^(none|answer)$/.test(s.mark.t); }).length, 'question') + (d.at ? '. Pictures from ' + new Date(d.at).toLocaleString([], { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '') + '</span><span class="pt-grow"></span>' +
         '<button type="button" class="b main sm" data-ls="get" title="Press this after you change the deck in Google Slides">↻ Update the slides</button><a class="b sm" target="_blank" rel="noopener" href="' + esc(d.link) + '">Open the deck</a><button type="button" class="b sm" data-ls="other">Use another deck</button></div>';
       if (d.stale && !X.other) h += '<div class="warn">The deck was changed, and students still have the old slides. Press Update the slides.</div>';
+      if (!none && !d.stale && !d.other && d.slides.some(function (s) { return s.mark.t !== 'answer' && !(s.fx && s.fx.bar) !== (s.mark.t === 'none') && !s.cut; })) h += '<div class="means mt">You changed what students do on a slide. Press Update the slides to change the banner on it too.</div>';
       if (!none && d.slides.some(function (s) { return !s.u; })) h += '<div class="warn">Some slides have no picture yet. Press Update the slides.</div>';
       if (X.err) h += '<div class="warn">' + esc(X.err) + '</div>';
       (X.notes || []).forEach(function (n) { h += '<div class="means mt">' + esc(n) + '</div>'; });
@@ -95,6 +96,7 @@
       X.err = ''; X.notes = []; X.job = null; say('Reading your deck...', 0.04);
       ctx.ask('checkLessonDeck', link == null ? { id: id } : { id: id, link: link }).then(function (r) {
         must(r); all = r.ids.length; X.other = false; X.typed = '';
+        if (r.dress) notes.push(r.dress);
         if (r.lost && r.lost.length) notes.push('Students answered ' + (r.lost.length === 1 ? 'slide ' + r.lost[0] + ', which isn\'t' : 'slides ' + r.lost.join(', ') + ', which aren\'t') + ' in the deck any more. Those answers don\'t count now.');
         return Promise.resolve(pics(r.ids)).then(function () { say(r.gifs ? 'Getting the moving pictures...' : 'Almost done...', 0.94); return ctx.ask('checkLessonMoving', { id: id }); });
       }).then(function (r) { must(r); notes = notes.concat(r.notes || []); done(''); }, function (r) { done(ctx.problem(r)); }).catch(function (r) { done(ctx.problem(r)); });

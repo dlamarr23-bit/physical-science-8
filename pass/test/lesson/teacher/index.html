@@ -376,6 +376,41 @@ function cpPearBar(els, pageW, pageH) {
   return out;
 }
 
+/** THE BANNER ON THE SLIDE (2026-12-29, Donny: "I want the graphic on the slide and remove the pear deck option"). What Google's Slides API has to do so that a
+ *  slide shows Class Pass's own banner (the pictures: dev/make-banners.mjs) and nothing of Pear Deck's. page = a slide as that API gives it (CP_DRESS_FIELDS);
+ *  W, H = the deck's size in EMU; newId() = a fresh object ID; keepPear = leave Pear Deck's things alone.
+ *  Only pictures that say themselves that they are Pear Deck's are taken off (its magic link, its own footer picture, or its old title), and with one its tiny
+ *  empty box: never a picture of the teacher's. A banner that is already right stays where the teacher put it. Returns { asks, pear, banner }. */
+var CP_BANNER_WORDS = { text: "Type your answer", number: "Type a number", choice: "Pick an answer", poll: "Vote", draw: "Draw your answer", drag: "Drag the pieces" };
+var CP_BANNER_URL = "https://physical-science-8.pages.dev/pass/test/assets/banners/", CP_BANNER_SHAPE = 1920 / 150;
+var CP_DRESS_FIELDS = "objectId,title,description,size,transform,shape(shapeType,text(textElements(textRun(content)))),image(sourceUrl,imageProperties(link))";
+function cpDressAsks(page, mark, W, H, newId, keepPear) {
+  var want = mark && CP_BANNER_WORDS[mark.t] ? mark.t : "", gone = [], tiny = [], has = false, pear = 0;
+  var emu = function (d) { return d ? (Number(d.magnitude) || 0) * (d.unit === "PT" ? 12700 : 1) : 0; };
+  ((page && page.pageElements) || []).forEach(function (e) {
+    if (e.image) {
+      var ours = /^Class Pass banner: (\w+)/.exec(String(e.description || "")), link = e.image.imageProperties && e.image.imageProperties.link;
+      if (ours) { if (ours[1] === want && !has) has = true; else gone.push(e.objectId); return; }
+      if (keepPear) return;
+      if (/^https?:\/\/[^\/?#]*peardeckmagic\.zone\b/i.test(String((link && link.url) || "")) || /^https?:\/\/[^\/?#]*peardeck\.com\/.*magic-footers\//i.test(String(e.image.sourceUrl || "")) ||
+          /This is a Pear Deck interactive slide/i.test(String(e.title || "") + " " + String(e.description || ""))) { gone.push(e.objectId); pear++; }
+    } else if (e.shape && e.shape.shapeType === "RECTANGLE" && e.size) {
+      var t = e.transform || {}, w = Math.abs(emu(e.size.width) * (Number(t.scaleX) || 0)), h = Math.abs(emu(e.size.height) * (Number(t.scaleY) || 0));
+      var words = ((e.shape.text && e.shape.text.textElements) || []).map(function (x) { return (x.textRun && x.textRun.content) || ""; }).join("").trim();
+      if (!words && w <= 25400 && h <= 25400 && !t.shearX && !t.shearY) tiny.push(e.objectId);
+    }
+  });
+  if (pear) gone = gone.concat(tiny);
+  var asks = gone.map(function (id) { return { deleteObject: { objectId: id } }; });
+  if (want && !has) {
+    var id = newId(), tall = Math.round(W / CP_BANNER_SHAPE);
+    asks.push({ createImage: { objectId: id, url: CP_BANNER_URL + want + ".png", elementProperties: { pageObjectId: page.objectId,
+      size: { width: { magnitude: W, unit: "EMU" }, height: { magnitude: tall, unit: "EMU" } }, transform: { scaleX: 1, scaleY: 1, translateX: 0, translateY: H - tall, unit: "EMU" } } } });
+    asks.push({ updatePageElementAltText: { objectId: id, title: CP_BANNER_WORDS[want], description: "Class Pass banner: " + want } });
+  }
+  return { asks: asks, pear: pear, banner: !!want && !has };
+}
+
 /** Does this answer count for the participation grade? Returns { ok, why } (why = what the student still needs). */
 function cpAnswerCounts(m, a) {
   m = cpMarkClean(m);
@@ -413,7 +448,7 @@ function cpAnswerCounts(m, a) {
 }
 
 if (typeof module !== "undefined") module.exports = { cpMarkNew: cpMarkNew, cpMarkClean: cpMarkClean, cpMarkRead: cpMarkRead, cpPearDeck: cpPearDeck,
-  cpMarkSummary: cpMarkSummary, cpMarkWrite: cpMarkWrite, cpPearBarCut: cpPearBarCut, cpPearBar: cpPearBar, cpAnswerCounts: cpAnswerCounts, cpMarkIsQuestion: cpMarkIsQuestion };
+  cpMarkSummary: cpMarkSummary, cpMarkWrite: cpMarkWrite, cpPearBarCut: cpPearBarCut, cpPearBar: cpPearBar, cpDressAsks: cpDressAsks, CP_BANNER_WORDS: CP_BANNER_WORDS, cpAnswerCounts: cpAnswerCounts, cpMarkIsQuestion: cpMarkIsQuestion };
 /*@@MARKS-END*/
 /*@@ART-BEGIN*/
 // LIVE LESSON ARTWORK (2026-12-16): the question-type buttons, drawn like the class website's hand-drawn icons

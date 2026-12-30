@@ -1,5 +1,16 @@
-live-lesson v2026.12.24
+live-lesson v2026.12.29
 
+- NEW: the Class Pass picture is now on the slide itself. Pick Text, Number, Choice, Poll, Draw or Drag in the Class Pass panel and a
+  banner with the same picture and words as the projector ("Type your answer") goes along the bottom of that slide in Google Slides.
+  Pick another type and the banner changes. Pick No question or Answer slide and it comes off.
+- Pear Deck's own picture along the bottom comes off the slide at the same time. Your words, pictures and videos are never touched,
+  and Pear Deck's lines in the speaker notes stay.
+- Slides you set before this update: open the panel and press Update students' copy once. Every slide set with Class Pass gets its
+  banner, and the report says how many banners went on and how many Pear Deck pictures came off. A slide you never set with Class
+  Pass stays as it is.
+- Want a slide back the way it was? In Google Slides, use File > Version history.
+- You don't need to put the Class Pass panel in your deck again. No new Settings rows and no new permissions.
+- Also in this release, for a sheet that doesn't have 2026.12.24 yet (everything below):
 - Start the live lesson with ANY of your classes. Before, the remote listed only the classes already linked in this sheet, so a new
   one had no class to start. Now it also lists your other Google Classroom classes that have a period number in their name. Press
   Start: the class and its student list are added to this sheet by themselves, then the lesson starts.
