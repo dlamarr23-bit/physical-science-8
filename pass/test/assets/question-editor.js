@@ -101,6 +101,7 @@
     }
     function hasGaps(k) { return k === 'drop' || k === 'drop2' || k === 'dragwords' || k === 'mixed'; }
     function byHand(r) { return !watch() && C.byHand(Q(), r); }   // (a Video Check colors every answer; he can change the points in Results)
+    function escape() { return !!(C.escapeOf && C.escapeOf(A())); }   // an Escape Room: every question has Check answer, so there is nothing to pick
     function canCheck(r, k) { return !/^(note|look|draw|upload|stars|other)$/.test(k) && !(k === 'written' && byHand(r)); }
 
     // The kinds and extras of question-editor-extras.js
@@ -609,7 +610,7 @@
       if (sts) line += '<div class="qe-fbl hi"><b>' + I.hint + 'Writing help</b><span data-f="' + QE_HELP.ST + '">' + (QE_HELP.none(sts) ? 'No sentence starters on this question' : esc(sts)) + '</span></div>';
       else if (own.length) line += '<div class="qe-fbl hi own"><b>' + I.hint + 'Writing help</b><span data-f="' + QE_HELP.ST + '">Made by itself: ' + own.map(esc).join(' | ') + '</span><button type="button" class="b sm" data-qe="starterauto" data-k="' + esc(keyOf(r)) + '">Use these and edit</button></div>';
       if (!game()) line += XT.foot(r, k);
-      if (work() && !game() && canCheck(r, k) && isX(get(r, 'Students can check'))) line += '<div class="qe-fbl can"><b>' + I.ok + 'Students can check this one</b></div>';
+      if (work() && !game() && canCheck(r, k) && (escape() || isX(get(r, 'Students can check')))) line += '<div class="qe-fbl can"><b>' + I.ok + 'Students can check this one</b></div>';
       if (line) n.insertAdjacentHTML('beforeend', '<div class="qe-fbls">' + line + '</div>');
       n.insertAdjacentHTML('beforeend', probHtml(probs));
     }
@@ -725,7 +726,7 @@
       list.push(['dir', null]);
       if (!stu && work() && !game() && rows().length) {
         var can = rows().filter(function (r) { return canCheck(r, kindOf(r)); }), on = can.filter(function (r) { return isX(get(r, 'Students can check')); }).length;
-        if (can.length) list.push(['checks', '<div class="qe-checks"><b>Check answers</b><span>Students can check an answer while they work.</span><span class="qe-seg"><button type="button" data-qe="ckall" data-v="1" class="' + (on === can.length ? 'on' : '') + '">All</button><button type="button" data-qe="ckall" data-v="" class="' + (on ? '' : 'on') + '">None</button></span><span class="qe-ckn">' + on + ' of ' + can.length + (can.length === 1 ? ' question' : ' questions') + '</span></div>']);
+        if (can.length && !escape()) list.push(['checks', '<div class="qe-checks"><b>Check answers</b><span>Students can check an answer while they work.</span><span class="qe-seg"><button type="button" data-qe="ckall" data-v="1" class="' + (on === can.length ? 'on' : '') + '">All</button><button type="button" data-qe="ckall" data-v="" class="' + (on ? '' : 'on') + '">None</button></span><span class="qe-ckn">' + on + ' of ' + can.length + (can.length === 1 ? ' question' : ' questions') + '</span></div>']);
       }
       rows().forEach(function (r, i) {
         var s = partOf(i), k = keyOf(r);
@@ -1153,7 +1154,7 @@
       var opt = function (x) { return '<option value="' + x[0] + '"' + (x[0] === sel ? ' selected' : '') + '>' + x[1] + (KIND_MORE[x[0]] ? ' (' + KIND_MORE[x[0]] + ')' : '') + '</option>'; };
       var h = '<select class="qe-kind" data-kind aria-label="Kind of question">' + (k === 'other' ? '<option value="other" selected>Pick a kind</option>' : '') + (watch() ? WATCH_GROUPS : gm ? GAME_GROUPS : KIND_GROUPS).map(function (g) {
         return '<optgroup label="' + g[0] + '">' + g[1].split(' ').map(function (id) { return KINDS.filter(function (x) { return x[0] === id; }).map(opt).join(''); }).join('') + '</optgroup>'; }).join('') + '</select>';
-      if (work() && !gm && canCheck(r, k)) h += '<label class="qe-chk"><input type="checkbox" data-can' + (isX(get(r, 'Students can check')) ? ' checked' : '') + '> Can check</label>';
+      if (work() && !gm && canCheck(r, k) && !escape()) h += '<label class="qe-chk"><input type="checkbox" data-can' + (isX(get(r, 'Students can check')) ? ' checked' : '') + '> Can check</label>';
       h += '<i></i><select data-part aria-label="The part it is in" title="The part it is in">';
       ps.forEach(function (x, j) { var mine = i >= x.first && i < x.first + x.n; h += '<option value="' + j + '"' + (mine ? ' selected' : '') + '>' + esc(x.name || (ps.length > 1 ? 'Before the first part' : 'No part')) + '</option>'; });
       h += '<option value="new">+ New part</option></select>';

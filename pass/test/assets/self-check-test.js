@@ -195,7 +195,7 @@
       cur = 0;
       if (st.pos) items.forEach(function (it, k) { if (it.id === st.pos) cur = k; });
       if (HELP) HELP.load(st.wc);
-      if (LEVELS) { LEVELS.load(T.levels, fixing); if (LEVELS.locked(items[cur])) cur = Math.max(0, LEVELS.first()); }
+      if (LEVELS) { LEVELS.load(T.levels, fixing, T.escape && !embed); if (LEVELS.locked(items[cur])) cur = Math.max(0, LEVELS.first()); }
       if (PROG) PROG.load();
       if (DISP) { DISP.load(T.dq); if (!st.sub || fixing) DISP.apply(items); }
       if (window.PAGE_STYLES) PAGE_STYLES.use(T.label === 'Classwork' && T.styles !== false && !embed);   // page-styles.js: a Test never has a style
@@ -215,9 +215,11 @@
       }
     }) : null;
     if (SESSION) api = Object.assign({}, api, { ask: SESSION.ask });   // every request below waits for a new sign-in when the pass runs out
-    var LEVELS = window.SCK_LEVELS ? SCK_LEVELS({
+    // the levels, or the locks of an Escape Room (test-escape.js)
+    var LEVELS = window.SCK_LOCKS ? SCK_LOCKS({
       el: el, modal: modal, items: function () { return items; }, answered: answered, ck: ckOf, left: ckLeft, cur: function () { return cur; }, qNo: qNo, say: function (t) { say(t); },
-      go: function (k) { if (k === cur && area) return; cur = -1; go(k); }, inside: function () { return !!app && !submitted; }, oneWay: function () { return !!T.noBack; }
+      go: function (k) { if (k === cur && area) return; cur = -1; go(k); }, inside: function () { return !!app && !submitted; }, oneWay: function () { return !!T.noBack; },
+      preview: preview, nexts: function () { return nextBtns; }, list: function () { questionList(); }, done: function () { submitDialog(); }, again: function () { if (!app || submitted) return; if (LEVELS.locked(items[cur])) cur = Math.max(0, LEVELS.first()); bar.classList.remove('reviewing'); backBtns.concat(nextBtns).forEach(function (b) { b.hidden = false; }); render(); if (PROG) PROG.paint(); }
     }) : null;
     var PROG = window.SCK_PROGRESS ? SCK_PROGRESS({
       el: el, modal: modal, T: function () { return T; }, left: ckLeft, points: function () { return A.points; }, title: function () { return A.title; }, items: function () { return items; }, answered: answered, ck: ckOf, same: ckSame,
@@ -345,6 +347,8 @@
       var mid = el('span', 'sck-ts-tgrow');
       mid.appendChild(el('span', 'sck-ts-tnote', 'This is what students see. Nothing you answer here is saved.'));
       b.appendChild(mid);
+      var free = !submitted && LEVELS && LEVELS.teach && LEVELS.teach();   // an Escape Room: Open every lock
+      if (free) b.appendChild(free);
       // The class's progress, scores and retakes are on the Assignments page's Results tab now (2026-12-15).
       return b;
     }
@@ -891,7 +895,7 @@
       if (!E || !E.res) return;
       if (E.btn) paintBtn(it, E);
       var tone = '', head = '', body = checkNote[it.id] || '';
-      if (!body && c && (same || locked)) { tone = c.status; head = (CK_WORDS[c.status] || ['', ''])[1]; body = ckMessage(c); if (locked && !viewing) body += (body ? '\n' : '') + 'This one is done, so it is locked.'; }
+      if (!body && c && (same || locked)) { tone = c.status; head = (CK_WORDS[c.status] || ['', ''])[1]; body = ckMessage(c); if (locked && !viewing) body += (body ? '\n' : '') + (chained() ? 'This lock is open.' : 'This one is done, so it is locked.'); }
       else if (!body && c && c.status) body = ('Last check: ' + (CK_WORDS[c.status] || ['', ''])[1] + ' ' + ckMessage(c)).trim() + '\nYou changed your answer after that.' + (viewing ? '' : left === 0 ? ' You have no checks left, but you can still change it.' : ' Check it again when you are ready.');
       // the message may already start with the same words
       if (head && body && body.toLowerCase().replace(/[^a-z]/g, '').indexOf(head.toLowerCase().replace(/[^a-z]/g, '')) === 0) head = '';
@@ -1467,13 +1471,14 @@
       use(at);
       if (mag) magRefresh();
     }
+    function chained() { return !!(LEVELS && LEVELS.chain && LEVELS.chain()); }   // an Escape Room: a lock on every question
     // Question k's card, before another card. A locked level is one line that says so.
     function drawAt(k, before) {
       var it = items[k], up = items[k - 1], n = LEVELS && !viewing && LEVELS.locked(it) ? LEVELS.of(it) : -1;
       if (n !== -1) {
         if (up && LEVELS.of(up) === n) return;
         var c = el('div', 'sck-ts-lockq'), b = button('What opens it?', 'soft');
-        c._k = k; c.appendChild(LEVELS.head(it)); b.addEventListener('click', function () { LEVELS.stop(it); }); c.appendChild(b);
+        c._k = k; c.appendChild(LEVELS.head(it)); b.addEventListener('click', function () { LEVELS.stop(it); }); if (chained()) c.classList.add('es'); else c.appendChild(b);
         stage.insertBefore(c, before);
         return;
       }
@@ -1517,7 +1522,9 @@
         Array.prototype.forEach.call(stage.querySelectorAll('.sck-ts-lockq'), function (c) {
           var k = c._k, n = LEVELS.of(items[k]);
           if (LEVELS.locked(items[k])) return;
-          for (; k < items.length && LEVELS.of(items[k]) === n; k++) drawLate(k, c);
+          var chain = chained();   // an Escape Room: the questions up to the next closed lock, and its card
+          for (; k < items.length && (chain ? !blocks[items[k].id] && !LEVELS.locked(items[k]) : LEVELS.of(items[k]) === n); k++) drawLate(k, c);
+          if (chain && items[k] && LEVELS.locked(items[k])) drawLate(k, c);
           c.remove();
         });
         fitPics();
@@ -2369,11 +2376,11 @@
       t.disabled = lockedBack;
       t.appendChild(el('b', null, isNote(it) ? 'i' : String(qNo(k))));
       if (big) t.appendChild(el('span', 'sck-ts-tq', plainQ(it.q).replace(/_{3,}/g, '___').slice(0, 90)));
-      t.appendChild(el('span', 'sck-ts-tstate', isNote(it) ? 'Reading' : isLocked(it) && !viewing ? 'Right, locked' : answered(it) ? 'Answered' : 'Not answered'));
+      t.appendChild(el('span', 'sck-ts-tstate', isNote(it) ? 'Reading' : isLocked(it) && !viewing ? (chained() ? 'Right' : 'Right, locked') : answered(it) ? 'Answered' : 'Not answered'));
       if (bm[it.id]) { var f = el('i', 'sck-ts-tflag'); f.innerHTML = ICON.flag; t.appendChild(f); }
       t.setAttribute('aria-label', qName(k) + (isNote(it) ? '' : ', ' + (isLocked(it) && !viewing ? 'right and locked' : answered(it) ? 'answered' : 'not answered')) + (bm[it.id] ? ', bookmarked' : '') + (k === cur ? ', you are here' : ''));
       if (PROG) PROG.tile(it, t, viewing);
-      if (LEVELS && !viewing && LEVELS.locked(it)) { t.classList.add('open'); t.querySelector('.sck-ts-tstate').textContent = 'Locked'; if (t.querySelector('.sck-tpleft')) t.querySelector('.sck-tpleft').remove(); t.setAttribute('aria-label', qName(k) + ', locked level'); }
+      if (LEVELS && !viewing && LEVELS.locked(it)) { t.classList.add('open'); t.querySelector('.sck-ts-tstate').textContent = 'Locked'; if (t.querySelector('.sck-tpleft')) t.querySelector('.sck-tpleft').remove(); t.setAttribute('aria-label', qName(k) + (chained() ? ', locked' : ', locked level')); if (chained()) { t.classList.add('sck-es-tile'); if (big) t.querySelector('.sck-ts-tq').textContent = ''; } }
       t.addEventListener('click', function () { onPick(k); });
       return t;
     }
@@ -2435,9 +2442,11 @@
       body.appendChild(el('p', null, 'You answered ' + n + ' of ' + qCount() + ' questions. ' + (fixing ? 'Your score is updated when you submit, and it can only go up.' : T.label === 'Classwork' ? '' : 'Once you submit, you can\'t change your answers.')));
       var btns = [{ label: 'Cancel' }];
       var first = -1; items.forEach(function (it, k) { if (first === -1 && !answered(it)) first = k; });
-      if (first !== -1 && !(T.noBack && first < cur)) btns.push({ label: 'Go to question ' + qNo(first), go: function () { cur = -1; go(first); } });
-      btns.push({ label: 'Submit', cls: 'go', go: function () { submit(false); } });
-      modal(fixing ? 'Submit your fixes?' : W('Submit your test?'), body, btns, { alert: true });
+      var esc = LEVELS && LEVELS.turnIn && LEVELS.turnIn();   // an Escape Room says how many locks are still closed
+      if (esc) { first = esc.at; body.insertBefore(el('p', 'sck-es-left', esc.words), body.firstChild); }
+      if (first !== -1 && !(T.noBack && first < cur)) btns.push({ label: 'Go to question ' + qNo(first), cls: esc ? 'go' : undefined, go: function () { nextBtns.forEach(function (b) { b.hidden = false; }); cur = -1; go(first); } });   // (the review screen hid Next)
+      btns.push({ label: esc && esc.at !== -1 ? 'Turn it in anyway' : 'Submit', cls: esc && esc.at !== -1 ? 'soft' : 'go', go: function () { submit(false); } });
+      modal(esc ? esc.title : fixing ? 'Submit your fixes?' : W('Submit your test?'), body, btns, { alert: true });
     }
     function submit(auto) {
       if (submitted) return;
@@ -2503,16 +2512,17 @@
       leaveFull();
       if (DISP) DISP.got(r.dq);
       if (SESSION && !preview) SESSION.clear(keptKey());
-      if (fixing) { fixesIn(r); return; }
-      showDone({ fresh: true, fix: r.fix, review: r.review, check: r.check, submitted: r.submitted, timeUp: r.timeUp || auto, again: r.again, againLater: r.againLater, classroom: r.classroom, preview: r.preview, bands: r.bands });
+      var out = !!(LEVELS && LEVELS.escaped && LEVELS.escaped());   // every lock is open
+      if (fixing) { fixesIn(r, out); return; }
+      showDone({ fresh: true, escaped: out, fix: r.fix, review: r.review, check: r.check, submitted: r.submitted, timeUp: r.timeUp || auto, again: r.again, againLater: r.againLater, classroom: r.classroom, preview: r.preview, bands: r.bands });
     }
 
     // FIXING MISSED QUESTIONS (Classwork, 2026-12-22): under the teacher's percent, the done screen offers the missed questions again.
     // The answers save to this round only; submitting keeps the better answer for each one, so the score never goes down.
-    function fixesIn(r) {
+    function fixesIn(r, out) {
       var was = T.review ? T.review.pct : T.fix && T.fix.pct;   // the percent their score showed
       setStatus('Getting your new score...', '');
-      var show = function (d) { d.fixed = d.fresh = true; d.was = was; showDone(d); };
+      var show = function (d) { d.fixed = d.fresh = true; d.was = was; d.escaped = out; showDone(d); };
       // the whole assignment again, for the review of every question
       api.ask('checkOpen', { id: A.id }).then(function (o) {
         if (!o || !o.test) { fixing = false; T.fix = r.fix || null; show({ review: r.review, submitted: r.submitted, fix: r.fix, classroom: r.classroom }); return; }
@@ -2561,7 +2571,7 @@
       root.innerHTML = '';
       teacherBar();
       var box = el('section', 'sck-ts-done');
-      var icon = el('div', 'sck-ts-doneicon'); icon.innerHTML = ICON.check; box.appendChild(icon);
+      var icon = el('div', 'sck-ts-doneicon'); icon.innerHTML = ICON.check; box.appendChild(d.escaped ? LEVELS.art() : icon);
       if (d.preview) leaveFull();
       box.appendChild(el('h1', null, d.preview ? 'Preview submitted' : d.fixed ? 'Your fixes are submitted' : W('Your test is submitted')));
       box.appendChild(el('p', 'sck-ts-who', A.title));
@@ -2621,7 +2631,7 @@
       var row = el('div', 'sck-ts-startbtns');
       if (d.preview) {
         var again0 = button('Try the preview again', 'go');
-        again0.addEventListener('click', function () { answers = {}; bm = {}; cross = {}; hl = {}; pads = {}; DP.reset(); if (QX) QX.reset(); cks = {}; checkNote = {}; previewN = {}; hintOn = {}; cur = 0; submitted = false; endAt = 0; if (PROG) { PROG.calm(); PROG.load(); } if (LEVELS) LEVELS.load(T.levels, false); showStart(); });
+        again0.addEventListener('click', function () { answers = {}; bm = {}; cross = {}; hl = {}; pads = {}; DP.reset(); if (QX) QX.reset(); cks = {}; checkNote = {}; previewN = {}; hintOn = {}; cur = 0; submitted = false; endAt = 0; if (PROG) { PROG.calm(); PROG.load(); } if (LEVELS) LEVELS.load(T.levels, false, T.escape && !embed); showStart(); });
         row.appendChild(again0);
       } else {
         var list2 = el('a', 'sck-ts-btn soft', 'Back to Google Classroom'); list2.href = d.classroom || A.classroom || 'https://classroom.google.com/h'; row.appendChild(list2);

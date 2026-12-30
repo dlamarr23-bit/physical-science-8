@@ -1,0 +1,24 @@
+/* ESCAPE ROOM ON CLASSWORK (2026-12-29): test-escape.js. Colors are the page's own, so every style and dark mode works by itself. */
+.sck-es-chip svg{ width:18px; height:18px; flex:none; color:var(--ck-part, #b7791f); }
+.sck-es-chip.all svg{ color:var(--ck-ok, #2f9e5b); }
+.sck-es-chip.pop{ animation:sckEsPop .7s ease-out; }
+@keyframes sckEsPop{ 0%{ transform:scale(1); } 30%{ transform:scale(1.18) rotate(-3deg); } 60%{ transform:scale(.97) rotate(2deg); } 100%{ transform:none; } }
+/* Next, while the next question is behind a lock: it says why when pressed */
+.sck-ts-btn.sck-es-shut{ opacity:.62; }
+.sck-ts-btn.sck-es-shut .sck-ts-lbl::after{ content:""; display:inline-block; width:.8em; height:.95em; margin-left:6px; vertical-align:-1px; background:currentColor;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='4 2 16 20'%3E%3Cpath d='M8 11V7.5a4 4 0 0 1 8 0V11' fill='none' stroke='%23000' stroke-width='2.4'/%3E%3Crect x='4.5' y='11' width='15' height='10.5' rx='2'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='4 2 16 20'%3E%3Cpath d='M8 11V7.5a4 4 0 0 1 8 0V11' fill='none' stroke='%23000' stroke-width='2.4'/%3E%3Crect x='4.5' y='11' width='15' height='10.5' rx='2'/%3E%3C/svg%3E") center/contain no-repeat; }
+.sck-es-lock{ display:inline-block; font-style:normal; color:var(--ink-soft); }
+.sck-es-lock svg{ display:block; width:100%; height:100%; }
+.sck-es-stop{ display:flex; align-items:center; gap:14px; } .sck-es-stop p{ margin:0; font-size:1.05rem; }
+.sck-es-stop .sck-es-lock{ width:52px; height:52px; flex:none; animation:sckEsShake .45s ease-in-out; }
+@keyframes sckEsShake{ 0%,100%{ transform:none; } 25%{ transform:rotate(-9deg); } 50%{ transform:rotate(8deg); } 75%{ transform:rotate(-5deg); } }
+.sck-es-head{ display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px 8px; font-weight:500; } .sck-es-head .sck-es-lock{ width:26px; height:26px; }
+.sck-ts-tile.sck-es-tile{ background:var(--paper-soft); border-style:solid; border-color:var(--line); color:var(--ink-soft); }
+.sck-ts-tile.sck-es-tile b{ opacity:.75; }
+.sck-es-end{ text-align:center; } .sck-es-end p{ margin:10px 0 0; }
+.sck-es-won{ display:block; margin:0 auto; width:auto; height:auto; max-width:100%; max-height:min(300px, 46vh); padding:8px 14px; box-sizing:border-box; border-radius:8px; background:#fff; }
+.sck-ts-done .sck-es-won{ max-height:190px; margin-bottom:8px; }
+/* a closed lock comes last on the page: this is not the last question */
+.sck-ts-lockq.es ~ .sck-ts-allend > span{ display:none; }
+@media (prefers-reduced-motion:reduce){ .sck-es-chip.pop, .sck-es-stop .sck-es-lock{ animation:none; } }

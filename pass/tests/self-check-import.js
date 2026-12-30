@@ -496,7 +496,7 @@
     var points = num('points possible', 10);
     out.forEach(function (r) { Object.keys(r.cells).forEach(function (h) { if (!/^(Right choice|ID|Show table from|Table config|Question button link|Blanks)$/.test(h)) r.cells[h] = cellSafe(r.cells[h]); }); });
     return { title: str(data.title).replace(/\s+/g, ' ').trim().slice(0, 150), link: str(data.link), rows: out, settings: settings, points: points > 0 && points <= 1000 ? points : 10,
-      total: Math.round(total * 100) / 100, pics: pics, temp: temp, counts: counts, changed: changed, left: left, notes: notes, article: article, game: oldGame };
+      total: Math.round(total * 100) / 100, pics: pics, temp: temp, counts: counts, changed: changed, left: left, notes: notes, article: article, game: oldGame, room: !game && isRoom(data) };
   }
   // A review game that stays a review game: the same questions, and what the old game showed and nothing else (it had no hints, buttons or
   // reading cards, so those stay off). conv.game is there only when the questions come from a review game; a file has no settings.
@@ -621,8 +621,38 @@
   }
   function watchTick(on) { return '<label class="si-game"><input type="checkbox" id="siWatch"' + (on ? ' checked' : '') + '><span><b>Keep it a Video Check</b><small>The video stops at each question, like the old one. Unticked = ordinary Classwork with the same questions.</small></span></label>'; }
   // What it is called, on the button and in the words above it
-  function makeWords(c) { return c.play ? 'Make the game' : c.video ? 'Make the Video Check' : 'Make the Classwork'; }
-  function whatWords(c) { return c.play ? 'a review game (labeled Classwork)' : c.video ? 'a Video Check (labeled Classwork)' : 'labeled Classwork'; }
+  // AN ESCAPE ROOM (2026-12-29): the same questions, with a lock on each (tsEscape). The Net Force one had its 12 force diagrams and the word
+  // scramble inside its page, not in its Sheet, so they come from the class website and go into his Question pictures folder like any other.
+  var ROOM_PICS = 'https://physical-science-8.pages.dev/pass/test/assets/escape/net-force/';
+  function isRoom(data) { return /escape room/i.test(str(data.title) + ' ' + str(data.name)) || /\/pass\/net-force-escape\//.test(str(data.link)); }
+  function asEscape(conv) {
+    var c = {}, added = 0, dots = 0, net = /net force/i.test(conv.title); Object.keys(conv).forEach(function (k) { c[k] = conv[k]; });
+    c.pics = conv.pics.slice();
+    c.rows = conv.rows.map(function (r) {
+      var o = {}, cells = {}, q; Object.keys(r).forEach(function (k) { o[k] = r[k]; });
+      Object.keys(r.cells).forEach(function (h) { cells[h] = /^(Right choice|ID|Table config)$/.test(h) ? r.cells[h] : str(r.cells[h]).replace(/^((?:<[^>]*>)*(?:Problem \d+|Final lock))\s*\u2014\s*/i, '$1, ').replace(/\s*\u2014\s*/g, ': '); });
+      q = noTags(str(cells.Question).replace(/<[^>]*>/g, ' '));
+      var m = /^problem (\d+)\b/i.exec(q), file = m && Number(m[1]) >= 1 && Number(m[1]) <= 12 ? Number(m[1]) + '.jpg' : /^final lock/i.test(q) ? 'password.png' : '';
+      if (net && file && !cells[PIC] && r.kind !== 'note') { cells[PIC] = ROOM_PICS + file; c.pics.push(cells[PIC]); added++; }
+      // Self-Check read a number like 3.25 as the two words 3 and 25, so its key says 3 + 25; here it is one number
+      if (net) Object.keys(cells).forEach(function (h) { if (/ key words$/.test(h)) cells[h] = cells[h].replace(/^(\d+) \+ (\d+)(?= \+ NOT\b|$)/, function (all, a, b) { dots++; return a + '.' + b; }); });
+      o.cells = cells; return o;
+    });
+    c.settings = {}; Object.keys(conv.settings).forEach(function (k) { if (!/^(intro|tsLevels|tsLevelsLock)$/.test(k)) c.settings[k] = conv.settings[k]; });
+    c.settings.tsEscape = true; c.settings.tsChecks = 0;
+    c.notes = conv.notes.filter(function (t) { return !/^(Checking:|Directions:|Levels with stars|If its page had)/.test(t); });
+    c.notes.unshift('Locks: a question opens when the one before it is right, like the old one. Students can check as often as they want, and they are never shown the right answer.' + (conv.settings.intro || conv.notes.some(function (t) { return /^Directions:/.test(t); }) ? ' It has new directions that say so. You can change them in Settings.' : ''));
+    if (added) c.notes.push(plural(added, 'picture') + (added === 1 ? ' was' : ' were') + ' part of the old page, not in its Google Sheet. ' + (added === 1 ? 'It comes' : 'They come') + ' along too: the force diagrams and the word scramble.');
+    if (dots) c.notes.push('The answers with a decimal point were saved as two numbers (like 3 + 25 for 3.25). They are one number now.');
+    c.escape = true;
+    return c;
+  }
+  function roomTick(on) { return '<label class="si-game"><input type="checkbox" id="siRoom"' + (on ? ' checked' : '') + '><span><b>Keep it an Escape Room</b><small>Every question has a lock, like the old one. Unticked = ordinary Classwork.</small></span></label>'; }
+  // As it will be made: a game, an Escape Room, or ordinary Classwork
+  function asIs(c) { return c.game ? asGame(c) : c.room ? asEscape(c) : c; }
+
+  function makeWords(c) { return c.escape ? 'Make the Escape Room' : c.play ? 'Make the game' : c.video ? 'Make the Video Check' : 'Make the Classwork'; }
+  function whatWords(c) { return c.escape ? 'an Escape Room (labeled Classwork)' : c.play ? 'a review game (labeled Classwork)' : c.video ? 'a Video Check (labeled Classwork)' : 'labeled Classwork'; }
 
   // The tick box in both boxes that copy (this one and csv-import.js)
   function gameTick(on) { return '<label class="si-game"><input type="checkbox" id="siGame"' + (on ? ' checked' : '') + '><span><b>Keep it a review game</b><small>Students play it for points, like the old one. Unticked = ordinary Classwork.</small></span></label>'; }
@@ -670,7 +700,7 @@
 
     /* ---- step 1: which one ---- */
     var pick = function () {
-      show('<h2 id="siHead">Copy from Self-Check</h2><p class="lede">Pick an old Self-Check, review game or Video Check. Its questions are copied into a new Classwork here. The old Google Sheet and your students\' work in it are not changed.</p>' +
+      show('<h2 id="siHead">Copy from Self-Check</h2><p class="lede">Pick an old Self-Check, review game, Video Check or Escape Room. Its questions are copied into a new Classwork here. The old Google Sheet and your students\' work in it are not changed.</p>' +
         '<div class="form-row"><label for="siLink">Paste the link of its Google Sheet</label><input id="siLink" type="text" placeholder="https://docs.google.com/spreadsheets/d/..." autocomplete="off" autofocus></div>' +
         '<p id="siSay" class="gf-tip" aria-live="polite"></p>' +
         '<div class="form-row"><label for="siFind">Or pick one from your Google Drive</label><input id="siFind" type="text" placeholder="Type part of its name" autocomplete="off"></div>' +
@@ -719,7 +749,7 @@
         '<p class="lede"><b>Good to know</b></p>' + ul(c.notes.map(withLinks));
     };
     var review = function (c) {
-      raw = c; conv = c = c.game ? asGame(c) : c;
+      raw = c; conv = c = asIs(c);
       var qs = c.rows.filter(function (r) { return r.kind !== 'note'; }).length;
       var kinds = Object.keys(c.counts).filter(function (k) { return k !== 'note'; }).map(function (k) { return c.counts[k] + ' ' + (NAMES[k] || k); }).join(', ');
       if (!qs) {
@@ -733,7 +763,7 @@
         (c.pics.length ? ' ' + plural(c.pics.length, 'picture') + ' will be copied into your Question pictures folder.' : '') + '</p>' +
         '<div class="form-row"><label for="siTitle">Name</label><input id="siTitle" type="text" value="' + esc(c.title) + '" maxlength="150" autofocus></div>' +
         '<div class="form-row"><label for="siUnit">Unit <span class="faint">(optional)</span></label><input id="siUnit" type="text" list="siUnits" placeholder="Like: Forces and motion"><datalist id="siUnits">' + units.map(function (u) { return '<option value="' + esc(u) + '">'; }).join('') + '</datalist></div>' +
-        (raw.game ? gameTick(true) : '') + '<div id="siSays">' + saysHtml(c) + '</div>' +
+        (raw.game ? gameTick(true) : raw.room ? roomTick(true) : '') + '<div id="siSays">' + saysHtml(c) + '</div>' +
         '<p id="siSay" class="gf-tip" aria-live="polite"></p><div class="dlg-foot"><button class="b" type="button" data-si="back">Back</button><button class="b" type="button" data-si="close">Cancel</button><button class="b main" type="button" data-si="make">' + makeWords(c) + '</button></div>');
     };
 
@@ -751,6 +781,7 @@
     };
     var done = function (t, r) {
       var h = '<h2 id="siHead">Copied ' + plural(r.added, 'question') + '</h2><p class="lede big">' + esc(t) + ' is on your Launchpad, ' + (r.closed ? 'closed' : 'not assigned yet') + '. Students can\'t see it until you assign it' + (r.closed ? ' and open it' : '') + '.</p>';
+      if (conv.escape) h += '<p class="lede">It is an Escape Room: every question has a lock. The old one and its scores are still in its Google Sheet, unchanged.</p>';
       if (conv.play) h += '<p class="lede">It is a review game with the old one\'s settings. The old game and its scores are still in its Google Sheet, unchanged.</p>';
       if (conv.video) h += '<p class="lede">It is a Video Check with the old one\'s stops and settings. The old one and its scores are still in its Google Sheet, unchanged.</p>' + (conv.watch.link && !conv.watch.drive ? '' : '<div class="warn">It has no video yet' + (conv.watch.drive ? ', because the old one was in Google Drive' : '') + '. Pick it on Settings.</div>');
       if (r.err) h += '<div class="warn">Not everything came over: ' + esc(r.err) + ' The questions that did are on the Questions tab. To try again, delete this one and copy it again.</div>';
@@ -776,7 +807,7 @@
       if (a === 'look') { close(); if (ctx.openAssignment) ctx.openAssignment(b.getAttribute('data-id'), 'questions'); }
     });
     layer.addEventListener('input', function (e) { if (e.target.id === 'siFind') drawList(); });
-    layer.addEventListener('change', function (e) { if (e.target.id !== 'siGame') return; conv = e.target.checked ? asGame(raw) : raw; $('siSays').innerHTML = saysHtml(conv); layer.querySelector('[data-si="make"]').textContent = makeWords(conv); });
+    layer.addEventListener('change', function (e) { if (!/^si(Game|Room)$/.test(e.target.id)) return; conv = e.target.checked ? asIs(raw) : raw; $('siSays').innerHTML = saysHtml(conv); layer.querySelector('[data-si="make"]').textContent = makeWords(conv); });
     layer.addEventListener('keydown', function (e) {
       if (e.key !== 'Enter' || busy) return;
       if (e.target.id === 'siLink') { e.preventDefault(); read(e.target.value.trim()); }
@@ -794,10 +825,11 @@
     // one request: its answer, or a failure for anything but ok
     var send = function (action, data) { return Promise.resolve(ask(action, data)).then(function (x) { if (!x || !x.ok) throw x; return x; }); };
     var chunks = function (list, size, one) { var at = 0, next = function () { if (at >= list.length) return null; var part = list.slice(at, at + size); at += part.length; return one(part, at).then(next); }; return Promise.resolve().then(next); };
-    say(conv.play ? 'Making the game...' : conv.video ? 'Making the Video Check...' : 'Making the Classwork...');
+    say(conv.escape ? 'Making the Escape Room...' : conv.play ? 'Making the game...' : conv.video ? 'Making the Video Check...' : 'Making the Classwork...');
     var fresh = { title: title, kind: 'Assessment', type: 'Classwork', group: unit, periods: 'Test', closed: true };   // closed from the start: the Launchpad reads its row at once
     if (conv.play) fresh.game = true;
     if (conv.video) fresh.watch = true;
+    if (conv.escape) fresh.escape = true;
     return send('checkMake', fresh).then(function (x) {
       r.id = x.id;
       return send('checkEdit', { ids: [r.id], set: { open: false, points: conv.points } }).then(function () { r.closed = true; }, function (e) { r.setErr = problem(e); });
@@ -841,5 +873,5 @@
     }).then(function () { return r; });
   }
 
-  root.SC_IMPORT = { convert: convert, asGame: asGame, gameTick: gameTick, fromVideo: fromVideo, asWatch: asWatch, watchTick: watchTick, makeWords: makeWords, whatWords: whatWords, open: open, make: make, names: NAMES, newId: newId, json: json };
+  root.SC_IMPORT = { convert: convert, asGame: asGame, asEscape: asEscape, gameTick: gameTick, fromVideo: fromVideo, asWatch: asWatch, watchTick: watchTick, makeWords: makeWords, whatWords: whatWords, open: open, make: make, names: NAMES, newId: newId, json: json };
 })(typeof window !== 'undefined' ? window : globalThis);

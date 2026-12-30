@@ -42,8 +42,10 @@
   function watchOf(a) { return !!(a && a.watch) && labelOf(a) === 'Classwork' && !gameOf(a); }
   // A Live Lesson (2026-12-29, SelfCheckLesson.gs) the same way: his Google Slides on every student's screen ("Teach slides live" on)
   function lessonOf(a) { return !!(a && a.lesson) && labelOf(a) === 'Classwork' && !gameOf(a) && !watchOf(a); }
-  function wordOf(a) { return gameOf(a) ? 'Review game' : watchOf(a) ? 'Video Check' : lessonOf(a) ? 'Live Lesson' : labelOf(a); }
-  function tagOf(a) { return gameOf(a) ? 'k-rg' : watchOf(a) ? 'k-vc' : lessonOf(a) ? 'k-ll' : labelTag(labelOf(a)); }
+  // An Escape Room (2026-12-29, SelfCheckEscape.gs): ordinary Classwork with a lock on every question ("Make it an Escape Room" on)
+  function escapeOf(a) { return !!(a && a.escape) && labelOf(a) === 'Classwork' && !gameOf(a) && !watchOf(a) && !lessonOf(a); }
+  function wordOf(a) { return gameOf(a) ? 'Review game' : watchOf(a) ? 'Video Check' : lessonOf(a) ? 'Live Lesson' : escapeOf(a) ? 'Escape Room' : labelOf(a); }
+  function tagOf(a) { return gameOf(a) ? 'k-rg' : watchOf(a) ? 'k-vc' : lessonOf(a) ? 'k-ll' : escapeOf(a) ? 'k-er' : labelTag(labelOf(a)); }
   // The Answer type cell for each kind of question, and how it reads here
   var QTYPES = [
     ['typed', 'written', '✍️', 'Written answer', 'a sentence or two, checked by key words'],
@@ -1936,8 +1938,8 @@
        to the site once the clicking stops (checkQuickPush). If Class Pass says no, the old value comes back. */
     var SV = {};
     function svState(id) { return SV[id] = SV[id] || { values: {}, was: {}, timer: 0, busy: false, push: 0, sticky: false, waiting: false }; }
-    var STICKY = ['kind', 'layout', 'smallWins', 'levels', 'wordBank', 'tsLeave', 'disputes', 'tsFix', 'lockAfterTurnIn', 'tsWins', 'tsLevels', 'tsGame', 'tsWatch', 'tsLesson'];
-    var ONE_OF = ['tsGame', 'tsWatch', 'tsLesson'];   // played, watched or taught: never two at once
+    var STICKY = ['kind', 'layout', 'smallWins', 'levels', 'wordBank', 'tsLeave', 'disputes', 'tsFix', 'lockAfterTurnIn', 'tsWins', 'tsLevels', 'tsGame', 'tsWatch', 'tsLesson', 'tsEscape'];
+    var ONE_OF = ['tsGame', 'tsWatch', 'tsLesson', 'tsEscape'];   // played, watched, taught or escaped from: never two at once
     function setS(id, values, words) {
       var st = S.D[id] && S.D[id].settings, s = svState(id), undo = {};
       if (!st) return;
@@ -1970,7 +1972,7 @@
     }
     // Turned into a game or a Video Check, or back: the list's own mark follows at once
     var gameAt = {};
-    function gameSet(id) { var a = find(id); if (a) { a.game = sv(id, 'tsGame') === true; a.watch = !a.game && sv(id, 'tsWatch') === true; a.lesson = !a.game && !a.watch && sv(id, 'tsLesson') === true; } }
+    function gameSet(id) { var a = find(id); if (a) { a.game = sv(id, 'tsGame') === true; a.watch = !a.game && sv(id, 'tsWatch') === true; a.lesson = !a.game && !a.watch && sv(id, 'tsLesson') === true; a.escape = !a.game && !a.watch && !a.lesson && sv(id, 'tsEscape') === true; } }
     function sendS(id) {
       var s = svState(id);
       if (s.busy) return;
@@ -2194,6 +2196,19 @@
       used.lsDeck = 1;
       return card('🧑‍🏫', 'Live Lesson', '', LC.card(a, { sv: sv, tg: tg, numIn: numIn, solo: solo, seg: function (id, key, opts) { return segOf(id, key, opts).replace(/data-act="setv"/g, 'data-act="setv" data-bool="1"'); } }));
     }
+    // Every question has a lock; the ones only he can grade open the next as soon as they are answered
+    function escapeCard(a) {
+      var id = a.id, on = escapeOf(a), Q = D(id).q, hand = 0, all = 0;
+      if (labelOf(a) !== 'Classwork' || !has(id, 'tsEscape')) return '';
+      var b = tg(id, 'tsEscape', 'Lock each question until the one before it is right', 'Students see only the question they are on and the ones they already opened. A right answer opens the next lock. To see it all yourself, open Preview and press Open every lock.');
+      if (on && Q) {
+        Q.rows.forEach(function (r) { var k = gfKindOf(Q, r); if (k === 'note') return; all++; if (/^(look|draw|upload|stars|other)$/.test(k) || k === 'written' && gfHand(Q, r)) hand++; });
+        if (hand) b += '<p class="why">' + plural(hand, 'question') + (hand === 1 ? ' is' : ' are') + ' a drawing, a photo, a star game or graded by you. ' + (hand === 1 ? 'It opens' : 'They open') + ' the next lock as soon as ' + (hand === 1 ? 'it is' : 'they are') + ' answered, right or not.</p>';
+        if (all < 2) b += '<p class="why">It needs two questions or more. Add them on the <button class="b link sm" type="button" data-act="tab" data-v="questions">Questions tab</button>.</p>';
+        b += '<p class="why">' + (Number(sv(id, 'tsChecks')) > 0 ? 'Students get <b>' + plural(Number(sv(id, 'tsChecks')), 'check') + '</b> on each question. When a student runs out, the next lock opens anyway, so nobody is stuck.' : 'Students can check as often as they want. A student who is stuck stays there until the answer is right.') + ' You can change that under Checks per question.</p>';
+      }
+      return card('🔐', 'Escape Room', '', b);
+    }
     function watchCopyCard(a) {
       return card('🛡️', 'Stop copying', '', tg(a.id, 'blockPaste', 'No pasting into answers', 'They have to type in their own words.') + tg(a.id, 'blockCopy', 'No copying from the page', 'Read aloud tools like Read&Write still work.') + tg(a.id, 'hideFromLens', 'Hide questions from Google Lens', 'The questions go blank when the page loses focus.'));
     }
@@ -2257,7 +2272,7 @@
       if (work) {
         var marked = D(id).q ? D(id).q.rows.filter(function (x) { return /^(x|yes|y|true)$/i.test(cell(D(id).q, x, 'Students can check').trim()) && !/^(note|look|draw|upload|stars|other)$/.test(gfKindOf(D(id).q, x)) && !(gfKindOf(D(id).q, x) === 'written' && gfHand(D(id).q, x)); }).length : 0;
         b4 += '<div class="nums">' + numIn(id, 'tsChecks', 'Checks per question', '0 = as many as they want') + '</div>';
-        b4 += '<p class="why">' + (marked ? plural(marked, 'question') + (marked === 1 ? ' has' : ' have') + ' a Check answer button. ' : 'No question has a Check answer button yet. ') + 'Pick which ones on the <button class="b link sm" type="button" data-act="tab" data-v="questions">Questions tab</button>. Students see right or not yet, never the right answer.</p>';
+        b4 += '<p class="why">' + (escapeOf(a) ? 'Every question has a Check answer button in an Escape Room. ' : (marked ? plural(marked, 'question') + (marked === 1 ? ' has' : ' have') + ' a Check answer button. ' : 'No question has a Check answer button yet. ') + 'Pick which ones on the <button class="b link sm" type="button" data-act="tab" data-v="questions">Questions tab</button>. ') + 'Students see right or not yet, never the right answer.</p>';
         b4 += tg(id, 'tsFix', 'Reopen under the score below', 'A student under this score can fix the questions they missed and turn it in again. A fixed question earns full credit, and a grade never goes down.');
         b4 += dep(sv(id, 'tsFix') !== false, '<div class="nums mt">' + numIn(id, 'tsFixAt', 'Reopen when under (percent)', 'like 95') + '</div>');
         b4 += GR.wayHtml(a, segOf(id, 'tsWay', [['Points earned', 'Points earned'], ['Self-Check way', 'Self-Check way']]));
@@ -2349,9 +2364,9 @@
       var d = D(a.id), st = d.settings;
       if (!st || !st.byKey) { if (st) indexSettings(st); else return '<div class="empty">' + (d.settingsErr ? esc(d.settingsErr) + '<br><button class="b" type="button" data-act="reloadS">Try again</button>' : 'Loading the settings...') + '</div>'; }
       used = {}; jumps = [];
-      var k = kindOf(a), h = '<div class="cols"><div>', game = gameOf(a), watch = watchOf(a), les = lessonOf(a);
+      var k = kindOf(a), h = '<div class="cols"><div>', game = gameOf(a), watch = watchOf(a), les = lessonOf(a), esc1 = escapeOf(a);
       h += labelCard(a);
-      h += (watch ? watchCard(a) : '') + (les ? lessonCard(a) : '') + gameCard(a) + (watch ? '' : watchCard(a)) + (les ? '' : lessonCard(a));
+      h += (watch ? watchCard(a) : '') + (les ? lessonCard(a) : '') + (esc1 ? escapeCard(a) : '') + gameCard(a) + (watch ? '' : watchCard(a)) + (les ? '' : lessonCard(a)) + (esc1 ? '' : escapeCard(a));
       if (les) h += '<p class="vd-off">Time limits, tools, tries, corrections, writing help and disputes don\'t do anything in a Live Lesson, so those cards are hidden. They come back when you turn it off.</p>';
       if (watch) h += '<p class="vd-off">Time limits, tools, tries, corrections, writing help and disputes don\'t do anything in a Video Check, so those cards are hidden. They come back when you turn it off.</p>';
       if (game) h += '<p class="gm-off">Time limits, tools, checks, corrections, writing help and disputes don\'t do anything in a review game, so those cards are hidden. They come back when you turn the game off.</p>';
@@ -2396,6 +2411,7 @@
         o.push(sv(id, 'lsWait') === true ? '<b>With the class first</b>, then Self Paced' : '<b>Self Paced</b> right away');
         o.push('<b>' + pct(1 - Number(sv(id, 'lsStay'))) + '%</b> of the grade for answers, <b>' + pct(sv(id, 'lsStay')) + '%</b> for being there');
       } else if (k === 'Assessment') {
+        if (escapeOf(a)) o.push('Every question has a <b>lock</b>. A right answer opens the next one');
         var m = Number(sv(id, 'tsMinutes')) || 0, at = Number(sv(id, 'tsAttempts'));
         o.push(m ? '<b>' + m + ' minutes</b> once they press Start' : '<b>No time limit</b>');
         o.push(at === 0 ? '<b>As many tries as they want</b>' : at > 1 ? '<b>' + at + ' tries</b>, the latest counts' : '<b>One try</b>');
@@ -3127,7 +3143,7 @@
       var f = layer.querySelector('[autofocus], input, button.pick, .b.main'); if (f) f.focus();
     }
     function closeLayer() { layer.innerHTML = ''; nw = null; lb = null; pendingYes = null; }
-    var nw = null, pendingYes = null, GAME = 'Review game', VIDEO = 'Video Check', LESSON = 'Live Lesson';   // GAME, VIDEO, LESSON: the other choices in the New box (Classwork that is played, and Classwork with a video that stops)
+    var nw = null, pendingYes = null, GAME = 'Review game', VIDEO = 'Video Check', LESSON = 'Live Lesson', ESCAPE = 'Escape Room';   // the other choices in the New box (Classwork that is played, and Classwork with a video that stops)
     function newDlg() {
       if (!nw) nw = { step: KIND_ORDER.length > 1 ? 1 : 2, kind: KIND_ORDER.length > 1 ? null : KIND_ORDER[0], title: '', unit: '', label: 'Test', classes: [] };
       var h = KIND_ORDER.length < 2 ? '' : '<div class="steps"><span class="' + (nw.step === 1 ? 'on' : '') + '">1. What are you making?</span><span>›</span><span class="' + (nw.step === 2 ? 'on' : '') + '">2. Name it</span></div>';
@@ -3137,9 +3153,9 @@
         h += '</div><div class="dlg-foot"><button class="b" type="button" data-act="close">Cancel</button><button class="b main" type="button" data-act="nwNext"' + (nw.kind ? '' : ' disabled') + '>Next</button></div>';
       } else {
         var units = []; unitNames().forEach(function (u) { if (u) units.push(u); });
-        h += '<h2>' + KINDS[nw.kind].icon + ' New ' + (KIND_ORDER.length < 2 ? 'assignment' : esc(lc(kname(nw.kind)))) + '</h2><p class="lede">' + (nw.label === GAME ? 'Students play it for points: one question at a time, with streaks, power-ups and a leaderboard. Their best game is the grade. It has no due date and never closes unless you pick one.' : nw.label === VIDEO ? 'A video that stops for questions, live with the whole class or on their own. You pick the video and add the questions next.' : nw.label === LESSON ? 'Your Google Slides on every student\'s screen, with questions on the slides. You paste the link of your deck next.' : nw.label === 'Classwork' ? 'It has no time limit, shows scores right away, and closes at the end of the quarter, unless you saved your own Classwork defaults.' : 'It starts with your usual settings.') + ' You can change everything after.</p>';
+        h += '<h2>' + KINDS[nw.kind].icon + ' New ' + (KIND_ORDER.length < 2 ? 'assignment' : esc(lc(kname(nw.kind)))) + '</h2><p class="lede">' + (nw.label === GAME ? 'Students play it for points: one question at a time, with streaks, power-ups and a leaderboard. Their best game is the grade. It has no due date and never closes unless you pick one.' : nw.label === VIDEO ? 'A video that stops for questions, live with the whole class or on their own. You pick the video and add the questions next.' : nw.label === LESSON ? 'Your Google Slides on every student\'s screen, with questions on the slides. You paste the link of your deck next.' : nw.label === ESCAPE ? 'Classwork with a lock on every question. A right answer opens the next one, and students try to open them all.' : nw.label === 'Classwork' ? 'It has no time limit, shows scores right away, and closes at the end of the quarter, unless you saved your own Classwork defaults.' : 'It starts with your usual settings.') + ' You can change everything after.</p>';
         h += '<div class="form-row"><label for="nwTitle">Name</label><input id="nwTitle" type="text" value="' + esc(nw.title) + '" placeholder="Like: Newton\'s Third Law" data-nw="title" autofocus></div>';
-        h += '<div class="form-row"><label>Label <span class="faint">(what it is called)</span></label><div class="cchips">' + LABELS.map(function (l) { return l[0]; }).concat(GAME, VIDEO, LESSON).map(function (l) { var on = nw.label === l; return '<button type="button" class="cchip' + (on ? ' on' : '') + '" data-act="nwLabel" data-v="' + l + '" aria-pressed="' + on + '">' + l + '</button>'; }).join('') + '</div></div>';
+        h += '<div class="form-row"><label>Label <span class="faint">(what it is called)</span></label><div class="cchips">' + LABELS.map(function (l) { return l[0]; }).concat(GAME, VIDEO, LESSON, ESCAPE).map(function (l) { var on = nw.label === l; return '<button type="button" class="cchip' + (on ? ' on' : '') + '" data-act="nwLabel" data-v="' + l + '" aria-pressed="' + on + '">' + l + '</button>'; }).join('') + '</div></div>';
         h += '<div class="form-row"><label for="nwUnit">Unit <span class="faint">(optional)</span></label><input id="nwUnit" type="text" list="asgUnits" value="' + esc(nw.unit) + '" placeholder="Like: Forces and motion" data-nw="unit"><datalist id="asgUnits">' + units.map(function (u) { return '<option value="' + esc(u) + '">'; }).join('') + '</datalist></div>';
         h += '<div class="form-row"><label>Classes <span class="faint">(you can change these later on Assign)</span></label><div class="cchips">' + allPeriods().map(function (c) { var on = nw.classes.indexOf(c) !== -1; return '<button type="button" class="cchip' + (on ? ' on' : '') + '" data-act="nwCls" data-v="' + esc(c) + '" aria-pressed="' + on + '">' + esc(className(c)) + '</button>'; }).join('') + '</div><small class="why">None picked = only the test class (' + esc(className('Test')) + ') for now.</small></div>';
         h += '<div class="dlg-foot">' + (KIND_ORDER.length < 2 ? '<button class="b" type="button" data-act="close">Cancel</button>' : '<button class="b" type="button" data-act="nwBack">Back</button>') + '<button class="b main" type="button" data-act="nwMake"' + (nw.busy ? ' disabled' : '') + '>' + (nw.busy ? 'Making it... (a few seconds)' : 'Make it') + '</button></div>';
@@ -3382,10 +3398,11 @@
         case 'nwMake':
           if (!nw.title.trim()) { nw.err = 'Type a name for it first.'; newDlg(); var t0 = document.getElementById('nwTitle'); if (t0) t0.focus(); return; }
           nw.busy = true; nw.err = ''; newDlg();
-          var nwAsk = { title: nw.title.trim(), kind: nw.kind, type: nw.label === 'Test' ? '' : nw.label === GAME || nw.label === VIDEO || nw.label === LESSON ? 'Classwork' : nw.label, group: nw.unit.trim(), periods: nw.classes.length ? nw.classes.join(', ') : 'Test' };
+          var nwAsk = { title: nw.title.trim(), kind: nw.kind, type: nw.label === 'Test' ? '' : nw.label === GAME || nw.label === VIDEO || nw.label === LESSON || nw.label === ESCAPE ? 'Classwork' : nw.label, group: nw.unit.trim(), periods: nw.classes.length ? nw.classes.join(', ') : 'Test' };
           if (nw.label === GAME) nwAsk.game = true;
           if (nw.label === VIDEO) nwAsk.watch = true;
           if (nw.label === LESSON) nwAsk.lesson = true;
+          if (nw.label === ESCAPE) nwAsk.escape = true;
           askNow('checkMake', nwAsk).then(function (x) {
             if (!x || !x.ok) { if (nw) { nw.busy = false; nw.err = problem(x); newDlg(); } return; }
             closeLayer(); toast('Made "' + x.title + '".');
@@ -3603,6 +3620,7 @@
           if ((el.dataset.k === 'tsWatch' && !on || el.dataset.k === 'tsGame' && on && watchOf(a)) && (gs.started || gs.turnedIn)) { confirmDlg(on ? 'Make this Video Check a game?' : 'Stop using it as a Video Check?', 'Students have worked on it. ' + (on ? 'As a game, ' : 'As ordinary Classwork, ') + WATCH_WORDS + 'Turn the Video Check back on to bring all of that back.', on ? 'Make it a game' : 'Turn it off', function () { setS(id, set1(el.dataset.k, on)); render(); }); return; }
           if (el.dataset.k === 'tsWatch' && on && gameOf(a) && (gs.started || gs.turnedIn)) { confirmDlg('Make this game a Video Check?', 'Students have played it. As a Video Check, ' + OFF_WORDS + 'Turn the game back on to bring all of that back.', 'Make it a Video Check', function () { setS(id, { tsWatch: true }); render(); }); return; }
           if (lessonOf(a) && (el.dataset.k === 'tsLesson' && !on || /^ts(Game|Watch)$/.test(el.dataset.k) && on) && (gs.started || gs.turnedIn)) { confirmDlg('Stop using it as a Live Lesson?', 'Students have worked on it. If you do, ' + LESSON_WORDS + 'Turn Teach slides live back on to bring all of that back.', 'Turn it off', function () { setS(id, set1(el.dataset.k, on)); render(); }); return; }
+          if (el.dataset.k === 'tsEscape' && on && (gameOf(a) || watchOf(a) || lessonOf(a)) && (gs.started || gs.turnedIn)) { confirmDlg('Make this ' + wordOf(a) + ' an Escape Room?', 'Students have worked on it. As an Escape Room, ' + (gameOf(a) ? OFF_WORDS : watchOf(a) ? WATCH_WORDS : LESSON_WORDS) + 'Turn the ' + wordOf(a) + ' back on to bring all of that back.', 'Make it an Escape Room', function () { setS(id, { tsEscape: true }); render(); }); return; }
           setS(id, set1(el.dataset.k, on)); render(); return;
         case 'setv':
           var sr = srow(id, el.dataset.k); if (!sr) return;
@@ -4239,7 +4257,7 @@
         hd: hd, cell: cell, kindOf: gfKindOf, num1: gfNum, problems: gfProblems, points: points, graded: graded, choiceCount: choiceCount, choiceParts: choiceParts, choiceJoin: choiceJoin,
         isPicLink: isPicLink, picSrc: picSrc, rightSet: rightSet, chips: chips, advancedKeys: advancedKeys, ideaCount: ideaCount, splitHint: splitHint, joinHint: joinHint, lenOf: lenOf,
         byHand: gfHand, boxes: gfBoxes, boxText: gfBoxText, rules: { read: gfRules, text: gfRuleText, drop: gfRulesDrop, say: gfRuleSay }, blanks: blanksOf, typeCell: typeCell, plain: plainQ, richHtml: richHtml, richValue: richValue, secOf: secOf,
-        setQ: setQ, rowOf: rowOf, insertQ: insertQ, dropQ: dropQ, shiftQ: shiftQ, moveQAt: moveQAt, flushQ: flushQ, setS: setS, sv: sv, introShown: introShown, numIn: numIn2, numOut: numOut, has: has, labelOf: labelOf, gameOf: gameOf, watchOf: watchOf, settingsErr: function (id) { return D(id).settingsErr; },
+        setQ: setQ, rowOf: rowOf, insertQ: insertQ, dropQ: dropQ, shiftQ: shiftQ, moveQAt: moveQAt, flushQ: flushQ, setS: setS, sv: sv, introShown: introShown, numIn: numIn2, numOut: numOut, has: has, labelOf: labelOf, gameOf: gameOf, watchOf: watchOf, escapeOf: escapeOf, settingsErr: function (id) { return D(id).settingsErr; },
         toast: toast, askNow: askNow,
         // How many students have started it, from the server now (-1: it couldn't be asked)
         started: function (id) { return askNow('checkStarted', { id: id }).then(function (x) { return x && x.ok && isFinite(x.started) ? Number(x.started) : -1; }, function () { return -1; }); },
