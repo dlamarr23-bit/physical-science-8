@@ -452,8 +452,9 @@
     if (i < 0 || Q(i).out) return;
     var it = Q(i), a = toPage(it, (r.answers || {})[q]), d = (r.drafts || {})[q], res = r.results[q], last = mine[mine.length - 1], box = $('a' + i), wait = LINE.filter(function (e) { return e.q === q; });
     KNOWN[q] = Math.max(KNOWN[q] || 0, r.k && r.k[q] || 0);
-    S.tries[i] = (r.tries || {})[q] || 0;
-    if (wait.some(function (e) { return !e.d; })) return;   // a newer check is on its way: its own answer says how it stands
+    var tried = (r.tries || {})[q] || 0, onWay = wait.some(function (e) { return !e.d; });
+    S.tries[i] = onWay ? Math.max(S.tries[i] || 0, tried) : tried;
+    if (onWay) return;   // a newer check is on its way: its own answer says how it stands
     var had = saved[i], hers = last ? toPage(it, last.a) : null, newer = last && r.k[q] > last.k, now_ = d != null ? toPage(it, d) : a;
     if (last && !newer) { if (last.d) now_ = hers; else a = now_ = hers; }
     var s = (r.answers || {})[q] || '', old = q in KEPT_AS ? KEPT_AS[q] : had ? fromPage(it, had) : '', theirs = s !== old && !mine.some(function (e) { return !e.d && e.a === s; });
@@ -526,6 +527,21 @@
   setInterval(function () { if (S && since) draw(); }, 5000);
 
   var BY_ROOM = false, ALL_AT_ONCE = false, HELD = 0, ASKED = 0, ROOM_AT = 0, FRESH = false;   // the class does this at the same moment (he pressed Continue): spread out, Google takes about 30 at a time
+  // FAST CHECKS (Donny, 2026-12-29; SelfCheckFast.gs): the class website's own server says the color in a moment, graded with the same code. The answer goes to
+  // Google as always, and what Google says is what stays.
+  var fastBad = 0, fastOff = 0;
+  function fastCheck(q, v, n, then) {
+    var F = RAW && RAW.fast;
+    if (!F || now() < fastOff || (F.no || []).indexOf(q) !== -1 || !window.fetch) return;
+    var over = false, slow = setTimeout(function () { bad(); }, 4000);
+    function bad() { if (over) return; over = true; clearTimeout(slow); if (++fastBad >= 2) { fastBad = 0; fastOff = now() + 60000; } }
+    fetch(F.u, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ t: F.t, q: q, a: v, n: n }) }).then(function (r) { return r.json(); }).then(function (r) {
+      if (over) return;
+      if (!r || !r.result) { if (r && /^(ticket|gone|old)$/.test(r.error)) F.u && (RAW.fast = null); bad(); return; }
+      over = true; clearTimeout(slow); fastBad = 0;
+      if (r.result.status !== 'blank') then(r.result);
+    }).catch(bad);
+  }
   /* ---------- the student's requests, as the page asks them ---------- */
   function waitCard(text) {   // the "Loading question 3" card over the video, while the question can't come
     var sum = document.querySelector('#overlay .sum'), p = $('vhWhy');
@@ -561,10 +577,19 @@
     gradeAnswer: function (a, ok, fail) {
       var i = a[0], q = IDS[i], v = fromPage(Q(i), a[1]);
       if (!LINE.some(function (e) { return e.q === q; }) && a[1] === saved[i] && S.results[i].status !== 'blank') { ok({ result: S.results[i] }); return; }   // the same answer checked again
-      push(q, v, false, { ok: function () { ok({ result: S.results[i] }); }, fail: function (err) { fail(err); if (err.code === 'signin') setMeta(i, 'Your answer is kept here. Sign in again to save it.', '#b45f06'); else waits(q); } });
+      // Whoever answers first: the class website's fast check (below), or the save itself
+      var said = false, st = S;
+      push(q, v, false, { ok: function () { if (said) return; said = true; ok({ result: S.results[i] }); }, fail: function (err) { if (said) return; said = true; fail(err); if (err.code === 'signin') setMeta(i, 'Your answer is kept here. Sign in again to save it.', '#b45f06'); else waits(q); } });
+      fastCheck(q, v, S.tries[i] || 0, function (res) { if (said || S !== st) return; said = true; ok({ result: res }); });
       if (ALL_AT_ONCE) setTimeout(flush, rnd(5000)); else flush();
     },
-    checkAnswer: function (a, ok) { ok({ result: S.results[a[0]], tries: S.tries[a[0]], grade: S.grade }); },
+    // "Saved" is said when it is: after a fast check the answer can still be on its way
+    checkAnswer: function (a, ok, fail) {
+      var i = a[0], q = IDS[i], mine = LINE.filter(function (e) { return e.q === q && !e.d; }), e = mine[mine.length - 1];
+      function done() { ok({ result: S.results[i], tries: S.tries[i], grade: S.grade }); }
+      if (!e) return done();
+      e.cb.push({ ok: done, fail: function (err) { fail(err); if (err.code !== 'signin') waits(q); } });
+    },
     saveDraft: function (a, ok, fail) {
       push(IDS[a[0]], fromPage(Q(a[0]), a[1]), true, { ok: function () { ok({ saved: true }); }, fail: fail });
       flush();

@@ -132,6 +132,7 @@
     // Check as you go and corrections (Classwork, 2026-12-22): cks = each checked question's result, with the answer it was for (a)
     var cks = {}, checking = '', checkTries = 0, checkTimer = 0, checkNote = {}, previewN = {}, hintOn = {}, fixing = false;
     // The question on the screen: the box its answer goes in and what question-kinds.js gave back for it
+    var FAST = null, FAST_WAIT = 2500, fastQ = [], fastOff = 0, fastBad = 0, fastNew = 0, fastAsked = 0;   // fastCheck
     var area = null, view = null, checkEls = null, checkTop = null;   // checkTop: the checks left, in the bar at the top (checkTool)
     // ALL QUESTIONS ON ONE PAGE (Classwork, 2026-12-23): blocks = each question drawn there { k, art, area, view, els }; the variables above are
     // always the current question's (use, inQ). aside = another question's turn for a moment: the bars stay on the current one.
@@ -186,6 +187,7 @@
       fixing = !preview && !!(T.fix && T.fix.on);
       if (fixing) { endAt = 0; T.noBack = false; T.oneSitting = false; T.breaks = false; }
       cks = {}; checkNote = {};
+      FAST = T.fast || null; fastNew = FAST ? 0 : 1; fastQ = [];
       Object.keys(st.ck || {}).forEach(function (k) {
         var c = st.ck[k] || {};
         cks[k] = { status: c.status, marks: c.marks || null, message: c.message || '', left: c.left, credit: c.credit, locked: !!c.locked, rubric: c.rubric, tips: c.tips, a: c.same || c.locked ? String(answers[k] || '') : null };
@@ -753,7 +755,7 @@
       items.forEach(function (it) { if (bm[it.id]) b.push(it.id); });
       var a = {};   // a copy: what is typed while this waits its turn belongs to the next save
       Object.keys(answers).forEach(function (k) { a[k] = answers[k]; });
-      return { id: A.id, answers: a, pos: items[cur] ? items[cur].id : '', bm: b, x: x, hl: h, opt: opt, wc: HELP ? HELP.clicks() : {}, vs: visits.slice(-40).map(function (v) { return { k: v.k, at: v.at, ms: v.ms }; }) };
+      return { id: A.id, answers: a, pos: items[cur] ? items[cur].id : '', bm: b, x: x, hl: h, opt: opt, wc: HELP ? HELP.clicks() : {}, cks: fastQ.length ? fastQ.slice() : undefined, fs: fastWants() || undefined, vs: visits.slice(-40).map(function (v) { return { k: v.k, at: v.at, ms: v.ms }; }) };
     }
     // quiet: only the student's place changed (a new question), so the status line stays as it is.
     var notIn = false;   // "Not submitted yet" is on the status line: a save by itself doesn't cover it
@@ -779,6 +781,7 @@
     }
     // A save (or a check, which saves too) reached the sheet. true = it also ended the test.
     function saveOk(r, sent) {
+      fastSaved(r, sent);
       savedA = Object.assign({}, sent.answers);
       visitsSent(sent.vs);
       if (SESSION && !dirty) SESSION.clear(keptKey());
@@ -937,7 +940,60 @@
       delete checkNote[it.id];
       paintCheck(it); paintOthers();
       say('Checking.');
-      sendCheck(it, String(answers[it.id] || ''));
+      if (fastCan(it)) fastCheck(it, String(answers[it.id] || '')); else sendCheck(it, String(answers[it.id] || ''));
+    }
+    // FAST CHECKS (Donny, 2026-12-29; SelfCheckFast.gs): the class website's own server grades the answer in a moment, with the same code, and the page
+    // tells Google with its next save (fastQ, sent as cks). Google grades it again and keeps the count, and what Google says is what stays.
+    // No ticket, no answer in time, or anything out of the ordinary: the check goes to Google as before (sendCheck).
+    function fastCan(it) { return !!FAST && Date.now() >= fastOff && (FAST.no || []).indexOf(it.id) === -1 && !!window.fetch && !!window.AbortController; }
+    // A new ticket, asked for along with a save: this one ran out, or the room didn't know it
+    function fastWants() { if (preview || T.label !== 'Classwork' || !fastNew || Date.now() - fastAsked < 60000) return 0; var n = fastNew; fastAsked = Date.now(); return n; }
+    function fastCheck(it, sent) {
+      var a = {}, stop = new AbortController(), over = false, mine = FAST;
+      Object.keys(answers).forEach(function (k) { a[k] = answers[k]; });
+      a[it.id] = sent;
+      var slow = setTimeout(function () { old(true); }, FAST_WAIT);
+      function old(bad) {
+        if (over) return;
+        over = true; clearTimeout(slow);
+        try { stop.abort(); } catch (e) { /* over anyway */ }
+        if (bad && ++fastBad >= 2) { fastBad = 0; fastOff = Date.now() + 60000; }   // it isn't answering: not two waits for every check
+        if (submitted || !app) { checking = ''; return; }
+        sendCheck(it, sent);
+      }
+      fetch(mine.u, { method: 'POST', signal: stop.signal, credentials: 'omit', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ t: mine.t, q: it.id, answers: a, used: preview ? previewN[it.id] || 0 : 0 }) })
+        .then(function (r) { return r.json(); }).then(function (r) {
+          if (over) return;
+          if (!r || !r.check) {
+            if (r && /^(ticket|gone|old)$/.test(r.error)) { fastNew = r.error === 'gone' ? 2 : 1; if (mine === FAST) FAST = null; }
+            old(!r || !r.error); return;
+          }
+          over = true; clearTimeout(slow); fastBad = 0;
+          if (submitted || !app) { checking = ''; return; }
+          checking = '';
+          if (!preview) fastQ.push({ i: fastId(), q: it.id, a: sent });
+          gotCheck(it, sent, r.check, r.wins);
+          if (preview) setStatus('Preview: answers are not saved.', ''); else changed();
+        }).catch(function () { old(true); });
+    }
+    function fastId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+    // A save is in: Google has counted the checks that went with it. Where it says something else (he changed the key meanwhile), that is what shows.
+    function fastSaved(r, sent) {
+      if ('fast' in r) { FAST = r.fast || null; if (FAST) fastNew = 0; }
+      if (!sent.cks) return;
+      var gone = {}, last = {};
+      sent.cks.forEach(function (e) { gone[e.i] = 1; last[e.q] = e; });
+      fastQ = fastQ.filter(function (e) { return !gone[e.i]; });
+      Object.keys(last).forEach(function (id) {
+        var e = last[id], g = r.cks && r.cks[e.i], c = cks[id], it = items.filter(function (x) { return x.id === id; })[0];
+        if (!g || !c || !it || checking === id || c.a == null || trimmed(c.a) !== trimmed(e.a) || fastQ.some(function (x) { return x.q === id; })) return;
+        if (g.old ? g.status === c.status : g.status === c.status && g.left === c.left && !!g.locked === !!c.locked) return;
+        if (g.error) cks[id] = { status: c.status, marks: c.marks, message: c.message, left: g.left == null ? c.left : g.left, locked: false, a: c.a };
+        else cks[id] = { status: g.status, marks: g.marks || null, credit: g.credit, message: g.message || c.message, left: g.left, locked: !!g.locked, rubric: g.rubric, tips: g.tips, a: e.a };
+        if (shown(it)) inQ(it, redraw);
+        if (LEVELS) LEVELS.news();
+        if (all) paintOthers();
+      });
     }
     function checkFailed(it, words) { checking = ''; checkNote[it.id] = words; paintCheck(it); if (items[cur] && items[cur] !== it) paintCheck(items[cur]); paintOthers(); showCheck(it); say(words); }
     // one check at a time: the other questions' buttons wait too (all questions on one page)
