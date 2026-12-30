@@ -1007,6 +1007,7 @@ async function putLaunchpad(request, env) {
     if (g.gm === 1) it.gm = 1;   // the tests program said it is a review game (2026-12-24): its type here follows that
     if (g.vd === 1) it.vd = 1;   // ... or a Video Check (2026-12-24), the same way
     if (g.ls === 1) it.ls = 1;   // ... or a Live Lesson (2026-12-29)
+    if (g.es === 1) it.es = 1;   // ... or an Escape Room (2026-12-29)
     if (!LP_ID.test(it.id) || ids.has(it.id) || !it.title) return json({ error: 'One of the assignments could not be saved.' }, 400);
     if ((it.link && !LP_LINK.test(it.link)) || (it.old && !LP_LINK.test(it.old)) || (it.sheet && !LP_SHEET.test(it.sheet)) || (it.date && !LP_DATE.test(it.date)) || (it.script && !LP_SCRIPT.test(it.script))) {
       return json({ error: `"${it.title}" could not be saved. Check its links.` }, 400);

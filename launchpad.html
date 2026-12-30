@@ -961,12 +961,14 @@ document.addEventListener("DOMContentLoaded", function(){
      Review Game, like the older ones that keep their Google Sheet (picture, badge and chip come with the type). gm on the card = the tests
      program said so, so the type goes back to its label when Play it as a review game is turned off. A type he typed himself stays.
      A Video Check made here (2026-12-24, Donny: "Build Video Check") the same way: watch: true, type Video Check, vd on the card. Both: it is a game.
-     And a Live Lesson made here (2026-12-29): lesson: true, type LL (his short word for it), ls on the card. */
-  var GAME = "Review Game", VIDEO = "Video Check", LESSON = "LL";
-  var MARKS = [["game", "gm", GAME], ["watch", "vd", VIDEO], ["lesson", "ls", LESSON]];   // what the tests program says, the card's mark, the card's type
+     And a Live Lesson made here (2026-12-29): lesson: true, type LL (his short word for it), ls on the card.
+     And an Escape Room (2026-12-29): escape: true, type Escape Room, es on the card. */
+  var GAME = "Review Game", VIDEO = "Video Check", LESSON = "LL", ESCAPE = "Escape Room";
+  var MARKS = [["game", "gm", GAME], ["watch", "vd", VIDEO], ["lesson", "ls", LESSON], ["escape", "es", ESCAPE]];   // what the tests program says, the card's mark, the card's type
   function isGame(a){ return isTest(a) && Boolean(a.gm || (testOf(a) || {}).game === true); }
   function isWatch(a){ return isTest(a) && !isGame(a) && Boolean(a.vd || (testOf(a) || {}).watch === true); }
   function isTaught(a){ return isTest(a) && !isGame(a) && !isWatch(a) && Boolean(a.ls || (testOf(a) || {}).lesson === true); }
+  function isRoom(a){ return isTest(a) && !isGame(a) && !isWatch(a) && !isTaught(a) && Boolean(a.es || (testOf(a) || {}).escape === true); }
   function saidMark(x){ return MARKS.filter(function(m){ return x[m[0]] === true; })[0] || null; }
   function markOf(a){ return MARKS.filter(function(m){ return a[m[1]]; })[0] || null; }
   // the type and mark a test's card should have, or null when they are right. x: what the tests program says (label, game, watch)
@@ -2670,7 +2672,7 @@ document.addEventListener("DOMContentLoaded", function(){
     var secs = {};
     function sec(key, title){ var s = el("section", "lp-p-sec"); s.dataset.sec = key; s.appendChild(el("h3", null, title)); box.appendChild(s); secs[key] = s; return s; }
     if(isTest(a)){
-      testSec(sec("classroom", isGame(a) ? "Review game" : isWatch(a) ? VIDEO : isTaught(a) ? "Live Lesson" : "Test"), a);
+      testSec(sec("classroom", isGame(a) ? "Review game" : isWatch(a) ? VIDEO : isTaught(a) ? "Live Lesson" : isRoom(a) ? ESCAPE : "Test"), a);
       testGradesSec(sec("grades", "Grades"), a, c);
     } else if(!info){
       var why = sec("classroom", "Controls");
@@ -3374,6 +3376,7 @@ document.addEventListener("DOMContentLoaded", function(){
           if(t.game === true && it.kind !== a.kind && (it.kind === "Test" || it.kind === "Classwork")) throw new Error("this is a review game. To make it plain " + it.kind.toLowerCase() + ", open its Settings and turn off Play it as a review game.");
           if(t.watch === true && t.game !== true && it.kind !== a.kind && (it.kind === "Test" || it.kind === "Classwork")) throw new Error("this is a Video Check. To make it plain " + it.kind.toLowerCase() + ", open its Settings and turn off Stop a video for questions.");
           if(t.lesson === true && t.game !== true && t.watch !== true && it.kind !== a.kind && (it.kind === "Test" || it.kind === "Classwork")) throw new Error("this is a Live Lesson. To make it plain " + it.kind.toLowerCase() + ", open its Settings and turn off Teach slides live.");
+          if(t.escape === true && !t.game && !t.watch && !t.lesson && it.kind !== a.kind && (it.kind === "Test" || it.kind === "Classwork")) throw new Error("this is an Escape Room. To make it plain " + it.kind.toLowerCase() + ", open its Settings and turn off Lock each question until the one before it is right.");
           if(it.title !== a.title) it.title = set.title = it.title.slice(0, 150).trim();
           if(it.unit !== (a.unit || "")) set.group = it.tg = it.unit;
           if((it.kind === "Test" || it.kind === "Classwork") && it.kind !== a.kind && it.kind !== testLabel(t)) set.type = it.kind === "Test" ? "" : it.kind;
@@ -3397,7 +3400,7 @@ document.addEventListener("DOMContentLoaded", function(){
     box.appendChild(x);
     var h = el("h2", "cp-dlg-title", 'Delete "' + a.title + '"?'); h.id = "lpDelTitle";
     box.appendChild(h);
-    var test = isTest(a), m = metrics[a.id], gone = Boolean(test && m && m.gone), word = isGame(a) ? "review game" : isWatch(a) ? VIDEO : isTaught(a) ? "Live Lesson" : a.kind === "Classwork" ? "classwork" : "test";
+    var test = isTest(a), m = metrics[a.id], gone = Boolean(test && m && m.gone), word = isGame(a) ? "review game" : isWatch(a) ? VIDEO : isTaught(a) ? "Live Lesson" : isRoom(a) ? ESCAPE : a.kind === "Classwork" ? "classwork" : "test";
     var stays = oldSheetOf(a) ? " Its old Google Sheet (the old version) stays in your Drive." : "";
     var one = el("div", "lp-del-pick"), p1 = el("p"), cardOff = btn("Take it off the Launchpad", test && !gone ? "alt" : "red", function(){ run(false); });
     p1.appendChild(el("b", null, gone ? "The test itself is already deleted. " : "Only this card goes. "));
@@ -3594,7 +3597,7 @@ document.addEventListener("DOMContentLoaded", function(){
         if(others.some(function(o){ return o.sheet || o.old || said.done.some(function(d){ return d.card === o.id; }); })) return no("That test is already on another card.");
         var c = Object.assign({}, a, {link: link, tt: ""});
         if(okLink(a.link)) c.old = okLink(a.link); else delete c.old;
-        delete c.tg; delete c.gm; delete c.vd; delete c.ls;
+        delete c.tg; delete c.gm; delete c.vd; delete c.ls; delete c.es;
         next = next.map(function(o){ return o === a ? c : o; }).filter(function(o){ return others.indexOf(o) === -1; });
         others.forEach(function(o){ said.removed.push(o.id); });
         said.done.push({card: a.id, test: t, title: a.title});
@@ -3616,7 +3619,7 @@ document.addEventListener("DOMContentLoaded", function(){
         if(o.id !== a.id || !isTest(o) || !okLink(o.old)) return o;
         had = o;
         var c = Object.assign({}, o, {link: o.old});
-        delete c.old; delete c.tg; delete c.tt; delete c.gm; delete c.vd; delete c.ls;
+        delete c.old; delete c.tg; delete c.tt; delete c.gm; delete c.vd; delete c.ls; delete c.es;
         return c;
       });
     }).then(function(){
@@ -3629,7 +3632,7 @@ document.addEventListener("DOMContentLoaded", function(){
           return now.map(function(o){
             if(o.id !== a.id || isTest(o)) return o;
             var c = Object.assign({}, o, {link: had.link, old: had.old});
-            ["tg", "tt", "gm", "vd", "ls"].forEach(function(k){ if(had[k] !== undefined) c[k] = had[k]; });
+            ["tg", "tt", "gm", "vd", "ls", "es"].forEach(function(k){ if(had[k] !== undefined) c[k] = had[k]; });
             return c;
           });
         }).then(function(){ if(off) keepList(NOCARD, kept(NOCARD).filter(function(id){ return id !== t; })); drawSoon(); });
@@ -3931,7 +3934,7 @@ document.addEventListener("DOMContentLoaded", function(){
     box.appendChild(el("p", null, "Your tests use your school Google account, and it isn't signed in on this computer. Until it is, tests show no numbers here and can't be opened or changed."));
     tv.signIn(box, function(){ drawSign(); drawSoon(); });
   }
-  var NEW_ITEMS = [["test", "New test"], ["classwork", "New classwork"], ["game", "New review game"], ["video", "New Video Check"], ["lesson", "New Live Lesson"], ["pear", "Copy from Pear"], ["selfcheck", "Copy from a Self-Check", "an old Self-Check, review game or Video Check in Google Sheets"], ["csv", "Copy from a spreadsheet file", "Questions.csv"], ["link", "Add a link", "a Self-Check, Video Check or anything else"]];
+  var NEW_ITEMS = [["test", "New test"], ["classwork", "New classwork"], ["game", "New review game"], ["video", "New Video Check"], ["lesson", "New Live Lesson"], ["escape", "New Escape Room"], ["pear", "Copy from Pear"], ["selfcheck", "Copy from a Self-Check", "an old Self-Check, review game, Video Check or Escape Room in Google Sheets"], ["csv", "Copy from a spreadsheet file", "Questions.csv"], ["link", "Add a link", "a Self-Check, Video Check or anything else"]];
   function openNew(b){
     closeMenu(false);
     menuFor = "+new"; b.setAttribute("aria-expanded", "true");
