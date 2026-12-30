@@ -28,7 +28,7 @@ button.linkbtn{ border:0; background:none; color:inherit; padding:0 2px; font:in
 .vh-line button{ background:#fff; color:#111; border-color:#fff; padding:4px 14px; }
 
 /* the end */
-.vh-shut #finishBtn, .vh-preview #finishBtn{ display:none; }
+.vh-shut .finish:not(.vh-more) #finishBtn, .vh-preview .finish:not(.vh-more) #finishBtn{ display:none; }
 .vh-gc{ display:inline-flex; align-items:center; min-height:40px; margin-top:8px; padding:0 16px; border:2px solid #1b4587; border-radius:8px; background:#fff; color:#1b4587; font-size:14px; font-weight:700; text-decoration:none; }
 .vh-gc:hover{ text-decoration:underline; }
 

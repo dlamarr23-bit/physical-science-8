@@ -65,7 +65,10 @@
     });
     return { by: by, late: late };
   }
-  root.ASG_VT = { read: read, clock: clock, link: link, order: order, DRIVE: DRIVE, HEAD: 'Pause at (m:ss)', KINDS: ['choice', 'select', 'tf', 'written', 'short', 'note'],
+  root.ASG_VT = { read: read, clock: clock, link: link, order: order, DRIVE: DRIVE, HEAD: 'Pause at (m:ss)', 
+    // the kinds a video can stop for (SC_VD_PARTS in SelfCheckWatch.gs), and what the others are called; those come after the video (the second part, SelfCheckPart2.gs)
+    KINDS: 'choice select tf drop drop2 grid areas written short exact elements match sort order dragwords label labeldrag table mixed note'.split(' '),
+    NOT: { draw: 'A drawing', upload: 'A photo', stars: 'A star game', trials: 'A timed trials table', graph: 'A graph', look: 'A graph', elementword: 'An element word' },
     live: function (id) { return '/pass/test/video/?a=' + encodeURIComponent(id) + '&mode=live'; } };
 
   /* ================= the small player ================= */
@@ -176,12 +179,15 @@
       b += '</div><div>' + (ok ? '<div id="asgVdBox" class="vd-spot" data-link="' + esc(P.sv(id, 'vdLink')) + '"></div>' : '') + '</div></div>';
       b += P.solo('How will they watch it?', P.sv(id, 'vdWait') === true ? 'You play it on the projector and the questions pop up on their screens. A class can watch it on its own after you end its live lesson.' : 'They can start right away. You can still play it live with a class.',
         P.seg(id, 'vdWait', [[true, 'Together first, then on their own'], [false, 'On their own']]) + '<p class="nm mt4"><a class="b sm" href="' + esc(root.ASG_VT.live(id)) + '" target="_blank" rel="noopener">▶ Live lesson</a> <span class="why">The screen for the projector. It opens in a new tab.</span></p>');
+      var two = P.sv(id, 'vdPart2') === true;
+      b += P.tg(id, 'vdPart2', 'More questions after the video, on their own page', two ? 'A question with a Pause at time stops the video. The ones with no time open on the next page when the video is over, with the video beside them. Both parts make one grade.' : 'For any kind of question, with Check answer, corrections and Help me write, and the video beside them. Both parts make one grade.');
+      if (two && P.all) b += P.after && P.after < P.all ? '' : '<div class="warn">' + (P.after ? 'No question has a Pause at time, so nothing stops the video.' : 'Every question has a Pause at time, so there is no second page. Clear the time of the ones that should come after the video.') + ' <button type="button" data-act="tab" data-v="questions">Go to the Questions tab ›</button></div>';
       b += P.tg(id, 'vdSkip', 'Students can skip ahead', 'Off = they can go back any time, but not past the furthest part they have watched.');
       b += P.tg(id, 'vdRetry', 'Full credit when a choice is fixed on a later try', 'Off = a multiple choice question that is right after a wrong try is yellow.');
-      b += P.tg(id, 'showGrade', 'Show students their grade as they go', 'It changes with each answer they check.');
+      if (!two) b += P.tg(id, 'showGrade', 'Show students their grade as they go', 'It changes with each answer they check.');
       b += P.tg(id, 'lockAfterTurnIn', 'Students can still fix answers after "I\'m finished"', 'Until it closes. Off = I\'m finished locks their answers.', '', true);
-      b += '<div class="means mt">' + (P.all ? 'It has <b>' + many(P.all, 'question') + '</b>' + (P.after ? P.after === P.all ? ', all asked <b>after the video</b>. Give them a Pause at time on the Questions tab' : ', <b>' + P.after + '</b> of them after the video' : '') + '. ' : 'It has no questions yet. ') + 'Each one turns green, yellow or red when they check it, and that makes the grade out of ' + many(pts, 'point') + '. Notes have no points.</div>';
-      if (P.left) b += '<div class="warn">' + (P.left === 1 ? '1 question isn\'t a kind a video can stop for, or has no right choice yet, so students don\'t get it.' : P.left + ' questions aren\'t a kind a video can stop for, or have no right choice yet, so students don\'t get them.') + ' <button type="button" data-act="tab" data-v="questions">Look on the Questions tab ›</button></div>';
+      b += '<div class="means mt">' + (P.all ? 'It has <b>' + many(P.all, 'question') + '</b>' + (P.after ? P.after === P.all ? ', all asked <b>after the video</b>' + (two ? '' : '. Give them a Pause at time on the Questions tab') : ', <b>' + P.after + '</b> of them after the video' : '') + '. ' : 'It has no questions yet. ') + '' + (two ? 'The ones that stop the video turn' : 'Each one turns') + ' green, yellow or red when they check it. ' + (two ? 'Both parts together make' : 'That makes') + ' the grade out of ' + many(pts, 'point') + '. Notes have no points.</div>';
+      if (P.left) b += '<div class="warn">' + (P.left === 1 ? '1 question isn\'t a kind that can stop a video, or has no right choice yet, so students don\'t get it.' : P.left + ' questions aren\'t a kind that can stop a video, or have no right choice yet, so students don\'t get them.') + ' <button type="button" data-act="tab" data-v="questions">Look on the Questions tab ›</button></div>';
       return b;
     }
     // The player lies over the spot each redraw leaves, so it goes on where it was
@@ -312,14 +318,19 @@
       return h + '</tbody></table></div>';
     }
     function letter(n) { return String.fromCharCode(65 + n); }
-    function words(it, raw) {
+    function picks(it) { return !!it.choices && !/^(match|sort|order|dragwords|labeldrag|dropdown|grid|mixed)$/.test(it.kind); }
+    function words(it, raw, k) {
+      if (k && k.words && k.words[it.id]) return k.words[it.id];
+      if (it.kind === 'boxes') return String(raw || '').split('|').map(function (x, j) { return (j + 1) + '. ' + (x.trim() || 'blank'); }).join(', ');
+      if (it.kind === 'grid') return String(raw || '').split(',').map(function (p, j) { return ((it.rows || [])[j] || j + 1) + ': ' + ((it.choices || [])[Number(p) - 1] || 'blank'); }).join('; ');
+      if (it.kind === 'dropdown') return String(raw || '').split(',').map(function (p) { return (it.choices || [])[Number(p) - 1] || 'blank'; }).join(', ');
       if (!it.choices) return String(raw || '');
       return String(raw || '').split(',').map(function (p) { return Number(p) - 1; }).filter(function (n) { return n >= 0 && it.choices[n] != null; }).map(function (n) { return letter(n) + '. ' + it.choices[n]; }).join(', ');
     }
     function ask1(it) { return R.lesson ? String(it.q || '').replace(/^Slide \d+: ?/, '') : it.q; }
     function nm(it) { return R.lesson ? 'Slide ' + (it.slide || it.n) : 'Q' + it.n; }
-    function shownA(it, raw) { return R.lesson && it.does === 'drag' ? 'Placed them on the slide' : esc(words(it, raw)); }
-    function rightWords(it) { return it.choices ? (it.right || []).map(function (n) { return letter(n) + '. ' + (it.choices[n] || ''); }).join(', ') : it.rightText || ''; }
+    function shownA(it, raw, k) { return R.lesson && it.does === 'drag' ? 'Placed them on the slide' : esc(words(it, raw, k)).replace(/\n/g, '<br>'); }
+    function rightWords(it) { return picks(it) ? (it.right || []).map(function (n) { return letter(n) + '. ' + (it.choices[n] || ''); }).join(', ') : it.rightText || ''; }
     // Points he gives by hand: blank goes back to the points it earned by itself
     function ptsBox(k, it, c) {
       if (c[0] === 'b' || it.unscored) return '';
@@ -335,7 +346,7 @@
       if (!shown.length) return h + '<p class="why">' + (R.miss ? W('Nothing yellow or red.', 'Every answer counts.') : 'No questions yet.') + '</p>';
       return h + '<ul class="gm-as">' + shown.map(function (it) {
         var c = k.cells[it.id] || ['b', 0, ''], s = STATE[c[0]] || 'blank', ag = k.again && k.again[it.id];
-        return '<li class="' + s + '"><b>' + nm(it) + '</b><span class="q">' + esc(ask1(it)) + '</span><span class="a">' + (c[0] === 'b' ? '<span class="faint">Not answered yet</span>' : shownA(it, c[2]) + (s === 'ok' || s === 'wait' || !rightWords(it) ? '' : '<small>' + (it.choices ? 'Right: ' : 'A strong answer: ') + esc(rightWords(it)) + '</small>') + (ag ? '<small class="ag">Changed after you gave it points</small>' : '')) + '</span><span class="p">' + ptsBox(k, it, c) + '</span></li>';
+        return '<li class="' + s + '"><b>' + nm(it) + '</b><span class="q">' + esc(ask1(it)) + '</span><span class="a">' + (c[0] === 'b' ? '<span class="faint">Not answered yet</span>' : shownA(it, c[2], k) + (s === 'ok' || s === 'wait' || !rightWords(it) ? '' : '<small>' + (picks(it) || it.kind !== 'typed' && it.kind !== 'short' ? 'Right: ' : 'A strong answer: ') + esc(rightWords(it)) + '</small>') + (ag ? '<small class="ag">Changed after you gave it points</small>' : '')) + '</span><span class="p">' + ptsBox(k, it, c) + '</span></li>';
       }).join('') + '</ul>';
     }
 
@@ -346,7 +357,7 @@
         var c = k.cells && k.cells[it.id];
         if (!c || c[0] === 'b') return;
         s.n++; if (s[c[0]] != null && /^[rpw]$/.test(c[0])) s[c[0]]++; s.earned += Number(c[1]) || 0;
-        if (it.choices) String(c[2]).split(',').forEach(function (p) { var n = Number(p) - 1; s.picks[n] = (s.picks[n] || 0) + 1; });
+        if (picks(it)) String(c[2]).split(',').forEach(function (p) { var n = Number(p) - 1; s.picks[n] = (s.picks[n] || 0) + 1; });
       });
       s.pct = s.n && it.of ? Math.round(s.earned / (s.n * it.of) * 100) : null;
       return s;
@@ -366,13 +377,13 @@
     }
     function spread(it, s) {
       var h = '';
-      if (it.choices) h = it.choices.map(function (t, n) {
+      if (picks(it)) h = it.choices.map(function (t, n) {
         var c = s.picks[n] || 0, ok = (it.right || []).indexOf(n) !== -1;
         return '<div class="rs-ch' + (ok ? ' right' : '') + '"><span>' + letter(n) + '. ' + esc(t) + (ok ? ' <b class="good">✓</b>' : '') + '</span><span class="faint">' + many(c, 'student') + (s.n ? ', ' + Math.round(c / s.n * 100) + '%' : '') + '</span></div>';
       }).join('');
       else {
         var l = kids().filter(function (k) { var c = k.cells && k.cells[it.id]; return c && c[0] !== 'b'; }).sort(byName);
-        h = (it.rightText ? '<p class="why nm">A strong answer: ' + esc(it.rightText) + '</p>' : '') + (l.length ? '<ul class="gm-as">' + l.map(function (k) { var c = k.cells[it.id]; return '<li class="' + (STATE[c[0]] || 'blank') + ' w"><span class="q"><b>' + esc(k.name) + '</b>' + per(k) + '</span><span class="a">' + shownA(it, c[2]) + '</span><span class="p">' + ptsBox(k, it, c) + '</span></li>'; }).join('') + '</ul>' : '<p class="why">Nobody has answered it yet.</p>');
+        h = (it.rightText ? '<p class="why nm">' + (it.kind === 'typed' || it.kind === 'short' || R.lesson ? 'A strong answer: ' : 'Right: ') + esc(it.rightText) + '</p>' : '') + (l.length ? '<ul class="gm-as">' + l.map(function (k) { var c = k.cells[it.id]; return '<li class="' + (STATE[c[0]] || 'blank') + ' w"><span class="q"><b>' + esc(k.name) + '</b>' + per(k) + '</span><span class="a">' + shownA(it, c[2], k) + '</span><span class="p">' + ptsBox(k, it, c) + '</span></li>'; }).join('') + '</ul>' : '<p class="why">Nobody has answered it yet.</p>');
       }
       return h + '<p class="nm mt4"><button type="button" class="b sm" data-v2="full" data-v="' + esc(it.id) + '" data-k="full">' + (it.full ? '✓ Everyone has full points. Take it back' : 'Give everyone who answered full points') + '</button></p>';
     }

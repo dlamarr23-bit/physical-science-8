@@ -1,0 +1,42 @@
+/* Questions with more than one place to answer, in a Video Check (video-parts.js). The colors of the picked Style go in under the names the shared files use. */
+.partbox{ --ink:var(--s-ink, #111); --ink-soft:var(--s-muted, #4d5566); --paper:var(--s-field, var(--s-card, #fff)); --paper-soft:var(--s-q, #f3f5fa); --line:var(--s-line, #cfd5e1); --ts-blue:#1d4ed8; --ts-blue-bg:#e7efff;
+  --ts-pick:#1d4ed8; --ts-pick-bg:#dfe9ff; padding:10px 14px; color:var(--s-ink, #111); background:var(--s-card, #fff); font-size:15px; min-width:0; }
+.partbox .qk, .partbox .qt{ margin:0; }
+.vp-hint{ margin:6px 0; font-size:13px; font-weight:500; color:var(--ink-soft); }
+.vp-grid{ width:100%; border-collapse:collapse; }
+.vp-grid th, .vp-grid td{ border:1px solid var(--line); padding:4px 8px; color:var(--ink); }
+.vp-grid thead th{ background:var(--paper-soft); font-size:.92em; text-align:center; }
+.vp-grid tbody th{ text-align:left; font-weight:600; }
+.vp-grid td{ text-align:center; min-width:54px; }
+.vp-grid label{ display:flex; justify-content:center; padding:5px; cursor:pointer; }
+.vp-grid input{ appearance:none; -webkit-appearance:none; margin:0; width:24px; height:24px; border-radius:50%; border:2px solid var(--ink-soft); background:#fff; cursor:pointer; }
+.vp-grid input:checked{ border-color:var(--ts-pick); background:radial-gradient(circle, var(--ts-pick) 0 6px, #fff 7px); }
+.vp-grid input:focus-visible, .vp-line:focus-visible{ outline:3px solid #f5b700; outline-offset:2px; }
+.vp-lpic{ position:relative; display:inline-block; max-width:100%; line-height:0; }
+.vp-lpic img{ display:block; max-width:100%; border-radius:6px; background:#fff; }
+.partbox .vp-lbox{ position:absolute; box-sizing:border-box; min-height:26px; min-width:56px; margin:0; padding:2px 6px; font:600 14px/1.2 Poppins, Arial, sans-serif; color:#111; background:#fff; border:2px solid #1b4587; border-radius:6px; resize:none; overflow:hidden; text-align:center; }
+.partbox .vp-lbox:focus{ outline:3px solid #f5b700; outline-offset:1px; }
+.vp-llist{ display:grid; gap:8px; } .vp-lrow{ display:flex; align-items:center; gap:10px; }
+.vp-lrow b{ width:26px; height:26px; border-radius:50%; background:#1b4587; color:#fff; display:grid; place-items:center; font-size:13px; flex:none; }
+.vh-wide :is(.overlay, .s0, .s1, .s2, .s3, .s4) .partbox textarea{ min-height:0; } .vh-wide .overlay .partbox .qk-mixed textarea, .partbox .qk-long{ min-height:72px; }
+.partbox .vp-lrow .vp-lbox{ position:static; flex:1; min-height:36px; text-align:left; padding:7px 8px; }
+.vp-line{ width:100%; box-sizing:border-box; min-height:44px; padding:8px 12px; font:500 16px Poppins, Arial, sans-serif; color:#111; background:#fff; border:2px solid #7a8599; border-radius:8px; }
+.partbox textarea.vp-lbox{ min-height:26px !important; transition:none; }
+/* checked: right and wrong have a mark as well as a color */
+.partbox .vp-lbox.ck-ok, .vp-line.ck-ok{ background:#e0f4e7; border-color:#1a7f45; color:#111; }
+.partbox .vp-lbox.ck-no, .vp-line.ck-no{ background:#fbe5e3; border-color:#b3261e; border-style:dashed; color:#111; }
+.vp-grid tr.ck-ok :is(th, td){ background:#e0f4e7; color:#111; } .vp-grid tr.ck-no :is(th, td){ background:#fbe5e3; color:#111; }
+.vp-grid tr.ck-ok th::before{ content:'\2713\00a0'; color:#1a7f45; font-weight:800; } .vp-grid tr.ck-no th::before{ content:'\2717\00a0'; color:#b3261e; font-weight:800; }
+.partbox[data-s="correct"] .qk-area.on{ stroke:#1a7f45; fill:rgba(26,127,69,.35); } .partbox[data-s="incorrect"] .qk-area.on{ stroke:#b3261e; fill:rgba(179,38,30,.3); } .partbox[data-s="partial"] .qk-area.on{ stroke:#8a5a00; fill:rgba(214,158,0,.35); }
+.vp-key{ margin-top:8px; padding:8px 12px; border-radius:8px; background:#e0f4e7; border:2px solid #1a7f45; color:#111; font-weight:600; white-space:pre-line; }
+/* dark looks: the marks need light words on their boxes to stay readable, so the boxes keep a light back */
+html[data-theme="dark"] .partbox{ --ts-blue:#9dbcff; --ts-blue-bg:#22345c; --ts-pick:#9dbcff; --ts-pick-bg:#22345c; }
+html[data-theme="dark"] .partbox .qk{ --qk-ok:#7be0a5; --qk-ok-bg:#123a24; --qk-no:#ffb0a8; --qk-no-bg:#4a1713; --qk-part:#ffd57a; --qk-part-bg:#4a3608; }
+/* a tight screen, step by step (fit in video-host.js) */
+.vh-wide .s1 .partbox{ padding:6px 10px; font-size:14px; } .vh-wide .s2 .partbox{ padding:4px 8px; font-size:13px; }
+.vh-wide .s1 .vp-grid label, .vh-wide .s2 .vp-grid label{ padding:2px; }
+.vh-wide .big .item:has(> .fb) > .partbox{ border-top:0; }
+.vh-wide :is(.overlay, #livehost) .partbox .qk-apic img{ max-height:min(48vh, 300px); } .vh-wide :is(.s1, .s2) .partbox .qk-apic img{ max-height:220px; } .vh-wide :is(.s3, .s4) .partbox .qk-apic img{ max-height:260px; }
+/* the projector */
+.vp-look{ font-size:19px; } .vp-look .vp-grid th{ font-size:18px; } .vp-look :is(button, select, input, textarea):disabled{ opacity:1; }
+.vh-lens .item .partbox > *{ opacity:0; }

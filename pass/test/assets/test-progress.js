@@ -33,6 +33,8 @@
         if (it.check) can++;
         if (s === 'ok' || s === 'part' || s === 'no') { var cr = s === 'ok' ? 1 : s === 'part' ? (c.credit == null ? 0.5 : c.credit) : 0; n++; got += p * cr; if (way) inWay += p * (cr > 0 && cr < way.part ? way.part : cr); }
       });
+      var v = ctx.video && ctx.video();   // the questions after a Video Check's video: the video's part counts too, and the points go as its grade does
+      if (v && can && all) { var sh = Math.min(1, (got + v.got) / (all + v.all) / v.full); return { n: n || v.got ? 1 : 0, pts: Math.round(sh * ctx.points() / v.round) * v.round }; }
       var pts = all ? Math.round(got / all * ctx.points() * 10) / 10 : 0;
       if (way && all) pts = Math.max(pts, Math.round(Math.min(1, inWay / all / way.full) * ctx.points() * 2) / 2);
       return can && all ? { n: n, pts: pts } : null;

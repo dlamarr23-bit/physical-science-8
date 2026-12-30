@@ -203,6 +203,7 @@
     if (q.img) { o.img = q.img; o.imgCaption = q.imgCaption || ''; }
     if (q.choices) { o.choices = q.choices; o.multi = !!q.multi; o.nRight = q.nRight || 1; }
     if (q.minSentences) o.least = q.minSentences;
+    if (q.part || q.areas) VC_PARTS.take(q, o);   // video-parts.js: more than one place to answer
     return o;
   }
   // '1,3' <-> '0,2'
@@ -228,6 +229,7 @@
     window.pending = {}; window.saving = {}; window.saveWant = {}; window.savedChecked = {}; window.draftTimer = {}; window.revealing = {}; ASKING = {}; window.noteSeen = {}; window.progBusy = false; window.progSaved = st.watched || 0;
     IDS.forEach(function (q, i) { if (seen[q]) noteSeen[i] = true; });
     LINE.forEach(function (e) { e.cb = []; }); PROG = null; DONE = null; JOIN = null;
+    if (MORE()) window.FINISH_GO = window.FINISH_AGAIN = 'Go on to ' + moreWords();
     document.documentElement.classList.toggle('vh-preview', !!st.preview);
     var qs = st.questions.map(toQ), p = { mode: st.mode, teacher: !!st.preview, message: st.message, title: st.title, intro: st.intro, name: st.preview ? 'the teacher' : st.name, email: st.email,
       via: st.preview || CP.oneLink ? '' : 'code', numberStyle: st.numberStyle, questions: qs, answers: [], checkedAnswers: [], unchecked: [], results: [], tries: [], turnedIn: st.turnedIn, showGrade: st.showGrade,
@@ -312,7 +314,7 @@
     S.questions.forEach(function (q, i) {
       var v = q.type === 'note' ? '' : answerOf(i), a = q.hidden ? '' : fromPage(q, v);
       if (q.hidden && HAVE.typed[IDS[i]]) out[IDS[i]] = HAVE.typed[IDS[i]];
-      if (!a || v === saved[i] || q.type === 'open' && v === draftSaved[i] || LINE.some(function (e) { return e.q === IDS[i] && e.a === a; })) return;
+      if (!a || v === saved[i] || typedQ(q) && v === draftSaved[i] || LINE.some(function (e) { return e.q === IDS[i] && e.a === a; })) return;
       out[IDS[i]] = { a: a, k: TOUCH[IDS[i]] || (HAVE.typed[IDS[i]] || {}).k || nextK(IDS[i]) };
     });
     return out;
@@ -430,6 +432,7 @@
     if (out.dropped.length) { merge(); if (!stay.length) toast('Your teacher changed this Video Check.', 4000); }
     var lost = out.closed.concat(out.locked);
     if (r.shut || out.locked.length) shutNow(r, lost, out.locked.length > 0);
+    if (done && r.turnedIn && MORE()) { DONE = null; keep(); onToSecond(); return; }
     if (done) { DONE = null; if (r.turnedIn) done.ok({ turnedIn: r.turnedIn, locked: !!r.lock || S.locked }); else done.fail(new Error(r.message || 'This Video Check is closed.')); }
     keep();
     if (stay.length) {   // the video isn't there yet as the server sees it, or the class's lesson hasn't opened it: sent again with the next one
@@ -462,7 +465,7 @@
     KEPT_AS[q] = s; saved[i] = a; savedChecked[i] = a; if (saveWant[i] != null) saveWant[i] = a;
     if (!wait.length) { draftSaved[i] = now_; S.unchecked[i] = now_ !== a; }
     // changed on another device since: that one is newer, so it is what the page shows (unless something else is typed here)
-    if ((last ? newer && now_ !== hers : had && now_ !== had) && !wait.length && answerOf(i) === (last ? hers : had)) { cur[i] = now_; if (box && it.type === 'open') box.value = now_; toast(qLabel(it.num) + ' was changed on another page. That answer is newer, so it is here now.', 5000); }
+    if ((last ? newer && now_ !== hers : had && now_ !== had) && !wait.length && answerOf(i) === (last ? hers : had)) { cur[i] = now_; if (box && it.type === 'open') box.value = now_; else VC_PARTS.redraw(box); toast(qLabel(it.num) + ' was changed on another page. That answer is newer, so it is here now.', 5000); }
     else if (!last && !it.hidden && !answerOf(i) && now_) cur[i] = now_;
     setResult(i, res);
     if (theirs && had && answerOf(i) && answerOf(i) !== a) { setMeta(i, 'Not checked yet. Press Check.', '#b45f06'); toast(qLabel(it.num) + ' was changed on another page. What you have here isn\'t checked yet.', 5000); return; }
@@ -499,7 +502,7 @@
     if (openQ >= 0 && Q(openQ).hidden) { var f = openFrom; closeQuestionOverlay(); if (f === 'video') P.play(); }   // a question that won't come any more
     LOST = LOST.concat(lost.map(function (q) { return place(q); }).filter(function (i) { return i >= 0; }));
     LOST = LOST.filter(function (i, k) { return LOST.indexOf(i) === k; });
-    LOST.forEach(function (i) { cur[i] = saved[i] || ''; var b = $('a' + i); if (b && Q(i).type === 'open') b.value = cur[i]; paintCard(i); setMeta(i, 'Closed before this answer saved, so it doesn\'t count.', '#cc0000'); });
+    LOST.forEach(function (i) { cur[i] = saved[i] || ''; var b = $('a' + i); if (b && Q(i).type === 'open') b.value = cur[i]; else VC_PARTS.redraw(b); paintCard(i); setMeta(i, 'Closed before this answer saved, so it doesn\'t count.', '#cc0000'); });
     draw(); updateProgress();
   }
   function lineText() {
@@ -996,6 +999,7 @@
     wrap('needsStop', function (was, a) { return !(S.shut && Q(a[0]).hidden) && was(a[0]); });
     wrap('fetchQuestion', function (was, a) { if (S.shut) return; was.apply(null, a); });
     wrap('drawMarkers', function (was) { was(); if (S) { var l = document.querySelectorAll('#tl .mk'); S.questions.forEach(function (q, i) { if (q.out && l[i]) l[i].remove(); }); } });
+    wrap('finish', function (was) { finishVideo(was); });
     wrap('updateFinish', function (was) {
       was();
       var box = document.querySelector('.finish'), meta = $('finishMeta'), a = box && box.querySelector('.vh-gc');
@@ -1003,11 +1007,13 @@
       box.classList.toggle('vh-shut', !!S.shut);
       if (S.shut) meta.textContent = S.turnedIn ? 'You turned this in.' : 'You didn\'t press I\'m finished, but your teacher has everything you did.';
       if (S.teacher) meta.textContent = 'Nothing is turned in from here: this is only a look at the page.';
+      if (MORE()) return secondWords(box, meta);
       if (S.turnedIn && S.classroom && !a) { a = mk('a', 'vh-gc', 'Open Google Classroom'); a.href = S.classroom; a.target = '_blank'; a.rel = 'noopener'; box.appendChild(a); }
       size();
     });
     // Typed and picked answers are kept here a moment later
     document.addEventListener('input', function (e) { var m = /^a(\d+)$/.exec(e.target && e.target.id || ''); if (m && S && IDS[m[1]]) { TOUCH[IDS[m[1]]] = nextK(IDS[m[1]]); keepSoon(); } }, true);
+    window.vcTouched = function (i) { if (S && !S.locked) { TOUCH[IDS[i]] = nextK(IDS[i]); keepSoon(); } };   // a question of video-parts.js
     wrap('pick', function (was, a) { was(a[0], a[1]); if (!S.locked) { TOUCH[IDS[a[0]]] = nextK(IDS[a[0]]); keepSoon(); } });
     // How often to ask while the class watches together: the room tells most of it (DESIGN, the live lesson)
     window.livePollIn = function (ms) {
@@ -1186,7 +1192,7 @@
       var i = place(q);
       if (i < 0 || Q(i).hidden || Q(i).out || S.locked || !answerOf(i) || answerOf(i) === saved[i] || answerOf(i) === draftSaved[i] || LINE.some(function (e) { return e.q === q; })) return;
       setMeta(i, 'Not checked yet. Press Check.', '#b45f06');
-      if (Q(i).type === 'open') draftTimer[i] = setTimeout(function () { autosave(i); }, 1500);
+      if (typedQ(Q(i))) draftTimer[i] = setTimeout(function () { autosave(i); }, 1500);
     });
   }
   function size() {
@@ -1200,15 +1206,23 @@
     fit();
   }
   // A long question: a smaller picture, smaller words, then wider over the video, which is paused anyway. Scrolling inside the card is the last way out
+  // A picture with label boxes (picture-labels.js) gets smaller before anything else does. over() = how many pixels too tall
+  function slim(host, over) {
+    var w = host.querySelector('.pl-wrap'), o, h, k;
+    if (!w || !w.plMost) return over() <= 0;
+    w.plMost(5000 + (slim.n = (slim.n || 0) % 9 + 1));   // as big as it wants to be here, measured now
+    for (k = 0; k < 5; k++) { o = over(); if (o <= 0) return true; h = w.offsetHeight; if (h <= 172) return false; w.plMost(Math.max(170, h - o - 2)); }
+    return over() <= 0;
+  }
   function fit() {
     if (T) { fitTeacher(); return; }
     if (!isWide()) { var o = $('overlay'); if (o) o.className = 'overlay'; return; }
     var ov = $('overlay'), live = !ov && $('livehost'), n;
     if (ov) {
       var it = ov.querySelector('.item') || ov.querySelector('.sum');
-      for (n = tightest; n < STEPS.length; n++) { ov.className = 'overlay ' + STEPS[n]; if (!it || it.scrollHeight <= it.clientHeight + 1 && it.scrollWidth <= it.clientWidth + 1) break; }
+      for (n = tightest; n < STEPS.length; n++) { ov.className = 'overlay ' + STEPS[n]; if (!it || slim(it, function () { return it.scrollHeight - it.clientHeight - 1; }) && it.scrollWidth <= it.clientWidth + 1) break; }
     } else if (live) {
-      for (n = tightest; n < STEPS.length; n++) { live.className = STEPS[n]; if (document.documentElement.scrollHeight <= window.innerHeight + 1) break; }
+      for (n = tightest; n < STEPS.length; n++) { live.className = STEPS[n]; if (slim(live, function () { return document.documentElement.scrollHeight - window.innerHeight - 1; })) break; }
     } else return;
     tightest = Math.min(n, STEPS.length - 1);
   }
@@ -1217,7 +1231,7 @@
   function fitTeacher() {
     var ov = $('overlay'), st = $('stage'), n;
     if (!ov || !st || !st.classList.contains('qopen') || !isWide() || $('tMiss') && !$('tMiss').hidden || $('tAnswers') && !$('tAnswers').hidden) return;
-    for (n = 0; n < 4; n++) { [1, 2, 3].forEach(function (k) { st.classList.toggle('t' + k, k === n); }); if (ov.scrollHeight <= ov.clientHeight + 1) break; }
+    for (n = 0; n < 4; n++) { [1, 2, 3].forEach(function (k) { st.classList.toggle('t' + k, k === n); }); if (slim(ov, function () { return ov.scrollHeight - ov.clientHeight - 1; })) break; }
   }
 
   /* captions: the words file next to a class video (waves.mp4, waves.vtt), in a bar under the picture like the other assignments' player (video-player.js), so
@@ -1272,6 +1286,38 @@
     ['mouseover', 'pointerdown', 'keydown'].forEach(function (n) { document.addEventListener(n, function () { mouse = false; if (used()) lens(false); }, true); });
   }
 
+  /* ---------- more questions after the video (SelfCheckPart2.gs) ---------- */
+  // They open once the video is finished, on /pass/test/?a=<id>&part=2. S.turnedIn is here only "the video part is done".
+  function MORE() { return RAW && RAW.part2 && RAW.part2.n || 0; }
+  function moreWords() { return MORE() === 1 ? 'the last question' : 'the last ' + MORE() + ' questions'; }
+  function secondWords(box, meta) {
+    var fin = $('finishBtn'), go = S.turnedIn || S.teacher;
+    box.classList.toggle('vh-more', !!go);   // it stays when this is closed or locked: only the answers in the video are
+    if (fin && !/^Saving/.test(fin.textContent)) { fin.textContent = 'Go on to ' + moreWords(); if (go) fin.disabled = false; }
+    meta.textContent = S.teacher ? 'Students go on here once the video is finished. Both parts make one grade.' :
+      S.shut ? (go ? 'You finished the video. This assignment is closed.' : 'This assignment closed before you finished the video.') :
+      go ? (S.locked ? 'Your answers in the video are locked.' : 'You finished the video. You can still fix answers here.') :
+      'When the video is over, go on to ' + moreWords() + '. Both parts make one grade.';
+    size();
+  }
+  function onToSecond() {
+    leaving = true;
+    try { if (S && !S.teacher && !S.shut) sessionStorage.setItem('ps8-second', JSON.stringify({ a: id, at: now(), m: CP.mark() })); } catch (e) { /* the start screen comes first */ }
+    if (window.P && P.pause) try { P.pause(); } catch (e) { /* no video */ }
+    toast('Opening ' + moreWords() + '\u2026', 9000);
+    location.assign(TEST + '?a=' + id + '&part=2' + location.hash);
+  }
+  // Watched far enough? The server has the last word (scP2Seen)
+  function seenAll() { return S.turnedIn || !S.preventSkip || S.mode !== 'self' || Math.max(maxW, S.watched || 0) >= endT() - 2; }
+  function finishVideo(was) {
+    if (!MORE()) return was();
+    if (S.teacher || S.locked || S.turnedIn && !savesRunning() && !unsavedQuestions().length && !LINE.length) return onToSecond();
+    if (!seenAll()) return toast('Watch the video to the end first. Then ' + moreWords() + ' open' + (MORE() === 1 ? 's' : '') + '.', 6000);
+    var n = countColors().blank;
+    if (n && !S.turnedIn) return askConfirm('You still have ' + n + ' unanswered question' + (n === 1 ? '' : 's') + ' in the video. You can come back to ' + (n === 1 ? 'it' : 'them') + ' later. Go on?', window.doFinish, 'Go on');
+    window.doFinish();
+  }
+
   /* ---------- one question, for the editor's preview ---------- */
   function one() {
     document.documentElement.classList.add('vh-one');
@@ -1306,7 +1352,7 @@
   window.addEventListener('pageshow', function (e) { if (e.persisted && CP && CP.mark() !== mark) { leaving = true; location.reload(); } });   // Back, after someone else signed in
   function typedDrafts() {   // a written answer in the middle of being typed goes along as a draft
     if (!S || !S.questions || S.locked || S.mode === 'wait' || EMBED) return;
-    S.questions.forEach(function (q, i) { if (q.type === 'open' && !q.hidden && answerOf(i) && answerOf(i) !== saved[i] && answerOf(i) !== draftSaved[i] && !pending[i]) push(IDS[i], answerOf(i), true, null); });
+    S.questions.forEach(function (q, i) { if (typedQ(q) && !q.hidden && answerOf(i) && answerOf(i) !== saved[i] && answerOf(i) !== draftSaved[i] && !pending[i]) push(IDS[i], answerOf(i), true, null); });
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden || !RAW || RAW.preview || T || away) return; typedDrafts(); if (S && S.mode === 'self' && !PROG) saveProgressNow(); keep(); flush(); });
   window.addEventListener('pagehide', function () {

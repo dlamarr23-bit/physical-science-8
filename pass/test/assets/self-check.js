@@ -68,7 +68,7 @@
   // The same for a Video Check (SelfCheckWatch.gs): /pass/test/video/, video-host.js
   function playVideo(watch) {
     try { sessionStorage.setItem('ps8-video-open', JSON.stringify({ a: id, at: Date.now(), m: CP.mark(), s: watch })); } catch (e) { /* the page asks by itself */ }
-    location.replace('/pass/test/video/' + location.search + location.hash);
+    location.replace('/pass/test/video/' + location.search.replace(/&part=\d\b/, '') + location.hash);
   }
 
   // And for a Live Lesson (SelfCheckLesson.gs): /pass/test/lesson/, lesson-host.js. His remote and the board have a page of their own
@@ -117,14 +117,33 @@
   var KINDS = window.SCK_KINDS || {}, EXTRAS = window.SCK_EXTRAS || [], HOOKS = window.SCK_HOOKS || {}, MODES = window.SCK_MODES || {};
   ['drawn', 'checked'].forEach(function (k) { HOOKS[k] = HOOKS[k] || []; });
 
+  // The questions after a Video Check's video (SelfCheckPart2.gs): from here on every request is about them, and a reload comes back to them.
+  function toPart2() {
+    if (CP.part) CP.part(2);
+    if (!/[?&]part=2\b/.test(location.search)) try { history.replaceState(null, '', location.pathname + location.search.replace(/&part=\d\b/, '') + '&part=2' + location.hash); } catch (e) { /* the server knows */ }
+  }
+  // Straight from the video (video-host.js, onToSecond): they open at once, without the start screen. Used once. Answers this visit's name, or ''.
+  function second() {
+    try {
+      var h = JSON.parse(sessionStorage.getItem('ps8-second') || 'null');
+      sessionStorage.removeItem('ps8-second');
+      if (!h || h.a !== id || h.m !== CP.mark() || !(Date.now() - h.at < 60000) || !/[?&]part=2\b/.test(location.search)) return '';
+      var v = Math.random().toString(36).slice(2, 12);
+      sessionStorage.setItem('sck-ts-again', JSON.stringify({ a: id, at: Date.now(), v: v }));
+      return v;
+    } catch (e) { return ''; }
+  }
+
   function openOne(s) {
     say('Loading your assignment...');
-    ask('checkOpen', { id: id }).then(function (r) {
+    var one = /[?&]embed=1\b/.test(location.search) && (/[?&]q=([\w-]+)/.exec(location.search) || [])[1], v = second();
+    (v ? ask('checkTestStart', { id: id, v: v }).then(function (r) { return r && r.items ? r : ask('checkOpen', { id: id }); }) : ask('checkOpen', one ? { id: id, q: one } : { id: id })).then(function (r) {
       if (r && r.error === 'signin') return signInCard({ again: true });   // the pass ran out: the sign-in card, not a dead end
       if (!r || !r.items) return say(problem(r));
       if (r.game && !(r.test && r.test.teacher && /[?&]live=1\b/.test(location.search))) return playGame(r.game);   // (live=1 is the teacher's Live class view, which stays here)
       if (r.watch && !(r.test && r.test.teacher && /[?&]live=1\b/.test(location.search))) return playVideo(r.watch);
       if (r.lesson && !(r.test && r.test.teacher && /[?&]live=1\b/.test(location.search))) return playLesson(r.lesson, !!(r.test && r.test.teacher));
+      if (r.part2) toPart2();
       var kind = r.settings && r.settings.kind;
       if (kind && kind !== 'Self-Check' && MODES[kind]) return MODES[kind].draw(s, r, baseApi(r));
       draw(s, r);

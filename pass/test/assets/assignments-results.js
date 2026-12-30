@@ -30,6 +30,11 @@
   function pctColor(v) { return v == null ? '' : v >= 80 ? 'good' : v >= 60 ? 'mid' : 'low'; }
   function clock(t) { return t ? new Date(t).toLocaleString([], { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; }
 
+  // A Video Check with questions after the video (SelfCheckPart2.gs): where the student is
+  function vdWords(k) {
+    var v = k.vd; if (!v || !k.live && k.cells) return '';
+    return v.done || v.second ? 'On the questions after the video' : v.w > 0 || v.checked ? 'Watching the video' + (v.share != null ? ', ' + Math.round(v.share * 100) + '%' : '') : '';
+  }
   window.ASG_RESULTS = function (ctx) {
     var askNow = ctx.askNow, problem = ctx.problem, toast = ctx.toast;
     var RS = { id: '', tab: 'cards', data: null, err: '', loading: false, at: 0, per: 'all', sort: 'az', stu: '', qid: '', sFilter: 'all', qFilter: 'all', open: {}, timer: 0 };
@@ -151,13 +156,13 @@
       h += '<div class="rs-cardsbar"><span class="faint">' + kids.length + ' students</span><label class="faint">Sort <select class="field" data-rch="sort"><option value="az"' + (RS.sort === 'az' ? ' selected' : '') + '>A to Z</option><option value="low"' + (RS.sort === 'low' ? ' selected' : '') + '>Lowest first</option><option value="grade"' + (RS.sort === 'grade' ? ' selected' : '') + '>Needs grading first</option></select></label></div>';
       h += '<div class="rs-cards">';
       kids.forEach(function (k) {
-        var st = k.live ? '<span class="rs-st live">Working on it now</span>' : k.cells ? (Object.keys(k.again || {}).length ? '<span class="rs-st wait">Changed after you scored it</span>' : k.wait ? '<span class="rs-st wait">Needs grading</span>' : '<span class="rs-st ok">' + esc(k.status) + '</span>') : '<span class="rs-st">' + esc(k.status) + '</span>';
+        var st = k.live ? '<span class="rs-st live">' + (vdWords(k) || 'Working on it now') + '</span>' : k.cells ? (Object.keys(k.again || {}).length ? '<span class="rs-st wait">Changed after you scored it</span>' : k.wait ? '<span class="rs-st wait">Needs grading</span>' : '<span class="rs-st ok">' + esc(k.status) + '</span>') : '<span class="rs-st">' + esc(k.status) + '</span>';
         h += '<button type="button" class="rs-card' + (k.cells ? k.live ? ' live' : '' : ' off') + '" data-r="stu" data-code="' + esc(k.code) + '"><span class="rs-ct"><span class="rs-av">' + esc(initials(k.name)) + '</span><span class="rs-nm"><b>' + esc(k.name) + '</b>' + st + '</span></span>';
         if (k.cells) {
           h += '<span class="rs-cs"><b data-sc="' + esc(k.code) + '">' + num(k.score) + ' / ' + RS.data.outOf + '</b><b class="' + pctColor(k.pct) + '" data-sp="' + esc(k.code) + '">' + k.pct + '%</b></span><span class="rs-sq">';
           items.forEach(function (it) { var c = k.cells[it.id]; h += '<i class="' + (STATE[c ? c[0] : 'b'] || STATE.b)[1] + '" data-cell="' + esc(k.code + '|' + it.id) + '"></i>'; });
           h += '</span>';
-        } else h += '<span class="rs-cs faint">' + (k.status === 'Not started' ? 'Hasn\'t started' : 'Still working') + '</span>';
+        } else h += '<span class="rs-cs faint">' + (k.status === 'Not started' ? 'Hasn\'t started' : vdWords(k) || 'Still working') + '</span>';
         h += '</button>';
       });
       return h + '</div>';
@@ -174,7 +179,7 @@
       h += '</aside><section class="rs-main">';
       if (!k) return h + '<div class="rs-empty">Nobody has submitted yet.</div></section></div>';
       var list = seen(), at = list.indexOf(k), prev = at > 0 ? list[at - 1] : null, next = at >= 0 && at < list.length - 1 ? list[at + 1] : null;
-      h += '<div class="card rs-shd"><div><b class="rs-big">' + esc(k.name) + '</b> <span class="faint">' + esc(/^\d+$/.test(k.period) ? 'Period ' + k.period : k.period) + (k.live ? ' · working on it now' : ' · submitted ' + esc(clock(k.sub))) + (k.mins ? ' · ' + k.mins + ' min' : '') + (k.left ? ' · left the page ' + k.left + (k.left === 1 ? ' time' : ' times') : '') + (k.att ? ' · try ' + k.att : '') + '</span></div>' +
+      h += '<div class="card rs-shd"><div><b class="rs-big">' + esc(k.name) + '</b> <span class="faint">' + esc(/^\d+$/.test(k.period) ? 'Period ' + k.period : k.period) + (k.vd && k.vd.share != null ? ' · watched ' + Math.round(k.vd.share * 100) + '% of the video' : '') + (k.live ? ' · working on it now' : ' · submitted ' + esc(clock(k.sub))) + (k.mins ? ' · ' + k.mins + ' min' : '') + (k.left ? ' · left the page ' + k.left + (k.left === 1 ? ' time' : ' times') : '') + (k.att ? ' · try ' + k.att : '') + '</span></div>' +
         '<div class="rs-shr"><span><b class="rs-big" data-sc="' + esc(k.code) + '">' + num(k.score) + ' / ' + RS.data.outOf + '</b> <span class="faint" data-sp="' + esc(k.code) + '">' + k.pct + '%</span>' + (k.way ? ' <small class="faint" title="85% right is full points">Self-Check way</small>' : '') + '</span>' +
         '<button type="button" class="b sm" data-r="hist">Answer history</button><button type="button" class="b sm" data-r="stu" data-code="' + esc(prev ? prev.code : '') + '"' + (prev ? '' : ' disabled') + ' aria-label="Previous student">‹</button><button type="button" class="b sm" data-r="stu" data-code="' + esc(next ? next.code : '') + '"' + (next ? '' : ' disabled') + ' aria-label="Next student">›</button></div></div>';
       h += GR.late(k, RS.data.outOf);

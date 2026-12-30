@@ -2800,16 +2800,33 @@ function blockPaste(field, i) {
   field.addEventListener("beforeinput", function (e) { if (/insertFrom(Paste|Drop)/.test(e.inputType || "")) stop(e); });
 }
 
+/* QUESTIONS WITH MORE THAN ONE PLACE TO ANSWER (2026-12-30; only in the assignments program, web/test/video-parts.js = window.VC_PARTS): q.type "part".
+   Matching, sorting, put in order, tables and so on. They are kept as text like a written answer. q.fixed: its choices are fixed, so a red Check is a wrong try and it is
+   never checked by itself half done, only when a live lesson moves on. q.areas: a multiple choice question whose choices are places on its picture. */
+function typedQ(q) { return q.type === "open" || q.type === "part"; }
+function triesQ(q) { return q.type === "mc" || (q.type === "part" && !!q.fixed); }
+function firstField(host) { return host.querySelector("textarea, .choice" + (window.VC_PARTS ? ", " + VC_PARTS.fields : "")); }
+
 function buildCard(i, host) {
   var q = Q(i), locked = S.locked;
   var card = el("div", "item");
   var qtx = el("div", "qtext");
   qtx.appendChild(el("span", "qnum" + (q.type === "note" ? " note" : ""), q.type === "note" ? "Note" : qLabel(q.num)));
-  qtx.appendChild(words(q.text));
+  qtx.appendChild(q.type === "part" && VC_PARTS.lead(q) || words(q.text));
   if (q.type === "mc" && q.multi) qtx.appendChild(el("div", "multi", chooseText(q)));
-  if (q.img) qtx.appendChild(figure(q, i));
+  if (q.img && !q.ownPic) qtx.appendChild(figure(q, i));
   card.appendChild(qtx);
-  if (q.type === "mc") {
+  if (q.type === "part" || q.areas) {
+    var pb = el("div", "partbox"); pb.id = "a" + i;
+    card.appendChild(pb);
+    VC_PARTS.card(q, i, pb, { get: function () { return cur[i] || ""; }, locked: locked, pick: function (k) { pick(i, k); }, set: function (v) {
+      cur[i] = v; if (window.vcTouched) vcTouched(i);
+      setMeta(i, answerOf(i) !== saved[i] ? (answerOf(i) ? "Press Check" : "") : "", "#b45f06");
+      paintCard(i); updateOverlayButtons();
+      clearTimeout(draftTimer[i]);
+      draftTimer[i] = setTimeout(function () { autosave(i); }, AUTOSAVE_MS);
+    } });
+  } else if (q.type === "mc") {
     var ch = el("div", "choices"); ch.id = "a" + i;
     ch.setAttribute("role", "group"); ch.setAttribute("aria-label", "Answer choices");
     q.choices.forEach(function (c, k) {
@@ -2866,7 +2883,8 @@ function pick(i, k) {
 function paintCard(i) {
   var q = Q(i), res = (S.results && S.results[i]) || { status: "blank", message: "" };
   var box = document.getElementById("a" + i), checkedNow = answerOf(i) === saved[i];
-  if (box && q.type === "mc") {
+  if (box && (q.type === "part" || q.areas)) VC_PARTS.paint(box, checkedNow && res.status !== "blank" ? res : null);
+  else if (box && q.type === "mc") {
     var picks = answerOf(i) ? answerOf(i).split(",") : [];
     Array.prototype.forEach.call(box.children, function (b) {
       var on = picks.indexOf(b.getAttribute("data-k")) !== -1;
@@ -2905,7 +2923,7 @@ function watchedPos() { return S && S.mode === "self" ? Math.round(maxW * 10) / 
 function check(i, force) {
   var val = answerOf(i);
   if (S.locked || pending[i] || Q(i).type === "note") return;
-  if (!val) { if (force) setMeta(i, Q(i).type === "mc" ? "Pick an answer first." : "Type your answer first.", "#cc0000"); return; }
+  if (!val) { if (force) setMeta(i, Q(i).type === "mc" ? "Pick an answer first." : Q(i).type === "part" ? "Answer the question first." : "Type your answer first.", "#cc0000"); return; }
   if (!force && val === saved[i]) return;
   pending[i] = true;
   clearTimeout(draftTimer[i]);
@@ -2915,7 +2933,7 @@ function check(i, force) {
     pending[i] = false; setBtnBusy(i, false);
     var wasNew = val !== saved[i];
     saved[i] = val;
-    if (Q(i).type === "mc" && wasNew && resp.result.status === "incorrect") S.tries[i] = prior + 1;
+    if (triesQ(Q(i)) && wasNew && resp.result.status === "incorrect") S.tries[i] = prior + 1;
     setResult(i, resp.result);
     if (answerOf(i) !== val) setMeta(i, "Not checked yet", "#b45f06");
     else setMeta(i, "Checked. Saving…", "#666");
@@ -3035,7 +3053,7 @@ function updateProgress() {
 
 function finishBlock() {
   var box = el("div", "finish");
-  var fin = btn("I'm finished", "", finish); fin.id = "finishBtn";
+  var fin = btn(FINISH_GO, "", finish); fin.id = "finishBtn";
   var meta = el("div", "meta"); meta.id = "finishMeta"; meta.style.marginTop = "8px";
   box.appendChild(fin); box.appendChild(meta);
   return box;
@@ -3047,12 +3065,13 @@ function updateFinish() {
     meta.textContent = "Turned in " + new Date(S.turnedIn).toLocaleString([], { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }) +
       (S.locked ? ". Your answers are locked." : ". You can still fix answers " + SAYS.until + ". Your teacher sees your latest work.") +
       " Don't forget to click Mark as done in Google Classroom.";
-    fin.textContent = S.locked ? "Turned in" : "Turn in again";
+    fin.textContent = S.locked ? "Turned in" : FINISH_AGAIN;
     fin.disabled = S.locked;
   } else {
     meta.textContent = "Click when you've answered everything. Then click Mark as done in Google Classroom.";
   }
 }
+var FINISH_GO = "I'm finished", FINISH_AGAIN = "Turn in again";   // (the assignments program: more questions can come after the video, video-host.js)
 var FINISH_MESSAGE = "This will submit your assignment. Click Mark as done in Google Classroom.";
 var FINISH_WAIT_MS = 90000;   // I'm finished waits this long for saves still going, then says which aren't saved (never turns in without them)
 function finish() {
@@ -3070,7 +3089,7 @@ function doFinish() {
     var busy = savesRunning() || Object.keys(pending).some(function (k) { return pending[k]; });
     var left = unsavedQuestions();
     if (busy && Date.now() - t0 < FINISH_WAIT_MS) { if (fin) fin.textContent = "Saving your answers…" + (left.length ? " (" + left.length + " left)" : ""); return setTimeout(whenSaved, 500); }
-    if (fin) fin.textContent = "I'm finished";
+    if (fin) fin.textContent = FINISH_GO;
     // I'M FINISHED WAITS FOR EVERY SAVE (2026.12.08b): turn in only when every answer is saved (it used to turn in anyway after 90 s)
     if (busy || left.length) { if (fin) fin.disabled = false; updateFinish(); notTurnedIn(left); return; }
     withRetry(call("turnIn"), function (resp) {
@@ -3088,7 +3107,7 @@ function doFinish() {
 
 window.addEventListener("beforeunload", function (e) {
   if (!S || !S.questions) return;
-  var dirty = savesRunning() || S.questions.some(function (q, i) { return q.type === "open" && answerOf(i) !== (draftSaved[i] || "") && answerOf(i) !== (saved[i] || ""); });
+  var dirty = savesRunning() || S.questions.some(function (q, i) { return typedQ(q) && answerOf(i) !== (draftSaved[i] || "") && answerOf(i) !== (saved[i] || ""); });
   if (dirty) { e.preventDefault(); e.returnValue = ""; }
 });
 
@@ -3217,7 +3236,7 @@ function livePollRun() {
     if (r.question && r.q >= 0) S.questions[r.q] = r.question;   // the question the teacher just opened
     if (changed) {
       var old = S.live.q;
-      if (old >= 0 && Q(old).type === "open" && answerOf(old) && answerOf(old) !== saved[old]) check(old, false);   // teacher moved on: keep what was typed
+      if (old >= 0 && typedQ(Q(old)) && answerOf(old) && answerOf(old) !== saved[old]) check(old, false);   // teacher moved on: keep what was typed
       S.live.q = rq;
       showLiveQ();
     } else drawLiveChips();
@@ -3240,7 +3259,7 @@ function liveEnded() {
   roomStop(); dropLiveSoon();
   clearTimeout(livePollTimer);
   var q = S.live.q;
-  if (q >= 0 && Q(q).type === "open" && answerOf(q) && answerOf(q) !== saved[q]) check(q, false);
+  if (q >= 0 && typedQ(Q(q)) && answerOf(q) && answerOf(q) !== saved[q]) check(q, false);
   cameFromLive = true;
   setTimeout(studentBoot, endedIn());
 }
@@ -3259,7 +3278,7 @@ function liveGo(rq, question) {
     return;
   }
   var old = S.live.q;
-  if (old >= 0 && Q(old).type === "open" && answerOf(old) && answerOf(old) !== saved[old]) check(old, false);   // teacher moved on: keep what was typed
+  if (old >= 0 && typedQ(Q(old)) && answerOf(old) && answerOf(old) !== saved[old]) check(old, false);   // teacher moved on: keep what was typed
   S.live.q = rq;
   showLiveQ();
 }
@@ -3593,7 +3612,7 @@ function needsStop(i) {
   var q = Q(i);
   if (q.type === "note") return !noteSeen[i];
   var s = (S.results[i] && S.results[i].status) || "blank";
-  return s === "blank" || s === "incorrect" || (s === "partial" && q.type === "open");
+  return s === "blank" || s === "incorrect" || (s === "partial" && !triesQ(q));
 }
 /** Has the video reached question i yet? Only then can it be opened (the teacher's preview follows the same rule). */
 function reachable(i) {
@@ -3723,7 +3742,7 @@ function openFromNav(i) {
     slot.scrollIntoView({ behavior: "smooth", block: "center" });
     slot.className = "slot flash";
     setTimeout(function () { slot.className = "slot"; }, 1600);
-    var f = slot.querySelector("textarea, .choice");
+    var f = firstField(slot);
     if (f && !S.locked) setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (e) {} }, 350);
     return;
   }
@@ -3767,7 +3786,7 @@ function openQuestion(i, from) {
   wrap.appendChild(bar);
   stageOverlay(document.getElementById("stage"), wrap);
   updateOverlayButtons();
-  var first = wrap.querySelector("textarea, .choice");
+  var first = firstField(wrap);
   if (first && !S.locked) setTimeout(function () { try { first.focus({ preventScroll: true }); } catch (e) {} }, 50);
   if (from === "video") saveProgressNow();
 }
@@ -3785,7 +3804,7 @@ function leaveQuestion() {
   var i = openQ;
   if (i < 0) return;
   if (!canLeave(i)) { toast("Answer the question to keep going."); return; }
-  if (Q(i).type === "open" && answerOf(i) && answerOf(i) !== saved[i]) check(i, false);
+  if (typedQ(Q(i)) && !triesQ(Q(i)) && answerOf(i) && answerOf(i) !== saved[i]) check(i, false);
   var from = openFrom;
   closeQuestionOverlay();
   drawChips();
@@ -3796,7 +3815,7 @@ function rewatch(i) {
   var at = qt(i), order = timedOrder(), prev = VS;
   order.forEach(function (j) { if (qt(j) < at - 0.5) prev = Math.max(prev, qt(j)); });
   var from = Math.max(VS, prev, at - 60);
-  if (Q(i).type === "open" && answerOf(i) && answerOf(i) !== saved[i]) check(i, false);
+  if (typedQ(Q(i)) && !triesQ(Q(i)) && answerOf(i) && answerOf(i) !== saved[i]) check(i, false);
   closeQuestionOverlay();
   armed[i] = true;
   P.seek(from); lastT = from;
@@ -3820,7 +3839,7 @@ function showSummary() {
   wrap.appendChild(el("h2", null, "You reached the end of the video!"));
   wrap.appendChild(el("p", null, c.correct + " green, " + c.partial + " yellow, " + c.incorrect + " red" + (c.blank ? ", " + c.blank + " not answered" : "") + "."));
   var fix = [];
-  S.questions.forEach(function (q, i) { if (q.type !== "note" && S.results[i].status !== "correct" && !(q.type === "mc" && S.results[i].status === "partial")) fix.push(i); });
+  S.questions.forEach(function (q, i) { if (q.type !== "note" && S.results[i].status !== "correct" && !(triesQ(q) && S.results[i].status === "partial")) fix.push(i); });
   if (fix.length) {
     wrap.appendChild(el("p", null, "You can still fix these " + SAYS.until + ". Click one to open it:"));
     var row = el("div", "qchips");
@@ -3841,7 +3860,7 @@ function showSummary() {
   }));
   bar.appendChild(el("span", "spacer"));
   bar.appendChild(btn("Close", "secondary", function () { closeQuestionOverlay(); }));
-  if (!S.locked) bar.appendChild(btn(S.turnedIn ? "Turn in again" : "I'm finished", "blue", function () {
+  if (!S.locked) bar.appendChild(btn(S.turnedIn ? FINISH_AGAIN : FINISH_GO, "blue", function () {
     closeQuestionOverlay(); finish();
   }));
   var box = el("div"); box.appendChild(wrap); box.appendChild(bar);
@@ -4142,17 +4161,18 @@ function teacherEndStep() {
 }
 
 function openTeacherQ(i, tellStudents) {
-  TL.open = i; TL.results = false; TL.showMissing = false; TL.showAnswers = false; TL.status = null;
+  TL.open = i; TL.key = false; TL.results = false; TL.showMissing = false; TL.showAnswers = false; TL.status = null;
   var q = T.questions[i];
   var wrap = el("div");
   var card = el("div", "item");
   var qtx = el("div", "qtext");
   qtx.appendChild(el("span", "qnum" + (q.type === "note" ? " note" : ""), q.type === "note" ? "Note" : qLabel(q.num)));
-  qtx.appendChild(words(q.text));
+  qtx.appendChild(q.type === "part" && VC_PARTS.lead(q) || words(q.text));
   if (q.type === "mc" && q.multi) qtx.appendChild(el("div", "multi", chooseText(q)));
-  if (q.img) qtx.appendChild(figure(q, i));
+  if (q.img && !q.ownPic) qtx.appendChild(figure(q, i));
   card.appendChild(qtx);
-  if (q.type === "mc") {
+  if (q.type === "part" || q.areas) { var tp = el("div", "partbox"); tp.id = "tpart"; card.appendChild(tp); VC_PARTS.show(q, i, tp, ""); }
+  if (q.type === "mc" && !q.areas) {
     var ch = el("div", "choices"); ch.id = "tch";
     q.choices.forEach(function (c, k) {
       var b = el("div", "choice"); b.setAttribute("data-k", String(k));
@@ -4174,14 +4194,19 @@ function openTeacherQ(i, tellStudents) {
   }
   var bar = el("div", "obtns");
   if (q.type !== "note") {
-    bar.appendChild(btn(q.type === "mc" ? "Show results" : "Show colors", "secondary", function (e) {
-      TL.results = !TL.results; e.target.textContent = TL.results ? "Hide results" : (q.type === "mc" ? "Show results" : "Show colors"); paintTeacherQ();
+    var bars = q.type === "mc" && !q.areas;
+    bar.appendChild(btn(bars ? "Show results" : "Show colors", "secondary", function (e) {
+      TL.results = !TL.results; e.target.textContent = TL.results ? "Hide results" : (bars ? "Show results" : "Show colors"); paintTeacherQ();
+    }));
+    if (q.type === "part" || q.areas) bar.appendChild(btn("Show the right answer", "secondary", function (e) {
+      TL.key = !TL.key; e.target.textContent = TL.key ? "Hide the right answer" : "Show the right answer";
+      VC_PARTS.show(q, i, document.getElementById("tpart"), TL.key ? VC_PARTS.right(q) : "");
     }));
     if (!TL.preview) {
       bar.appendChild(btn("Who hasn't answered", "secondary", function (e) {
         TL.showMissing = !TL.showMissing; e.target.textContent = TL.showMissing ? "Hide names" : "Who hasn't answered"; paintTeacherQ();
       }));
-      if (q.type === "open") bar.appendChild(btn("Show answers (no names)", "secondary", function (e) {
+      if (typedQ(q)) bar.appendChild(btn("Show answers (no names)", "secondary", function (e) {
         TL.showAnswers = !TL.showAnswers; e.target.textContent = TL.showAnswers ? "Hide answers" : "Show answers (no names)";
         pollTeacherNow(); paintTeacherQ();
       }));

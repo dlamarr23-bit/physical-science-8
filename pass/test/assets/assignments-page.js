@@ -154,6 +154,8 @@
 
     /* ---------------- what is known ---------------- */
     var S = { list: null, listErr: '', listAt: 0, classes: null, usual: null, D: {}, topics: {} };
+    // A Video Check with more questions after the video, on a page of their own (SelfCheckPart2.gs)
+    function twoOf(a) { var s = watchOf(a) && S.D[a.id] && S.D[a.id].settings; return !!(s && s.byKey && s.byKey.vdPart2 && s.byKey.vdPart2.value === true); }
     function D(id) { return S.D[id] = S.D[id] || {}; }
     function find(id) { return (S.list || []).filter(function (a) { return a.id === id; })[0] || null; }
     function kindOf(a) { var d = a && S.D[a.id] && S.D[a.id].settings; return (d && d.kind) || (a && a.kind) || 'Assessment'; }
@@ -1264,7 +1266,7 @@
       }
       return window.QE_EXTRAS ? out.concat(QE_EXTRAS.problems(k, function (h) { return cell(Q, r, h); }, labelOf((S.list || []).filter(function (x) { return S.D[x.id] && S.D[x.id].q === Q; })[0] || A()) === 'Classwork')) : out;
     }
-    var NOT_IN_GAME = /so students don't get this one\.?$/;
+    var NOT_IN_GAME = /so students don't get this one\.?( Clear its Pause at time to ask it after the video\.)?$/;
     // What still needs fixing, in plain words, on the card (the Sheet's own checks come after)
     function gfProblems(Q, r, k) {
       var out = [], q = plainQ(cell(Q, r, 'Question')).trim();
@@ -1287,7 +1289,9 @@
       if (k === 'grid') { var g = gridModel(Q, r); if (g.rows.some(function (x, j) { return String(x).trim() && g.right[j] < 0; })) out.push('A row has no right answer picked yet'); }
       if (k === 'short' && !chips(cell(Q, r, 'Idea 1 key words')).length) out.push('No right answers typed yet');
       var own = (S.list || []).filter(function (x) { return S.D[x.id] && S.D[x.id].q === Q; })[0] || A();
-      if (k === 'written' && !gfHand(Q, r) && !watchOf(own)) {   // (in a Video Check a written answer with no key words is right when it is long enough)
+      var stops = watchOf(own), later = false;   // stops: a question of the video; later: one that comes after it, on the second page, where every kind works
+      if (stops && twoOf(own)) { var when = ASG_VT.read(cell(Q, r, ASG_VT.HEAD)); later = when == null || isNaN(when); stops = !later; }
+      if (k === 'written' && !gfHand(Q, r) && !stops) {   // (in a Video Check a written answer with no key words is right when it is long enough)
         var any = false; for (var j = 1; j <= ideaCount(Q, r, 'Idea', 1); j++) if (chips(cell(Q, r, 'Idea ' + j + ' key words')).length) any = true;
         if (!any) out.push('No key words yet, so Auto Grade gives 0 points (add key words, or turn Auto Grade off)');
       }
@@ -1295,7 +1299,7 @@
       if (k === 'other') out.push('Tests can\'t use this kind of question. Pick another kind below.');
       // A review game leaves these out. Said here at once; what the server says about it (NOT_IN_GAME) is about the last save.
       if (gameOf(own) && !/^(choice|select|tf)$/.test(k)) out.push('A review game only uses multiple choice and true or false, so students don\'t get this one');
-      if (watchOf(own) && ASG_VT.KINDS.indexOf(k) === -1) out.push('A Video Check only uses multiple choice, true or false, written and short answers, and notes, so students don\'t get this one');
+      if (stops && k !== 'other' && ASG_VT.KINDS.indexOf(k) === -1) out.push((ASG_VT.NOT[k] || 'This kind of question') + ' can\'t stop a video, so students don\'t get this one. ' + (twoOf(own) ? 'Clear its Pause at time to ask it after the video' : 'To ask it after the video, turn on "More questions after the video" in Settings'));
       // the Sheet's own checks, minus the ones said above in plainer words
       var mine = { choice: /right choice|choice \d/i, select: /right choice|choice \d/i, tf: /right choice/i, drop: /right choice|choice \d|___|blank/i, grid: /right choice|grid rows|choice \d/i, short: /key words/i, written: /key words/i, note: /question/i, label: /boxes on the picture|ideas with key words|key words|no boxes|has no right answer yet|the rule for box|subtracts two boxes/i,
         match: /right choice|choice \d|grid rows|matching question with/i, sort: /right choice|choice \d|grid rows|groups question with/i, order: /put in order question with/i, dragwords: /right choice|choice \d|___/i,
@@ -1940,7 +1944,7 @@
        to the site once the clicking stops (checkQuickPush). If Class Pass says no, the old value comes back. */
     var SV = {};
     function svState(id) { return SV[id] = SV[id] || { values: {}, was: {}, timer: 0, busy: false, push: 0, sticky: false, waiting: false }; }
-    var STICKY = ['kind', 'layout', 'smallWins', 'levels', 'wordBank', 'tsLeave', 'disputes', 'tsFix', 'lockAfterTurnIn', 'tsWins', 'tsLevels', 'tsGame', 'tsWatch', 'tsLesson', 'tsEscape'];
+    var STICKY = ['kind', 'layout', 'smallWins', 'levels', 'wordBank', 'tsLeave', 'disputes', 'tsFix', 'lockAfterTurnIn', 'tsWins', 'tsLevels', 'tsGame', 'tsWatch', 'tsLesson', 'tsEscape', 'vdPart2'];
     var ONE_OF = ['tsGame', 'tsWatch', 'tsLesson', 'tsEscape'];   // played, watched, taught or escaped from: never two at once
     function setS(id, values, words) {
       var st = S.D[id] && S.D[id].settings, s = svState(id), undo = {};
@@ -2177,12 +2181,12 @@
     }
     // The questions a video can stop for (choices need a right one), and how many of them come after it. As the page has them now.
     function watchCount(a) {
-      var Q = D(a.id).q, n = { all: 0, after: 0, left: 0 };
+      var Q = D(a.id).q, n = { all: 0, after: 0, left: 0 }, two = twoOf(a);
       if (Q) Q.rows.forEach(function (r) {
-        var k = gfKindOf(Q, r);
-        if (ASG_VT.KINDS.indexOf(k) === -1 || /^(choice|select|tf)$/.test(k) && !cell(Q, r, 'Right choice').trim()) { n.left++; return; }
+        var k = gfKindOf(Q, r), at = ASG_VT.read(cell(Q, r, ASG_VT.HEAD)), after = at == null || isNaN(at);
+        if (k === 'other' || !(two && after) && ASG_VT.KINDS.indexOf(k) === -1 || /^(choice|select|tf)$/.test(k) && !cell(Q, r, 'Right choice').trim()) { n.left++; return; }
         if (k === 'note') return;
-        n.all++; var t = ASG_VT.read(cell(Q, r, ASG_VT.HEAD)); if (t == null || isNaN(t)) n.after++;
+        n.all++; if (after) n.after++;
       });
       return n;
     }
@@ -2233,7 +2237,7 @@
       return '';
     }
     function testCards(a) {
-      var id = a.id, type = String(sv(id, 'tsType')) === 'Practice' ? 'Practice' : 'Test';
+      var id = a.id, two = twoOf(a), type = String(sv(id, 'tsType')) === 'Practice' ? 'Practice' : 'Test';
       var b0 = '<div class="presets">' + TS_TYPES.map(function (t) {
         var mine = labelOf(a) !== 'Classwork' && S.usual && S.usual[usualKey(t[0])] && Object.keys(S.usual[usualKey(t[0])]).length;
         return preset('tsType', t[0], type === t[0], t[0], mine ? 'Uses your saved ' + t[0] + ' defaults.' : t[1]);
@@ -2249,7 +2253,8 @@
       if (has(id, 'tsPassword')) { used.tsPassword = 1; b1 += '<div class="num"><label for="t-tsPassword">Password to start</label><input id="t-tsPassword" type="text" value="' + esc(sv(id, 'tsPassword')) + '" placeholder="none" data-sset="tsPassword" data-fk="t-tsPassword"><small>a word you write on the board</small></div>'; }
       b1 += '</div>';
       if (has(id, 'tsRetakes')) b1 += dep(!one, solo('Retakes', one ? 'Only when they can take it more than once. You can still let one student take it again from the Live class view.' : 'When a student with tries left can take it again.', segOf(id, 'tsRetakes', [['By test type', 'As the test type says'], ['Only when I open retakes', 'Wait for me to open them'], ['Students start them on their own', 'They start them on their own']])));
-      if (has(id, 'tsEval')) b1 += solo('Points on questions with several parts', String(sv(id, 'tsEval')) === 'All or nothing' ? 'The whole question has to be right to earn its points.' : 'A pick-all-that-apply, dropdown or match table question earns the share of its parts that are right.', segOf(id, 'tsEval', [['Partial credit', 'Part credit'], ['All or nothing', 'All or nothing']]));
+      var ev = !has(id, 'tsEval') ? '' : solo('Points on questions with several parts', String(sv(id, 'tsEval')) === 'All or nothing' ? 'The whole question has to be right to earn its points.' : 'A pick-all-that-apply, dropdown or match table question earns the share of its parts that are right.', segOf(id, 'tsEval', [['Partial credit', 'Part credit'], ['All or nothing', 'All or nothing']]));
+      if (!two) b1 += ev;
       var leave = String(sv(id, 'tsLeave') || 'Warn and report');
       var b2 = tg(id, 'tsOneSitting', 'Finish in one sitting', 'A student who closes or reloads the page waits for you to let them back in.') +
         tg(id, 'tsNoBack', 'No going back', 'They can only go forward, and there is no review screen before they turn it in.') +
@@ -2266,7 +2271,7 @@
       if (has(id, 'tsTools')) { used.tsTools = 1; b3 += '<div class="cks">' + TS_TOOLS.map(function (t) { var on = tools.indexOf(lc(t[0])) !== -1; return '<button type="button" class="ck' + (on ? ' on' : '') + '" role="checkbox" aria-checked="' + on + '" data-act="tool" data-v="' + esc(t[0]) + '"><span class="box"></span><span><b>' + t[0] + '</b>' + t[1] + '</span></button>'; }).join('') + '</div>'; }
       if (has(id, 'tsCalc')) b3 += solo('Calculator', '', segOf(id, 'tsCalc', [['None', 'None'], ['Basic', 'Basic'], ['Scientific', 'Scientific']]));
       b3 += textIn(id, 'tsReference', 'Reference sheet (optional)', 'a Google Drive or https picture link', 'A picture they can open during the test, like a formula sheet.');
-      b3 += textIn(id, 'tsPicture', 'Start screen picture (optional)', 'a Google Drive or https picture link', 'Shows beside the directions on the start screen.');
+      if (!two) b3 += textIn(id, 'tsPicture', 'Start screen picture (optional)', 'a Google Drive or https picture link', 'Shows beside the directions on the start screen.');
       if (labelOf(a) === 'Classwork') b3 += tg(id, 'tsStyles', 'Students can pick a style', 'The Style list and the light or dark button from your Self-Checks. Each student\'s pick is kept on their device. Tests never have it.');
       // Classwork (2026-12-22): Check as they go, and corrections under a score. A video beside every question, for any label.
       var work = labelOf(a) === 'Classwork', b4 = '', b5 = '';
@@ -2278,7 +2283,7 @@
         b4 += tg(id, 'tsFix', 'Reopen under the score below', 'A student under this score can fix the questions they missed and turn it in again. A fixed question earns full credit, and a grade never goes down.');
         b4 += dep(sv(id, 'tsFix') !== false, '<div class="nums mt">' + numIn(id, 'tsFixAt', 'Reopen when under (percent)', 'like 95') + '</div>');
         b4 += GR.wayHtml(a, segOf(id, 'tsWay', [['Points earned', 'Points earned'], ['Self-Check way', 'Self-Check way']]));
-        b4 += '<div class="nums mt">' + numIn(id, 'minLength', 'Shortest green answer', 'letters, on written questions with key words (25 is about 5 words)') + '</div>';
+        if (!two) b4 += '<div class="nums mt">' + numIn(id, 'minLength', 'Shortest green answer', 'letters, on written questions with key words (25 is about 5 words)') + '</div>';
       }
       // Progress and motivation (Classwork), 2026-12-23 (SelfCheckWins.gs)
       var b8 = '';
@@ -2335,6 +2340,7 @@
       if (tsWhen !== 'Immediately') c2 += '<p class="why">"Show students their scores" is on the Results tab.</p>';
       used.tsReleased = used.tsRetakesOpen = 1;
       c2 += textIn(id, 'tsBands', 'Score bands', 'Proficient 70%, Basic 50%, Below basic 0%', 'Names and the lowest score for each. They color scores in the Live class view.');
+      if (two) { b4 += ev; b0 = b1 = b5 = ''; }
       return card('📋', labelOf(a) === 'Classwork' ? 'What kind of classwork?' : 'What kind of test?', '', b0) + card('⏱️', 'Time and tries', '', b1) + card('🔒', 'While they take it', '', b2) + card('🧰', 'Student tools', 'What students get in the test\'s toolbar. A student with the read aloud accommodation always gets Read aloud.', b3) + (has(id, 'tsArticle') && window.SIDE_PICK ? card('📄', 'Article and simulations beside the questions', '', SIDE_PICK.card({ id: id, sv: function (k) { return sv(id, k); }, textIn: function (k, l, ph, say) { return textIn(id, k, l, ph, say); }, esc: esc, dep: dep, ask: askNow, set: function (v, w) { setS(id, v, w); }, render: render })) : '') + (has(id, 'tsVideo') ? card('🎬', 'Video beside the questions', '', b5) : '') + (work && (has(id, 'tsChecks') || has(id, 'tsFix')) ? card('✅', 'Checks, corrections and grading', 'Classwork only.', b4) : '') + (b8 ? card('🏆', 'Progress and motivation', 'Classwork only.', b8) : '') + card('✏️', 'Writing help', 'Classwork only.', b6) + card('🙋', 'Disputed answers', '', b7) + card('📊', 'When do students see their score?', '', c2);
     }
     // A test uses only these of the general settings: tries, credit by color, full credit at, rounding, hints, small wins and
@@ -2370,7 +2376,8 @@
       h += labelCard(a);
       h += (watch ? watchCard(a) : '') + (les ? lessonCard(a) : '') + (esc1 ? escapeCard(a) : '') + gameCard(a) + (watch ? '' : watchCard(a)) + (les ? '' : lessonCard(a)) + (esc1 ? '' : escapeCard(a));
       if (les) h += '<p class="vd-off">Time limits, tools, tries, corrections, writing help and disputes don\'t do anything in a Live Lesson, so those cards are hidden. They come back when you turn it off.</p>';
-      if (watch) h += '<p class="vd-off">Time limits, tools, tries, corrections, writing help and disputes don\'t do anything in a Video Check, so those cards are hidden. They come back when you turn it off.</p>';
+      if (watch && twoOf(a)) h += '<p class="vd-off">The tools, checks, corrections, writing help and disputes below are for the questions <b>after the video</b>. The ones in the video have none of these.</p>' + testCards(a);
+      else if (watch) h += '<p class="vd-off">Time limits, tools, tries, corrections, writing help and disputes don\'t do anything in a Video Check, so those cards are hidden. They come back when you turn it off.</p>';
       if (game) h += '<p class="gm-off">Time limits, tools, checks, corrections, writing help and disputes don\'t do anything in a review game, so those cards are hidden. They come back when you turn the game off.</p>';
       if (!game && !watch && !les) h += kindCard(a, k);
       if (k !== 'Assessment' || watch) h += gradingCard(a);
@@ -2404,10 +2411,11 @@
         if (sv(id, 'gmBoard') === true) o.push('Points on the website\'s <b>Leaderboard</b>');
       } else if (watchOf(a)) {
         var wn = watchCount(a), wl = ASG_VT.link(sv(id, 'vdLink'));
-        o.push(wl.kind === 'youtube' || wl.kind === 'file' ? 'A <b>video</b> that stops for <b>' + plural(wn.all - wn.after, 'question') + '</b>' + (wn.after ? ', and <b>' + wn.after + '</b> after it' : '') : '<b>No video yet</b>');
+        o.push(wl.kind === 'youtube' || wl.kind === 'file' ? 'A <b>video</b> that stops for <b>' + plural(wn.all - wn.after, 'question') + '</b>' + (wn.after ? ', and <b>' + wn.after + '</b> after it' + (twoOf(a) ? ' on the next page' : '') : '') : '<b>No video yet</b>');
         o.push(sv(id, 'vdWait') === true ? 'They watch it <b>with the class first</b>, then on their own' : 'They watch it <b>on their own</b>');
         o.push(sv(id, 'vdSkip') === true ? 'Can skip ahead' : 'Can go back, but not skip ahead');
         o.push('Full points at <b>' + pct(sv(id, 'fullCreditAt')) + '%</b> of the credit');
+        if (twoOf(a)) o.push('One grade for both parts');
       } else if (lessonOf(a)) {
         o.push('Your <b>slides</b>, with your questions beside them');
         o.push(sv(id, 'lsWait') === true ? '<b>With the class first</b>, then Self Paced' : '<b>Self Paced</b> right away');
@@ -2712,22 +2720,24 @@
         h += '<div class="rseg" role="tablist">' + [['students', 'Students'], ['questions', 'Questions'], ['live', 'Live now']].map(function (t) { return '<button type="button" role="tab" aria-selected="' + (gt === t[0]) + '" class="' + (gt === t[0] ? 'on' : '') + '" data-act="rtab" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' + GR.sendHtml(a) + '</div>';
         return h + '<div id="asgGame" class="rspot"></div>';
       }
-      if ((watchOf(a) || lessonOf(a)) && window.ASG_VIDEO_RESULTS) {
+      if (watchOf(a) && !(D(a.id).settings || {}).byKey && !D(a.id).settingsErr) return '<div class="empty">Loading the results...</div>';   // its settings say which Results it has
+      if ((watchOf(a) && !twoOf(a) || lessonOf(a)) && window.ASG_VIDEO_RESULTS) {
         var ls = lessonOf(a);
         var vt = /^(questions|live)$/.test(ui.rtab) ? ui.rtab : 'students';
         h += '<div class="card livecard"><div class="inl livehd"><h3 class="h3s grow">The class right now</h3><span class="why">' + (ls ? 'The grade follows their answers and their time in the live lesson by itself.' : 'Each answer turns green, yellow or red when they check it. The grade follows by itself.') + '</span>' + (ls ? ASG_LT.buttons(a.id, true) : '<a class="b main vd-live" href="' + esc(ASG_VT.live(a.id)) + '" target="_blank" rel="noopener">▶ Live lesson</a>') + '</div>';
         h += '<div class="rseg" role="tablist">' + [['students', 'Students'], ['questions', ls ? 'Slides' : 'Questions'], ['live', 'Live now']].map(function (t) { return '<button type="button" role="tab" aria-selected="' + (vt === t[0]) + '" class="' + (vt === t[0] ? 'on' : '') + '" data-act="rtab" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' + GR.sendHtml(a) + '</div>';
         return h + '<div id="asgVideo" class="rspot"></div>';
       }
-      if (k === 'Assessment' && has(a.id, 'tsReleased')) {
+      if (k === 'Assessment' && (has(a.id, 'tsReleased') || twoOf(a))) {
         var rel = !!sv(a.id, 'tsReleased'), ro = !!sv(a.id, 'tsRetakesOpen'), now0 = String(sv(a.id, 'tsWhen')) === 'Immediately', retk = Number(sv(a.id, 'tsAttempts')) !== 1;
         // Classwork with corrections on: a student under the percent sees their score right away (scTsFixNow)
         var fixAt = labelOf(a) === 'Classwork' && a.open && has(a.id, 'tsFix') && sv(a.id, 'tsFix') !== false && !sv(a.id, 'lockAfterTurnIn') ? Number(sv(a.id, 'tsFixAt')) || 95 : 0;
         // Release only matters when Settings says "When released"
         h += '<div class="card livecard"><div class="inl livehd"><h3 class="h3s grow">The class right now</h3>';
-        if (now0) h += '<span class="why">Students see their score as soon as they submit (Settings).</span>';
+        if (twoOf(a)) h += '<span class="why">The video first, then the questions after it. One grade for both.</span><a class="b main vd-live" href="' + esc(ASG_VT.live(a.id)) + '" target="_blank" rel="noopener">▶ Live lesson</a>';
+        else if (now0) h += '<span class="why">Students see their score as soon as they submit (Settings).</span>';
         else h += '<span class="why">' + (rel ? 'Students can see their scores now.' : 'Scores are hidden until you show them.' + (fixAt ? ' Students under ' + num(fixAt) + '% see their score now, so they can fix missed questions.' : '')) + '</span><button class="b' + (rel ? '' : ' main') + '" type="button" data-act="tsflag" data-k="tsReleased">' + (rel ? 'Hide the scores again' : 'Show students their scores') + '</button>';
-        if (retk) h += '<button class="b" type="button" data-act="tsflag" data-k="tsRetakesOpen">' + (ro ? 'Close retakes' : 'Let them retake it') + '</button>';
+        if (retk && !twoOf(a)) h += '<button class="b" type="button" data-act="tsflag" data-k="tsRetakesOpen">' + (ro ? 'Close retakes' : 'Let them retake it') + '</button>';
         // Cards, Students and Questions like Pear Assessment, and
         // Live now: the Live class view while they take it (time left, Add time, let a paused student back in).
         var rt = ui.rtab || 'cards';
@@ -3620,6 +3630,7 @@
           var gs = a && a.summary || {};   // a game with work in it: he says yes first, since only the last try would be graded
           if (el.dataset.k === 'tsGame' && !on && (gs.started || gs.turnedIn)) { confirmDlg('Stop playing it as a game?', 'Students have played it. As ordinary Classwork, ' + OFF_WORDS + 'Turn the game back on to bring all of that back.', 'Turn the game off', function () { setS(id, { tsGame: false }); render(); }); return; }
           if ((el.dataset.k === 'tsWatch' && !on || el.dataset.k === 'tsGame' && on && watchOf(a)) && (gs.started || gs.turnedIn)) { confirmDlg(on ? 'Make this Video Check a game?' : 'Stop using it as a Video Check?', 'Students have worked on it. ' + (on ? 'As a game, ' : 'As ordinary Classwork, ') + WATCH_WORDS + 'Turn the Video Check back on to bring all of that back.', on ? 'Make it a game' : 'Turn it off', function () { setS(id, set1(el.dataset.k, on)); render(); }); return; }
+          if (el.dataset.k === 'vdPart2' && (gs.started || gs.turnedIn)) { confirmDlg(on ? 'Move questions to a second page now?' : 'Put every question back in the video?', on ? 'Students have worked on it. The questions with no Pause at time move to a page after the video, so students answer those again there. Their grades count both parts.' : 'Students have worked on it. What they answered after the video is kept but doesn\'t count until you turn this back on.', on ? 'Turn it on' : 'Turn it off', function () { setS(id, { vdPart2: on }); render(); }); return; }
           if (el.dataset.k === 'tsWatch' && on && gameOf(a) && (gs.started || gs.turnedIn)) { confirmDlg('Make this game a Video Check?', 'Students have played it. As a Video Check, ' + OFF_WORDS + 'Turn the game back on to bring all of that back.', 'Make it a Video Check', function () { setS(id, { tsWatch: true }); render(); }); return; }
           if (lessonOf(a) && (el.dataset.k === 'tsLesson' && !on || /^ts(Game|Watch)$/.test(el.dataset.k) && on) && (gs.started || gs.turnedIn)) { confirmDlg('Stop using it as a Live Lesson?', 'Students have worked on it. If you do, ' + LESSON_WORDS + 'Turn Teach slides live back on to bring all of that back.', 'Turn it off', function () { setS(id, set1(el.dataset.k, on)); render(); }); return; }
           if (el.dataset.k === 'tsEscape' && on && (gameOf(a) || watchOf(a) || lessonOf(a)) && (gs.started || gs.turnedIn)) { confirmDlg('Make this ' + wordOf(a) + ' an Escape Room?', 'Students have worked on it. As an Escape Room, ' + (gameOf(a) ? OFF_WORDS : watchOf(a) ? WATCH_WORDS : LESSON_WORDS) + 'Turn the ' + wordOf(a) + ' back on to bring all of that back.', 'Make it an Escape Room', function () { setS(id, { tsEscape: true }); render(); }); return; }
@@ -4259,7 +4270,7 @@
         hd: hd, cell: cell, kindOf: gfKindOf, num1: gfNum, problems: gfProblems, points: points, graded: graded, choiceCount: choiceCount, choiceParts: choiceParts, choiceJoin: choiceJoin,
         isPicLink: isPicLink, picSrc: picSrc, rightSet: rightSet, chips: chips, advancedKeys: advancedKeys, ideaCount: ideaCount, splitHint: splitHint, joinHint: joinHint, lenOf: lenOf,
         byHand: gfHand, boxes: gfBoxes, boxText: gfBoxText, rules: { read: gfRules, text: gfRuleText, drop: gfRulesDrop, say: gfRuleSay }, blanks: blanksOf, typeCell: typeCell, plain: plainQ, richHtml: richHtml, richValue: richValue, secOf: secOf,
-        setQ: setQ, rowOf: rowOf, insertQ: insertQ, dropQ: dropQ, shiftQ: shiftQ, moveQAt: moveQAt, flushQ: flushQ, setS: setS, sv: sv, introShown: introShown, numIn: numIn2, numOut: numOut, has: has, labelOf: labelOf, gameOf: gameOf, watchOf: watchOf, escapeOf: escapeOf, settingsErr: function (id) { return D(id).settingsErr; },
+        setQ: setQ, rowOf: rowOf, insertQ: insertQ, dropQ: dropQ, shiftQ: shiftQ, moveQAt: moveQAt, flushQ: flushQ, setS: setS, sv: sv, introShown: introShown, numIn: numIn2, numOut: numOut, has: has, labelOf: labelOf, gameOf: gameOf, watchOf: watchOf, twoOf: twoOf, escapeOf: escapeOf, settingsErr: function (id) { return D(id).settingsErr; },
         toast: toast, askNow: askNow,
         // How many students have started it, from the server now (-1: it couldn't be asked)
         started: function (id) { return askNow('checkStarted', { id: id }).then(function (x) { return x && x.ok && isFinite(x.started) ? Number(x.started) : -1; }, function () { return -1; }); },

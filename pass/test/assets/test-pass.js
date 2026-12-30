@@ -54,6 +54,8 @@
     put('classpass-me', JSON.stringify({ e: String(email).toLowerCase(), g: true, at: Date.now() }));
     put('classpass-out', null);
   }
+  // A Video Check with more questions after its video (SelfCheckPart2.gs): which part this page is. Every request says so.
+  var PART = /^\/pass\/test\/video\/?$/.test(location.pathname) ? 1 : Number((/[?&]part=([12])\b/.exec(location.search) || [])[1]) || 0;
   function state(s) {
     s = s || stored();
     var u = (s && s.user) || {};
@@ -83,6 +85,7 @@
   function send(action, data, once) {
     var s = stored();
     var body = { action: action, pass: s ? s.pass : '' };
+    if (PART) body.part = PART;
     Object.keys(data || {}).forEach(function (k) { body[k] = data[k]; });
     // sent again when the answer got lost: the server must know it is the same one (scSameAsk in SelfCheck.gs)
     if (action === 'checkMake' || action === 'checkQuestionAddMany') body.once = hex(12);
@@ -97,7 +100,7 @@
   function leave(action, data) {
     var s = stored();
     if (!s || !APP_URL) return;
-    try { fetch(APP_URL, { method: 'POST', keepalive: true, credentials: 'omit', body: JSON.stringify(Object.assign({ action: action, pass: s.pass }, data)) }).catch(function () {}); } catch (e) { /* too long to send this way */ }
+    try { fetch(APP_URL, { method: 'POST', keepalive: true, credentials: 'omit', body: JSON.stringify(Object.assign({ action: action, pass: s.pass }, PART ? { part: PART } : {}, data)) }).catch(function () {}); } catch (e) { /* too long to send this way */ }
   }
 
   /* ---------- Google ---------- */
@@ -229,5 +232,6 @@
   window.IS8ClassPass = { ready: ready, send: send, signInButton: signInButton, signOut: signOut, who: function () { return state(); },
     mark: function () { var s = stored(); return s ? String(s.pass).slice(-12) : ''; },   // tells two sign-ins apart (game-host.js, video-host.js), says nothing about who
     leave: leave,
+    part: function (n) { if (n != null) PART = n; return PART; },
     oneLink: !!SHARE, teacher: send, isTeacher: function () { return state().teacher; } };
 })();

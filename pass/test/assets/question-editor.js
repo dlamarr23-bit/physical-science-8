@@ -28,6 +28,8 @@
   var GAME_KINDS = ['choice', 'select', 'tf'], GAME_GROUPS = [['In the game', GAME_KINDS.join(' ')], ['Not used in a review game', KIND_GROUPS.map(function (g) { return g[1]; }).join(' ').split(' ').filter(function (k) { return GAME_KINDS.indexOf(k) === -1; }).join(' ')]];
   // The kinds a Video Check stops for (assignments-video.js), the same way
   var WATCH_KINDS = window.ASG_VT ? ASG_VT.KINDS : [], WATCH_GROUPS = [['In a Video Check', WATCH_KINDS.join(' ')], ['Not used in a Video Check', KIND_GROUPS.map(function (g) { return g[1]; }).join(' ').split(' ').filter(function (k) { return WATCH_KINDS.indexOf(k) === -1; }).join(' ')]];
+  // with a second part, the rest come after the video
+  var TWO_GROUPS = [WATCH_GROUPS[0], ['Only after the video', WATCH_GROUPS[1][1]]];
   var AT = window.ASG_VT ? ASG_VT.HEAD : '';   // the column with the time the video stops
   var KIND_MORE = { exact: 'capitals count', elementword: 'like BaCoN' };
   var CELL = { labeldrag: 'drag labels' };
@@ -83,7 +85,10 @@
     function isX(v) { return /^(x|yes|y|true)$/i.test(String(v || '').trim()); }
     function work() { return C.labelOf(A()) === 'Classwork'; }
     function watch() { return !!window.ASG_VT && C.watchOf(A()); }   // a Video Check: every question can have the time the video stops for it
-    function game() { return C.gameOf(A()) || watch(); }   // hints, writing help, timers, layouts and Can check do nothing in a game or a Video Check: not offered there
+    function two() { return watch() && C.twoOf(A()); }   // more questions after the video, on a page of their own (SelfCheckPart2.gs)
+    function after(r) { return two() && stopT(r) == null; }   // one of those: ordinary Classwork
+    function inVid(r) { return watch() && !after(r); }
+    function game(r) { return C.gameOf(A()) || (r ? inVid(r) : watch()); }   // hints, writing help, timers, layouts and Can check do nothing in a game or a Video Check: not offered there
     // Students' answers hold choice numbers, so what is in the Sheet keeps its place. Only a question built here just now that nobody
     // could have answered (it was never finished, and students don't get an unfinished question) may still be mixed up.
     function free(id) { return !!E.fresh[id] && !E.ready[id]; }
@@ -100,7 +105,7 @@
       return k;
     }
     function hasGaps(k) { return k === 'drop' || k === 'drop2' || k === 'dragwords' || k === 'mixed'; }
-    function byHand(r) { return !watch() && C.byHand(Q(), r); }   // (a Video Check colors every answer; he can change the points in Results)
+    function byHand(r) { return !inVid(r) && C.byHand(Q(), r); }   // (a Video Check colors every answer; he can change the points in Results)
     function escape() { return !!(C.escapeOf && C.escapeOf(A())); }   // an Escape Room: every question has Check answer, so there is nothing to pick
     function canCheck(r, k) { return !/^(note|look|draw|upload|stars|other)$/.test(k) && !(k === 'written' && byHand(r)); }
 
@@ -610,15 +615,15 @@
       n.appendChild(k === 'note' ? side || area : layout(it, area, side));
       if (stu) return;
       var ex = get(r, 'Explanation').trim(), ms = get(r, 'Feedback if missed').trim(), hi = get(r, 'Hint').trim(), line = '';
-      if (ex && !watch()) line += '<div class="qe-fbl ok"><b>' + I.ok + 'Correct</b><span data-f="Explanation">' + esc(ex) + '</span></div>';
+      if (ex && !inVid(r)) line += '<div class="qe-fbl ok"><b>' + I.ok + 'Correct</b><span data-f="Explanation">' + esc(ex) + '</span></div>';
       if (ms) line += '<div class="qe-fbl no"><b>✕ Missed</b><span data-f="Feedback if missed">' + esc(ms) + '</span></div>';
-      if (hi && work() && !game()) line += '<div class="qe-fbl hi"><b>' + I.hint + 'Hint</b><span data-f="Hint">' + esc(hi) + '</span></div>';
-      var sts = helpFits(r, k) && work() && !game() ? get(r, QE_HELP.ST).trim() : '';
+      if (hi && work() && !game(r)) line += '<div class="qe-fbl hi"><b>' + I.hint + 'Hint</b><span data-f="Hint">' + esc(hi) + '</span></div>';
+      var sts = helpFits(r, k) && work() && !game(r) ? get(r, QE_HELP.ST).trim() : '';
       var own = helpAuto(r, k);
       if (sts) line += '<div class="qe-fbl hi"><b>' + I.hint + 'Writing help</b><span data-f="' + QE_HELP.ST + '">' + (QE_HELP.none(sts) ? 'No sentence starters on this question' : esc(sts)) + '</span></div>';
       else if (own.length) line += '<div class="qe-fbl hi own"><b>' + I.hint + 'Writing help</b><span data-f="' + QE_HELP.ST + '">Made by itself: ' + own.map(esc).join(' | ') + '</span><button type="button" class="b sm" data-qe="starterauto" data-k="' + esc(keyOf(r)) + '">Use these and edit</button></div>';
-      if (!game()) line += XT.foot(r, k);
-      if (work() && !game() && canCheck(r, k) && (escape() || isX(get(r, 'Students can check')))) line += '<div class="qe-fbl can"><b>' + I.ok + 'Students can check this one</b></div>';
+      if (!game(r)) line += XT.foot(r, k);
+      if (work() && !game(r) && canCheck(r, k) && (escape() || isX(get(r, 'Students can check')))) line += '<div class="qe-fbl can"><b>' + I.ok + 'Students can check this one</b></div>';
       if (line) n.insertAdjacentHTML('beforeend', '<div class="qe-fbls">' + line + '</div>');
       n.insertAdjacentHTML('beforeend', probHtml(probs));
     }
@@ -627,7 +632,7 @@
     function stopWords(r) { var t = stopT(r); return t == null ? 'after the video' : ASG_VT.clock(t); }
     function stopSays(r) { var t = stopT(r); return t == null ? 'After the video' : 'Stops at ' + ASG_VT.clock(t); }
     // What is wrong with the times, and which questions are out of order. The ones students don't get don't count.
-    function vtimes() { var q = Q(); return ASG_VT.order(rows().map(function (r) { return { key: keyOf(r), v: get(r, AT), skip: ASG_VT.KINDS.indexOf(C.kindOf(q, r)) === -1 }; }), vends()); }
+    function vtimes() { var q = Q(); return ASG_VT.order(rows().map(function (r) { return { key: keyOf(r), v: get(r, AT), skip: !after(r) && ASG_VT.KINDS.indexOf(C.kindOf(q, r)) === -1 }; }), vends()); }
     // Where the video ends: End the video at, or its length once the small player has it, whichever comes first
     function vends() { var t = ASG_VT.read(C.sv(E.id, 'vdEnd')), d = VB && VB.dur(); return !d ? t : t > 0 && t < d ? t : Math.floor(d); }
     // Its box is made once and only its value and buttons change, so a click right after typing never meets a button that was just drawn again
@@ -701,7 +706,7 @@
 
     /* ================= the list ================= */
     var SIG = ['Question', PIC, 'Picture caption', 'Picture place', 'Points'];
-    function sigOf(r, num, stu, probs) { var c = {}; Object.keys(r.cells).forEach(function (h) { if (r.cells[h] !== '' && r.cells[h] != null) c[h] = r.cells[h]; }); var tie = ties(r, r2it(r)).srcs; if (tie) tie = Object.keys(tie).map(function (id) { var s = rowK(id); return [id, tie[id], C.num1(Q(), s), kindOf(s) === 'label' || kindOf(s) === 'mixed' ? get(s, 'Blanks') : '']; }); return JSON.stringify([stu, num, kindOf(r), c, probs, work(), game(), !!window.QKINDS, tie || 0, stu ? 0 : helpAuto(r, kindOf(r))]); }
+    function sigOf(r, num, stu, probs) { var c = {}; Object.keys(r.cells).forEach(function (h) { if (r.cells[h] !== '' && r.cells[h] != null) c[h] = r.cells[h]; }); var tie = ties(r, r2it(r)).srcs; if (tie) tie = Object.keys(tie).map(function (id) { var s = rowK(id); return [id, tie[id], C.num1(Q(), s), kindOf(s) === 'label' || kindOf(s) === 'mixed' ? get(s, 'Blanks') : '']; }); return JSON.stringify([stu, num, kindOf(r), c, probs, work(), game(r), !!window.QKINDS, tie || 0, stu ? 0 : helpAuto(r, kindOf(r))]); }
     function partOf(i) { return C.secOf(Q(), i); }
     // The rows of the part row i is in, from i down
     function runFrom(i) { var name = partOf(i), out = []; for (var k = i; k < rows().length && partOf(k) === name; k++) out.push(rows()[k]); return out; }
@@ -712,7 +717,7 @@
       return '<div class="qe-strip"><label><span class="qe-slab">Part</span><input class="qe-sname" type="text" maxlength="120" value="' + esc(name) + '" data-f="' + esc(key) + '" aria-label="The name of this part" placeholder="Name this part"></label><span class="qe-sn">' + C.plural(n, 'question') + '</span><button type="button" class="qe-x" data-qe="secdel" data-k="' + esc(key) + '" title="Take the heading off (its questions stay)" aria-label="Take the heading off">×</button></div>';
     }
     // What it still needs, in this page's words; the Sheet's own words only when this page finds nothing
-    var LATE = /earlier in the video|after the video ends|couldn't read the time|^There's no video link yet|^Google Drive videos can't|^That video link isn't|^(Start|End) the video at/i;   // what the server said about times and the link at the last save: the page says it as it is now
+    var LATE = /every question has a Pause at time|For now it comes after the video|earlier in the video|after the video ends|couldn't read the time|^There's no video link yet|^Google Drive videos can't|^That video link isn't|^(Start|End) the video at/i;   // what the server said about times and the link at the last save: the page says it as it is now
     function problems(r, k) { var all = C.problems(Q(), r, k), mine = all.filter(function (x) { return (r.problems || []).indexOf(x) === -1; }); return mine.length ? mine : all; }
     // Draws what changed. The box the teacher types in is not drawn over.
     function sync() {
@@ -732,9 +737,9 @@
       }
       if (!stu && vt && vt.late.length) list.push(['late', '<div class="qe-probs top"><div class="qe-prob"><b>!</b><span>' + (vt.late.length === 1 ? 'One question isn\'t' : vt.late.length + ' questions aren\'t') + ' in the order of the video: ' + vt.late.slice(0, 12).map(function (k) { var r = rowK(k); return '<button type="button" class="qe-lk" data-qe="goto" data-k="' + esc(k) + '">' + (C.kindOf(q, r) === 'note' ? 'text card' : 'Q' + C.num1(q, r)) + ' (' + esc(stopWords(r)) + ')</button>'; }).join(', ') + (vt.late.length > 12 ? ' and more' : '') + '. The list gives them their numbers, so put them in time order. <button type="button" class="b sm" data-qe="bytime">Put them in time order</button></span></div></div>']);
       list.push(['dir', null]);
-      if (!stu && work() && !game() && rows().length) {
-        var can = rows().filter(function (r) { return canCheck(r, kindOf(r)); }), on = can.filter(function (r) { return isX(get(r, 'Students can check')); }).length;
-        if (can.length && !escape()) list.push(['checks', '<div class="qe-checks"><b>Check answers</b><span>Students can check an answer while they work.</span><span class="qe-seg"><button type="button" data-qe="ckall" data-v="1" class="' + (on === can.length ? 'on' : '') + '">All</button><button type="button" data-qe="ckall" data-v="" class="' + (on ? '' : 'on') + '">None</button></span><span class="qe-ckn">' + on + ' of ' + can.length + (can.length === 1 ? ' question' : ' questions') + '</span></div>']);
+      if (!stu && work() && (!game() || two()) && rows().length) {
+        var can = rows().filter(function (r) { return !inVid(r) && canCheck(r, kindOf(r)); }), on = can.filter(function (r) { return isX(get(r, 'Students can check')); }).length;
+        if (can.length && !escape()) list.push(['checks', '<div class="qe-checks"><b>Check answers</b><span>' + (two() ? 'On the questions after the video. The ones in the video always have Check.' : 'Students can check an answer while they work.') + '</span><span class="qe-seg"><button type="button" data-qe="ckall" data-v="1" class="' + (on === can.length ? 'on' : '') + '">All</button><button type="button" data-qe="ckall" data-v="" class="' + (on ? '' : 'on') + '">None</button></span><span class="qe-ckn">' + on + ' of ' + can.length + (can.length === 1 ? ' question' : ' questions') + '</span></div>']);
       }
       rows().forEach(function (r, i) {
         var s = partOf(i), k = keyOf(r);
@@ -818,10 +823,10 @@
     function helpFits(r, k) { return QE_HELP.fits(k, k === 'mixed' ? parts(r).ps : null); }
     function helpHas(r) { return !!(get(r, QE_HELP.ST).trim() || get(r, QE_HELP.WB).trim()); }
     // The starters students get by themselves here: the server's own rule (SelfCheckHelp.gs), sent with the rows. [] = none
-    function helpAuto(r, k) { return work() && !game() && helpFits(r, k) && k !== 'short' && r.auto && C.sv(E.id, 'tsHelp') !== 'Off' && C.sv(E.id, 'tsHelpAuto') === true && !get(r, QE_HELP.ST).trim() ? r.auto : []; }
+    function helpAuto(r, k) { return work() && !game(r) && helpFits(r, k) && k !== 'short' && r.auto && C.sv(E.id, 'tsHelp') !== 'Off' && C.sv(E.id, 'tsHelpAuto') === true && !get(r, QE_HELP.ST).trim() ? r.auto : []; }
     function helpHtml(r, k) { return QE_HELP.html({ auto: helpAuto(r, k), fits: helpFits(r, k), starters: get(r, QE_HELP.ST), words: get(r, QE_HELP.WB), work: work(), when: C.sv(E.id, 'tsHelp'), bank: C.sv(E.id, 'wordBank') === true, check: canCheck(r, k) && isX(get(r, 'Students can check')) }); }
     function openCard(n, r, num, probs) {
-      var k = kindOf(r), id = keyOf(r), P = E.pan, w = work(), gm = game();
+      var k = kindOf(r), id = keyOf(r), P = E.pan, w = work(), gm = game(r);
       if (n._mode !== 'open') {
         n._mode = 'open'; n._sig = null; n.innerHTML = ''; n.dataset.open = ''; n.removeAttribute('tabindex'); n.removeAttribute('role'); n.removeAttribute('aria-label');
         n.innerHTML = '<button type="button" class="qe-grip" draggable="true" data-drag="' + esc(id) + '" title="Drag to move it (or press the up and down arrow keys)" aria-label="Move this question">' + I.grip + '</button>' +
@@ -846,7 +851,7 @@
       mid.style.setProperty('--s', wd + 'fr'); mid.style.setProperty('--a', (100 - wd) + 'fr');
       prevReg(R('prev'), r, k);
       reg(R('ans'), ansHtml(r, k));
-      reg(R('fb'), P.fb && (!watch() || /^(choice|select|tf)$/.test(k)) && k !== 'note' && k !== 'look' && k !== 'other' ? fbHtml(r, k) : '');
+      reg(R('fb'), P.fb && (!inVid(r) || /^(choice|select|tf)$/.test(k)) && k !== 'note' && k !== 'look' && k !== 'other' ? fbHtml(r, k) : '');
       reg(R('hint'), P.hint && !gm && k !== 'note' ? '<div class="qe-sub line">Hint<span>' + (w ? 'students can open it while they work' : 'only Classwork shows hints') + '</span></div><textarea class="qe-in box" rows="1" data-f="Hint" placeholder="A hint that helps without giving the answer" aria-label="Hint">' + esc(get(r, 'Hint')) + '</textarea>' + XT.steps(r) : '');
       reg(R('xt'), P.xt && !gm ? XT.timer(r, k) : '');
       reg(R('help'), P.help && !gm && (helpFits(r, k) || helpHas(r)) ? helpHtml(r, k) : '');
@@ -1034,10 +1039,10 @@
       return sub('Answers', 'one for each ___, in order') + h;
     }
     function writtenHtml(r) {
-      var q = Q(), hand = byHand(r), h = watch() ? '' : '<div class="qe-row"><label class="qe-chk"><input type="checkbox" data-auto' + (hand ? '' : ' checked') + '> <b>Auto Grade by key words</b></label><span class="qe-tip">' + (hand ? 'Off: you read the answers and give the points (Results).' : 'You can still change any score in Results.') + '</span></div>';
+      var q = Q(), hand = byHand(r), h = inVid(r) ? '' : '<div class="qe-row"><label class="qe-chk"><input type="checkbox" data-auto' + (hand ? '' : ' checked') + '> <b>Auto Grade by key words</b></label><span class="qe-tip">' + (hand ? 'Off: you read the answers and give the points (Results).' : 'You can still change any score in Results.') + '</span></div>';
       var len = C.lenOf(q, r);
       h += sub('Answer length') + '<div class="qe-seg">' + [['short', 'A few words'], ['sentence', '1 sentence'], ['two', '2 sentences'], ['three', '3 sentences']].map(function (o) { return '<button type="button" class="' + (len === o[0] ? 'on' : '') + '" data-qe="len" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
-      if (!watch()) h += XT.rubTop(r);
+      if (!inVid(r)) h += XT.rubTop(r);
       if (hand) return h;
       var n = C.ideaCount(q, r, 'Idea', 1), i;
       h += sub('Key points', 'a point counts when the answer uses one of its key words');
@@ -1045,7 +1050,7 @@
       h += (n < 20 ? plus('iadd', 'Add a point', ' data-w="Idea"') : '');
       var w = C.ideaCount(q, r, 'Misconception', 0);
       if (w) { h += sub('Wrong ideas to catch', 'an answer with one of these can\'t earn full points'); for (i = 1; i <= w; i++) h += '<div class="qe-kp bad"><b>✕</b>' + keysHtml('Misconception ' + i + ' key words', '+ word, then Enter') + xBtn('idel', i, 'Take it out', ' data-w="Misconception"') + '</div>'; }
-      return h + plus('iadd', 'Catch a wrong idea', ' data-w="Misconception"') + (watch() && !['Idea 1 key words', 'Idea 2 key words'].some(function (f) { return get(r, f).trim(); }) ? '<p class="qe-tip"><b>No key words = any answer that is long enough turns green.</b></p>' : '') + '<p class="qe-tip">Every point = full credit. Some = part of the points. Endings and capitals don\'t matter: <b>balance</b> also counts balanced. A word right after "not" doesn\'t count.</p>';
+      return h + plus('iadd', 'Catch a wrong idea', ' data-w="Misconception"') + (inVid(r) && !['Idea 1 key words', 'Idea 2 key words'].some(function (f) { return get(r, f).trim(); }) ? '<p class="qe-tip"><b>No key words = any answer that is long enough turns green.</b></p>' : '') + '<p class="qe-tip">Every point = full credit. Some = part of the points. Endings and capitals don\'t matter: <b>balance</b> also counts balanced. A word right after "not" doesn\'t count.</p>';
     }
     /* Label a picture, when the answers aren't words (Donny, 2026-12-24: a lab's data table). Boxes that sit in rows and columns get one
        rule for each column; any others, or on request, one for each box. The rules are the cell "Box rules" (C.rules). */
@@ -1137,7 +1142,7 @@
 
     /* ---------- feedback, layout, the bottom bar ---------- */
     function fbHtml(r, k) {
-      var h = watch() ? sub('Hint when it\'s wrong', 'they see it, then try again') + '<div class="qe-fb"><label class="no"><textarea class="qe-in" rows="1" data-f="Feedback if missed" aria-label="Hint when it is wrong" placeholder="Like: Rewatch from 1:05. What pushes back?">' + esc(get(r, 'Feedback if missed')) + '</textarea></label></div>' : sub('Feedback', 'what students see after they answer') + '<div class="qe-fb"><label class="ok"><b>' + I.ok + 'Correct Answer Feedback</b><textarea class="qe-in" rows="1" data-f="Explanation" placeholder="Why it is right">' + esc(get(r, 'Explanation')) + '</textarea></label><label class="no"><b>✕ If they miss it</b><textarea class="qe-in" rows="1" data-f="Feedback if missed" placeholder="A nudge toward the idea they missed">' + esc(get(r, 'Feedback if missed')) + '</textarea></label></div>';
+      var h = inVid(r) ? sub('Hint when it\'s wrong', 'they see it, then try again') + '<div class="qe-fb"><label class="no"><textarea class="qe-in" rows="1" data-f="Feedback if missed" aria-label="Hint when it is wrong" placeholder="Like: Rewatch from 1:05. What pushes back?">' + esc(get(r, 'Feedback if missed')) + '</textarea></label></div>' : sub('Feedback', 'what students see after they answer') + '<div class="qe-fb"><label class="ok"><b>' + I.ok + 'Correct Answer Feedback</b><textarea class="qe-in" rows="1" data-f="Explanation" placeholder="Why it is right">' + esc(get(r, 'Explanation')) + '</textarea></label><label class="no"><b>✕ If they miss it</b><textarea class="qe-in" rows="1" data-f="Feedback if missed" placeholder="A nudge toward the idea they missed">' + esc(get(r, 'Feedback if missed')) + '</textarea></label></div>';
       if (k === 'choice' || k === 'select') {
         if (!E.pan.each) h += plus('eachfb', 'Feedback for each choice');
         else h += sub('For each choice', 'shown when a student picks it') + '<div class="qe-lns">' + choices(r).map(function (c, j) { return line({ f: 'fb:' + (j + 1), v: c.fb, ph: c.t ? 'What to say if they pick "' + c.t.slice(0, 40) + '"' : 'What to say if they pick it', say: 'Feedback for choice ' + letter(j), pre: '<span class="qe-lt">' + letter(j) + '</span>' }); }).join('') + '</div>';
@@ -1156,11 +1161,11 @@
       return h + '</div>';
     }
     function footHtml(r, k) {
-      var P = E.pan, own = k === 'label' || k === 'labeldrag', sel = k === 'drop2' ? 'drop' : k === 'labeldrag' ? 'label' : k === 'look' ? 'graph' : k, i = rows().indexOf(r), now = partOf(i), ps = partsList(), gm = game();
+      var P = E.pan, own = k === 'label' || k === 'labeldrag', sel = k === 'drop2' ? 'drop' : k === 'labeldrag' ? 'label' : k === 'look' ? 'graph' : k, i = rows().indexOf(r), now = partOf(i), ps = partsList(), gm = game(r), vid = inVid(r);
       var tb = function (act, icon, name, on, say) { return '<button type="button" class="qe-tb' + (on ? ' on' : '') + '" data-qe="' + act + '" aria-pressed="' + !!on + '" title="' + esc(say || name) + '">' + icon + '<span>' + name + '</span></button>'; };
       // Two rows on purpose: what kind of question it is and where it goes, then what can be added to it
       var opt = function (x) { return '<option value="' + x[0] + '"' + (x[0] === sel ? ' selected' : '') + '>' + x[1] + (KIND_MORE[x[0]] ? ' (' + KIND_MORE[x[0]] + ')' : '') + '</option>'; };
-      var h = '<select class="qe-kind" data-kind aria-label="Kind of question">' + (k === 'other' ? '<option value="other" selected>Pick a kind</option>' : '') + (watch() ? WATCH_GROUPS : gm ? GAME_GROUPS : KIND_GROUPS).map(function (g) {
+      var h = '<select class="qe-kind" data-kind aria-label="Kind of question">' + (k === 'other' ? '<option value="other" selected>Pick a kind</option>' : '') + (two() ? TWO_GROUPS : watch() ? WATCH_GROUPS : gm ? GAME_GROUPS : KIND_GROUPS).map(function (g) {
         return '<optgroup label="' + g[0] + '">' + g[1].split(' ').map(function (id) { return KINDS.filter(function (x) { return x[0] === id; }).map(opt).join(''); }).join('') + '</optgroup>'; }).join('') + '</select>';
       if (work() && !gm && canCheck(r, k) && !escape()) h += '<label class="qe-chk"><input type="checkbox" data-can' + (isX(get(r, 'Students can check')) ? ' checked' : '') + '> Can check</label>';
       h += '<i></i><select data-part aria-label="The part it is in" title="The part it is in">';
@@ -1168,7 +1173,7 @@
       h += '<option value="new">+ New part</option></select>';
       h += '<button type="button" class="qe-ib" data-qe="copy" title="Make a copy" aria-label="Make a copy">' + I.copy + '</button><button type="button" class="qe-ib del" data-qe="del" title="Delete" aria-label="Delete this question">' + I.del + '</button>';
       h += '<u></u>';
-      if (watch() ? /^(choice|select|tf)$/.test(k) : k !== 'note' && k !== 'look' && k !== 'other') h += tb('fb', I.msg, watch() ? 'Hint when wrong' : 'Feedback', P.fb);
+      if (vid ? /^(choice|select|tf)$/.test(k) : k !== 'note' && k !== 'look' && k !== 'other') h += tb('fb', I.msg, vid ? 'Hint when wrong' : 'Feedback', P.fb);
       if (!own) h += tb('pic', I.pic, get(r, PIC).trim() ? 'Change picture' : 'Add a picture');
       if (!gm && k !== 'note' && k !== 'look' && k !== 'other') h += tb('hint', I.hint, 'Hint', P.hint);
       if (!gm && (helpFits(r, k) || helpHas(r))) h += tb('help', I.hint, 'Writing help', P.help, 'Sentence starters and a word bank');
@@ -1208,10 +1213,10 @@
     function newCells(type) {
       var c = { 'Question': 'New question', 'Answer type': CELL[type] || '', 'Points': type === 'note' ? '0' : '1' };
       if (type === 'note') c.Question = 'Title';
-      if (type === 'written' && watch()) { c['Grade by hand'] = ''; return c; }
+      if (type === 'written' && watch() && !two()) { c['Grade by hand'] = ''; return c; }
       if (isTb(type)) c[QE_TABLE.CFG] = QE_TABLE.blank(type);
       if (type === 'written') c['Grade by hand'] = 'x';
-      if (work() && !game() && type !== 'note') c['Students can check'] = 'x';   // a new Classwork question has Check answer (Donny, 2026-12-23), like an imported one
+      if (work() && (!game() || two()) && type !== 'note') c['Students can check'] = 'x';   // a new Classwork question has Check answer (Donny, 2026-12-23), like an imported one
       return c;
     }
     function add(where) {

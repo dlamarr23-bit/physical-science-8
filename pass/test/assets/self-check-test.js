@@ -146,9 +146,11 @@
     var viewing = false, savedA = {}, keptBack = false, keptDue = false;
     // A title and text card (kind note) is read, not answered: no number, not counted
     function isNote(it) { return !!it && it.kind === 'note'; }
-    function qCount() { return items.filter(function (x) { return !isNote(x); }).length; }
+    // The questions after a Video Check's video go on counting where the video stopped (part2.first)
+    var FIRST = A.part2 && A.part2.first || 0;
+    function qCount() { return items.filter(function (x) { return !isNote(x); }).length + (fixing ? 0 : FIRST); }
     // Fixing missed questions: the server sends each one's number in the whole assignment (no), so "question 7" is still 7
-    function qNo(k) { if (isNote(items[k])) return 0; if (fixing && items[k] && Number(items[k].no) > 0) return Number(items[k].no); var n = 0; for (var i = 0; i <= k && i < items.length; i++) if (!isNote(items[i])) n++; return n; }
+    function qNo(k) { if (isNote(items[k])) return 0; if (fixing && items[k] && Number(items[k].no) > 0) return Number(items[k].no) + FIRST; var n = fixing ? 0 : FIRST; for (var i = 0; i <= k && i < items.length; i++) if (!isNote(items[i])) n++; return n; }
     function qOf(k) {
       if (!fixing || !(Number(items[k].no) > 0)) return (fixing ? 'Fix ' : 'Question ') + qNo(k) + ' of ' + qCount();
       var n = 0; for (var i = 0; i <= k; i++) if (!isNote(items[i])) n++;
@@ -224,7 +226,7 @@
       preview: preview, nexts: function () { return nextBtns; }, list: function () { questionList(); }, done: function () { submitDialog(); }, again: function () { if (!app || submitted) return; if (LEVELS.locked(items[cur])) cur = Math.max(0, LEVELS.first()); bar.classList.remove('reviewing'); backBtns.concat(nextBtns).forEach(function (b) { b.hidden = false; }); render(); if (PROG) PROG.paint(); }
     }) : null;
     var PROG = window.SCK_PROGRESS ? SCK_PROGRESS({
-      el: el, modal: modal, T: function () { return T; }, left: ckLeft, points: function () { return A.points; }, title: function () { return A.title; }, items: function () { return items; }, answered: answered, ck: ckOf, same: ckSame,
+      el: el, modal: modal, T: function () { return T; }, left: ckLeft, points: function () { return A.points; }, video: function () { return !fixing && A.part2 || null; }, title: function () { return A.title; }, items: function () { return items; }, answered: answered, ck: ckOf, same: ckSame,
       cur: function () { return cur; }, fixing: function () { return fixing; }, preview: preview, levels: LEVELS, openList: questionList, num: api.num, order: function (list, seed) { return shuffled(list, (T.seed || '') + '|' + seed); }
     }) : null;
     var SAY = window.SCK_SAY ? SCK_SAY({ el: el, button: button, on: function () { return T.say && !submitted; }, locked: isLocked, area: function () { return area; } }) : null;
@@ -405,6 +407,7 @@
       if (T.leave !== 'off') rules.push('Using the GoGuardian button at the top doesn\'t count as leaving.');
       if (T.oneSitting) rules.push(W('Finish in one sitting: if you close or reload the page, your test pauses until your teacher lets you back in.'));
       if (T.noBack) rules.push('You can\'t go back to a question once you move on.');
+      if (A.part2) rules.unshift('These are the questions after the video. The video is beside them, so you can watch any part again. Both parts make one grade.');
       if (rules.length) { var ul = el('ul', 'sck-ts-rules'); rules.forEach(function (r) { ul.appendChild(el('li', null, r)); }); card.appendChild(ul); }
       var started = !!st.started && !preview;
       if (started) card.appendChild(el('p', 'sck-ts-resume', W('You started this test at ') + api.clock(st.started) + '. Your answers are saved' + (endAt ? ', and you have ' + mmss((endAt - now()) / 1000) + ' left.' : '.')));
@@ -430,6 +433,7 @@
       var go = button(started ? W('Continue test') : W('Start test'), 'go');
       if (!A.open && !preview) { go.disabled = true; msg.textContent = A.closedNote || W('This test is closed.'); }
       row.appendChild(notNow);
+      if (A.part2) row.appendChild(videoLink());
       if (T.view && !preview && items.length) row.appendChild(viewButton());
       row.appendChild(go);
       card.appendChild(row);
@@ -2482,6 +2486,7 @@
       if (PROG) PROG.heads(g);
       body.appendChild(g);
       var btns = [{ label: 'Close' }];
+      if (A.part2 && !embed) btns.push({ label: 'Questions in the video', go: toVideo });
       if (!T.noBack && !viewing) btns.push({ label: 'Review all answers', cls: 'go', go: showReview });
       m = modal(fixing ? 'Questions to fix' : 'Questions', body, btns, { wide: true, focus: g.querySelector('.here') });
     }
@@ -2716,6 +2721,7 @@
         row.appendChild(again0);
       } else {
         var list2 = el('a', 'sck-ts-btn soft', 'Back to Google Classroom'); list2.href = d.classroom || A.classroom || 'https://classroom.google.com/h'; row.appendChild(list2);
+        if (A.part2) row.appendChild(videoLink());
         if (T.view && items.length) row.appendChild(viewButton());
         if (d.again) {
           var re = button(W('Retake the test'), 'soft');
@@ -2733,6 +2739,24 @@
       box.appendChild(row);
       root.appendChild(box);
       var h = box.querySelector('h1'); h.tabIndex = -1; h.focus();
+    }
+    // Back to the questions in the video (a Video Check with a second part)
+    function videoLink() {
+      var v = el('a', 'sck-ts-btn soft', 'Questions in the video');
+      v.href = '/pass/test/video/?a=' + A.id + location.hash;
+      return v;
+    }
+    // ...from a question: what was typed is saved first
+    function toVideo() {
+      var t0 = Date.now();
+      (function turn() {
+        if (!viewing && !preview && (dirty || inflight || upflight || checking)) {
+          if (dirty && !inflight) saveNow();
+          if (Date.now() - t0 > 20000) { setStatus('Not saved yet. Try again in a minute.', 'warn'); return; }
+          setStatus('Saving...', ''); setTimeout(turn, 200); return;
+        }
+        location.assign(videoLink().href);
+      })();
     }
     // VIEW MY WORK (Classwork, once it closed): every question as the student left it. Everything is locked and nothing is sent.
     function viewButton() {
@@ -2950,11 +2974,11 @@
         // Students who need the teacher first: paused, then working, then submitted, then not started.
         var RANK = { 'Paused': 0, 'On a break': 1, 'In progress': 1, 'Submitted': 2, 'Time ran out': 2, 'Not started': 3 };
         var rows = data.rows.filter(function (x) { return chosen === 'all' || String(x.period) === chosen; });
-        rows.sort(function (x, y) { return (RANK[x.status] - RANK[y.status]) || String(x.period).localeCompare(String(y.period), undefined, { numeric: true }) || String(x.name).localeCompare(String(y.name)); });
+        rows.sort(function (x, y) { return ((x.status in RANK ? RANK[x.status] : 1) - (y.status in RANK ? RANK[y.status] : 1)) || String(x.period).localeCompare(String(y.period), undefined, { numeric: true }) || String(x.name).localeCompare(String(y.name)); });
         var n = { 'Not started': 0, 'In progress': 0, 'Paused': 0, 'Submitted': 0, 'Time ran out': 0, 'On a break': 0 };
         // his Test class is on the list but not in the counts, unless he picked it (or it is the only one)
         var real = chosen === 'all' && rows.some(function (x) { return x.period !== 'Test'; });
-        rows.forEach(function (x) { if (!real || x.period !== 'Test') n[x.status] = (n[x.status] || 0) + 1; });
+        rows.forEach(function (x) { if (x.status === 'Watching') x.status = 'In progress'; if (!real || x.period !== 'Test') n[x.status] = (n[x.status] || 0) + 1; });
         [['Not started', 'idle', 0], ['In progress', 'busy', n['On a break']], ['Paused', 'pause', 0], ['Submitted', 'sub', n['Time ran out']]].forEach(function (k) {
           var c = el('span', 'sck-ts-chip ' + k[1]);
           c.appendChild(el('b', null, String(n[k[0]] + k[2])));
@@ -2975,6 +2999,7 @@
           tr.appendChild(who);
           var stc = el('td'), chip = el('span', 'sck-ts-chip ' + ({ 'Not started': 'idle', 'In progress': 'busy', 'On a break': 'busy', 'Paused': 'pause', 'Submitted': 'sub', 'Time ran out': 'sub' })[x.status], x.status);
           stc.appendChild(chip);
+          if (x.vd && x.status === 'In progress') stc.appendChild(el('div', 'sck-ts-why', x.vd.done || x.vd.second ? 'On the questions after the video' : 'Watching the video' + (x.vd.share != null ? ', ' + Math.round(x.vd.share * 100) + '%' : '')));
           if (x.why) stc.appendChild(el('div', 'sck-ts-why', x.why));
           if (data.attempts > 1 && x.att) stc.appendChild(el('div', 'sck-ts-why', attWords(x)));
           tr.appendChild(stc);
@@ -3003,7 +3028,7 @@
           if (x.status === 'Paused') act.appendChild(actBtn('Let back in', 'checkTestResume', x));
           var done = x.status === 'Submitted' || x.status === 'Time ran out';
           // Let retake: only when the student can't start one on their own right now.
-          if (done && !(selfRetake && x.att < data.attempts)) act.appendChild(actBtn('Let retake', 'checkTestRetake', x,
+          if (done && !x.vd && !(selfRetake && x.att < data.attempts)) act.appendChild(actBtn('Let retake', 'checkTestRetake', x,
             name + ' can take the test again now (attempt ' + (x.att + 1) + '). Their submitted answers stay in their record, and the new attempt becomes their grade.'));
           if (!done && data.minutes !== 0 && T.minutes) act.appendChild(timeBtn(x));
           if (x.status === 'In progress') {
