@@ -567,6 +567,13 @@ async function api(request, env, url) {
     if (!/^[0-9a-f]{40}$/.test(b) || request.headers.get('Upgrade') !== 'websocket') return json({ error: 'Not found.' }, 404);
     return env.LIVE.get(env.LIVE.idFromName('vc:' + b)).fetch(request);
   }
+  // Check answer in the assignments program (game-server/src/checkroom.js, 2026-12-29). Google's server fills the room; a student's page asks it with
+  // the signed ticket it got there. The room checks both itself. Kept near California: every student is there.
+  if (a === 'check' && b && !c && method === 'POST') {
+    if (!env.LIVE) return json({ error: 'off' }, 503);
+    if (!/^[0-9a-f]{40}$/.test(b)) return json({ error: 'Not found.' }, 404);
+    return env.LIVE.get(env.LIVE.idFromName('qc:' + b), { locationHint: 'wnam' }).fetch(request);
+  }
   // Class Pass and the class leaderboard (no teacher password needed for these).
   if (a === 'pass') return passApi(request, env, url, b);
   if (a === 'board' && !b && method === 'GET') return boardsApi(request, env, url);

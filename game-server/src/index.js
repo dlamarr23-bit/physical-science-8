@@ -34,6 +34,7 @@ import { royale } from './royale.js';
 import { molehunt } from './molehunt.js';
 import { SurgeRoom } from './surge.js';
 import { VideoRoom } from './vcroom.js';
+import { CheckRoom } from './checkroom.js';
 export { Leaderboard } from './board.js';
 
 const LIFETIME_MS = 3 * 60 * 60 * 1000;
@@ -232,6 +233,8 @@ export class LiveGame extends DurableObject {
     if (url.pathname.startsWith('/board/')) return this.env.BOARD.get(this.env.BOARD.idFromName('main')).fetch(request);
     // A Video Check live lesson room (vcroom.js): the site passes /api/vclive/<room>/ws straight through.
     if (url.pathname.startsWith('/api/vclive/') && request.headers.get('Upgrade') === 'websocket') return this.vcRoom().connect(url, request);
+    // Fast answer checks (checkroom.js): the site passes /api/check/<room> straight through.
+    if (url.pathname.startsWith('/api/check/')) return this.qcRoom().fetch(url, request);
     if (url.pathname === '/init' && request.method === 'POST') return this.init(await request.json());
     // The Teacher Remote (Mole Hunt, C): the site asks for the host key only
     // after checking the teacher password, so a phone can join as the host.
@@ -321,6 +324,7 @@ export class LiveGame extends DurableObject {
 
   async alarm() {
     if (await this.ctx.storage.get('vc')) return this.vcRoom().alarm();
+    if (await this.ctx.storage.get('qc')) return this.qcRoom().alarm();
     const g = await this.load();
     if (!g) return;
     const now = Date.now();
@@ -2074,6 +2078,12 @@ LiveGame.prototype.surgeRoom = function () {
 LiveGame.prototype.vcRoom = function () {
   if (!this.vc) this.vc = new VideoRoom(this);
   return this.vc;
+};
+
+// Fast answer checks (checkroom.js, Donny 2026-12-29): one room for each assignment, named 'qc:<room>', told apart by the 'qc' entry.
+LiveGame.prototype.qcRoom = function () {
+  if (!this.qc) this.qc = new CheckRoom(this);
+  return this.qc;
 };
 
 // This Worker has no pages of its own. The Pages site reaches the games
