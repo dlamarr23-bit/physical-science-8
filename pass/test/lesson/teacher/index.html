@@ -288,7 +288,11 @@ function cpMarkRead(notes) {
     if (l.indexOf(CP_MARK_DATA) === 0) {
       var m = null;
       try { m = cpMarkClean(JSON.parse(l.slice(CP_MARK_DATA.length))); } catch (e) { m = null; }
-      if (m) return { mark: m, from: "classpass" };
+      if (m) {
+        // Before 2026-12-29 Pear Deck's older one-line notes were read as "Option 1, Option 2", and that was written here: its real choices win.
+        var real = m.t === "poll" && !m.m && m.o.join("|") === "Option 1|Option 2" ? cpPearDeck(notes) : null;
+        return { mark: real && real.o && real.o.length ? real : m, from: "classpass" };
+      }
     }
   }
   var pd = cpPearDeck(notes);
@@ -301,9 +305,10 @@ function cpPearDeck(notes) {
   if (!kind) return null;
   var k = kind[1].toLowerCase();
   var opts = function (label) {
-    var got = new RegExp("🍐🍐\\s*" + label + "\\s*:?\\s*(.*)", "i").exec(text);
+    // newer notes give the choices their own line (two pears); older ones have them right after "Slide." and end with a comma
+    var got = new RegExp(label + "\\s*:?\\s*(.*)", "i").exec(text);
     if (!got) return null;
-    return got[1].split(/,\s*(?=[A-Z]\s*:\s)/).map(function (x) { return x.replace(/^[A-Z]\s*:\s*/, "").trim(); }).filter(function (x) { return x; });
+    return got[1].split(/\s*(?:🍐|Correct options are)/i)[0].replace(/[,\s]+$/, "").split(/,\s*(?=[A-Z]\s*:\s)/).map(function (x) { return x.replace(/^[A-Z]\s*:\s*/, "").trim(); }).filter(function (x) { return x; });
   };
   if (/draw/.test(k)) return cpMarkClean({ t: "draw", k: 3 });
   if (/text/.test(k)) return cpMarkClean({ t: "text", w: 6, st: [] });
