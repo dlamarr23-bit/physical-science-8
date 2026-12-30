@@ -73,6 +73,7 @@
     ['data table', 'other', '📊', 'Data table', 'a table they fill in'], ['trials table', 'other', '⏱️', 'Timed trials table', 'times with a stopwatch'], ['graph', 'other', '📈', 'Graph', 'draws numbers from an earlier question'],
     // 2026-12-23 (question-editor-extras.js)
     ['photo', 'other', '📷', 'Photo or screenshot', 'they add a picture of their work'],
+    ['click the picture', 'other', '👆', 'Click the picture', 'they click the right areas of a picture'],
     ['elements', 'other', '⚛️', 'List the elements', 'element names'],
     ['element word', 'other', '🔤', 'Element word', 'a word spelled with element symbols']
   ];
@@ -80,10 +81,10 @@
   // only, a review game is choices, an escape room locks a choice except on the last problem, so it is offered).
   var QTYPES_FOR = {
     'Assessment': ['typed', 'multiple choice', 'multiple select', 'true/false', 'short', 'dropdown', 'grid', 'label', 'draw', 'note',
-      'matching', 'sort into groups', 'put in order', 'drag words', 'drag labels', 'mixed', 'data table', 'trials table', 'graph', 'stars', 'photo', 'exact', 'elements', 'element word']
+      'matching', 'sort into groups', 'put in order', 'drag words', 'drag labels', 'mixed', 'data table', 'trials table', 'graph', 'stars', 'photo', 'exact', 'elements', 'element word', 'click the picture']
   };
   // The Answer type cell of the question kinds of 2026-12-22 -> the kind (tests only)
-  var NEW_KINDS = { 'matching': 'match', 'sort into groups': 'sort', 'put in order': 'order', 'drag words': 'dragwords', 'drag labels': 'labeldrag', 'mixed': 'mixed', 'photo': 'upload', 'elements': 'elements', 'element word': 'elementword' };
+  var NEW_KINDS = { 'matching': 'match', 'sort into groups': 'sort', 'put in order': 'order', 'drag words': 'dragwords', 'drag labels': 'labeldrag', 'mixed': 'mixed', 'photo': 'upload', 'elements': 'elements', 'element word': 'elementword', 'click the picture': 'areas' };
   // Any wording the grader reads as one of them (SelfCheckKinds.gs)
   var NEW_KIND_WORDS = [
     ['match', /^(match|matching|match(ing)? pairs?|match(ing)? items?)$/], ['sort', /^(sort|sorting|sort into (groups?|categories)|groups|categories|categorize)$/],
@@ -91,7 +92,8 @@
     ['order', /^(order|ordering|put in order|put (them|these) in order|sequence|steps in order)$/], ['mixed', /^(mixed|mixed (question|answers?)|multi-?part|multi part)$/],
     // SelfCheckStars.gs, SelfCheckUploads.gs, SelfCheckMedia.gs
     ['stars', /^(stars?|star[\s_-]+game)$/], ['upload', /^(upload|picture|photo|image)([\s_-]+upload)?$/], ['exact', /^exact([\s_-]+(match|answer|spelling))?$/],
-    ['elements', /^(elements?|element[\s_-]+names?|elements[\s_-]+list|list[\s_-]+(of[\s_-]+)?elements)$/], ['elementword', /^(element[\s_-]*words?|element[\s_-]+spelling|elements?[\s_-]+spelling|spell[\s_-]+with[\s_-]+elements)$/]
+    ['elements', /^(elements?|element[\s_-]+names?|elements[\s_-]+list|list[\s_-]+(of[\s_-]+)?elements)$/], ['elementword', /^(element[\s_-]*words?|element[\s_-]+spelling|elements?[\s_-]+spelling|spell[\s_-]+with[\s_-]+elements)$/],
+    ['areas', /^(click the picture|click on the picture|click on a picture|hot ?spots?)$/]   // SelfCheckAreas.gs
   ];
   function newKindOf(t) { t = String(t || '').toLowerCase().trim(); var hit = NEW_KIND_WORDS.filter(function (x) { return x[1].test(t); })[0]; return hit ? hit[0] : ''; }
   function qtypesFor(k) { var only = QTYPES_FOR[k]; return QTYPES.filter(function (t) { return only ? only.indexOf(t[0]) !== -1 : t[0] !== 'grid' && t[0] !== 'label' && !NEW_KINDS[t[0]] && !/^(data table|trials table|graph)$/.test(t[0]); }); }
@@ -1110,7 +1112,7 @@
     ];
     var GF_NAME = { choice: 'Multiple choice', select: 'Select all', tf: 'True or false', drop: 'Dropdown', grid: 'Match table', label: 'Label a picture', short: 'Short answer', written: 'Written answer', draw: 'Draw', note: 'Title and text',
       match: 'Matching', sort: 'Sort into groups', order: 'Put in order', dragwords: 'Drag words into a sentence', labeldrag: 'Label a picture', mixed: 'Mixed answers',
-      stars: 'Star game', upload: 'Photo or screenshot', exact: 'Exact answer', elements: 'List the elements', elementword: 'Element word' };
+      stars: 'Star game', upload: 'Photo or screenshot', exact: 'Exact answer', elements: 'List the elements', elementword: 'Element word', areas: 'Click the picture' };
     // The small pictures in the kind picker: what a student sees, drawn in a few lines
     var GF_PICS = (function () {
       var s = function (body) { return '<svg viewBox="0 0 44 30" width="44" height="30" aria-hidden="true">' + body + '</svg>'; };
@@ -1228,7 +1230,7 @@
       return h + '</section>';
     }
     function gfProbHtml(probs) { return probs.length ? '<div class="gf-probs">' + probs.map(function (p) { return '<div class="gf-prob"><b>!</b> ' + esc(p) + '</div>'; }).join('') + '</div>' : ''; }
-    var NEW_KIND_NAMES = { match: 1, sort: 1, order: 1, dragwords: 1, labeldrag: 1, mixed: 1, stars: 1, upload: 1, exact: 1, elements: 1, elementword: 1 };
+    var NEW_KIND_NAMES = { match: 1, sort: 1, order: 1, dragwords: 1, labeldrag: 1, mixed: 1, stars: 1, upload: 1, exact: 1, elements: 1, elementword: 1, areas: 1 };
     // The Blanks cell as a list ([] when it is blank or can't be read)
     function blanksOf(Q, r) { try { var v = JSON.parse(cell(Q, r, 'Blanks') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
     // What the new kinds still need
@@ -1297,7 +1299,7 @@
       // the Sheet's own checks, minus the ones said above in plainer words
       var mine = { choice: /right choice|choice \d/i, select: /right choice|choice \d/i, tf: /right choice/i, drop: /right choice|choice \d|___|blank/i, grid: /right choice|grid rows|choice \d/i, short: /key words/i, written: /key words/i, note: /question/i, label: /boxes on the picture|ideas with key words|key words|no boxes|has no right answer yet|the rule for box|subtracts two boxes/i,
         match: /right choice|choice \d|grid rows|matching question with/i, sort: /right choice|choice \d|grid rows|groups question with/i, order: /put in order question with/i, dragwords: /right choice|choice \d|___/i,
-        labeldrag: /right choice|choice \d|no boxes|no picture/i, mixed: /blanks? \d+ (needs|has)|Blanks cell|___/i, exact: /key words/i, elements: /no elements yet/i, elementword: /key words/i, stars: /star game/i }[k];
+        labeldrag: /right choice|choice \d|no boxes|no picture/i, mixed: /blanks? \d+ (needs|has)|Blanks cell|___/i, exact: /key words/i, elements: /no elements yet/i, elementword: /key words/i, stars: /star game/i, areas: /right choice|choice \d|areas on its picture|with no picture/i }[k];
       if (window.QE_TABLE && QE_TABLE.kind(cell(Q, r, 'Answer type'), '')) mine = null;   // a graph to look at is a note, but its problems say "question"
       (r.problems || []).forEach(function (p) { if (NOT_IN_GAME.test(p)) return; if (tb.length && /it is a (data table|trials table|graph) question and/.test(p)) return; if (out.indexOf(p) === -1 && !(mine && mine.test(p)) && !/no Explanation/i.test(p)) out.push(p); });
       return out;

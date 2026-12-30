@@ -22,6 +22,8 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function num(n) { return String(Math.round(Number(n) * 100) / 100); }
   function letter(k) { return String.fromCharCode(65 + k); }
+  // A choice as a line reads it: "B. Friction"; an area of a picture (SelfCheckAreas.gs) is only "Area 2", the number on the picture
+  function chWords(it, n) { var t = it.choices[n] || ''; return /^Area \d+$/.test(t) ? t : letter(n) + '. ' + t; }
   function nums(raw) { return String(raw || '').split(/\s*,\s*/).map(function (p) { return /^\d+$/.test(p) ? Number(p) - 1 : -1; }); }
   function initials(n) { return String(n || '?').split(/\s+/).filter(String).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join(''); }
   function kindWord(it) { return it.multi ? 'Select all' : KIND[it.kind] || it.kind; }
@@ -229,10 +231,10 @@
       }
       if ((it.kind === 'choice' || it.kind === 'truefalse') && it.choices) {
         var p = nums(raw.replace(/\s+/g, ',')), right = it.right || [];
-        if (!full) return '<span class="rs-ans">' + p.filter(function (n) { return n >= 0; }).map(function (n) { return esc(letter(n) + '. ' + (it.choices[n] || '')); }).join(', ') + '</span>';
+        if (!full) return '<span class="rs-ans">' + p.filter(function (n) { return n >= 0; }).map(function (n) { return esc(chWords(it, n)); }).join(', ') + '</span>';
         return it.choices.map(function (t, n) {
           var mine = p.indexOf(n) !== -1, ok = right.indexOf(n) !== -1;
-          return '<div class="rs-ch' + (ok ? ' right' : mine ? ' wrong' : '') + '"><span>' + letter(n) + '. ' + esc(t) + '</span><span class="faint">' + (ok && mine ? '✓ their answer' : ok ? '✓ right answer' : mine ? '✗ their answer' : '') + '</span></div>';
+          return '<div class="rs-ch' + (ok ? ' right' : mine ? ' wrong' : '') + '"><span>' + esc(chWords(it, n)) + '</span><span class="faint">' + (ok && mine ? '✓ their answer' : ok ? '✓ right answer' : mine ? '✗ their answer' : '') + '</span></div>';
         }).join('');
       }
       var pl = placesOf(it, raw, k);
@@ -334,9 +336,9 @@
       if ((it.kind === 'choice' || it.kind === 'truefalse') && it.choices) {
         var cnt = it.choices.map(function () { return 0; }), tot = 0;
         dn.forEach(function (k) { var c = k.cells[it.id]; if (!c || !c[2]) return; tot++; nums(String(c[2]).replace(/\s+/g, ',')).forEach(function (n) { if (n >= 0 && n < cnt.length) cnt[n]++; }); });
-        it.choices.forEach(function (t, n) { var ok = (it.right || []).indexOf(n) !== -1; h += bar(esc(letter(n) + '. ' + t) + (ok ? ' ✓' : ''), cnt[n], tot, ok ? 'ok' : 'no', cnt[n] + (cnt[n] === 1 ? ' student' : ' students')); });
+        it.choices.forEach(function (t, n) { var ok = (it.right || []).indexOf(n) !== -1; h += bar(esc(chWords(it, n)) + (ok ? ' ✓' : ''), cnt[n], tot, ok ? 'ok' : 'no', cnt[n] + (cnt[n] === 1 ? ' student' : ' students')); });
         var worst = -1; cnt.forEach(function (v, n) { if ((it.right || []).indexOf(n) === -1 && v && (worst < 0 || v > cnt[worst])) worst = n; });
-        if (worst >= 0) h += '<p class="faint">Most common wrong answer: ' + esc(letter(worst) + '. ' + it.choices[worst]) + ' (' + cnt[worst] + ').</p>';
+        if (worst >= 0) h += '<p class="faint">Most common wrong answer: ' + esc(chWords(it, worst)) + ' (' + cnt[worst] + ').</p>';
       } else if (placesOf(it, '', null)) {
         var spots = placesOf(it, '', null);
         spots.forEach(function (sp, j) {

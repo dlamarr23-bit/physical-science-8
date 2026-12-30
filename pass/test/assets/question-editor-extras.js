@@ -5,17 +5,25 @@
      Hint 2, Hint 3          the hints after Hint
      Box hints               a line for each box; "(none)" holds the place of a box with none
      Rubric rows             a line for each key point, "(none)" for one with none
+     Click areas             click the picture: a line for each area, its corners in percents of the picture (Choice N = "Area N")
    What students see: question-extras.js. The server: apps-script/SelfCheckStars.gs, SelfCheckExtras.gs. */
 (function () {
   'use strict';
   var LIB = 'https://sim-library-87y.pages.dev/';
   var GAMES = [['atom-challenge', 'Atom Challenge', 'build atoms and ions'], ['equation-balancer', 'Equation Balancer', 'balance chemical equations'], ['matter-drop', 'Matter Drop', 'sort falling matter, with a class leaderboard']];
   var LINK = 'Question button link', LABEL = 'Question button text', RUB = 'Rubric rows', BOX = 'Box hints';
-  var KEYS1 = 'Idea 1 key words';
+  var KEYS1 = 'Idea 1 key words', AREAS = 'Click areas', MAX_AREAS = 12, MAX_CORNERS = 60;
   var CLOCK = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M15 1H9v2h6zm-4 13h2V8h-2zm8-6.6 1.4-1.4L19 4.6 17.6 6A9 9 0 1 0 19 7.4zM12 20a7 7 0 1 1 0-14 7 7 0 0 1 0 14z"/></svg>';
 
   function lines(v) { v = String(v == null ? '' : v); return v ? v.split(/\r?\n/).map(function (x) { x = x.trim(); return x === '-' || x === '(none)' ? '' : x; }) : []; }
   function unlines(list) { list = list.map(function (x) { return String(x || '').replace(/\s*\n\s*/g, ' ').trim(); }); while (list.length && !list[list.length - 1]) list.pop(); return list.map(function (x) { return x || '(none)'; }).join('\n'); }
+  // The Click areas cell as a list of corners ([] for a line that can't be read)
+  function readAreas(v) {
+    return String(v == null ? '' : v).split(/\r?\n/).map(function (l) { return l.trim(); }).filter(String).map(function (l) {
+      var p = l.split(/\s+/).map(function (c) { var m = /^(\d{1,3}(?:\.\d+)?),(\d{1,3}(?:\.\d+)?)$/.exec(c); return m && +m[1] <= 100 && +m[2] <= 100 ? [+m[1], +m[2]] : null; });
+      return p.length >= 3 && p.indexOf(null) === -1 ? p : [];
+    });
+  }
   function secsOf(link) { var m = /^timer\s*:\s*(\d+)$/i.exec(String(link || '').trim()); return m ? Math.min(86400, +m[1]) : 0; }
   function gameOf(link) {
     link = String(link || '').trim();
@@ -27,7 +35,7 @@
 
   // X: { esc, get(r, col), put(r, col, v, wait), sub(title, say), plus(act, words, more), xBtn(act, i, say), keysHtml(f, ph), gaps(r), work(), hand(r), pan() (what is open on the card), row() }
   window.QE_EXTRAS = function (X) {
-    var esc = X.esc, get = X.get, put = X.put, more = {};   // more: empty answer lines waiting to be typed in, by question
+    var esc = X.esc, get = X.get, put = X.put, draft = {}, more = {};   // more: empty answer lines waiting to be typed in, by question
     function inp(f, v, ph, say, cls) { return '<input class="qe-in box ' + (cls || '') + '" type="text" value="' + esc(v) + '" data-f="' + f + '" placeholder="' + esc(ph || '') + '" aria-label="' + esc(say || ph || '') + '">'; }
     function exacts(r) { var out = []; for (var i = 1; i <= 20; i++) String(get(r, 'Idea ' + i + ' key words')).split(/\r?\n|;/).forEach(function (x) { if (x.trim()) out.push(x.trim()); }); return out; }
     function saveExacts(r, list) { put(r, KEYS1, list.map(function (x) { return x.trim(); }).filter(String).join('\n'), 300); for (var i = 2; i <= 20; i++) if (get(r, 'Idea ' + i + ' key words')) put(r, 'Idea ' + i + ' key words', '', 300); }
@@ -45,6 +53,18 @@
         if (now === 'own') h += '<label class="qe-xlab">The game\'s link' + inp('x:link', link, 'https://sim-library-87y.pages.dev/...', 'The game\'s link') + '</label>' + (gameOk(link) ? '' : '<p class="qe-tip bad">Only a game from your sim library works (a link with pages.dev in it).</p>');
         return h + '<p class="qe-tip">The game sends each level\'s best stars here by itself. Only the best counts, and students can play again any time before it closes. <a href="' + esc(now === 'own' ? link || LIB : LIB + now + '/') + '" target="_blank" rel="noopener">Try the game</a></p>';
       }
+      if (k === 'areas') {
+        var src = X.pic(r), ar = readAreas(get(r, AREAS)), ch = X.choices(r), dr = draft[r.id] || [];
+        if (!src) return '<button type="button" class="qe-drop" data-qe="pic"><span>Add the picture students click</span><small>Click, or drag a picture here</small></button>';
+        var at = function (p) { return p.map(function (c) { return c.join(','); }).join(' '); }, first = function (p) { return p.slice().sort(function (a, b) { return a[0] + a[1] - b[0] - b[1]; })[0]; };
+        var pic = '<div class="qe-xar"><img src="' + esc(src) + '" alt="Picture students click" draggable="false"><svg viewBox="0 0 100 100" preserveAspectRatio="none">' +
+          ar.map(function (p, i) { return p.length ? '<polygon class="qk-area' + (ch[i] && ch[i].right ? ' right' : '') + '" points="' + at(p) + '"/>' : ''; }).join('') + (dr.length ? '<polyline class="qk-area draft" points="' + at(dr) + '"/>' : '') + '</svg>' +
+          ar.map(function (p, i) { return p.length ? '<span class="qk-anum' + (ch[i] && ch[i].right ? ' right' : '') + '" style="left:' + first(p)[0] + '%;top:' + first(p)[1] + '%">' + (i + 1) + '</span>' : ''; }).join('') +
+          dr.map(function (c, i) { return '<i class="' + (i ? '' : 'one') + '" style="left:' + c[0] + '%;top:' + c[1] + '%"></i>'; }).join('') + '</div>';
+        return '<p class="qe-tip">Drag a box over an area. For another shape, click its corners one by one, then click the first corner again.</p><div class="qe-lab"><div>' + pic +
+          '<div class="qe-row">' + (dr.length ? '<button type="button" class="b sm main" data-qe="xarend"' + (dr.length < 3 ? ' disabled' : '') + '>Finish this area</button><button type="button" class="b sm" data-qe="xarno">Start it over</button>' : '<button type="button" class="b sm" data-qe="pic">Replace the picture</button>') + '</div></div><div class="qe-labr">' +
+          X.sub('Areas', 'click ✓ on every right one') + (ar.length ? '<div class="qe-lns">' + ar.map(function (_, i) { var on = !!(ch[i] && ch[i].right); return '<div class="qe-ln' + (on ? ' right' : '') + '"><div class="qe-lb"><span class="qe-fix">Area ' + (i + 1) + '</span></div>' + X.ok(on, 'xarok', i, 'Area ' + (i + 1) + ' is a right one') + X.xBtn('xardel', i, 'Take out area ' + (i + 1)) + '</div>'; }).join('') + '</div>' : '<p class="qe-tip">No areas yet.</p>') + '</div></div>';
+      }
       if (k === 'upload') return '<div class="qe-soft tall">Students add a photo or a screenshot here<br><small>They can drag it in, paste it, or choose a file.</small></div><p class="qe-tip">You give the points when you look at the pictures (Results, then Questions).</p>';
       if (k === 'exact') {
         var a = shownExacts(r);
@@ -54,6 +74,44 @@
       if (k === 'elements') return X.sub('The elements', 'students have to name every one') + X.keysHtml(KEYS1, '+ element name, then Enter') + '<p class="qe-tip">Use names, like carbon and oxygen. Students can type them in any order. Naming only some earns part of the points.</p>';
       if (k === 'elementword') return X.sub('Element word') + '<p class="qe-tip">Students type a word, then spell it with element symbols, like bacon and BaCoN. Any word that works is right.</p><label class="qe-inl">The word needs at least <input class="qe-in box num" type="number" min="1" max="20" value="' + fewest(r) + '" data-f="x:min"> letters</label>';
       return '';
+    }
+    /* ---------- click the picture: drawing the areas ---------- */
+    // Choice N and Right choice go along, so the server reads it as a multiple select question. A new area goes last: saved answers are numbers.
+    function saveAreas(r, list, right) {
+      put(r, AREAS, list.map(function (p) { return p.map(function (c) { return c.map(function (x) { return Math.round(Math.max(0, Math.min(100, x)) * 100) / 100; }).join(','); }).join(' '); }).join('\n'), 200);
+      X.saveChoices(r, list.map(function (_, i) { return { t: 'Area ' + (i + 1), pic: '', fb: '', right: !!right[i] }; }));
+    }
+    function areaIn(r, p, change, toast) {
+      var list = readAreas(get(r, AREAS)), right = X.choices(r).map(function (c) { return c.right; });
+      delete draft[r.id];
+      if (list.length >= MAX_AREAS) { toast('A picture can have ' + MAX_AREAS + ' areas.'); change(function () {}); return; }
+      change(function () { saveAreas(r, list.concat([p]), right); });
+    }
+    // A drag is a box; a click is a corner
+    function point(e, r, change, toast) {
+      var w = e.target.closest && e.target.closest('.qe-xar'); if (!w || e.button) return;
+      var b = w.querySelector('img').getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, ghost = null; if (!b.width || !b.height) return;
+      e.preventDefault();
+      var pc = function (x, y) { return [Math.max(0, Math.min(100, (x - b.left) / b.width * 100)), Math.max(0, Math.min(100, (y - b.top) / b.height * 100))]; };
+      var mv = function (ev) {
+        if (!ghost && Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) < 6) return;
+        if (!ghost) { ghost = document.createElement('div'); ghost.className = 'qe-xghost'; w.appendChild(ghost); }
+        var p = pc(x0, y0), q = pc(ev.clientX, ev.clientY);
+        ghost.style.cssText = 'left:' + Math.min(p[0], q[0]) + '%;top:' + Math.min(p[1], q[1]) + '%;width:' + Math.abs(p[0] - q[0]) + '%;height:' + Math.abs(p[1] - q[1]) + '%';
+      };
+      var up = function (ev) {
+        document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
+        if (ghost) ghost.remove();
+        if (ev.type === 'pointercancel') return;
+        var p = pc(x0, y0), q = pc(ev.clientX, ev.clientY), d = draft[r.id] || [];
+        if (ghost) {
+          if (Math.abs(p[0] - q[0]) * b.width < 800 || Math.abs(p[1] - q[1]) * b.height < 800) { toast('That box is too small to click. Drag a bigger one.'); return; }
+          areaIn(r, [[p[0], p[1]], [q[0], p[1]], [q[0], q[1]], [p[0], q[1]]], change, toast);
+        } else if (d.length >= 3 && Math.hypot((d[0][0] - p[0]) * b.width, (d[0][1] - p[1]) * b.height) < 1200) areaIn(r, d, change, toast);
+        else if (d.length >= MAX_CORNERS) toast('An area can have ' + MAX_CORNERS + ' corners. Click Finish this area.');
+        else { draft[r.id] = d.concat([p.map(function (x) { return Math.round(x * 100) / 100; })]); change(function () {}); }
+      };
+      document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
     }
     /* a closed card (key: with the right answer) and Student view, or null */
     function look(r, k, key, mine) {
@@ -142,6 +200,16 @@
     // Answers { f: the box to go to } when it did something
     function run(act, d, r, k, change) {
       var pan = X.pan(), i = +d.i;
+      if (act === 'xarno') { delete draft[r.id]; change(function () {}); return { f: '' }; }
+      if (act === 'xarend') { if ((draft[r.id] || []).length > 2) areaIn(r, draft[r.id], change, function () {}); return { f: '' }; }
+      if (act === 'xarok' || act === 'xardel') {
+        change(function () {
+          var list = readAreas(get(r, AREAS)), right = list.map(function (_, j) { return !!(X.choices(r)[j] || {}).right; });
+          if (act === 'xarok') right[i] = !right[i]; else { list.splice(i, 1); right.splice(i, 1); }
+          saveAreas(r, list, right);
+        });
+        return { f: '' };
+      }
       if (act === 'xgame') { change(function () { pan.own = d.v === 'own'; if (d.v !== 'own') put(r, LINK, d.v === GAMES[0][0] ? '' : LIB + d.v + '/', 200); else if (gameOf(get(r, LINK)) !== 'own') put(r, LINK, '', 200); }); return { f: d.v === 'own' ? 'x:link' : '' }; }
       if (act === 'xexadd') { more[r.id] = shownExacts(r).length + 1; change(function () {}); return { f: 'x:ex:' + (more[r.id] - 1) }; }
       if (act === 'xexdel') { change(function () { var a = shownExacts(r); a.splice(i, 1); more[r.id] = a.length; saveExacts(r, a); }); return { f: '' }; }
@@ -154,7 +222,8 @@
     }
     // Another kind was picked. from: before its cells are made again; to: after. h: what the question held (holds in question-editor.js)
     function from(r, was, to) {
-      delete more[r.id];
+      delete more[r.id]; delete draft[r.id];
+      if (was === 'areas') { put(r, AREAS, '', 200); X.saveChoices(r, []); }
       var link = get(r, LINK).trim();
       if (was === 'elementword' && to !== was) put(r, KEYS1, '', 200);
       if (link && (was === 'stars' || to === 'stars')) { put(r, LINK, '', 200); put(r, LABEL, '', 200); }
@@ -164,19 +233,25 @@
       if (k === 'exact' && right.length) saveExacts(r, right);
       if (k === 'elements' && right.length) put(r, KEYS1, right.join(', '), 200);
       if (k === 'elementword') put(r, KEYS1, '', 200);
+      if (k === 'areas') saveAreas(r, [], []);
       if ((k === 'stars' || k === 'upload') && !get(r, 'Points').trim()) put(r, 'Points', '1', 200);
     }
-    return { ans: ans, look: look, foot: foot, timer: timer, steps: steps, boxes: boxes, rubTop: rubTop, rubIn: rubIn, lineOut: function (r, what, i) { lineOut(r, what === 'rubric' ? RUB : BOX, i); }, gapsMoved: gapsMoved,
+    return { ans: ans, areas: function (r) { return readAreas(get(r, AREAS)); }, point: point, look: look, foot: foot, timer: timer, steps: steps, boxes: boxes, rubTop: rubTop, rubIn: rubIn, lineOut: function (r, what, i) { lineOut(r, what === 'rubric' ? RUB : BOX, i); }, gapsMoved: gapsMoved,
       write: write, run: run, from: from, to: to, words: function (r, k) { return k === 'exact' ? exacts(r) : k === 'elements' ? get(r, KEYS1).split(/\s*[,;\n]\s*/).filter(String) : null; },
       timerOn: function (r) { return !!secsOf(get(r, LINK)); }, rubric: function (r, on) { X.pan().rub = on; if (!on) put(r, RUB, '', 200); } };
   };
-  window.QE_EXTRAS.KINDS = [['exact', 'Exact answer', 'exact'], ['elements', 'List the elements', 'elements'], ['elementword', 'Element word', 'element word'], ['upload', 'Photo or screenshot', 'photo'], ['stars', 'Star game', 'stars']];
+  window.QE_EXTRAS.KINDS = [['exact', 'Exact answer', 'exact'], ['elements', 'List the elements', 'elements'], ['elementword', 'Element word', 'element word'], ['upload', 'Photo or screenshot', 'photo'], ['stars', 'Star game', 'stars'], ['areas', 'Click the picture', 'click the picture']];
   window.QE_EXTRAS.CLOCK = CLOCK;
   // What still needs fixing on one of these (assignments-page.js gfNewProblems). get(col), work: it is Classwork
   window.QE_EXTRAS.problems = function (k, get, work) {
     var keys = get(KEYS1).trim();
     if (k === 'exact') { for (var i = 1; i <= 20; i++) if (get('Idea ' + i + ' key words').trim()) return []; return ['No right answer typed yet']; }
     if (k === 'elements' && !keys) return ['No elements typed yet'];
+    if (k === 'areas') {
+      if (!get('Picture (Drive or https link)').trim()) return ['No picture yet'];
+      if (readAreas(get(AREAS)).length < 2) return ['Draw at least 2 areas on the picture, a right one and a wrong one'];
+      return get('Right choice').trim() ? [] : ['No right area picked yet'];
+    }
     if (k === 'stars') return work ? gameOk(get(LINK)) ? [] : ['This link isn\'t a game from your sim library, so students get the Atom Challenge'] : ['Star games only work in Classwork. On a test, students can\'t play this and it counts 0 points'];
     return [];
   };

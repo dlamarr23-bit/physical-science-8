@@ -923,6 +923,7 @@
       var cls = status === 'correct' ? 'ck-ok' : status === 'incorrect' ? 'ck-no' : status === 'partial' ? 'ck-part' : '';
       var paint = function (n, x) { ['ck-ok', 'ck-no', 'ck-part'].forEach(function (y) { n.classList.toggle(y, y === x); }); };
       Array.prototype.forEach.call(area.querySelectorAll('.sck-ts-choice'), function (b) { paint(b, b.getAttribute('aria-checked') === 'true' ? cls : ''); b.disabled = !!locked; });
+      Array.prototype.forEach.call(area.querySelectorAll('.qk-area'), function (b) { paint(b, b.getAttribute('aria-checked') === 'true' ? cls : ''); b.setAttribute('aria-disabled', locked ? 'true' : 'false'); });
       Array.prototype.forEach.call(area.querySelectorAll('.sck-ts-short, .sck-ts-essay'), function (b) { paint(b, cls); b.readOnly = !!locked; });
       Array.prototype.forEach.call(area.querySelectorAll('.sck-ts-lbox'), function (b, k) { paint(b, marks ? (b.value.trim() ? (marks[k] ? 'ck-ok' : 'ck-no') : '') : status === 'correct' ? 'ck-ok' : ''); b.readOnly = !!locked; });
       Array.prototype.forEach.call(area.querySelectorAll('.sck-ts-grid tbody tr'), function (tr, k) {
@@ -1113,7 +1114,8 @@
       var parts = [qName(cur) + '.'];
       parts.push(QK(it) ? QKINDS.speak(it, seedOf(it)) : plainQ(it.q));
       if (it.side) parts.push(plainQ(it.side));
-      if (it.kind === 'choice') choiceOrder(it).forEach(function (n, pos) { var c = it.choices[n - 1]; parts.push(LETTERS[pos] + '. ' + (c.t || 'a picture') + '.'); });
+      if (it.areas) parts.push('Click every right area on the picture. There are ' + it.areas.length + ' areas.');
+      else if (it.kind === 'choice') choiceOrder(it).forEach(function (n, pos) { var c = it.choices[n - 1]; parts.push(LETTERS[pos] + '. ' + (c.t || 'a picture') + '.'); });
       if (it.kind === 'truefalse') parts.push('True, or false?');
       if (it.kind === 'grid') it.grid.forEach(function (r) { parts.push(plainQ(r) + '.'); });
       if (it.kind === 'grid') parts.push('The choices are: ' + it.choices.map(function (c) { return c.t; }).join(', ') + '.');
@@ -1791,6 +1793,27 @@
     function picks(it) { return String(answers[it.id] || '').split(/[\s,]+/).filter(Boolean).map(Number); }
     var RENDER = {
       choice: function (it, area) {
+        if (it.areas && it.img && window.QKINDS) {   // click the picture (SelfCheckAreas.gs)
+          area.appendChild(el('p', 'sck-ts-hint', 'Click every right area. Click it again to take it back.'));
+          var xo = function () { return cross[it.id] || []; };
+          var pic = QKINDS.areas(it, {
+            is: function (n) { return picks(it).indexOf(n) !== -1; }, out: function (n) { return xo().indexOf(n) !== -1; }, shut: function () { return submitted || isLocked(it); },
+            pick: function (n) {
+              var had = picks(it), k = had.indexOf(n), rest = had.filter(function (x) { return x !== n; });
+              if (tool === 'cross') {
+                if (xo().indexOf(n) === -1) { cross[it.id] = xo().concat([n]); if (k !== -1) setAnswer(it, rest.join(',')); } else cross[it.id] = xo().filter(function (x) { return x !== n; });
+                changed(); pic.paint(); paintCheck(it);
+                return;
+              }
+              cross[it.id] = xo().filter(function (x) { return x !== n; });
+              setAnswer(it, (k === -1 ? had.concat([n]) : rest).sort(function (x, y) { return x - y; }).join(','));
+              pic.paint(); paintCheck(it);
+            }
+          });
+          pic.setAttribute('role', 'group'); pic.setAttribute('aria-labelledby', qId(it));
+          area.appendChild(pic);
+          return;
+        }
         var multi = !!it.multi, list = el('div', 'sck-ts-choices' + (it.choices.every(function (c) { return c.img; }) ? ' pics' : '') + (Number(it.cols) > 1 ? ' cols' : ''));
         if (Number(it.cols)) list.style.setProperty('--ts-c', String(it.cols));
         list.setAttribute('role', multi ? 'group' : 'radiogroup');
@@ -2549,6 +2572,7 @@
       var xw = QX && QX.words(it, a); if (xw) return xw;
       if (QK(it)) { var qw = QKINDS.words(it, a); return qw.indexOf('\n') === -1 ? qw : '\n' + qw; }
       if (it.kind === 'boxes') return a.split('|').map(function (x, k) { return (k + 1) + '. ' + (x.trim() || '(blank)'); }).join('  ');
+      if (it.areas) return a.split(',').map(function (n) { return 'Area ' + n; }).join(', ');
       if (it.kind === 'choice') { var order = choiceOrder(it); return a.split(',').map(function (n) { var c = it.choices[Number(n) - 1]; var pos = order.indexOf(Number(n)); return c ? (LETTERS[pos] || '') + '. ' + (c.t || 'a picture') : ''; }).filter(Boolean).join('; '); }
       if (it.kind === 'truefalse') return a === '1' ? 'True' : a === '2' ? 'False' : a;
       if (it.kind === 'grid') return '\n' + a.split(',').map(function (n, k) { var c = it.choices[Number(n) - 1]; return (it.grid[k] || '') + ': ' + (c ? c.t : '(blank)'); }).join('\n');
@@ -2557,6 +2581,7 @@
     function rightWords(it, right) {
       if (!right) return '';
       if (QK(it)) { var qw = QKINDS.right(it, right); return qw.indexOf('\n') === -1 ? qw : '\n' + qw; }
+      if (it.areas) return right.map(function (n) { return 'Area ' + n; }).join(', ');
       if (it.kind === 'choice') { var order = choiceOrder(it); return right.map(function (n) { var c = it.choices[n - 1]; return (LETTERS[order.indexOf(n)] || '') + '. ' + (c && c.t || 'a picture'); }).join('; '); }
       if (it.kind === 'truefalse') return right[0] === 1 ? 'True' : 'False';
       if (it.kind === 'grid') return '\n' + right.map(function (n, k) { return it.grid[k] + ': ' + (it.choices[n - 1] ? it.choices[n - 1].t : ''); }).join('\n');

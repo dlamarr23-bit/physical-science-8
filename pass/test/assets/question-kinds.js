@@ -651,12 +651,57 @@
   // a wrapper whose own width decides one column or two (a question beside a video is narrow on a wide screen)
   function hold(box) { var h = el('div', 'qk-hold'); h.appendChild(box); return h; }
 
+  /* ---------------- click the picture (SelfCheckAreas.gs) ----------------
+     it.areas: [[[x, y], ...], ...] in percents of the picture. The numbers never move: an answer says "Area 3".
+     ctx: { is(n), out(n), pick(n), shut(), key (the right ones in green) } with n from 1. Answers the box; box.paint() colors it again after a pick. */
+  function areas(it, ctx) {
+    var NS = 'http://www.w3.org/2000/svg', box = el('div', 'qk qk-areas'), wrap = el('div', 'qk-lpic qk-apic'), im = el('img', 'qk-limg'), list = [];
+    im.src = it.img; im.alt = it.imgCaption || 'Picture with ' + it.areas.length + ' areas to click'; im.draggable = false;
+    wrap.appendChild(im);
+    var s = document.createElementNS(NS, 'svg');
+    s.setAttribute('viewBox', '0 0 100 100'); s.setAttribute('preserveAspectRatio', 'none');
+    wrap.appendChild(s);
+    var size = function (p) { var a = 0; p.forEach(function (c, i) { var d = p[(i + 1) % p.length]; a += c[0] * d[1] - d[0] * c[1]; }); return Math.abs(a); };
+    // the biggest first, so a small area inside a big one is on top of it
+    it.areas.map(function (p, i) { return { p: p, n: i + 1 }; }).filter(function (x) { return !(it.choices && it.choices[x.n - 1] && it.choices[x.n - 1].gone); })
+      .sort(function (x, y) { return size(y.p) - size(x.p); }).forEach(function (x) {
+        var g = document.createElementNS(NS, 'polygon'), no = el('span', 'qk-anum', String(x.n));
+        g.setAttribute('points', x.p.map(function (c) { return c.join(','); }).join(' '));
+        g.setAttribute('class', 'qk-area');
+        g.setAttribute('data-area', String(x.n));
+        if (ctx.pick) {
+          g.setAttribute('role', 'checkbox'); g.setAttribute('tabindex', '0');
+          g.addEventListener('click', function () { if (!ctx.shut || !ctx.shut()) { ctx.pick(x.n); paint(); } });
+          g.addEventListener('keydown', function (e) { if (e.key !== ' ' && e.key !== 'Enter') return; e.preventDefault(); if (!ctx.shut || !ctx.shut()) { ctx.pick(x.n); paint(); } });
+        }
+        var c = x.p.slice().sort(function (a, b) { return a[0] + a[1] - b[0] - b[1]; })[0];
+        no.style.left = c[0] + '%'; no.style.top = c[1] + '%'; no.setAttribute('aria-hidden', 'true');
+        s.appendChild(g); wrap.appendChild(no);
+        list.push({ g: g, no: no, n: x.n });
+      });
+    function paint() {
+      list.forEach(function (x) {
+        var on = !!ctx.is(x.n), out = !!(ctx.out && ctx.out(x.n)), key = on && !!ctx.key;
+        x.g.classList.toggle('on', on); x.g.classList.toggle('out', out);
+        x.no.classList.toggle('on', on); x.no.classList.toggle('out', out);
+        x.g.setAttribute('aria-label', 'Area ' + x.n + (out ? ', crossed out' : ''));
+        if (ctx.pick) x.g.setAttribute('aria-checked', on ? 'true' : 'false');
+        x.g.classList.toggle('right', key); x.no.classList.toggle('right', key);
+      });
+    }
+    box.appendChild(wrap);
+    if (it.imgCaption) box.appendChild(el('p', 'qk-cap', it.imgCaption));
+    box.paint = paint;
+    paint();
+    return box;
+  }
+
   /* ---------------- the side column ---------------- */
   function side(it, ctx) {
     ctx = ctx || {};
     var box = el('div', 'qk-side'), any = false;
     // a label question's boxes sit on its picture, and a drawing is made on it: neither shows it here
-    if (it.img && !/^(boxes|draw|labeldrag)$/.test(it.kind)) {
+    if (it.img && !it.areas && !/^(boxes|draw|labeldrag)$/.test(it.kind)) {
       var fig = el('figure', 'sck-ts-fig qk-fig'), im = el('img');
       im.src = it.img; im.alt = it.imgCaption || ctx.alt || 'Picture for this question';
       if (ctx.big) im.addEventListener('click', function () { ctx.big(im.src, im.alt); });
@@ -927,5 +972,5 @@
   }
 
   var draw = { match: match, sort: sort, dragwords: dragwords, labeldrag: labeldrag, order: order, mixed: mixedKind, dropdown: dropdown };
-  window.QKINDS = { draw: draw, kinds: Object.keys(draw), lead: lead, embed: embed, openOut: openOut, openHere: openHere, shutHere: shutHere, linkSay: linkSay, side: side, layout: layout, words: words, right: right, answered: answered, speak: speak };
+  window.QKINDS = { draw: draw, areas: areas, kinds: Object.keys(draw), lead: lead, embed: embed, openOut: openOut, openHere: openHere, shutHere: shutHere, linkSay: linkSay, side: side, layout: layout, words: words, right: right, answered: answered, speak: speak };
 })();

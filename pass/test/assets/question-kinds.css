@@ -90,6 +90,18 @@ html.night .qk, html.night .qk-ghost, .sck-ts-app[data-contrast="reverse"] .qk, 
   .qk-labels .qk-chips{ flex-direction:column; align-items:stretch; }
 }
 
+/* click the picture: the same colors on every page, since they are on a picture with its own white */
+.qk-apic svg{ position:absolute; left:1px; top:1px; width:calc(100% - 2px); height:calc(100% - 2px); overflow:visible; }
+.qk-area{ fill:rgba(29,78,216,.07); stroke:#1d4ed8; stroke-width:2px; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
+.qk-area[role]{ cursor:pointer; outline:none; } .qk-area[role]:not(.on, .out, [aria-disabled="true"]):hover{ fill:rgba(29,78,216,.18); } .qk-area[aria-disabled="true"]{ cursor:default; }
+.qk-area:focus-visible{ stroke:#000; stroke-width:4px; }
+.qk-area.on{ fill:rgba(29,78,216,.38); stroke-width:3.5px; }
+.qk-area.out:not(.on){ fill:rgba(90,90,90,.45); stroke:#5a5a5a; stroke-dasharray:6 5; }
+.qk-area:is(.right, .ck-ok){ fill:rgba(26,127,69,.38); stroke:#14663a; } .qk-area.ck-no{ fill:rgba(179,38,30,.34); stroke:#9c1c15; } .qk-area.ck-part{ fill:rgba(214,146,0,.38); stroke:#7a4d00; }
+.qk-anum{ position:absolute; transform:translate(-50%, -50%); min-width:16px; height:16px; padding:0 3px; border-radius:8px; background:#1d4ed8; color:#fff; font:700 11px/16px system-ui, sans-serif; text-align:center; pointer-events:none; }
+.qk-anum.out{ background:#5a5a5a; text-decoration:line-through; } .qk-anum.right{ background:#14663a; }
+.qk-area.draft{ fill:rgba(214,146,0,.25); stroke:#b45309; pointer-events:none; }
+
 /* drag labels */
 .qk-picside{ min-width:0; }
 .qk-lpic{ position:relative; display:inline-block; max-width:100%; line-height:0; }
