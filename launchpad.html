@@ -955,16 +955,18 @@ document.addEventListener("DOMContentLoaded", function(){
      straight from that web app (checkLaunchpad: teacher only, with the tests' own Google sign-in), not from the Class List
      sheet. They are in the Class List's shape (each period's done / started / scores, question colors, grades to send). */
   var testRun = 0;
-  function testId(link){ var m = /^https:\/\/[^\/\s]+\/pass\/test(?:\/(?:game|video))?\/?\?(?:[^#\s]*&)?a=([a-z0-9]{4,20})(?:[&#]|$)/.exec(String(link || "")); return m ? m[1] : ""; }
+  function testId(link){ var m = /^https:\/\/[^\/\s]+\/pass\/test(?:\/(?:game|video|lesson))?\/?\?(?:[^#\s]*&)?a=([a-z0-9]{4,20})(?:[&#]|$)/.exec(String(link || "")); return m ? m[1] : ""; }
   function isTest(a){ return Boolean(a && testId(a.link)); }
   /* A review game (2026-12-24, Donny: "Build Review Game") is Classwork that is played: the tests program says game: true for it, and its card's type is
      Review Game, like the older ones that keep their Google Sheet (picture, badge and chip come with the type). gm on the card = the tests
      program said so, so the type goes back to its label when Play it as a review game is turned off. A type he typed himself stays.
-     A Video Check made here (2026-12-24, Donny: "Build Video Check") the same way: watch: true, type Video Check, vd on the card. Both: it is a game. */
-  var GAME = "Review Game", VIDEO = "Video Check";
-  var MARKS = [["game", "gm", GAME], ["watch", "vd", VIDEO]];   // what the tests program says, the card's mark, the card's type
+     A Video Check made here (2026-12-24, Donny: "Build Video Check") the same way: watch: true, type Video Check, vd on the card. Both: it is a game.
+     And a Live Lesson made here (2026-12-29): lesson: true, type LL (his short word for it), ls on the card. */
+  var GAME = "Review Game", VIDEO = "Video Check", LESSON = "LL";
+  var MARKS = [["game", "gm", GAME], ["watch", "vd", VIDEO], ["lesson", "ls", LESSON]];   // what the tests program says, the card's mark, the card's type
   function isGame(a){ return isTest(a) && Boolean(a.gm || (testOf(a) || {}).game === true); }
   function isWatch(a){ return isTest(a) && !isGame(a) && Boolean(a.vd || (testOf(a) || {}).watch === true); }
+  function isTaught(a){ return isTest(a) && !isGame(a) && !isWatch(a) && Boolean(a.ls || (testOf(a) || {}).lesson === true); }
   function saidMark(x){ return MARKS.filter(function(m){ return x[m[0]] === true; })[0] || null; }
   function markOf(a){ return MARKS.filter(function(m){ return a[m[1]]; })[0] || null; }
   // the type and mark a test's card should have, or null when they are right. x: what the tests program says (label, game, watch)
@@ -1063,11 +1065,16 @@ document.addEventListener("DOMContentLoaded", function(){
     var b = el("a", "lp-btn alt", words); b.href = location.origin + "/pass/test/video/?a=" + encodeURIComponent(testId(a.link)) + "&mode=live"; b.target = "_blank"; b.rel = "noopener";
     return b;
   }
+  // a Live Lesson's remote and its projector screen, the same way
+  function lessonPage(a, words, mode){
+    var b = el("a", "lp-btn alt", words); b.href = location.origin + "/pass/test/lesson/teacher/?a=" + encodeURIComponent(testId(a.link)) + "&mode=" + mode; b.target = "_blank"; b.rel = "noopener";
+    return b;
+  }
   // the row's buttons: the test, on this page
   function testBtns(a){
     var box = el("div", "lp-lesson-btns");
     [["questions", "\u270E Edit", "Edit the questions of " + a.title],
-     ["results/live", isWatch(a) ? "Live now" : "\u25B6 Live", "Watch " + a.title + " live: " + (isGame(a) ? "who is playing, the try they are on, and their points" : isWatch(a) ? "who is watching, how far they are, and their answers" : "who is in it, time left, Add time, let a paused student back in")],
+     ["results/live", isWatch(a) || isTaught(a) ? "Live now" : "\u25B6 Live", "Watch " + a.title + " live: " + (isGame(a) ? "who is playing, the try they are on, and their points" : isWatch(a) ? "who is watching, how far they are, and their answers" : isTaught(a) ? "who is there, and how many slides they answered" : "who is in it, time left, Add time, let a paused student back in")],
      ["results", "\u2630 Results", "Scores, each student's answers, and question by question for " + a.title]].forEach(function(x){
       var b = el("a", "lp-btn alt", x[1]); b.href = testPage(a, x[0]); b.dataset.focus = "test-" + x[0] + ":" + a.id;
       withTip(b, x[2]);
@@ -1078,6 +1085,9 @@ document.addEventListener("DOMContentLoaded", function(){
       withTip(ll, "Open the live lesson screen for " + a.title + " (put it on the projector: the video stops at each question and it pops up on every student's device)");
       box.appendChild(ll);
     }
+    if(isTaught(a)) [["board", "\u25B6 Projector", "Open the projector board for " + a.title + " (the computer on the projector)"], ["remote", "\u2630 Remote", "Open your remote for " + a.title + " (start the lesson, move the slides, see answers)"]].forEach(function(x){
+      var lb = lessonPage(a, x[1], x[0]); lb.dataset.focus = "test-" + x[0] + ":" + a.id; withTip(lb, x[2]); box.appendChild(lb);
+    });
     testWords(box, a);
     return box;
   }
@@ -1091,6 +1101,7 @@ document.addEventListener("DOMContentLoaded", function(){
       var b = el("a", "lp-btn alt", x[1]); b.href = testPage(a, x[0]); bt.appendChild(b);
     });
     if(isWatch(a)) bt.appendChild(liveLesson(a, "Live lesson"));
+    if(isTaught(a)){ bt.appendChild(lessonPage(a, "Projector", "board")); bt.appendChild(lessonPage(a, "Remote", "remote")); }
     s.appendChild(bt);
   }
   function testGradesSec(s, a, c){
@@ -2659,7 +2670,7 @@ document.addEventListener("DOMContentLoaded", function(){
     var secs = {};
     function sec(key, title){ var s = el("section", "lp-p-sec"); s.dataset.sec = key; s.appendChild(el("h3", null, title)); box.appendChild(s); secs[key] = s; return s; }
     if(isTest(a)){
-      testSec(sec("classroom", isGame(a) ? "Review game" : isWatch(a) ? VIDEO : "Test"), a);
+      testSec(sec("classroom", isGame(a) ? "Review game" : isWatch(a) ? VIDEO : isTaught(a) ? "Live Lesson" : "Test"), a);
       testGradesSec(sec("grades", "Grades"), a, c);
     } else if(!info){
       var why = sec("classroom", "Controls");
@@ -3362,6 +3373,7 @@ document.addEventListener("DOMContentLoaded", function(){
         if(t){   // not there: the test itself was deleted, so only its card is left to change
           if(t.game === true && it.kind !== a.kind && (it.kind === "Test" || it.kind === "Classwork")) throw new Error("this is a review game. To make it plain " + it.kind.toLowerCase() + ", open its Settings and turn off Play it as a review game.");
           if(t.watch === true && t.game !== true && it.kind !== a.kind && (it.kind === "Test" || it.kind === "Classwork")) throw new Error("this is a Video Check. To make it plain " + it.kind.toLowerCase() + ", open its Settings and turn off Stop a video for questions.");
+          if(t.lesson === true && t.game !== true && t.watch !== true && it.kind !== a.kind && (it.kind === "Test" || it.kind === "Classwork")) throw new Error("this is a Live Lesson. To make it plain " + it.kind.toLowerCase() + ", open its Settings and turn off Teach slides live.");
           if(it.title !== a.title) it.title = set.title = it.title.slice(0, 150).trim();
           if(it.unit !== (a.unit || "")) set.group = it.tg = it.unit;
           if((it.kind === "Test" || it.kind === "Classwork") && it.kind !== a.kind && it.kind !== testLabel(t)) set.type = it.kind === "Test" ? "" : it.kind;
@@ -3385,7 +3397,7 @@ document.addEventListener("DOMContentLoaded", function(){
     box.appendChild(x);
     var h = el("h2", "cp-dlg-title", 'Delete "' + a.title + '"?'); h.id = "lpDelTitle";
     box.appendChild(h);
-    var test = isTest(a), m = metrics[a.id], gone = Boolean(test && m && m.gone), word = isGame(a) ? "review game" : isWatch(a) ? VIDEO : a.kind === "Classwork" ? "classwork" : "test";
+    var test = isTest(a), m = metrics[a.id], gone = Boolean(test && m && m.gone), word = isGame(a) ? "review game" : isWatch(a) ? VIDEO : isTaught(a) ? "Live Lesson" : a.kind === "Classwork" ? "classwork" : "test";
     var stays = oldSheetOf(a) ? " Its old Google Sheet (the old version) stays in your Drive." : "";
     var one = el("div", "lp-del-pick"), p1 = el("p"), cardOff = btn("Take it off the Launchpad", test && !gone ? "alt" : "red", function(){ run(false); });
     p1.appendChild(el("b", null, gone ? "The test itself is already deleted. " : "Only this card goes. "));
@@ -3582,7 +3594,7 @@ document.addEventListener("DOMContentLoaded", function(){
         if(others.some(function(o){ return o.sheet || o.old || said.done.some(function(d){ return d.card === o.id; }); })) return no("That test is already on another card.");
         var c = Object.assign({}, a, {link: link, tt: ""});
         if(okLink(a.link)) c.old = okLink(a.link); else delete c.old;
-        delete c.tg; delete c.gm; delete c.vd;
+        delete c.tg; delete c.gm; delete c.vd; delete c.ls;
         next = next.map(function(o){ return o === a ? c : o; }).filter(function(o){ return others.indexOf(o) === -1; });
         others.forEach(function(o){ said.removed.push(o.id); });
         said.done.push({card: a.id, test: t, title: a.title});
@@ -3604,7 +3616,7 @@ document.addEventListener("DOMContentLoaded", function(){
         if(o.id !== a.id || !isTest(o) || !okLink(o.old)) return o;
         had = o;
         var c = Object.assign({}, o, {link: o.old});
-        delete c.old; delete c.tg; delete c.tt; delete c.gm; delete c.vd;
+        delete c.old; delete c.tg; delete c.tt; delete c.gm; delete c.vd; delete c.ls;
         return c;
       });
     }).then(function(){
@@ -3617,7 +3629,7 @@ document.addEventListener("DOMContentLoaded", function(){
           return now.map(function(o){
             if(o.id !== a.id || isTest(o)) return o;
             var c = Object.assign({}, o, {link: had.link, old: had.old});
-            ["tg", "tt", "gm", "vd"].forEach(function(k){ if(had[k] !== undefined) c[k] = had[k]; });
+            ["tg", "tt", "gm", "vd", "ls"].forEach(function(k){ if(had[k] !== undefined) c[k] = had[k]; });
             return c;
           });
         }).then(function(){ if(off) keepList(NOCARD, kept(NOCARD).filter(function(id){ return id !== t; })); drawSoon(); });
@@ -3814,6 +3826,7 @@ document.addEventListener("DOMContentLoaded", function(){
       // a review game is Classwork that is played: a label would end the game, so its own Settings do that. A Video Check the same
       if(picked().some(function(id){ return T.by[id].game === true; })){ bar("A review game keeps its label. Untick the review games, then try again.", null, true); return; }
       if(picked().some(function(id){ return T.by[id].watch === true; })){ bar("A Video Check keeps its label. Untick the Video Checks, then try again.", null, true); return; }
+      if(picked().some(function(id){ return T.by[id].lesson === true; })){ bar("A Live Lesson keeps its label. Untick the Live Lessons, then try again.", null, true); return; }
       changeTests(picked(), {type: l === "Test" ? "" : l}, plural(picked().length, "assignment") + " labeled " + l + ".").then(function(){ refreshTests(); }); })); });
     group().appendChild(btn("Delete", "danger", function(){ deleteMany(picked()); }));
     g = group();
@@ -3918,7 +3931,7 @@ document.addEventListener("DOMContentLoaded", function(){
     box.appendChild(el("p", null, "Your tests use your school Google account, and it isn't signed in on this computer. Until it is, tests show no numbers here and can't be opened or changed."));
     tv.signIn(box, function(){ drawSign(); drawSoon(); });
   }
-  var NEW_ITEMS = [["test", "New test"], ["classwork", "New classwork"], ["game", "New review game"], ["video", "New Video Check"], ["pear", "Copy from Pear"], ["selfcheck", "Copy from a Self-Check", "an old Self-Check, review game or Video Check in Google Sheets"], ["csv", "Copy from a spreadsheet file", "Questions.csv"], ["link", "Add a link", "a Self-Check, Video Check or anything else"]];
+  var NEW_ITEMS = [["test", "New test"], ["classwork", "New classwork"], ["game", "New review game"], ["video", "New Video Check"], ["lesson", "New Live Lesson"], ["pear", "Copy from Pear"], ["selfcheck", "Copy from a Self-Check", "an old Self-Check, review game or Video Check in Google Sheets"], ["csv", "Copy from a spreadsheet file", "Questions.csv"], ["link", "Add a link", "a Self-Check, Video Check or anything else"]];
   function openNew(b){
     closeMenu(false);
     menuFor = "+new"; b.setAttribute("aria-expanded", "true");
