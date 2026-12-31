@@ -579,6 +579,8 @@ async function api(request, env, url, ctx) {
   }
   // The start screen of an assignment, before Google has answered (cover.js).
   if (a === 'cover' && b && !c) return coverApi(request, env, ctx, url, b);
+  // The article beside its questions, for a page that has the article's own code (cover.js).
+  if (a === 'article' && b && c) return articleApi(request, env, ctx, url, b, c);
   // Class Pass and the class leaderboard (no teacher password needed for these).
   if (a === 'pass') return passApi(request, env, url, b);
   if (a === 'board' && !b && method === 'GET') return boardsApi(request, env, url);

@@ -186,7 +186,7 @@ async function passPreview(request, env, ctx) {
 return { passPreview, testPreview };
 })();
 
-const { coverApi } = (() => {
+const { coverApi, articleApi } = (() => {
 // The start screen of an assignment, kept here so students see it at once (Donny, 2026-12-31: "try to speed up opening of assignment").
 //
 // The assignments program (/pass/test/) runs on Google, which needs 3 to 5 seconds to open one. The words on its start screen are the same for everybody:
@@ -217,6 +217,33 @@ async function coverApi(request, env, ctx, url, id) {
   return say(had && had.c || { none: true });
 }
 
+// THE ARTICLE beside the questions (Donny, 2026-12-31: "the article is loading extremely slow"). GET /api/article/<id>/<code>. The code is 20 random characters that
+// only come with the questions, and a new one is made whenever the article changes: so a copy is right for good, and nobody without the code gets one.
+//   KV `article:<id>:<code>`, and in front of it the copy in Cloudflare's own cache nearby. Not here = Google is asked while the page waits ({ action: 'articleCopy', id, v },
+// SelfCheckArticle.gs, Classwork only), once for each version. 404 = the page asks Google itself, as it always did.
+const CODE = /^[0-9a-f]{20}$/, NEAR_SECS = 24 * 60 * 60, ARTICLE_MAX = 1400000;
+async function articleApi(request, env, ctx, url, id, v) {
+  if (request.method !== 'GET' || !ID.test(id) || !CODE.test(v)) return say({ error: 'Not found.' }, 404);
+  const near = caches.default, key = new Request(url.origin + '/__article/' + id + '/' + v), kv = 'article:' + id + ':' + v;
+  const out = (body) => new Response(body, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, max-age=604800, immutable', 'x-robots-tag': 'noindex' } });
+  const keepNear = (body) => ctx.waitUntil(near.put(key, new Response(body, { headers: { 'cache-control': 'public, max-age=' + NEAR_SECS } })).catch(() => {}));
+  const hit = await near.match(key);
+  if (hit) return out(await hit.text());
+  let body = null;
+  try { body = env.FLASHCARDS ? await env.FLASHCARDS.get(kv) : null; } catch (e) { /* asked again */ }
+  if (body) { keepNear(body); return out(body); }
+  let r = null;
+  try {
+    const res = await fetch(env.COVER_FROM || GOOGLE, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'articleCopy', id, v }), redirect: 'follow' });
+    r = res.ok ? JSON.parse(await res.text()) : null;
+  } catch (e) { r = null; }
+  if (!r || !r.ok || r.v !== v || typeof r.html !== 'string' || !r.html || r.html.length > ARTICLE_MAX) return say({ none: true }, 404);
+  body = JSON.stringify({ v, html: r.html });
+  keepNear(body);
+  if (env.FLASHCARDS) ctx.waitUntil(env.FLASHCARDS.put(kv, body, { expirationTtl: KEEP_SECS }).catch(() => {}));
+  return out(body);
+}
+
 async function renew(env, origin, id, had) {
   const cache = caches.default, key = new Request(origin + '/__cover/' + id);
   if (await cache.match(key)) return;
@@ -234,7 +261,7 @@ async function renew(env, origin, id, had) {
   await env.FLASHCARDS.put('cover:' + id, JSON.stringify({ at: Date.now(), c }), { expirationTtl: KEEP_SECS });
 }
 
-return { coverApi };
+return { coverApi, articleApi };
 })();
 
 // The server side of the review pages (flashcards, live games, Class Pass, the
@@ -818,6 +845,8 @@ async function api(request, env, url, ctx) {
   }
   // The start screen of an assignment, before Google has answered (cover.js).
   if (a === 'cover' && b && !c) return coverApi(request, env, ctx, url, b);
+  // The article beside its questions, for a page that has the article's own code (cover.js).
+  if (a === 'article' && b && c) return articleApi(request, env, ctx, url, b, c);
   // Class Pass and the class leaderboard (no teacher password needed for these).
   if (a === 'pass') return passApi(request, env, url, b);
   if (a === 'board' && !b && method === 'GET') return boardsApi(request, env, url);

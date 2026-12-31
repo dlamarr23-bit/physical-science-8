@@ -28,6 +28,33 @@ export async function coverApi(request, env, ctx, url, id) {
   return say(had && had.c || { none: true });
 }
 
+// THE ARTICLE beside the questions (Donny, 2026-12-31: "the article is loading extremely slow"). GET /api/article/<id>/<code>. The code is 20 random characters that
+// only come with the questions, and a new one is made whenever the article changes: so a copy is right for good, and nobody without the code gets one.
+//   KV `article:<id>:<code>`, and in front of it the copy in Cloudflare's own cache nearby. Not here = Google is asked while the page waits ({ action: 'articleCopy', id, v },
+// SelfCheckArticle.gs, Classwork only), once for each version. 404 = the page asks Google itself, as it always did.
+const CODE = /^[0-9a-f]{20}$/, NEAR_SECS = 24 * 60 * 60, ARTICLE_MAX = 1400000;
+export async function articleApi(request, env, ctx, url, id, v) {
+  if (request.method !== 'GET' || !ID.test(id) || !CODE.test(v)) return say({ error: 'Not found.' }, 404);
+  const near = caches.default, key = new Request(url.origin + '/__article/' + id + '/' + v), kv = 'article:' + id + ':' + v;
+  const out = (body) => new Response(body, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, max-age=604800, immutable', 'x-robots-tag': 'noindex' } });
+  const keepNear = (body) => ctx.waitUntil(near.put(key, new Response(body, { headers: { 'cache-control': 'public, max-age=' + NEAR_SECS } })).catch(() => {}));
+  const hit = await near.match(key);
+  if (hit) return out(await hit.text());
+  let body = null;
+  try { body = env.FLASHCARDS ? await env.FLASHCARDS.get(kv) : null; } catch (e) { /* asked again */ }
+  if (body) { keepNear(body); return out(body); }
+  let r = null;
+  try {
+    const res = await fetch(env.COVER_FROM || GOOGLE, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'articleCopy', id, v }), redirect: 'follow' });
+    r = res.ok ? JSON.parse(await res.text()) : null;
+  } catch (e) { r = null; }
+  if (!r || !r.ok || r.v !== v || typeof r.html !== 'string' || !r.html || r.html.length > ARTICLE_MAX) return say({ none: true }, 404);
+  body = JSON.stringify({ v, html: r.html });
+  keepNear(body);
+  if (env.FLASHCARDS) ctx.waitUntil(env.FLASHCARDS.put(kv, body, { expirationTtl: KEEP_SECS }).catch(() => {}));
+  return out(body);
+}
+
 async function renew(env, origin, id, had) {
   const cache = caches.default, key = new Request(origin + '/__cover/' + id);
   if (await cache.match(key)) return;

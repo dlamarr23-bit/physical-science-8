@@ -89,7 +89,7 @@ const cover = readFileSync(join(here, 'server/cover.js'), 'utf8').replace(/^expo
 // The preview's names stay inside its own block, so they never clash with the worker's.
 write('_worker.js', '// Built by app-source/build.mjs from app-source/server/pass-preview.js, cover.js and worker.js. Edit those, not this.\n\n' +
   'const { passPreview, testPreview } = (() => {\n' + preview + '\nreturn { passPreview, testPreview };\n})();\n\n' +
-  'const { coverApi } = (() => {\n' + cover + '\nreturn { coverApi };\n})();\n\n' + server, ROOT);
+  'const { coverApi, articleApi } = (() => {\n' + cover + '\nreturn { coverApi, articleApi };\n})();\n\n' + server, ROOT);
 write('_routes.json', JSON.stringify({
   version: 1,
   include: ['/api/*', '/app/flashcards', '/app/flashcards/*', '/app/live', '/app/live/*', '/pass', '/pass/', '/pass/test/', '/app-source/*', '/game-server/*'],
