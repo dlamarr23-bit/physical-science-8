@@ -25,6 +25,7 @@ button.linkbtn{ border:0; background:none; color:inherit; padding:0 2px; font:in
 .vh-line{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; margin:0 0 8px; padding:8px 14px; border-radius:8px; background:#7a3e00; color:#fff; font-size:14px; font-weight:600; line-height:1.4; }
 .vh-line[hidden]{ display:none; }
 .vh-wide .vh-line{ margin-right:246px; }   /* the Style menu is there */
+.vh-wide .wrap:has(#vhFull) .vh-line{ margin-right:392px; }   /* and the full screen button */
 .vh-line button{ background:#fff; color:#111; border-color:#fff; padding:4px 14px; }
 
 /* the end */
@@ -38,6 +39,27 @@ button.linkbtn{ border:0; background:none; color:inherit; padding:0 2px; font:in
 .vh-cc[aria-pressed="true"]{ box-shadow:inset 0 0 0 2px #fff; opacity:1; }
 .vh-cap{ min-height:44px; margin-top:6px; padding:6px 12px; border-radius:6px; background:#111; color:#fff; font-size:15px; font-weight:500; line-height:1.4; text-align:center; }
 .vh-cap[hidden]{ display:none; }
+.vh-wide .vh-self > .vh-cap.vh-two{ height:52px; line-height:22px; white-space:normal; }
+/* on his live screen: big enough for the back of the room, always one line high so the video keeps its size */
+body.teacher .vh-cap{ height:1.7em; min-height:0; padding:0 14px; font-size:clamp(17px, 1.75vw, 34px); line-height:1.7; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+body.teacher .stage.qopen .vh-cc, body.teacher .stage.qopen .fsbtn{ display:none; }   /* (the question is there) */
+body.teacher #app.vh-live > .stage.qopen ~ :is(.vh-cap, .skipnote){ display:none; }   /* room for the question */
+/* full screen, the video plays and the mouse rests: only the video */
+body.teacher.vfull.vh-calm{ cursor:none; }
+body.teacher.vfull.vh-calm .wrap{ padding:0; background:#000; }
+body.teacher.vfull.vh-calm #app.vh-live > :not(.stage, .vh-cap){ display:none; }
+body.teacher.vfull.vh-calm #app.vh-live > .stage{ border:0; border-radius:0; margin:0; }
+body.teacher.vfull.vh-calm .stage :is(.vh-cc, .fsbtn){ display:none; }
+body.teacher.vfull.vh-calm .vh-cap{ position:fixed; left:50%; bottom:3vh; z-index:5; transform:translateX(-50%); max-width:96vw; margin:0; background:rgba(0,0,0,.8); }
+body.teacher.vfull.vh-calm .vh-cap:empty{ display:none; }
+/* skipping, under the timeline */
+body.teacher .times{ align-items:center; gap:10px; }
+.vh-skip{ display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
+.vh-skip button{ min-height:30px; padding:3px 12px; font-size:13px; background:var(--s-card, #fff); color:var(--s-ink, #111); border:2px solid var(--s-line, #111); }
+body.teacher .tl{ cursor:pointer; }
+.mk.vh-after{ width:auto; min-width:20px; padding:0 7px; margin-left:0; border-radius:999px; transform:translateX(calc(-100% + 9px)); white-space:nowrap; }
+#vhWhole{ display:flex; align-items:flex-start; gap:10px; margin:0 0 14px; font-size:15px; font-weight:600; line-height:1.4; cursor:pointer; }
+#vhWhole input{ flex:none; width:20px; height:20px; margin:1px 0 0; }
 .stage video::cue{ background:rgba(0,0,0,.8); color:#fff; font-family:Poppins, Arial, sans-serif; }
 
 /* formatted words, and a picture as a choice. A color was picked for a white page, so a colored word brings its own white behind it */
@@ -273,8 +295,8 @@ html[data-style="zine"]:not([data-theme="dark"]) .vh-bars :is(.vq-note, #vhSide 
   body.teacher #app.vh-live .stage:is(.t1, .t2, .t3) .ocard .tstats{ padding:4px 14px; }
   body.teacher #app.vh-live .stage:is(.t1, .t2, .t3) .ocard .obtns{ padding:6px 10px; }
   body.teacher #app.vh-live .stage:is(.t1, .t2, .t3) .ocard .obtns button{ padding:7px 12px; font-size:14px; }
-  body.teacher #app.vh-live .stage.t2 video, body.teacher #app.vh-live .stage.t2 iframe{ width:50%; }
+  body.teacher #app.vh-live .stage.qopen.t2 video, body.teacher #app.vh-live .stage.qopen.t2 iframe{ width:50%; }   /* (only while the question is up: then the video has the whole screen again) */
   body.teacher #app.vh-live .stage.t2 .overlay{ left:50%; }
-  body.teacher #app.vh-live .stage.t3 video, body.teacher #app.vh-live .stage.t3 iframe{ width:40%; }
+  body.teacher #app.vh-live .stage.qopen.t3 video, body.teacher #app.vh-live .stage.qopen.t3 iframe{ width:40%; }
   body.teacher #app.vh-live .stage.t3 .overlay{ left:40%; }
 }

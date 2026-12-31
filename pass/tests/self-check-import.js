@@ -573,7 +573,8 @@
     var url = str(set['video link']).trim(), drive = /^https:\/\/(drive|docs)\.google\.com\//i.test(url);
     if (url && !drive) s.vdLink = url;
     [['start video at', 'vdStart'], ['end video at', 'vdEnd'], ['question number style', 'numberStyle']].forEach(function (k) { if (has(k[0])) s[k[1]] = str(set[k[0]]).trim(); });
-    [['wait for the live lesson', 'vdWait'], ['full credit for multiple choice fixed on a later try', 'vdRetry'], ['show running grade to students', 'showGrade'], ['lock answers after i\'m finished', 'lockAfterTurnIn'],
+    s.vdWait = true;   // the usual way now, whatever the old one had (Donny, 2026-12-31)
+    [['full credit for multiple choice fixed on a later try', 'vdRetry'], ['show running grade to students', 'showGrade'], ['lock answers after i\'m finished', 'lockAfterTurnIn'],
       ['give 0 to students who never started', 'zeroForMissing'], ['block pasting into answers', 'blockPaste']].forEach(function (k) { if (has(k[0])) s[k[1]] = yes(k[0]); });
     if (has('prevent skipping ahead')) s.vdSkip = !yes('prevent skipping ahead');
     [['credit for green', 'creditGreen'], ['credit for yellow', 'creditYellow'], ['credit for red', 'creditRed'], ['full credit at', 'fullCreditAt']].forEach(function (k) { var p = part(k[0]); if (p != null) s[k[1]] = Math.round(p * 100) + '%'; });
