@@ -5,6 +5,7 @@
    SCK_SIDE.make(o)       o = { id, side: T.side, video: link, ask(action, data), big(src, alt), start: width } -> the box
    SCK_SIDE.width(id, w)  the width this student left the bar at (0 = never moved); with w, keeps it
    SCK_SIDE.article(html, big) -> the article, built again from a short list of tags
+   Beside Jump to: Find a word (findBox), which Ctrl+F opens too.
    SCK_SIDE.early(id, side)  gets the article and its first pictures while the start screen is still up (Classwork: the class website's copy)
    A tab's frame is made the first time its tab is opened, then only hidden: a simulation keeps its place while the question or tab changes. */
 (function () {
@@ -92,6 +93,93 @@
     return im;
   }
 
+  /* ---------------- find a word in the article (Donny, 2026-12-31: "add a way to search article text next to jump to") ----------------
+     The browser's own Ctrl+F takes the keyboard out of the page, so the Google Lens cover hides the words (self-check-rules.js). So Ctrl+F (and F3) opens this
+     box instead whenever an article is there. The places are marked with CSS highlights: the article itself is never changed. */
+  var finder = null, MARKS = window.CSS && CSS.highlights && window.Highlight;
+  document.addEventListener('keydown', function (e) {
+    var f = e.key === 'F3' || ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && String(e.key).toLowerCase() === 'f');
+    if (f && finder && finder.open()) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  // One letter for one letter, so a place in the text is a place on the page: small letters, plain quotes and dashes, every space the same
+  function plain(s) {
+    return String(s).replace(/[\s\u00a0]/g, ' ').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010-\u2014\u2212]/g, '-')
+      .replace(/[^\x00-\x7f]/g, function (c) { var l = c.toLowerCase(); return l.length === 1 ? l : c; }).toLowerCase();
+  }
+  // -> { text, nodes: [[start, text node]] }. A new line of the article is a line break, so a search never runs from one paragraph into the next.
+  function words(art) {
+    var out = [], nodes = [], n = 0;
+    function add(s) { out.push(s); n += s.length; }
+    (function walk(x) {
+      for (var c = x.firstChild; c; c = c.nextSibling) {
+        if (c.nodeType === 3) { nodes.push([n, c]); add(plain(c.nodeValue)); continue; }
+        if (c.nodeType !== 1) continue;
+        var line = !/^(B|I|U|SUP|SUB|SPAN|A)$/.test(c.tagName);
+        if (line) add('\n');
+        walk(c);
+        if (line) add('\n');
+      }
+    }(art));
+    return { text: out.join(''), nodes: nodes };
+  }
+  function find(art, q) {
+    q = plain(q).trim();
+    if (!q || (q.length < 2 && /[a-z]/.test(q))) return null;   // one letter is everywhere: wait for the next
+    var w = art.tsdWords || (art.tsdWords = words(art)), re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ +/g, ' +'), 'g'), hits = [], m, k = 0;
+    function at(i, end) {   // the text node that holds letter i
+      while (k > 0 && w.nodes[k][0] > i) k--;
+      while (k < w.nodes.length - 1 && w.nodes[k + 1][0] <= i) k++;
+      var d = i - w.nodes[k][0] + (end ? 1 : 0); return [w.nodes[k][1], Math.min(d, w.nodes[k][1].length)];
+    }
+    while (hits.length < 999 && (m = re.exec(w.text))) { var r = document.createRange(), a = at(m.index), b = at(m.index + m[0].length - 1, true); r.setStart(a[0], a[1]); r.setEnd(b[0], b[1]); hits.push(r); }
+    return hits;
+  }
+  // -> { el, art(article, panel), on(shown) }: the box beside Jump to
+  function findBox(openTab) {
+    var box = el('div', 'tsd-find'), inp = el('input'), say = el('span', 'tsd-findn'), up = btn('\u25b2', 'The one before'), down = btn('\u25bc', 'The next one'), shut = btn('\u2715', 'Clear the search'), art = null, p = null, hits = null, now = 0, timer = 0;
+    function btn(t, name) { var b = el('button', 'tsd-findb', t); b.type = 'button'; b.title = name; b.setAttribute('aria-label', name); return b; }
+    inp.type = 'text'; inp.placeholder = 'Find a word'; inp.setAttribute('aria-label', 'Find a word in the article'); inp.title = 'Find a word in the article (Ctrl + F)'; inp.maxLength = 80;
+    inp.autocomplete = 'off'; inp.spellcheck = false; inp.setAttribute('autocapitalize', 'off'); inp.setAttribute('enterkeyhint', 'search');
+    say.setAttribute('role', 'status');
+    box.setAttribute('role', 'search'); box.hidden = true;
+    [inp, say, up, down, shut].forEach(function (x) { box.appendChild(x); });
+    function mark() {
+      if (!MARKS) return;
+      CSS.highlights.delete('tsd-hit'); CSS.highlights.delete('tsd-now');
+      if (!hits || !hits.length) return;
+      var all = new Highlight(), one = new Highlight(hits[now]); hits.forEach(function (r, i) { if (i !== now) all.add(r); }); one.priority = 1;
+      CSS.highlights.set('tsd-hit', all); CSS.highlights.set('tsd-now', one);
+    }
+    function paint() {
+      var some = !!(hits && hits.length);
+      box.classList.toggle('on', !!inp.value); box.classList.toggle('none', !!hits && !some);
+      say.textContent = !hits ? '' : some ? (now + 1) + ' of ' + (hits.length === 999 ? '999+' : hits.length) : 'Not found';
+      up.disabled = down.disabled = !some;
+      mark();
+    }
+    function go() {
+      var r = hits && hits[now]; if (!r) return;
+      var side = r.startContainer.parentNode.closest('.arttable'), a = r.getBoundingClientRect(), b = p.getBoundingClientRect();
+      if (side) { var s = side.getBoundingClientRect(); if (a.left < s.left || a.right > s.right) side.scrollLeft += a.left - s.left - 40; }
+      if (a.top < b.top + 8 || a.bottom > b.bottom - 30) p.scrollTop += a.top - b.top - b.height / 3;
+    }
+    function look() { clearTimeout(timer); timer = 0; hits = art ? find(art, inp.value) : null; now = 0; paint(); go(); }
+    function step(by) { if (timer) { look(); return; } if (!hits || !hits.length) return; now = (now + by + hits.length) % hits.length; paint(); go(); }
+    function clear() { inp.value = ''; look(); }
+    inp.addEventListener('input', function () { box.classList.toggle('on', !!inp.value); clearTimeout(timer); timer = setTimeout(look, 180); });
+    inp.addEventListener('keydown', function (e) {
+      if (e.isComposing) return;
+      if (e.key === 'Enter') { e.preventDefault(); step(e.shiftKey ? -1 : 1); }
+      else if (e.key === 'Escape') { e.preventDefault(); if (inp.value) clear(); else inp.blur(); }
+      e.stopPropagation();   // typing here is never an answer or a shortcut of the page
+    });
+    up.addEventListener('click', function () { step(-1); }); down.addEventListener('click', function () { step(1); });
+    shut.addEventListener('click', function () { clear(); inp.focus(); });
+    if (MARKS) { CSS.highlights.delete('tsd-hit'); CSS.highlights.delete('tsd-now'); }
+    finder = { open: function () { if (!art || !box.parentNode || !box.parentNode.parentNode || !box.parentNode.parentNode.offsetParent) return false; openTab(); inp.focus({ preventScroll: true }); inp.select(); return true; } };
+    return { el: box, art: function (a, panel) { art = a; p = panel; if (inp.value) look(); }, on: function (v) { box.hidden = !(v && art); } };
+  }
+
   /* ---------------- the box ---------------- */
   function make(o) {
     var s = o.side || {}, box = el('div', 'tsd'), list = [], now = -1, mem = kept(o.id);
@@ -118,8 +206,10 @@
     });
     if (list.length > 1) top.appendChild(tabs);
     top.appendChild(jump);
+    var seek = findBox(function () { list.forEach(function (t, i) { if (t.k === 'art') show(i, true); }); });
+    top.appendChild(seek.el);
     box.insertBefore(top, box.firstChild);
-    function head() { var a = list[now] && list[now].k === 'art' && jump.options.length > 2; jump.hidden = !a; top.hidden = list.length < 2 && !a; }
+    function head() { var a = list[now] && list[now].k === 'art', d = a && jump.options.length > 0; jump.hidden = !(a && jump.options.length > 2); seek.on(d); top.hidden = list.length < 2 && !d; }
 
     function show(i, mine) {
       if (i === now || !list[i]) return;
@@ -168,6 +258,7 @@
           p.scrollTop += h.getBoundingClientRect().top - p.getBoundingClientRect().top - 4;
           h.focus({ preventScroll: true });
         };
+        seek.art(art, p);
         // the place: which piece is at the top, and how far into it. It holds while the bar is dragged, a picture loads or the tab changes.
         var kids = art.children;
         function where() {

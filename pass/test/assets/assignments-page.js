@@ -2702,7 +2702,12 @@
       AD = null; ui.post = null; ui.newTopic = ui.renTopic = ui.delTopic = false;
     }
     // The class website keeps each assignment's start screen (cover.js there): asked once here, so the first student doesn't wait for it
-    function warm(id) { if (!/^(localhost|127\.)/.test(location.hostname)) try { fetch('/api/cover/' + encodeURIComponent(id)).catch(function () {}); } catch (e) { /* only a head start */ } }
+    function warm(id) {
+      if (/^(localhost|127\.)/.test(location.hostname)) return;
+      var a = find(id), get = function (u) { try { fetch(u).catch(function () {}); } catch (e) { /* only a head start */ } };
+      get('/api/cover/' + encodeURIComponent(id));
+      if (a && labelOf(a) === 'Classwork') ask('checkArticleGet', { id: id }).then(function (r) { if (r && r.ok && r.v) get('/api/article/' + encodeURIComponent(id) + '/' + r.v); }, function () {});
+    }
     function adSave(id) {
       var a = find(id), d = AD && AD.id === id ? AD : null, post = a && adPost(a);
       if (!a) return;

@@ -2,14 +2,33 @@
 .tsd{ --td-ink:var(--ink, #1b1f2a); --td-soft:var(--ink-soft, #4a5162); --td-paper:var(--paper, #fff); --td-paper2:var(--paper-soft, #f3f5fa); --td-line:var(--line, #cfd5e1); --td-blue:var(--ts-blue, #1d4ed8); --td-blue2:var(--ts-blue-bg, #e7efff);
   flex:1; width:100%; min-width:0; min-height:0; display:flex; flex-direction:column; color:var(--td-ink); }
 .tsd-top{ flex:none; display:flex; align-items:center; gap:6px; margin-bottom:6px; min-width:0; }
-.tsd-top[hidden], .tsd-panel[hidden], .tsd-jump[hidden]{ display:none; }
+.tsd-top[hidden], .tsd-panel[hidden], .tsd-jump[hidden], .tsd-find[hidden]{ display:none; }
 .tsd-tabs{ display:flex; gap:4px; min-width:0; flex:0 1 auto; }
 .tsd-tab{ flex:0 1 auto; min-width:44px; max-width:240px; min-height:36px; padding:4px 14px; font:inherit; font-size:.92rem; font-weight:700; color:var(--td-ink); background:var(--td-paper); border:1.5px solid var(--td-line); border-radius:5px; cursor:pointer; overflow:hidden; }
 .tsd-tab span{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .tsd-tab:hover{ border-color:var(--td-ink); }
 .tsd-tab[aria-selected="true"]{ color:var(--td-paper); background:var(--td-blue); border-color:var(--td-blue); }
-.tsd-jump{ flex:0 100 190px; min-width:84px; margin-left:auto; height:36px; padding:0 6px; font:inherit; font-size:.88rem; color:var(--td-ink); background:var(--td-paper); border:1.5px solid var(--td-line); border-radius:5px; cursor:pointer; text-overflow:ellipsis; }
+.tsd-jump{ flex:0 100 122px; min-width:84px; margin-left:auto; height:36px; padding:0 6px; font:inherit; font-size:.88rem; color:var(--td-ink); background:var(--td-paper); border:1.5px solid var(--td-line); border-radius:5px; cursor:pointer; text-overflow:ellipsis; }
 .tsd :is(.tsd-tab, .tsd-jump, .tsd-again, .tsd-art img, .tsd-art a, .tsd-panel):focus-visible{ outline:3px solid var(--td-blue); outline-offset:-1px; }
+/* find a word in the article: the buttons come once something is typed */
+.tsd-top:has(> .tsd-find:not([hidden])){ flex-wrap:wrap; }
+.tsd-find{ flex:0 1 150px; min-width:128px; height:36px; display:flex; align-items:center; box-sizing:border-box; padding:0 3px 0 0; color:var(--td-ink); background:var(--td-paper); border:1.5px solid var(--td-line); border-radius:5px; }
+.tsd-jump[hidden] + .tsd-find, .tsd-tabs ~ .tsd-find.on{ margin-left:auto; }
+.tsd-tabs ~ .tsd-jump:has(+ .tsd-find.on){ display:none; }   /* beside tabs it makes room while a word is typed, so the box stays where it is */
+.tsd-find.on{ flex:1 1 236px; max-width:340px; }
+.tsd-find:focus-within{ outline:3px solid var(--td-blue); outline-offset:-1px; }
+.tsd-find input{ flex:1 1 0; min-width:0; height:100%; margin:0; padding:0 4px 0 30px; font:inherit; font-size:.92rem; color:inherit; border:0; outline:0; box-shadow:none; border-radius:4px;
+  background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23778' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='8.5' cy='8.5' r='5.5'/%3E%3Cpath d='M13 13l4.5 4.5'/%3E%3C/svg%3E") no-repeat 8px 50% / 17px; }
+.tsd-find input::placeholder{ color:var(--td-soft); opacity:1; }
+.tsd-findn{ flex:none; padding:0 4px; font-size:.84rem; font-weight:700; white-space:nowrap; color:var(--td-soft); }
+.tsd-find.none .tsd-findn{ color:var(--td-ink); }
+.tsd-findb{ flex:none; width:28px; height:28px; padding:0; font:inherit; font-size:.72rem; line-height:1; color:var(--td-ink); background:none; border:0; border-radius:4px; cursor:pointer; }
+.tsd-findb:hover:not(:disabled), .tsd-findb:focus-visible{ background:var(--td-blue2); }
+.tsd-findb:disabled{ opacity:.4; cursor:default; }
+.tsd-find:not(.on) :is(.tsd-findb, .tsd-findn){ display:none; }
+::highlight(tsd-hit){ background-color:#ffe066; color:#111; }
+::highlight(tsd-now){ background-color:#ff9f1c; color:#111; }
+
 .tsd-panel{ flex:1; min-height:0; display:flex; flex-direction:column; }
 .tsd-panel.scrolls{ display:block; overflow:auto; overscroll-behavior:contain; background:var(--td-paper); border:1px solid var(--td-line); border-radius:6px; }
 .tsd-panel.scrolls[hidden]{ display:none; }
