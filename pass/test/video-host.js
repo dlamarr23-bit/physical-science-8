@@ -1418,7 +1418,7 @@
     wrap('drawLiveChips', function (was) { was(); livePaint(); });
     wrap('showLiveQ', function (was, a) {
       var older = a[0] != null, i = a[0], n;
-      if (!older && (STAY === 1 || STAY === 2 && S.live.q < 0 && liveShown >= 0)) { drawLiveChips(); return; }
+      if (!older && (STAY === 1 || STAY === 2 && S.live.q < 0 && liveShown >= 0)) { drawLiveChips(); if (onBoard()) opensItself(false); return; }
       if (!older && allIn() && S.live.q < 0) { i = liveShown >= 0 ? liveShown : revList().filter(function (k) { return stateOf(k) !== 'ok'; })[0]; if (i == null) i = revList()[0]; }
       tightest = 0; if (LV) { LV.look = -1; LV.all = false; if ($('vqPop')) revMenu(); }
       was(i);
@@ -1976,7 +1976,9 @@
      the video, and never for the teacher */
   var UNCOVER = function () {}, OPENED = '';
   // The class watches together (Donny, 2026-12-30: "i want the question to automatically open on the student screen"): a question that opens is never
-  // covered, also when the student clicked somewhere else before. Leaving the page after that covers it as always.
+  // covered, also when the student clicked somewhere else before. While it is up on the board it isn't covered at all (2026-12-31: a click on another window
+  // covered it again, and everybody can read it on the projector anyway). A question they went to on their own is covered as always.
+  function onBoard() { return !!S && S.mode === 'live' && !!S.live && S.live.q >= 0 && liveShown === S.live.q; }
   function opensItself(older) {
     if (older || !S || !S.live) return;
     var i = S.live.q, x = i >= 0 && !Q(i).hidden ? S.live.id + ':' + Q(i).id : i >= 0 ? OPENED : '';
@@ -1992,8 +1994,20 @@
         if (n === 'copy' || n === 'cut') toast('Copying is turned off for this assignment. Answer in your own words.');
       }, true);
     });
-    var root = document.documentElement, mouse = false;
-    function lens(on) { on = on && !!RAW && !!RAW.lensGuard && !RAW.preview && !T; if (root.classList.contains('vh-lens') !== on) root.classList.toggle('vh-lens', on); }
+    var root = document.documentElement, mouse = false, seenAt = 0, blind = false;
+    function lens(on) {
+      on = on && !!RAW && !!RAW.lensGuard && !RAW.preview && !T && !onBoard();
+      if (root.classList.contains('vh-lens') === on) return;
+      root.classList.toggle('vh-lens', on);
+      if (!on) seenAt = Date.now();
+    }
+    // "Click here to see it again": that click only uncovers. What is under it (a choice, Check) couldn't be seen yet. The window's focus uncovers a moment before
+    document.addEventListener('pointerdown', function () { blind = root.classList.contains('vh-lens') || Date.now() - seenAt < 250; }, true);
+    document.addEventListener('click', function (e) {
+      if (!blind) return;
+      blind = false;
+      if (e.detail && e.target.closest && e.target.closest('.item')) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
     UNCOVER = function () { mouse = false; lens(false); };
     function used() { var a = document.activeElement; return document.hasFocus() || a && a.tagName === 'IFRAME'; }
     window.addEventListener('blur', function () { setTimeout(function () { if (!used()) lens(true); }, 60); });

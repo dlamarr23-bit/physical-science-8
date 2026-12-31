@@ -251,9 +251,10 @@ html[data-style="zine"]:not([data-theme="dark"]) .vh-bars :is(.vq-note, #vhSide 
 .vh-one #vhFull{ display:none !important; }
 
 /* the questions are covered while this page isn't the one in use (Settings, Hide questions from Google Lens). Never the video */
-.vh-lens .item .qtext > *, .vh-lens .item .choice, .vh-lens .item .fb, .vh-lens .fixlist .item > *{ opacity:0; }
-.vh-lens .item{ position:relative; }
-.vh-lens .item::after{ content:'Click here to see your question.'; position:absolute; inset:0; display:flex; justify-content:center; padding-top:16px; font-weight:700; font-size:15px; color:var(--s-ink, #111); pointer-events:none; }
+.vh-lens .item .qtext > *, .vh-lens .item .choice, .vh-lens .item .fb, .vh-lens .fixlist .item:not(.vq-lock) > *{ opacity:0; }
+.vh-lens .item:not(.vq-lock){ position:relative; }
+/* why, and what to do (Donny, 2026-12-31: "so they know why they have to click to open"). True for a click on something else and for the mouse leaving at the top */
+.vh-lens .item:not(.vq-lock)::after{ content:'This question is hidden because you clicked or moved off this page.\A Click here to see it again.'; white-space:pre-line; text-align:center; position:absolute; inset:0; z-index:2; display:flex; justify-content:center; padding:14px 16px 0; font-weight:700; font-size:15px; line-height:1.4; color:var(--s-ink, #111); background:var(--s-card, #fff); border-radius:inherit; pointer-events:none; }
 
 /* the editor's preview of one question */
 .vh-one .vcstyle{ display:none; }
