@@ -717,6 +717,7 @@
       return '<div class="qe-strip"><label><span class="qe-slab">Part</span><input class="qe-sname" type="text" maxlength="120" value="' + esc(name) + '" data-f="' + esc(key) + '" aria-label="The name of this part" placeholder="Name this part"></label><span class="qe-sn">' + C.plural(n, 'question') + '</span><button type="button" class="qe-x" data-qe="secdel" data-k="' + esc(key) + '" title="Take the heading off (its questions stay)" aria-label="Take the heading off">×</button></div>';
     }
     // What it still needs, in this page's words; the Sheet's own words only when this page finds nothing
+    var NONE = /^No questions yet: each question needs an ID/;   // the server's words for it (teachers never see IDs, the editor makes them)
     var LATE = /every question has a Pause at time|For now it comes after the video|earlier in the video|after the video ends|couldn't read the time|^There's no video link yet|^Google Drive videos can't|^That video link isn't|^(Start|End) the video at/i;   // what the server said about times and the link at the last save: the page says it as it is now
     function problems(r, k) { var all = C.problems(Q(), r, k), mine = all.filter(function (x) { return (r.problems || []).indexOf(x) === -1; }); return mine.length ? mine : all; }
     // Draws what changed. The box the teacher types in is not drawn over.
@@ -730,7 +731,7 @@
       root.classList.toggle('vid', vid); vside(vid);
       rows().forEach(function (r) { var k = C.kindOf(q, r); probs[keyOf(r)] = stu ? [] : problems(r, k); if (vt) { probs[keyOf(r)] = probs[keyOf(r)].filter(function (x) { return !LATE.test(x); }); if (!stu && vt.by[keyOf(r)]) probs[keyOf(r)].push(vt.by[keyOf(r)]); } if (free(r.id) && !C.problems(q, r, k).some(function (x) { return x !== 'No question typed yet' && (r.problems || []).indexOf(x) === -1; })) E.ready[r.id] = true; });
       if (!stu) {
-        var fixes = []; (q.problems || []).forEach(function (x) { if (vt && LATE.test(x)) return; fixes.push('<div class="qe-prob"><b>!</b><span>' + esc(x) + '</span></div>'); });
+        var fixes = []; (q.problems || []).forEach(function (x) { if (vt && LATE.test(x)) return; fixes.push('<div class="qe-prob"><b>!</b><span>' + esc(NONE.test(x) ? 'No questions are ready for students yet. Add one, or finish one you started.' : x) + '</span></div>'); });
         var bad = rows().filter(function (r) { return probs[keyOf(r)].length; });
         if (bad.length) fixes.push('<div class="qe-prob"><b>!</b><span>' + (bad.length === 1 ? 'One question isn\'t finished: ' : bad.length + ' questions aren\'t finished: ') + bad.slice(0, 12).map(function (r) { return '<button type="button" class="qe-lk" data-qe="goto" data-k="' + esc(keyOf(r)) + '">' + esc((C.kindOf(q, r) === 'note' ? 'text card' : 'Q' + C.num1(q, r))) + '</button>'; }).join(', ') + (bad.length > 12 ? ' and more' : '') + '</span></div>');
         if (fixes.length) list.push(['fix', '<div class="qe-probs top">' + fixes.join('') + '</div>']);
