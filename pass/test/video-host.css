@@ -81,9 +81,9 @@ html:not(.vh-wide) .wrap:has(.vh-self) .vcstyle{ float:none; width:max-content; 
 .vh-wide .vcstyle{ position:absolute; top:6px; right:16px; float:none; margin:0; z-index:3; }
 .vh-wide h1{ margin:4px 250px 2px 0; font-size:24px; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .vh-wide .who{ margin-bottom:6px; }
-.vh-wide .vh-self .vh-head{ display:flex; align-items:baseline; gap:4px 16px; min-width:0; padding-right:250px; grid-column:1 / 3; grid-row:1; }
-.vh-wide .vh-self .vh-head h1{ flex:0 1 auto; min-width:0; margin-right:0; }
-.vh-wide .vh-self .vh-head .who{ flex:none; margin:0; }
+.vh-wide :is(.vh-self, .vh-livebar) .vh-head{ display:flex; align-items:baseline; gap:4px 16px; min-width:0; padding-right:392px; grid-column:1 / 3; grid-row:1; }
+.vh-wide :is(.vh-self, .vh-livebar) .vh-head h1{ flex:0 1 auto; min-width:0; margin-right:0; }
+.vh-wide :is(.vh-self, .vh-livebar) .vh-head .who{ flex:none; margin:0; }
 .vh-wide .vh-self .banner{ margin:4px 0 6px; padding:7px 12px; }
 .vh-wide #app.vh-self{ display:grid; grid-template-columns:var(--vh-w, 60%) minmax(0, 1fr); column-gap:18px; align-items:start; }
 .vh-wide #vhTop{ grid-column:1 / 3; grid-row:2; }
@@ -214,10 +214,19 @@ html[data-style="zine"]:not([data-theme="dark"]) .vh-bars :is(.vq-note, #vhSide 
 
 /* the class watches together: the student's page */
 .vh-wide #livehost .strip{ margin:8px 0; padding:7px 12px; font-size:15px; }
-.vh-wide .wrap:has(#livehost), .vh-wide .wrap:has(.vh-wait){ max-width:1100px; }
-.vh-wide .wrap:has(#livehost) .progress{ margin:6px 0; padding:7px 12px; }
-.vh-wide .wrap:has(#livehost) .waitnote{ margin-top:8px; }
-.vh-wide .wrap:has(#livehost) .qchips{ margin:8px 0 0; }
+.vh-wide .wrap:has(.vh-wait){ max-width:1100px; }
+.vh-wide #livehost{ max-width:1100px; margin:0 auto; }
+.vh-wide #livehost .waitnote{ margin-top:8px; }
+/* the bar is the one of watching alone (LV in video-host.js); the old one is for a phone */
+.vh-wide .vh-livebar > #progress, .vh-wide .vh-livebar > #livechips, html:not(.vh-wide) .vh-livebar > #vhTop > #vhBar{ display:none; }
+#livehost > .slot{ margin-bottom:12px; }
+.vh-wide #livehost:has(> .slot){ overflow:auto; padding:0 6px 6px 2px; }
+
+/* the whole page in full screen (fullBtn) */
+#vhFull{ display:none; }
+.vh-wide #vhFull{ display:block; position:absolute; top:6px; right:262px; z-index:3; min-height:30px; padding:3px 11px; font-size:13px; background:var(--s-card, #fff); color:var(--s-ink, #111); border:2px solid var(--s-line, #111); }
+.vh-wide #vhFull.vh-first{ background:var(--s-ink, #111); color:var(--s-card, #fff); }
+.vh-one #vhFull{ display:none !important; }
 
 /* the questions are covered while this page isn't the one in use (Settings, Hide questions from Google Lens). Never the video */
 .vh-lens .item .qtext > *, .vh-lens .item .choice, .vh-lens .item .fb, .vh-lens .fixlist .item > *{ opacity:0; }
