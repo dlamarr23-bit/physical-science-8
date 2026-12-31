@@ -274,7 +274,7 @@
     if (st.live) p.live = liveOf(st.live);
     return p;
   }
-  function liveOf(l) { return { id: l.id, period: l.period, q: l.q ? place(l.q) : -1, opened: (l.opened || []).map(place).filter(function (i) { return i >= 0; }), room: l.room || '', reach: l.reach || 0 }; }
+  function liveOf(l) { return { id: l.id, period: l.period, q: l.q ? place(l.q) : -1, opened: l.all ? IDS.map(function (q, i) { return i; }) : (l.opened || []).map(place).filter(function (i) { return i >= 0; }), room: l.room || '', reach: l.reach || 0 }; }
   // The newest answer of this question that only this device has: { a, k, ... } or null
   function local(q, k) {
     var l = LINE.filter(function (e) { return e.q === q && e.k > k; }), e = l[l.length - 1] || null, t = HAVE.typed[q];
@@ -761,7 +761,7 @@
             return ok({ on: false, open: r.open || r.closed, now: r.now });
           }
           if (S.mode !== 'live') { setTimeout(function () { if (S === st) ok({ on: true }); }, rnd(7000)); return; }   // it began: not the whole class in the same seconds
-          var m = { on: true, id: r.id, room: r.room, now: r.now, next: r.next, opened: (r.opened || []).map(place).filter(function (i) { return i >= 0; }), q: -1, question: null, soon: null };
+          var m = { on: true, id: r.id, room: r.room, now: r.now, next: r.next, opened: allOf((r.opened || []).map(place).filter(function (i) { return i >= 0; }), r.all), q: -1, question: null, soon: null };
           if (r.q) { m.q = here(r.q, r.question); m.question = m.q < 0 ? null : Q(m.q).hidden && r.question ? toQ(r.question) : Q(m.q); }
           if (r.soon && r.soon.question) { var i = here(r.soon.q, r.soon.question); if (i >= 0) m.soon = { q: i, at: r.soon.at, question: Q(i).hidden ? toQ(r.soon.question) : Q(i) }; }
           // The room went away a moment after it told this page something: Google hears that a second or two later. What the page knows stays, and it asks again soon
@@ -771,7 +771,7 @@
           // The page has a question, or waits for one, that Google doesn't have: the room knows, so the page connects again and hears it (Google can be the slow one)
           if (roomOk() && !m.question && !r.next && (S.live.q >= 0 || liveSoon) && ROOM_AT < sent - 1500) { dropRoom(RM); FRESH = true; }
           if (FRESH) { m.q = S.live.q; m.question = m.q < 0 ? null : Q(m.q); m.soon = liveSoon && m.q < 0 ? sameSoon(liveSoon) : null; }
-          ok(m);
+          follow(function () { ok(m); });
         }, function (e) { if (S !== st) return; if (e.code === 'signin') { signedOut(function () { fail(offline()); }); return; } if (e.code === 'missing') { HALT = e.code; draw(); } fail(e); }).catch(function (e) { setTimeout(function () { throw e; }); });
       }, t);
     }
@@ -821,7 +821,7 @@
       return until(l, function () { var data = { q: tId(a[0]), live: l }; return tPost('checkLiveNext', data, tLive, function () { data.inMs = Math.max(0, at - now()); return !onIt(l) || TL.next !== next || next.q !== a[0]; }); });
     },
     // What failed is sent again until Google has it (until), as long as it is still true. If he went on meanwhile the Open isn't: his Close names the question
-    liveOpen: function (a) { var l = T.live.id; return until(l, function () { return tPost('checkLiveOpen', { q: tId(a[0]), reach: a[1] || 0, live: l }, tLive, function () { return !onIt(l) || TL.open !== a[0]; }); }); },
+    liveOpen: function (a) { var l = T.live.id; return until(l, function () { return tPost('checkLiveOpen', { q: tId(a[0]), reach: a[1] || 0, live: l, all: qt(a[0]) == null ? 1 : undefined }, tLive, function () { return !onIt(l) || TL.open !== a[0]; }); }); },
     // A Close names what he left, so one that comes late never closes the question that is up by then
     liveClose: function (a) {
       var l = T.live.id, q = GOING.map(tId); GOING = [];
@@ -1263,7 +1263,8 @@
     // Lost the room, the lesson is over, he went on: a whole class does the same thing at that moment. Each page waits its own few seconds
     window.liveCheckSoon = function () { if (!livePolling) livePollIn(300 + rnd(5000)); };
     window.endedIn = function () { return BY_ROOM ? 500 + rnd(10000) : 500 + rnd(5000); };   // (without the room the pages hear of it seconds apart already)
-    wrap('liveGo', function (was, a) { ALL_AT_ONCE = true; try { was(a[0], a[1]); } finally { ALL_AT_ONCE = false; } });
+    wrap('liveGo', function (was, a) { ALL_AT_ONCE = true; try { follow(function () { was(a[0], a[1]); }); } finally { ALL_AT_ONCE = false; } });
+    wrap('liveOpened', function (was, a) { was(a[0]); S.live.opened = allOf(S.live.opened, false); });
     // deaf: this page came into the room while no live screen was there, and what the room says then doesn't count. When a screen comes back and has nothing
     // new to say, the page connects again and hears how it stands. A page that was there before went by Google while no screen was in the room, and what it
     // heard (a stop that is coming) can be over: it asks Google once more
@@ -1415,7 +1416,19 @@
     wrap('paintCard', function (was, a) { var i = a[0], f = $('f' + i); was(i); if (f && S && THEIRS[IDS[i]] && answerOf(i) !== saved[i]) f.textContent = ''; revPaint(); fit(); });
     wrap('applyStyle', function (was, a) { var s = was(a[0], a[1]); tightest = 0; size(); return s; });
     wrap('drawLiveChips', function (was) { was(); livePaint(); });
-    wrap('showLiveQ', function (was, a) { tightest = 0; if (LV) { LV.look = -1; LV.all = false; if ($('vqPop')) revMenu(); } was(a[0]); size(); opensItself(a[0] != null); });
+    wrap('showLiveQ', function (was, a) {
+      var older = a[0] != null, i = a[0], n;
+      if (!older && (STAY === 1 || STAY === 2 && S.live.q < 0 && liveShown >= 0)) { drawLiveChips(); return; }
+      if (!older && allIn() && S.live.q < 0) { i = liveShown >= 0 ? liveShown : revList().filter(function (k) { return stateOf(k) !== 'ok'; })[0]; if (i == null) i = revList()[0]; }
+      tightest = 0; if (LV) { LV.look = -1; LV.all = false; if ($('vqPop')) revMenu(); }
+      was(i);
+      if (allIn() && $('livehost')) {   // the class finished the video: they go through the questions on their own
+        if ((n = $('livehost').querySelector('.strip'))) n.textContent = 'The video is over. Every question is open now.';
+        if ((n = $('livehost').querySelector('.waitnote'))) { n.textContent = ''; allNext(n, i == null ? S.live.q : i); }
+        $('livehost').querySelectorAll('button').forEach(function (b) { if (b.textContent === 'Back to the live question') { if (S.live.q < 0) b.remove(); else b.textContent = 'Go to the question on the board'; } });
+      }
+      size(); opensItself(older);
+    });
     wrap('buildCard', function (was, a) {
       var c = was(a[0], a[1]), t = c.querySelector('textarea'), n = Q(a[0]).least;
       laid(c.querySelector('.choices'), Q(a[0]));
@@ -1848,6 +1861,36 @@
     if (isLock(i)) { window.liveShown = -1; tightest = 0; host.textContent = ''; host.appendChild(liveLock(i, true)); LV.look = i; livePaint(); size(); return; }
     if (i === S.live.q) showLiveQ(); else showLiveQ(i);
     if (focus && !S.locked) toField(firstField(host));
+  }
+  // The class finished the video together (the first question after it went up): every question is open on their pages, and they go through them on their own
+  // (Donny, 2026-12-31: "after the live view together all the questions should be unlocked"). The server says so too (all, SelfCheckWatch.gs). What his screen puts up after
+  // that takes along who is still on the question before it; who went on by themselves stays where they are
+  var STAY = 0, BOARD = -1, GOT = null;
+  function allOf(l, all) {
+    if (!all && !l.some(function (i) { return Q(i) && Q(i).t == null; })) return l;
+    return bringAll(S.questions.map(function (q, i) { return q.out ? -1 : i; }).filter(function (i) { return i >= 0; }));
+  }
+  function allIn() { return !!S && S.mode === 'live' && !!S.live && S.live.opened.some(function (i) { return Q(i).t == null; }); }
+  // Their words come with one request, each page at its own moment: not one for every question of every student
+  function bringAll(l) {
+    var st = S;
+    if (GOT !== S.live.id) { GOT = S.live.id; setTimeout(function () { if (S === st && S.questions.some(function (q) { return q.hidden && !q.out; })) merge().then(function () { if (S === st) drawLiveChips(); }); }, 2500 + rnd(5000)); }
+    return l;
+  }
+  function follow(go) {
+    var q = S && S.live ? S.live.q : -1, l;
+    if (q >= 0) BOARD = q;
+    STAY = !allIn() || !$('livehost') ? 0 : liveShown >= 0 && liveShown !== BOARD || LV && (LV.all || LV.look >= 0) ? 1 : 2;   // 2: with the board, until it has nothing up
+    try {
+      go();
+      l = S && S.live;
+      if (l && l.q >= 0) BOARD = l.q;
+    } finally { STAY = 0; }
+  }
+  function allNext(box, i) {
+    var l = revList(), at = l.indexOf(i), rest = l.slice(at + 1).concat(l.slice(0, at < 0 ? 0 : at)).filter(function (k) { return stateOf(k) !== 'ok'; }), to = rest[0];
+    if (to == null) { box.textContent = 'You can fix any answer until your teacher ends the lesson.'; return; }
+    box.appendChild(bt('Go to question ' + Q(to).num + ' \u203a', 'secondary', function () { if (LV) liveShow(to, true); else showLiveQ(to); })).id = 'vhNextQ';
   }
   function liveAll(on) {
     var host = $('livehost'), at = LV.at;
