@@ -945,3 +945,30 @@ body:has(.asg-savebar) .asg-toasts{ bottom:92px; }
 .asg .bulk{ gap:8px 10px; }
 .asg .bulk .bgrp{ padding-left:10px; }
 .asg .bulk #bulkUnit{ max-width:120px; }
+
+/* Assign tab, 2026-12-31: closed is said first; the classes are one table (check, Google Classroom, due, started, turned in); then When and Grading */
+.asg .asg-shut{ display:flex; align-items:center; gap:10px 12px; flex-wrap:wrap; background:var(--rtint); border:1px solid var(--rline); border-radius:12px; padding:10px 14px; margin-bottom:10px; font-size:.9rem; color:#7a1c14; }
+.asg .asg-shut div{ flex:1; min-width:220px; }
+.asg .arow.asg-said{ display:block; border:0; padding:0; margin:-4px 0 10px; } .asg .asg-said .warn, .asg .asg-said .okay{ margin-top:0; }
+.asg .cols .card > h3.h3s + .arow{ border-top:0; }
+.asg .cols.one{ grid-template-columns:minmax(0,1040px); justify-content:center; }
+.asg .cls.give{ font-size:.84rem; table-layout:fixed; min-width:880px; } .asg #asgGive{ overflow-x:auto; }
+.asg .cls.give .at{ white-space:nowrap; }
+.asg .cls.give th{ font-size:.76rem; padding:2px 8px 8px 0; white-space:nowrap; vertical-align:middle; }
+.asg .cls.give td{ padding:5px 8px 5px 0; height:38px; vertical-align:middle; }
+.asg .cls.give tr:last-child td{ border-bottom:0; }
+.asg .cls.give th:nth-child(1){ width:132px; } .asg .cls.give th:nth-child(3){ width:240px; } .asg .cls.give th:nth-child(4){ width:76px; } .asg .cls.give th:nth-child(5){ width:80px; }
+.asg .cls.give td small{ display:block; color:var(--faint); font-size:.72rem; padding-left:26px; }
+.asg .cls.give .posted{ font-weight:400; font-size:.8rem; white-space:normal; }
+.asg .cls.give .no td{ color:var(--faint); }
+.asg .cls.give .cchip{ display:inline-flex; align-items:center; gap:8px; background:none; box-shadow:none; padding:4px 0; border-radius:6px; font-size:.86rem; font-weight:500; color:var(--soft); text-align:left; }
+.asg .cls.give .cchip.on{ font-weight:600; color:var(--ink); }
+.asg .cls.give .cchip::before{ content:""; flex:none; width:18px; height:18px; border:2px solid #b7bccb; border-radius:5px; background:#fff; display:grid; place-items:center; color:#fff; font-size:.72rem; font-weight:700; line-height:1; box-sizing:border-box; }
+.asg .cls.give .cchip:hover::before{ border-color:var(--navy2); }
+.asg .cls.give .cchip.on::before{ content:"✓"; background:var(--navy); border-color:var(--navy); }
+.asg .cls.give .cchip:focus-visible{ outline:2px solid var(--navy2); outline-offset:2px; }
+.asg .cls.give + .warn{ margin-bottom:8px; }
+.asg .cls.give .b.link{ padding:0 4px; }
+.asg .cols.one .gc{ margin-top:10px; }
+.asg #asgGive + .arow{ border-top:1px solid var(--line); }
+.asg .cls.give .seg button{ padding:5px 12px; }

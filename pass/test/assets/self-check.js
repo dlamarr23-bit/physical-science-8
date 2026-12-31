@@ -39,7 +39,8 @@
   function pts(n) { return n + (n === 1 ? ' point' : ' points'); }
   function num(n) { return String(Math.round(n * 10) / 10); }
   var LOAD = window.SCK_LOAD || { step: function () {}, done: function () {}, problem: function () {} };   // test-loading.js
-  function say(text) { LOAD.problem(); root.innerHTML = ''; root.appendChild(el('h1', null, 'Assignments')); root.appendChild(el('p', 'sck-say', text)); }
+  var COVER = window.SCK_COVER || { off: function () {} };   // test-cover.js
+  function say(text) { COVER.off(); LOAD.problem(); root.innerHTML = ''; root.appendChild(el('h1', null, 'Assignments')); root.appendChild(el('p', 'sck-say', text)); }
 
   /* ---- one request at a time ---- */
   var line = Promise.resolve();
@@ -80,6 +81,7 @@
   }
 
   function signInCard(s) {
+    COVER.off();
     LOAD.problem();
     root.innerHTML = '';
     root.appendChild(el('h1', null, 'Assignments'));

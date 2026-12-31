@@ -376,6 +376,7 @@
     }
     /* ---------------- the start screen ---------------- */
     function showStart(note) {
+      if (!preview && !st.started) SCK_COVER.mark(A.id, '');
       focusMode(false);
       root.innerHTML = '';
       teacherBar();
@@ -386,33 +387,8 @@
       card.appendChild(top);
       card.appendChild(el('h1', 'sck-ts-title', A.title));
       if (A.due) { var dw = api.dueWords(A), dp = el('p', 'sck-ts-due'); dp.appendChild(el('b', null, dw.due)); if (dw.after) dp.appendChild(document.createTextNode((/\.$/.test(dw.due) ? ' ' : '. ') + dw.after)); card.appendChild(dp); }
-      // The directions and the picture sit side by side, so the start screen fits without scrolling.
-      var lead = card;
-      if (settings.intro && T.picture) { lead = el('div', 'sck-ts-startrow'); card.appendChild(lead); }
-      if (settings.intro) lead.appendChild(window.SCK_RICH ? SCK_RICH.into(el('div', 'sck-ts-intro'), settings.intro) : el('div', 'sck-ts-intro', settings.intro));   // formatted directions (self-check-rich.js)
-      if (T.picture) { var pic = el('img', 'sck-ts-startpic'); pic.src = T.picture; pic.alt = ''; lead.appendChild(pic); }
-      var facts = el('dl', 'sck-ts-facts');
-      function fact(k, v) { var d = el('div'); d.appendChild(el('dt', null, k)); d.appendChild(el('dd', null, v)); facts.appendChild(d); }
-      fact('Questions', String(T.count || items.length));
-      fact('Points', String(A.points));
-      fact('Time limit', T.minutes ? plural(T.minutes, 'minute') : 'None');
-      fact('Attempts', st.att && T.attempts > 1 ? 'Attempt ' + st.att + ofAll(T.attempts) : T.attempts >= UNLIMITED ? 'Unlimited' : String(T.attempts || 1));
-      card.appendChild(facts);
-      var tl = (T.tools || []).slice(); if (T.calc) tl.push(T.calc.toLowerCase() + ' calculator'); if (T.reference) tl.push('reference sheet');
-      if (tl.length) {
-        var tp = el('p', 'sck-ts-toolsline');
-        tp.appendChild(el('b', null, 'Tools you can use: '));
-        tp.appendChild(document.createTextNode(tl.map(function (x, k) { return k ? x.toLowerCase() : x; }).join(', ') + '.'));
-        card.appendChild(tp);
-      }
-      var rules = [];
-      if (T.minutes) rules.push('The clock starts when you press Start and keeps running if you leave the page.');
-      if (T.leave !== 'off') rules.push((T.free ? '' : W('The test opens full screen, and it stays covered until it is full screen again. ')) + W('If you leave the test page') + (T.free ? '' : ' or put it side by side with something else') + ', your teacher can see it' + (T.leave === 'pause' ? ', and after ' + plural(T.leaveMax, 'time') + W(' your test pauses.') : '.'));
-      if (T.leave !== 'off') rules.push('Using the GoGuardian button at the top doesn\'t count as leaving.');
-      if (T.oneSitting) rules.push(W('Finish in one sitting: if you close or reload the page, your test pauses until your teacher lets you back in.'));
-      if (T.noBack) rules.push('You can\'t go back to a question once you move on.');
-      if (A.part2) rules.unshift('These are the questions after the video. The video is beside them, so you can watch any part again. Both parts make one grade.');
-      if (rules.length) { var ul = el('ul', 'sck-ts-rules'); rules.forEach(function (r) { ul.appendChild(el('li', null, r)); }); card.appendChild(ul); }
+      // Directions, picture, numbers, tools and rules: test-cover.js draws them, for the start screen before Google answers too
+      SCK_COVER.words(card, { A: A, T: T, intro: settings.intro, count: T.count || items.length, attempt: st.att || 0 });
       var started = !!st.started && !preview;
       if (started) card.appendChild(el('p', 'sck-ts-resume', W('You started this test at ') + api.clock(st.started) + '. Your answers are saved' + (endAt ? ', and you have ' + mmss((endAt - now()) / 1000) + ' left.' : '.')));
       var pwIn = null;
@@ -465,7 +441,10 @@
         }, function () { go.disabled = false; leaveFull(); msg.textContent = api.problem(null); });
       });
       (pwIn || go).focus();
+      // Start was pressed on the screen that was here before Google answered
+      if (early) { early = false; if (!go.disabled && !pwIn) { go.click(); return; } }
     }
+    var early = window.SCK_COVER && SCK_COVER.early();
 
     // START ANSWERS AT ONCE (Classwork, 2026-12-31). The start screen came with the questions (A.ahead, scTsAhead in SelfCheckTest.gs), so they show now, and
     // the sheet hears about it behind them. Saves and checks wait at the gate until it has answered, so nothing gets there before the start does.
@@ -1239,6 +1218,7 @@
 
     /* ---------------- the player ---------------- */
     function showPlayer() {
+      if (!preview) SCK_COVER.mark(A.id, 's');
       if (!viewing) keptAnswers();
       focusMode(true);
       root.innerHTML = '';
@@ -2693,6 +2673,7 @@
     }
     var MARK = { correct: ['✓', 'Correct'], partial: ['½', 'Partly right'], incorrect: ['✕', 'Not right'], blank: ['', 'Not answered'] };
     function showDone(d) {
+      if (!preview) SCK_COVER.mark(A.id, 'd');
       if (window.QTABLES) QTABLES.reset();
       focusMode(false);
       if (line) toggleLine();
@@ -3251,7 +3232,9 @@
       pull();
     }
 
+    var was = early;
     route();
+    if (was && (T.free || !document.querySelector('.sck-ts-app'))) leaveFull();   // Start asked for the full screen before Google said it is closed, paused, turned in
   }
 
   /* ---------------- the calculator's arithmetic (no eval: a small parser) ---------------- */

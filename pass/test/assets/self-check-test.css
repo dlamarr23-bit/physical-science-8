@@ -59,6 +59,11 @@ html.night .sck-ts{ --ts-go:#2f8a5c; --ts-warn:#f5cf7d; --ts-warn-bg:rgba(242,17
 .sck-ts-pw{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:8px 0 2px; font-weight:700; }
 .sck-ts-pw input{ font:inherit; padding:6px 10px; border:1.5px solid var(--line); border-radius:4px; background:var(--paper); color:var(--ink); min-width:200px; }
 .sck-ts-msg{ min-height:0; margin:2px 0; color:var(--ts-red); font-weight:600; font-size:.92rem; }
+/* the start screen before Google answers (test-cover.js) */
+.sck-ts-cover .sck-ts-msg{ color:var(--ink-soft); }
+.sck-ts-cover .sck-ts-msg::before{ content:""; display:inline-block; width:9px; height:9px; margin-right:8px; border-radius:50%; background:var(--ts-blue); animation:sckCover 1s infinite alternate ease-in-out; }
+@keyframes sckCover{ to{ opacity:.25; } }
+@media (prefers-reduced-motion:reduce){ .sck-ts-cover .sck-ts-msg::before{ animation:none; } }
 .sck-ts-startbtns{ display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; margin-top:6px; }
 
 /* the player */

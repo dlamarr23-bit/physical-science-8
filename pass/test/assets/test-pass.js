@@ -93,6 +93,12 @@
   })();
   var early = null;   // { at, who, p }: its answer, or the wait for it, and whose sign-in asked. Used once.
   function whose() { var s = stored(); return s ? s.pass : ''; }
+  // Its start screen from the class website, asked for at the same moment (test-cover.js): { id, p }, or null when Google will be asked to sign in first
+  var coverP = null;
+  function askCover() {
+    if (!FIRST || PART || coverP) return;
+    coverP = { id: FIRST, p: fetch('/api/cover/' + FIRST, { credentials: 'omit' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }) };
+  }
   function step(name) { if (window.SCK_LOAD) window.SCK_LOAD.step(name); }   // test-loading.js
 
   // once: not tried again here, the page sends a newer one itself (video-host.js: the live lesson)
@@ -173,6 +179,7 @@
   var note = '';   // why the last sign-in didn't work, for the card
   function finish(credential) {
     step('sign');
+    askCover();
     return api({ action: 'signin', credential: credential, open: FIRST || undefined, part: FIRST && PART || undefined }).then(function (r) {
       if (!r || !r.pass) { note = (r && (r.message || r.error)) || 'Sign-in did not work. Try again.'; return null; }
       var s = { pass: r.pass, user: r.user || {}, at: Date.now() };
@@ -207,6 +214,7 @@
     return Promise.resolve(state(null));
   }
   if (FIRST) {
+    if (stored()) askCover();
     readyP = boot();
     readyP.then(function (s) { if (s.signedIn && !early) { step('open'); early = { at: Date.now(), who: whose(), p: send('checkOpen', { id: FIRST }) }; early.p.catch(function () {}); } });
   }
@@ -256,7 +264,7 @@
 
   window.IS8ClassPass = { ready: ready, send: send, signInButton: signInButton, signOut: signOut, who: function () { return state(); },
     mark: function () { var s = stored(); return s ? String(s.pass).slice(-12) : ''; },   // tells two sign-ins apart (game-host.js, video-host.js), says nothing about who
-    leave: leave,
+    leave: leave, cover: function () { return coverP; },
     part: function (n) { if (n != null) PART = n; return PART; },
     oneLink: !!SHARE, teacher: send, isTeacher: function () { return state().teacher; } };
 })();

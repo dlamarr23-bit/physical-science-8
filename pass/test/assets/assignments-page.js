@@ -2443,10 +2443,14 @@
     /* ================= Assign ================= */
     function crOf(a) { return S.D[a.id] && S.D[a.id].cr; }
     function crClasses(a) { var c = crOf(a); return c ? c.classes || [] : []; }
+    // What Google Classroom has for one class, as last heard ([] = nothing yet, or Classroom has not answered)
+    function crOfP(a, p) { return crClasses(a).filter(function (c) { return String(c.period) === p; }); }
+    function hasPost(a, p) { var cs = crOfP(a, p); return cs.length > 0 && cs.every(function (c) { return c.state === 'PUBLISHED'; }); }
+    function givenOf(a) { var ps = periodsOf(a); return ps.indexOf('all') !== -1 ? realPeriods().concat(ps.indexOf('Test') !== -1 ? ['Test'] : []) : ps; }
     function postNow(a) {
-      var cs = crClasses(a), ps = periodsOf(a);
+      var ps = givenOf(a), cs = crClasses(a).filter(function (c) { return ps.indexOf(String(c.period)) !== -1 && c.state !== 'PUBLISHED'; });
       if (!ps.length) return 'none';
-      if (cs.length && cs.every(function (c) { return c.state === 'PUBLISHED'; })) return 'posted';
+      if (crOf(a) && ps.every(function (p) { return hasPost(a, p); })) return 'posted';
       if (cs.some(function (c) { return c.scheduled; }) || (crOf(a) && crOf(a).postAt > Date.now())) return 'later';
       if (a.classroom === 'assign') return 'now';
       if (a.classroom === 'draft' || cs.some(function (c) { return c.state === 'DRAFT'; })) return 'draft';
@@ -2454,21 +2458,33 @@
     }
     function postPick(a) { var p = ui.post && ui.post.id === a.id ? ui.post : null; return p || { id: a.id, mode: postNow(a) === 'posted' ? 'now' : postNow(a), at: (crOf(a) && crOf(a).postAt) || nextMorning() }; }
     function nextMorning() { var d = new Date(Date.now() + DAY); d.setHours(7, 0, 0, 0); return d.getTime(); }
+    // The line on top: everything in words, short. Each class's own date and time is in the table under it.
     function sayBack(a, p) {
-      var ps = periodsOf(a);
-      if (!ps.length) return '<b>No class is picked yet.</b> Pick the classes below, then choose when it goes to Google Classroom.';
-      var c = '<b>' + esc(list(ps.map(className))) + '</b>', s, now = postNow(a);
-      if (now === 'posted') s = 'Posted to ' + c + ' in Google Classroom.';
-      else if (p.mode === 'now') s = 'Goes to ' + c + ' in Google Classroom <b>when you press Save</b>.';
-      else if (p.mode === 'later') s = 'Goes to ' + c + ' in Google Classroom <b>' + esc(when(p.at, true)) + '</b>.';
-      else if (p.mode === 'draft') s = 'A <b>draft</b> waits in Google Classroom for ' + c + '. Students don\'t see it until you post it there.';
-      else s = 'Not in Google Classroom yet for ' + c + '. Students can still open it from the website.';
+      var order = allPeriods(), ps = givenOf(a).slice().sort(function (x, y) { return order.indexOf(x) - order.indexOf(y); }), names = function (l) { return '<b>' + esc(list(l.map(className))) + '</b>'; };
+      if (!ps.length) return '<b>No class is picked yet.</b> Check the classes below, then choose Assign, Save draft or Schedule.';
+      var done = ps.filter(function (x) { return hasPost(a, x); }), rest = ps.filter(function (x) { return done.indexOf(x) === -1; }), s = [];
+      if (done.length) s.push('Posted in ' + names(done) + '.');
+      if (rest.length) s.push(p.mode === 'now' ? 'Goes to ' + names(rest) + ' in Google Classroom <b>' + (adPost(a) ? 'when you press Save' : 'in a few minutes') + '</b>.'
+        : p.mode === 'later' ? 'Goes to ' + names(rest) + ' in Google Classroom <b>' + esc(when(p.at, true)) + '</b>.'
+        : p.mode === 'draft' ? 'A <b>draft</b> waits in Google Classroom for ' + names(rest) + '. Students don\'t see it until you post it there.'
+        : 'Not in Google Classroom for ' + names(rest) + '. They can still open it from the website.');
+      s = s.join(' ');
       s += GR.testOnly(a) ? GR.testSay(a) : a.dueDay ? GR.dueSay(a) : a.due ? ' Due <b>' + esc(when(a.due, true)) + '</b>.' + (crClasses(a).some(function (c) { return c.ownDue && c.period !== 'Test'; }) ? ' A class with its own date shows below.' : '') + GR.testSay(a) : ' <b>No due date.</b>' + GR.testSay(a);
       s += lateSay(a);
-      s += ' Worth <b>' + plural(a.points, 'point') + '</b>. ';
+      s += ' <b>' + plural(a.points, 'point') + '</b>. ';
       s += a.grades === 'draft' ? 'Grades go to Classroom as <b>drafts</b> for you to return.' : a.grades === 'return' ? 'Grades go back to students <b>right away</b>.' : 'Grades <b>don\'t</b> go to Classroom.';
       return s;
     }
+    // Closed: said first, with the button that opens it (saved at once, it never waits for Save). 2026-12-31: one he had posted was
+    // still closed, and nothing on this tab said so.
+    function shutHtml(a) {
+      if (a.open) return '';
+      var some = !!a.testOpen, real = givenOf(a).some(function (p) { return p !== 'Test'; });
+      if (some && !real) return '';
+      return '<div class="asg-shut" role="alert"><span>🔒</span><div><b>' + (some ? 'Closed for your classes. The Test class can still use it.' : 'This assignment is closed. Students can\'t start it.') + '</b>' + (adPost(a) && adPost(a).mode !== 'none' ? ' Posting it opens it.' : '') + '</div><button class="b main" type="button" data-act="toggleOpen" data-id="' + esc(a.id) + '">Open it for students</button></div>';
+    }
+    // Late work in numbers: 10 points, 8 of them earned on time and 2 late
+    function lateEx(lose) { var n = Math.max(0, Math.min(100, Number(lose) || 0)), k = Math.round(2 * (100 - n)) / 100; return n ? 'Example: 8 points on time and 2 late = 8 + ' + k + ' = ' + Math.round((8 + k) * 100) / 100 + ' of 10.' : 'Late work counts the same.'; }
     // After the due date: what late work loses, and until when it is taken
     function lateSay(a) {
       if (GR.testOnly(a) || !has(a.id, 'autoClose')) return '';
@@ -2484,58 +2500,58 @@
       var now = postNow(a);
       if (!periodsOf(a).length) return '';
       if (p.mode === 'now') return now === 'posted' ? '' : 'Post it to Google Classroom now';
-      if (p.mode === 'later') return now === 'later' && crOf(a) && crOf(a).postAt === p.at ? '' : 'Schedule it';
+      if (p.mode === 'later') return now === 'posted' || now === 'later' && crOf(a) && crOf(a).postAt === p.at ? '' : 'Schedule it';
       if (p.mode === 'draft') return now === 'draft' || now === 'posted' ? '' : 'Save it as a draft in Classroom';
-      if (p.mode === 'none') return now === 'draft' || now === 'later' ? 'Take it back out of Classroom' : '';
+      if (p.mode === 'none') return now === 'draft' || now === 'later' ? 'Take it back out of Classroom' : now === 'now' && a.classroom === 'assign' ? 'Not posted to the other classes' : '';
       return '';
+    }
+    /* The classes, one line each: given or not, Google Classroom, due, started, turned in. Which classes and how they are posted wait for
+       Save; one choice goes for every class that is not posted yet. Drawn again by assignPaint while the cursor is in a box. */
+    var POSTS = [['now', 'Assign'], ['draft', 'Save draft'], ['later', 'Schedule'], ['none', 'Don\'t post']];
+    function classTable(a) {
+      var p = postPick(a), cr = crOf(a), now = postNow(a), all = allPeriods(), bp = (a.summary || {}).byPeriod || {}, wait = !!adPost(a), any = givenOf(a).length > 0;
+      if (!all.length) return '<p class="why">Loading your classes...</p>';
+      var h = '<table class="cls give"><tr><th>Class</th><th>';
+      if (now === 'posted') h += '<span class="posted"><span class="dot pub"></span><b>Posted in every class you checked.</b></span>';
+      else h += '<span class="seg' + (any ? '' : ' dep-off') + '" role="group" aria-label="Google Classroom">' + POSTS.map(function (o) { return '<button type="button" class="' + (any && p.mode === o[0] ? 'on' : '') + '" data-act="postmode" data-v="' + o[0] + '" aria-pressed="' + (any && p.mode === o[0]) + '"' + (any ? '' : ' title="Check a class first"') + '>' + o[1] + '</button>'; }).join('') + '</span>';
+      h += '</th><th>Due</th><th>Started</th><th>Turned in</th></tr>';
+      all.forEach(function (c) {
+        var on = givenTo(a, c), b = bp[c] || {}, cs = on ? crOfP(a, c) : [], box = '<button type="button" class="cchip' + (on ? ' on' : '') + '" data-act="cls" data-v="' + esc(c) + '" data-fk="cls-' + esc(c) + '" role="checkbox" aria-checked="' + on + '"' + chipTip(c) + '>' + esc(className(c)) + '</button>';
+        if (!on) { h += '<tr class="no" data-p="' + esc(c) + '"><td>' + box + '</td><td>Not given</td><td></td><td></td><td></td></tr>'; return; }
+        if (!cs.length) cs = [null];
+        cs.forEach(function (x, i) {
+          var st;
+          if (x && x.state === 'PUBLISHED') st = '<span class="dot pub"></span>Posted';
+          else if (wait && p.mode === 'now') st = '<span class="dot sch"></span>Posts when you press Save';
+          else if (p.mode === 'later') st = '<span class="dot sch"></span>Posts ' + esc(when(p.at, true));
+          else if (p.mode === 'draft') st = '<span class="dot dr"></span>' + (x && x.state === 'DRAFT' ? 'Draft' : 'Draft when you press Save');
+          else if (x && x.state === 'deleted') st = '<span class="dot"></span>Deleted in Classroom';
+          else if (!cr) st = '<span class="faint">' + esc((S.D[a.id] || {}).crErr ? 'Classroom didn\'t answer' : 'Asking Google Classroom...') + '</span>';
+          else st = '<span class="dot"></span>' + (p.mode === 'now' ? 'Posts in a few minutes' : 'On the website only');
+          h += '<tr data-p="' + esc(c) + '"><td>' + (i ? '' : box) + (cs.length > 1 && x.name ? '<small>' + esc(x.name) + '</small>' : '') + '</td><td>' + st + (x && x.link ? ' · <a href="' + esc(x.link) + '" target="_blank" rel="noopener">Open</a>' : '') + '</td><td>' + dueOfRow(a, c, x) + '</td><td>' + (b.roster ? Math.min(Math.max(b.started || 0, b.turnedIn || 0), b.roster) : '-') + '</td><td>' + (b.roster ? Math.min(b.turnedIn, b.roster) + ' / ' + b.roster : '-') + '</td></tr>';
+        });
+      });
+      return h + '</table>' + (cr && cr.missing ? '<div class="warn">' + esc(cr.missing) + '</div>' : '') + (!cr && (S.D[a.id] || {}).crErr ? '<div class="warn">' + esc(S.D[a.id].crErr) + '</div>' : '');
+    }
+    // One class's due date: what is waiting for Save when he changed it, else what it has now
+    function dueOfRow(a, p, c) {
+      var d = AD && AD.id === a.id ? AD : null, moved = d && (d.dues || 'due' in d.set), ms, own = false;
+      if (p === 'Test') ms = moved || !c ? a.testDue || 0 : c.due || 0;
+      else if (c && !moved) { ms = c.due || 0; own = a.dueDay ? !!ms && isoDay(ms) !== a.dueDay : !!c.ownDue; }
+      else if (a.dueDay) { ms = GR.dueOn(a, p); own = ms > 0 && isoDay(ms) !== a.dueDay; }
+      else if (c && c.ownDue && !d.dues) { ms = c.due || 0; own = true; }
+      else ms = a.due || 0;
+      return (ms < 0 ? '...' : ms ? '<span class="at">' + esc(when(ms)) + '</span>' + (own ? '<span class="tagnote">own date</span>' : '') : p === 'Test' ? 'No due date' : 'None') + (c || p === 'Test' ? GR.dueBtn(a, c || { period: p, due: ms }) : '');
     }
     function assignHtml(a) {
       if (!S.classes) loadClasses();
       var p = postPick(a), cr = crOf(a), ps = periodsOf(a), now = postNow(a);
-      var h = '<div class="cols"><div>';
+      var h = '<div class="cols one"><div>';
+      h += '<div id="asgShut">' + shutHtml(a) + '</div>';
       h += '<div class="say-back' + (ps.length ? '' : ' warnish') + '">' + sayBack(a, p) + '</div>';
-      h += '<div class="card"><div class="arow"><span class="lbl">Which classes?</span><div class="cchips">';
-      var classes = allPeriods();
-      if (!classes.length) h += '<span class="why">Loading your classes...</span>';
-      classes.forEach(function (c) { var on = givenTo(a, c); h += '<button type="button" class="cchip' + (on ? ' on' : '') + '" data-act="cls" data-v="' + esc(c) + '" aria-pressed="' + on + '"' + chipTip(c) + '>' + esc(className(c)) + '</button>'; });
-      h += '</div></div>';
-      h += '<div class="arow"><span class="lbl">Google Classroom<small>when it goes there</small></span><div class="inl">';
-      if (now === 'posted') h += '<span><span class="dot pub"></span><b>Posted in every class.</b> <span class="why">Pick another class above to post it there too.</span></span>';
-      else {
-        h += '<div class="seg">';
-        [['none', 'Not yet'], ['draft', 'As a draft'], ['now', 'Now'], ['later', 'Later']].forEach(function (o) { h += '<button type="button" class="' + (p.mode === o[0] ? 'on' : '') + '" data-act="postmode" data-v="' + o[0] + '" aria-pressed="' + (p.mode === o[0]) + '">' + o[1] + '</button>'; });
-        h += '</div>';
-        if (p.mode === 'later') h += '<input class="field" type="date" value="' + isoDay(p.at) + '" data-post="day" data-fk="postday" aria-label="Post on this day"><input class="field" type="time" value="' + hhmm(p.at) + '" data-post="time" data-fk="posttime" aria-label="Post at this time">';
-      }
-      h += '</div></div>';
-      if (ui.postSaid && ui.postSaid.id === a.id) h += '<div class="arow"><span></span><div class="' + (ui.postSaid.bad ? 'warn' : 'okay') + '">' + ui.postSaid.html + '</div></div>';
-      h += GR.dueHtml(a);
-      // Google Classroom can't close work Class Pass posts, so Class Pass closes it on the site
-      if (has(a.id, 'autoClose')) {
-        var ac = sv(a.id, 'autoClose'), con = String(sv(a.id, 'closeOn') || '');
-        if (has(a.id, 'latePenalty') && !GR.testOnly(a)) h += '<div class="arow"><span class="lbl">Late work<small>done after the due date</small></span><div class="inl"><span class="pair"><span class="why">loses</span><input class="field" style="width:70px" type="number" min="0" max="100" step="any" value="' + esc(pct(sv(a.id, 'latePenalty'))) + '" data-sset="latePenalty" data-mode="pct" data-fk="latepct" aria-label="Percent late work loses"><span class="why">% of its points. Work done by the due date keeps its full points.</span></span></div></div>';
-        h += '<div class="arow"><span class="lbl">Closes<small>no more work, they can still look</small></span><div class="inl">' + segOf(a.id, 'autoClose', [['End of the quarter', 'Last day of the quarter']].concat(has(a.id, 'closeOn') ? [['On a date', 'On a date']] : []).concat([['At the due date', 'At the due date'], ['1 day after', '1 day after'], ['2 days after', '2 days after'], ['1 week after', '1 week after'], ['Never', 'Never']])).replace('class="seg"', 'class="seg seg-wrap"');
-        if (ac === 'On a date') h += '<span class="pair"><input class="field" type="date" value="' + esc(con.slice(0, 10)) + '" data-closeon="day" data-fk="closeday" aria-label="Close on this day"><input class="field" type="time" value="' + esc(con.slice(11, 16) || '23:59') + '" data-closeon="time" data-fk="closetime" aria-label="Close at this time"></span>' + (con ? '' : '<span class="why">Pick a day.</span>');
-        else if (ac !== 'End of the quarter' && ac !== 'Never' && !a.due && !GR.testOnly(a)) h += '<span class="why">Needs a due date.</span>';
-        if (!a.open && a.testOpen) h += '<span class="why">Closed for your classes. The Test class can still use it.</span>';
-        else if (ps.indexOf('Test') !== -1 && !a.testDue && ac !== 'Never' && ac !== 'On a date' && ac !== 'End of the quarter') h += '<span class="why">The Test class stays open.</span>';
-        h += '</div></div>';
-        h += GR.quarterHtml(a);
-        // The warning before it closes: on or off, how many days before, the words
-        if (ac !== 'Never' && has(a.id, 'closeWarn')) {
-          var wOn = sv(a.id, 'closeWarn') !== false;
-          h += '<div class="arow"><span class="lbl">Warn them first<small>in the directions</small></span><div class="inl"><div class="seg">' + [[true, 'Yes'], [false, 'No']].map(function (o) { return '<button type="button" class="' + (wOn === o[0] ? 'on' : '') + '" data-act="setv" data-k="closeWarn" data-bool="1" data-v="' + o[0] + '" aria-pressed="' + (wOn === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>';
-          if (wOn && has(a.id, 'closeWarnDays')) h += '<span class="pair"><input class="field" style="width:70px" type="number" min="1" max="30" step="1" value="' + esc(sv(a.id, 'closeWarnDays')) + '" data-sset="closeWarnDays" data-fk="warndays" aria-label="Days of warning"><span class="why">days before</span></span>';
-          h += '</div></div>';
-          if (wOn && has(a.id, 'closeWarnText')) h += '<div class="arow"><span class="lbl">Warning words</span><div class="inl" style="flex:1"><input class="field" style="flex:1;min-width:260px" type="text" value="' + esc(sv(a.id, 'closeWarnText')) + '" placeholder="Heads up: this assignment closes {when}." data-sset="closeWarnText" data-fk="warntext" aria-label="The warning students see"><span class="why">{when} becomes the day and time.</span></div></div>';
-        }
-        used.closeWarn = used.closeWarnDays = used.closeWarnText = 1;
-      }
-      h += '<div class="arow"><span class="lbl">Points</span><div class="inl"><input class="field" style="width:96px" type="number" min="1" max="1000" value="' + esc(a.points) + '" data-apoints="1" data-fk="points" aria-label="Points"><span class="why">The whole assignment. Questions share it.</span></div></div>';
-      h += '<div class="arow"><span class="lbl">Grades to Classroom</span><div class="seg">';
-      [['draft', 'As drafts (you return them)'], ['return', 'Return them right away'], ['off', 'Don\'t send them']].forEach(function (o) { h += '<button type="button" class="' + (a.grades === o[0] ? 'on' : '') + '" data-act="grades" data-v="' + o[0] + '" aria-pressed="' + (a.grades === o[0]) + '">' + o[1] + '</button>'; });
-      h += '</div></div>';
-      if (has(a.id, 'zeroForMissing')) h += '<div class="arow"><span class="lbl">If they never start</span>' + segOf(a.id, 'zeroForMissing', [['false', 'Leave the grade blank'], ['true', 'Give a 0 after the due date']]).replace(/data-v="(true|false)"/g, function (m, v) { return 'data-v="' + v + '" data-bool="1"'; }) + '</div>';
+      if (ui.postSaid && ui.postSaid.id === a.id) h += '<div class="arow asg-said"><div class="' + (ui.postSaid.bad ? 'warn' : 'okay') + '">' + ui.postSaid.html + '</div></div>';
+      h += '<div class="card"><div id="asgGive">' + classTable(a) + '</div>';
+      if (p.mode === 'later' && now !== 'posted') h += '<div class="arow"><span class="lbl">Scheduled for</span><div class="inl"><input class="field" type="date" value="' + isoDay(p.at) + '" data-post="day" data-fk="postday" aria-label="Post on this day"><input class="field" type="time" value="' + hhmm(p.at) + '" data-post="time" data-fk="posttime" aria-label="Post at this time"></div></div>';
       if (cr) {
         var topics = (cr.topics || []).map(function (t) { return t.name || t; }), cur = cr.topic || '';
         if (cur && topics.indexOf(cur) === -1) topics.unshift(cur);
@@ -2547,19 +2563,40 @@
         h += (cr.topicsError ? '<span class="why">' + esc(cr.topicsError) + '</span>' : '') + '</div></div>';
       }
       h += '</div>';
-      h += '<div class="card"><h3 class="h3s">Each class right now</h3>';
-      if (!cr) h += '<p class="why">' + esc((S.D[a.id] || {}).crErr || 'Asking Google Classroom...') + '</p>';
-      else {
-        if (cr.missing) h += '<div class="warn">' + esc(cr.missing) + '</div>';
-        h += '<table class="cls"><tr><th>Class</th><th>In Google Classroom</th><th>Due</th><th>Turned in</th></tr>';
-        if (!cr.classes.length) h += '<tr><td colspan="4" class="faint">No classes picked.</td></tr>';
-        var bp = (a.summary || {}).byPeriod || {};
-        cr.classes.forEach(function (c) {
-          var b = bp[c.period], st = c.state === 'PUBLISHED' ? '<span class="dot pub"></span>Posted' : c.state === 'DRAFT' ? (c.scheduled ? '<span class="dot sch"></span>Posts ' + esc(when(c.scheduled)) : '<span class="dot dr"></span>Draft') : c.state === 'deleted' ? '<span class="dot"></span>Deleted in Classroom' : '<span class="dot"></span>Not yet';
-          h += '<tr><td><b>' + esc(c.name || className(c.period)) + '</b></td><td>' + st + (c.link ? ' · <a href="' + esc(c.link) + '" target="_blank" rel="noopener">Open</a>' : '') + '</td><td>' + (c.due ? a.dueDay ? GR.dueCell(a, c) : esc(dayWord(c.due)) + (c.ownDue ? '<span class="tagnote">own date</span>' : '') : c.period === 'Test' ? 'No due date' : 'None') + GR.dueBtn(a, c) + '</td><td>' + (b && b.roster ? Math.min(b.turnedIn, b.roster) + ' / ' + b.roster : '-') + '</td></tr>';
-        });
-        h += '</table>';
+      // When: due (full credit until then), then when it closes (no more work)
+      h += '<div class="card"><h3 class="h3s">When</h3>' + GR.dueHtml(a);
+      // Google Classroom can't close work Class Pass posts, so Class Pass closes it on the site
+      if (has(a.id, 'autoClose')) {
+        var ac = sv(a.id, 'autoClose'), con = String(sv(a.id, 'closeOn') || '');
+        h += '<div class="arow"><span class="lbl">Closes<small>no more work, they can still look</small></span><div class="inl">' + segOf(a.id, 'autoClose', [['End of the quarter', 'Last day of the quarter']].concat(has(a.id, 'closeOn') ? [['On a date', 'On a date']] : []).concat([['At the due date', 'At the due date'], ['1 day after', '1 day after'], ['2 days after', '2 days after'], ['1 week after', '1 week after'], ['Never', 'Never']])).replace('class="seg"', 'class="seg seg-wrap"');
+        if (ac === 'On a date') h += '<span class="pair"><input class="field" type="date" value="' + esc(con.slice(0, 10)) + '" data-closeon="day" data-fk="closeday" aria-label="Close on this day"><input class="field" type="time" value="' + esc(con.slice(11, 16) || '23:59') + '" data-closeon="time" data-fk="closetime" aria-label="Close at this time"></span>' + (con ? '' : '<span class="why">Pick a day.</span>');
+        else if (ac !== 'End of the quarter' && ac !== 'Never' && !a.due && !GR.testOnly(a)) h += '<span class="why">Needs a due date.</span>';
+        if (ps.indexOf('Test') !== -1 && !a.testDue && ac !== 'Never' && ac !== 'On a date' && (ac !== 'End of the quarter' || GR.testOnly(a))) h += '<span class="why">The Test class stays open.</span>';
+        h += '</div></div>';
+        var tryOnly = GR.testOnly(a) && !a.testDue;   // only the Test class, and it stays open: nothing closes, so nothing to warn about
+        if (!GR.testOnly(a)) h += GR.quarterHtml(a);
+        // The warning before it closes: on or off, how many days before, the words
+        if (ac !== 'Never' && has(a.id, 'closeWarn') && (!tryOnly || ac === 'On a date')) {
+          var wOn = sv(a.id, 'closeWarn') !== false, wText = wOn && has(a.id, 'closeWarnText');
+          h += '<div class="arow"><span class="lbl">Warn them first<small>in the directions</small></span><div class="inl"><div class="seg">' + [[true, 'Yes'], [false, 'No']].map(function (o) { return '<button type="button" class="' + (wOn === o[0] ? 'on' : '') + '" data-act="setv" data-k="closeWarn" data-bool="1" data-v="' + o[0] + '" aria-pressed="' + (wOn === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>';
+          if (wOn && has(a.id, 'closeWarnDays')) h += '<span class="pair"><input class="field" style="width:70px" type="number" min="1" max="30" step="1" value="' + esc(sv(a.id, 'closeWarnDays')) + '" data-sset="closeWarnDays" data-fk="warndays" aria-label="Days of warning"><span class="why">days before</span></span>';
+          if (wText && ui.warnWords !== a.id) h += '<button class="b link sm" type="button" data-act="warnWords">Change the words</button>';
+          h += '</div></div>';
+          if (wText && ui.warnWords === a.id) h += '<div class="arow"><span class="lbl">Warning words</span><div class="inl"><input class="field" style="flex:1;min-width:260px" type="text" value="' + esc(sv(a.id, 'closeWarnText')) + '" placeholder="Heads up: this assignment closes {when}." data-sset="closeWarnText" data-fk="warntext" aria-label="The warning students see"><span class="why">{when} becomes the day and time.</span></div></div>';
+        }
+        used.closeWarn = used.closeWarnDays = used.closeWarnText = 1;
       }
+      h += '</div>';
+      h += '<div class="card"><h3 class="h3s">Grading</h3>';
+      h += '<div class="arow"><span class="lbl">Points</span><div class="inl"><input class="field" style="width:96px" type="number" min="1" max="1000" value="' + esc(a.points) + '" data-apoints="1" data-fk="points" aria-label="Points"><span class="why">The whole assignment. Questions share it.</span></div></div>';
+      if (has(a.id, 'autoClose') && has(a.id, 'latePenalty') && !GR.testOnly(a)) {
+        var lose = pct(sv(a.id, 'latePenalty'));
+        h += '<div class="arow"><span class="lbl">Late work<small>done after the due date</small></span><div class="inl"><div class="seg">' + [[0, 'No penalty'], [10, 'Lose 10%'], [20, 'Lose 20%']].map(function (o) { var on = Number(lose) === o[0]; return '<button type="button" class="' + (on ? 'on' : '') + '" data-act="setv" data-k="latePenalty" data-v="' + o[0] + '%" aria-pressed="' + on + '">' + o[1] + '</button>'; }).join('') + '</div><span class="pair"><input class="field" style="width:70px" type="number" min="0" max="100" step="any" value="' + esc(lose) + '" data-sset="latePenalty" data-mode="pct" data-fk="latepct" aria-label="Percent late work loses"><span class="why">%</span></span><span class="why" id="asgLateSay">' + lateEx(lose) + '</span></div></div>';
+      }
+      h += '<div class="arow"><span class="lbl">Grades to Classroom</span><div class="seg">';
+      [['draft', 'As drafts (you return them)'], ['return', 'Return them right away'], ['off', 'Don\'t send them']].forEach(function (o) { h += '<button type="button" class="' + (a.grades === o[0] ? 'on' : '') + '" data-act="grades" data-v="' + o[0] + '" aria-pressed="' + (a.grades === o[0]) + '">' + o[1] + '</button>'; });
+      h += '</div></div>';
+      if (has(a.id, 'zeroForMissing')) h += '<div class="arow"><span class="lbl">If they never start</span>' + segOf(a.id, 'zeroForMissing', [['false', 'Leave the grade blank'], ['true', 'Give a 0 after the due date']]).replace(/data-v="(true|false)"/g, function (m, v) { return 'data-v="' + v + '" data-bool="1"'; }) + '</div>';
       h += '</div>';
       // What students see, laid out like a Google Classroom assignment, full width
       var ct = sv(a.id, 'classroomText');
@@ -2569,8 +2606,7 @@
       h += ct === undefined ? '<div class="txt">...</div>' : '<textarea class="txt auto" data-sset="classroomText" data-fk="crText" aria-label="Directions students see in Classroom">' + esc(ct) + '</textarea>';
       h += PIC.card(a) + '</div>' + PIC.note(a);
       h += '<p class="why">Click the directions to change them. They are used when it is first posted.</p></div>';
-      h += '</div><div class="col-r">';
-      h += '<div class="side-card"><h4>On the website</h4><a class="b" href="/pass/test/?a=' + encodeURIComponent(a.id) + '" target="_blank" rel="noopener">👁 Preview as a student</a></div></div></div>';
+      h += '</div></div>';
       return h + barHtml(a);
     }
 
@@ -2583,11 +2619,17 @@
     var AD = null, adSending = false;
     function adHold(id) { return !adSending && route.view === 'a' && route.tab === 'assign' && route.id === id; }
     function ad(id) { if (!AD || AD.id !== id) AD = { id: id, was: snap(find(id)), wasS: {}, set: {}, sset: {} }; return AD; }
-    function adPost(a) { var p = postPick(a); return ui.post && ui.post.id === a.id && postLabel(a, p) ? p : null; }
+    function adPost(a) {
+      var p = postPick(a);
+      if (ui.post && ui.post.id === a.id) return postLabel(a, p) ? p : null;
+      // a class checked on one that is posted already (or waits as a draft, or is scheduled): Save posts it there too, the same way
+      var d = AD && AD.id === a.id && 'periods' in AD.set ? AD : null, was = d && (d.was.periods || []);
+      return d && p.mode !== 'none' && was.length && givenOf(a).some(function (x) { return was.indexOf(x) === -1 && !(x !== 'Test' && was.indexOf('all') !== -1); }) ? { id: a.id, mode: p.mode, at: p.at } : null;
+    }
     function adLines(a) {
       var d = AD && AD.id === a.id ? AD : null, out = [];
       if (d) {
-        var set = d.set, ss = d.sset, wasP = d.was.periods || [], nowP = periodsOf(a);
+        var set = d.set, ss = d.sset, wasP = givenOf(d.was), nowP = givenOf(a);
         if ('periods' in set) {
           var add = nowP.filter(function (p) { return wasP.indexOf(p) === -1; }), drop = wasP.filter(function (p) { return nowP.indexOf(p) === -1; });
           if (add.length) out.push('Give it to ' + list(add.map(className)));
@@ -2607,7 +2649,8 @@
         if ('topic' in d && d.topic !== d.wasTopic) out.push(d.topic ? 'Classroom topic: ' + d.topic : 'No Classroom topic');
       }
       var p = adPost(a);
-      if (p) out.push(p.mode === 'later' ? 'Post it to Google Classroom ' + when(p.at, true) : postLabel(a, p));
+      if (p) out.push(p.mode === 'later' ? 'Post it to Google Classroom ' + when(p.at, true) : p === ui.post ? postLabel(a, p) : p.mode === 'draft' ? 'A draft in Classroom there too' : 'Post it there too');
+      if (p && p.mode !== 'none' && !a.open && !a.testOpen) out.push('Open it for students');
       return out;
     }
     // Due when each class starts (assignments-grades.js): waits in AD like the rest, and goes with one checkDuesSet. One time for all, when
@@ -2631,8 +2674,11 @@
     // While the cursor is in a box the page isn't drawn again: the line on top, the times and the Save bar still follow
     function assignPaint(a) {
       if (route.view !== 'a' || route.tab !== 'assign' || route.id !== a.id) return;
-      var top = main.querySelector('.say-back'), cols = main.querySelector('.cols'), bar = main.querySelector('.asg-savebar'), h = barHtml(a);
+      var top = main.querySelector('.say-back'), give = document.getElementById('asgGive'), shut = document.getElementById('asgShut'), late = document.getElementById('asgLateSay'), cols = main.querySelector('.cols'), bar = main.querySelector('.asg-savebar'), h = barHtml(a);
       if (top) top.innerHTML = sayBack(a, postPick(a));
+      if (give && !give.contains(document.activeElement)) give.innerHTML = classTable(a);
+      if (shut && !shut.contains(document.activeElement)) shut.innerHTML = shutHtml(a);
+      if (late) late.textContent = lateEx(pct(sv(a.id, 'latePenalty')));
       if (bar) { if (h) bar.outerHTML = h; else bar.remove(); } else if (h && cols) cols.insertAdjacentHTML('afterend', h);
       paintSaved();
     }
@@ -2655,6 +2701,8 @@
       if (a) GR.dropped(a.id);
       AD = null; ui.post = null; ui.newTopic = ui.renTopic = ui.delTopic = false;
     }
+    // The class website keeps each assignment's start screen (cover.js there): asked once here, so the first student doesn't wait for it
+    function warm(id) { if (!/^(localhost|127\.)/.test(location.hostname)) try { fetch('/api/cover/' + encodeURIComponent(id)).catch(function () {}); } catch (e) { /* only a head start */ } }
     function adSave(id) {
       var a = find(id), d = AD && AD.id === id ? AD : null, post = a && adPost(a);
       if (!a) return;
@@ -2701,7 +2749,7 @@
       }).then(function () {
         bad = bad.concat(late);
         ui.postSaid = bad.length ? { id: id, bad: true, html: '<b>Not everything was saved:</b> ' + esc(bad.join(' ')) } : null;
-        if (!bad.length) { toast('Saved.'); GR.dropped(id); }
+        if (!bad.length) { toast('Saved.'); GR.dropped(id); if (post) warm(id); }
         GR.forget(id);   // its closing times are asked again
         if (!post && 'periods' in set) { loadClassroom(id); if (a.dueDay) loadList(); }   // a class added: it has its own start time now
         keep(); render();
@@ -3076,7 +3124,7 @@
       if ('points' in set && Number(set.points) > 0) a.points = Math.round(Number(set.points) * 100) / 100;
       if ('open' in set) { a.open = set.open !== false; a.testOpen = false; }
       if ('grades' in set) a.grades = set.grades;
-      if ('classroom' in set) a.classroom = set.classroom;
+      if ('classroom' in set) { a.classroom = set.classroom; if (!('open' in set) && set.classroom !== 'none') { a.open = true; a.testOpen = false; } }   // posting opens it (checkEdit)
       if ('group' in set) a.group = String(set.group || '').trim();
       if ('type' in set) a.type = String(set.type || '').trim() || a.kind;
     }
@@ -3124,9 +3172,10 @@
     function editA(id, set, words, undoable) {
       var a = find(id);
       if (!a) return Promise.resolve(null);
-      if (adHold(id)) { var d0 = ad(id); putLocal(a, set); Object.assign(d0.set, set); renderSoon(); return Promise.resolve({ ok: true }); }
+      if (adHold(id) && !('open' in set)) { var d0 = ad(id); putLocal(a, set); Object.assign(d0.set, set); renderSoon(); return Promise.resolve({ ok: true }); }
       var was = snap(a);
       putLocal(a, set);
+      if ('open' in set && AD && AD.id === id) { AD.was.open = a.open; AD.was.testOpen = a.testOpen; }   // Cancel on the Assign tab leaves it so
       pendEdit[id] = Object.assign(pendEdit[id] || {}, set);
       renderSoon(); keep();
       saving(1);
@@ -3135,6 +3184,7 @@
       return p.then(function (x) {
         saving(-1);
         Object.keys(set).forEach(function (k) { if (pendEdit[id] && pendEdit[id][k] === set[k]) delete pendEdit[id][k]; });
+        if ((!x || !x.ok) && 'open' in set && AD && AD.id === id) { AD.was.open = was.open; AD.was.testOpen = was.testOpen; }
         if (!x || !x.ok) { Object.assign(a, was); lastBad = problem(x); toast('Not saved: ' + lastBad, null, true); renderSoon(); keep(); return x; }
         lastBad = '';
         if ('type' in set && D(id).settings) loadSettings(id);   // the label changes the ready-made directions
@@ -3684,7 +3734,8 @@
           editA(id, { periods: ps.join(', ') }, ps.length ? 'Classes: ' + list(ps.map(className)) + '.' : 'No classes picked. Nobody can see it.');
           if (adHold(id) && ui.post && ui.post.id === id && ui.post.mode !== 'none') GR.usual(a);
           return;
-        case 'postmode': var pp = postPick(a); ui.post = { id: id, mode: v, at: pp.at }; ui.postSaid = null; if (v === 'none') GR.unusual(a); else GR.usual(a); render(); return;
+        case 'warnWords': ui.warnWords = id; render(); return;
+        case 'postmode': if (!periodsOf(a).length) return; var pp = postPick(a); ui.post = { id: id, mode: v, at: pp.at }; ui.postSaid = null; if (v === 'none') GR.unusual(a); else GR.usual(a); render(); return;
         case 'adSave': adSave(id); return;
         case 'adCancel': adCancel(); render(); return;
         case 'adLeaveSave': closeLayer(); if (AD) adSave(AD.id); return;

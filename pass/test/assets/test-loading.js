@@ -172,7 +172,8 @@
     if (!box) return;
     now = 'ready'; shown = 1; words(); draw();
     box.className = 'off';
-    setTimeout(gone, 260);
+    var old = box;
+    setTimeout(function () { if (old.parentNode) old.parentNode.removeChild(old); if (box === old) box = null; }, 260);   // (a new one may be up by then: again)
   }
   window.SCK_LOAD = { step: step, done: done, problem: function () { if (!over) { end(); gone(); } }, looks: Object.keys(LOOKS), on: function () { return !over; },
     // the screen again, for a wait later on (Start on a Test)
