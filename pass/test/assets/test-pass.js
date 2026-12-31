@@ -81,8 +81,27 @@
   function later(body, tries) {
     return new Promise(function (r) { setTimeout(r, 1000 * Math.pow(2, tries) + Math.random() * 1000); }).then(function () { return api(body, tries + 1); });
   }
+  /* ---------- the assignment is asked for right away (2026-12-31) ----------
+     Donny: "the start up for assignments is slower than I would like". Google needs 2 to 4 seconds for any answer, so the student page asks for its
+     assignment the moment this file is here, while the rest of the page is still loading, and a sign-in brings the assignment along (route in
+     Leaderboard.gs). The page's own checkOpen then gets that answer (self-check.js, openOne). Not for the teacher's one-question frames, and
+     not right after a video (ps8-second), where Start is asked instead. */
+  var FIRST = (function () {
+    if (!/^\/pass\/test\/?$/.test(location.pathname) || /[?&](embed|live|preview)=1\b/.test(location.search)) return '';
+    try { if (sessionStorage.getItem('ps8-second')) return ''; } catch (e) { /* no session storage */ }
+    return (/[?&]a=([a-z0-9]{4,20})\b/.exec(location.search) || [])[1] || '';
+  })();
+  var early = null;   // { at, who, p }: its answer, or the wait for it, and whose sign-in asked. Used once.
+  function whose() { var s = stored(); return s ? s.pass : ''; }
+  function step(name) { if (window.SCK_LOAD) window.SCK_LOAD.step(name); }   // test-loading.js
+
   // once: not tried again here, the page sends a newer one itself (video-host.js: the live lesson)
   function send(action, data, once) {
+    if (early && action === 'checkOpen' && data && data.id === FIRST && Object.keys(data).length === 1) {
+      var had = early;
+      early = null;
+      if (Date.now() - had.at < 60000 && had.who === whose()) return had.p;   // (another student can have signed in on another tab)
+    }
     var s = stored();
     var body = { action: action, pass: s ? s.pass : '' };
     if (PART) body.part = PART;
@@ -153,12 +172,14 @@
 
   var note = '';   // why the last sign-in didn't work, for the card
   function finish(credential) {
-    return api({ action: 'signin', credential: credential }).then(function (r) {
+    step('sign');
+    return api({ action: 'signin', credential: credential, open: FIRST || undefined, part: FIRST && PART || undefined }).then(function (r) {
       if (!r || !r.pass) { note = (r && (r.message || r.error)) || 'Sign-in did not work. Try again.'; return null; }
       var s = { pass: r.pass, user: r.user || {}, at: Date.now() };
       keep(s);
       var c = claims(credential);
       if (c && c.email) remember(c.email);
+      if (r.opened && (!r.opened.error || r.opened.error === 'missing')) early = { at: Date.now(), who: r.pass, p: Promise.resolve(r.opened) };
       return s;
     }, function () { note = 'The tests did not answer. Check the internet connection and try again.'; return null; });
   }
@@ -184,6 +205,10 @@
     var m = me();
     if ((m || !get('classpass-out')) && mayTryQuietly() && google({ silent: true, hint: m ? m.e : '' })) return new Promise(function () {});
     return Promise.resolve(state(null));
+  }
+  if (FIRST) {
+    readyP = boot();
+    readyP.then(function (s) { if (s.signedIn && !early) { step('open'); early = { at: Date.now(), who: whose(), p: send('checkOpen', { id: FIRST }) }; early.p.catch(function () {}); } });
   }
   function ready(fn) {
     if (!readyP) readyP = new Promise(function (r) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', r); else r(); }).then(boot);

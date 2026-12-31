@@ -11,7 +11,7 @@
 (function () {
   'use strict';
   var SRC = (document.currentScript && document.currentScript.src) || '';
-  var LIST_URL = SRC ? SRC.replace(/[^\/?#]*(?:[?#].*)?$/, 'words-en.txt') : 'assets/words-en.txt';
+  var LIST_URL = SRC ? SRC.replace(/[^\/?#]*(?:[?#].*)?$/, 'words-en.txt').replace('/test/b/', '/test/assets/') : 'assets/words-en.txt';   // (/b/: the packed files, scripts/test-bundle.js)
   var KEEP_KEY = 'sck-ts-spell-keep';
   var KEEP_MAX = 400;
   var RANK = null;              // word -> rank: 0 the commonest ... 5 the rarest (null until the list is here)

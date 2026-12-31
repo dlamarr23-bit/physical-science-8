@@ -17,6 +17,11 @@
   ! Content-Security-Policy
   X-Frame-Options: SAMEORIGIN
   Content-Security-Policy: frame-ancestors 'self'
+# The student page's packed files (class-tools scripts/test-bundle.js): a new version has a new name, so these are kept for good.
+/pass/test/b/*
+  Cache-Control: public, max-age=31536000, immutable
+/pass/test/assets/loading/*
+  Cache-Control: public, max-age=604800
 # The teacher's test pages show inside the Launchpad (2026-12-23): in a frame of this site only.
 /pass/tests/*
   ! X-Frame-Options

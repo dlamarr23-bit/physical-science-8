@@ -209,7 +209,11 @@
     /* ---- progress, wins, levels, Say it, signing out (2026-12-23): test-progress.js, test-levels.js, test-say.js, test-session.js ---- */
     // The page sends one request at a time (ask in self-check.js). Turning in does its own waiting (send0), so it never stands behind a stuck save.
     var lineAsk = api.ask;
-    api = Object.assign({}, api, { ask: function (action, data) { var CP = window.IS8ClassPass; return action === 'checkTestSubmit' && CP && CP.send ? CP.send(action, data) : lineAsk(action, data); } });
+    api = Object.assign({}, api, { ask: function (action, data) {
+      var CP = window.IS8ClassPass, go = function () { return action === 'checkTestSubmit' && CP && CP.send ? CP.send(action, data) : lineAsk(action, data); };
+      return gate && action !== 'checkTestStart' ? gate.then(function (ok) { return ok === false ? new Promise(function () {}) : go(); }) : go();   // (it never started: the answers are kept on this device)
+    } });
+    var gate = null;   // Start was pressed and the sheet hasn't answered yet: everything else waits for that (begin)
     var SESSION = window.SCK_SESSION ? SCK_SESSION({
       el: el, modal: modal, ask: api.ask, preview: preview, id: function () { return A.id; }, seed: function () { return T.seed; }, W: W,
       before: function () {
@@ -448,6 +452,7 @@
           if (T.shuffleQ) mixSections();
           leftN = 0; startFull(); showPlayer(); return;
         }
+        if (A.ahead && !pwIn) { startFull(); sitChecked = pressed = true; begin(); return; }
         go.disabled = true; msg.textContent = W('Opening your test...');
         startFull();
         sitChecked = pressed = true;
@@ -460,6 +465,41 @@
         }, function () { go.disabled = false; leaveFull(); msg.textContent = api.problem(null); });
       });
       (pwIn || go).focus();
+    }
+
+    // START ANSWERS AT ONCE (Classwork, 2026-12-31). The start screen came with the questions (A.ahead, scTsAhead in SelfCheckTest.gs), so they show now, and
+    // the sheet hears about it behind them. Saves and checks wait at the gate until it has answered, so nothing gets there before the start does.
+    function begin() {
+      var ahead = A.ahead, was = JSON.stringify(ahead.items), tries = 0, open = null;
+      A.ahead = null;   // used once: after a problem Start asks the way it always did
+      ahead.test.now = ahead.test.state.started = now();
+      gate = new Promise(function (r) { open = r; });
+      function pass(ok) { gate = null; open(ok); }
+      function sheet() { api.ask('checkTestStart', { id: A.id, v: visit }).then(got, function () { got(null); }); }
+      function got(r) {
+        if (r && r.test) {
+          var s = r.test.state || {};
+          if (s.started && !s.sub && !s.paused && JSON.stringify(r.items) === was) {
+            st.started = s.started; A.extra = r.extra; A.classroom = r.classroom; A.saved = r.saved;
+            if (r.test.now) skew = r.test.now - Date.now();
+            FAST = r.test.fast || null; fastNew = FAST ? 0 : 1;
+          } else {   // changed since the start screen came, or the work is somewhere else by now: what the sheet says counts
+            keepAnswers();
+            load(r);
+            route();
+          }
+          return pass();
+        }
+        if ((!r || /^(busy|sheet)$/.test(r.error)) && ++tries < 5) { setTimeout(sheet, 2000 * tries); return; }
+        keepAnswers();   // they come back when it does open
+        clearTimeout(saveTimer); dirty = inflight = upflight = false; checking = '';
+        pass(false);
+        leaveFull();
+        reopen(api.problem(r));
+      }
+      load(ahead);
+      route();
+      sheet();
     }
 
     function route() {
@@ -738,7 +778,7 @@
         if (v !== verMine) { verWant = true; verTry(); }
       }, function () { /* no internet right now: asked again later */ });
     }
-    function verQuiet() { return !dirty && !ggAt && !leaving && Date.now() >= outUntil && !submitting && !checking && !(window.QTABLES && QTABLES.busy()) && !videoHere() && !(QX && (QX.playing() || QX.waiting())) && !inflight && !upflight && !drawWaiting() && !speaking && !(SAY && SAY.on()) && !(SESSION && SESSION.out()) && !document.querySelector('.sck-ts-modal') && Date.now() - lastTouch >= VER_QUIET; }
+    function verQuiet() { return !gate && !dirty && !ggAt && !leaving && Date.now() >= outUntil && !submitting && !checking && !(window.QTABLES && QTABLES.busy()) && !videoHere() && !(QX && (QX.playing() || QX.waiting())) && !inflight && !upflight && !drawWaiting() && !speaking && !(SAY && SAY.on()) && !(SESSION && SESSION.out()) && !document.querySelector('.sck-ts-modal') && Date.now() - lastTouch >= VER_QUIET; }
     function verTry() {
       clearTimeout(verTimer);
       if (!verWant) return;
@@ -944,14 +984,17 @@
       delete checkNote[it.id];
       paintCheck(it); paintOthers();
       say('Checking.');
-      if (fastCan(it)) fastCheck(it, String(answers[it.id] || '')); else sendCheck(it, String(answers[it.id] || ''));
+      var sent = String(answers[it.id] || '');
+      function ask() { if (fastCan(it)) fastCheck(it, sent); else sendCheck(it, sent); }
+      // pressed before the sheet has answered Start (begin): the ticket for a fast check comes with that answer
+      if (gate) gate.then(function (ok) { if (ok !== false && checking === it.id) ask(); }); else ask();
     }
     // FAST CHECKS (Donny, 2026-12-29; SelfCheckFast.gs): the class website's own server grades the answer in a moment, with the same code, and the page
     // tells Google with its next save (fastQ, sent as cks). Google grades it again and keeps the count, and what Google says is what stays.
     // No ticket, no answer in time, or anything out of the ordinary: the check goes to Google as before (sendCheck).
     function fastCan(it) { return !!FAST && Date.now() >= fastOff && (FAST.no || []).indexOf(it.id) === -1 && !!window.fetch && !!window.AbortController; }
     // A new ticket, asked for along with a save: this one ran out, or the room didn't know it
-    function fastWants() { if (preview || T.label !== 'Classwork' || !fastNew || Date.now() - fastAsked < 60000) return 0; var n = fastNew; fastAsked = Date.now(); return n; }
+    function fastWants() { if (gate || preview || T.label !== 'Classwork' || !fastNew || Date.now() - fastAsked < 60000) return 0; var n = fastNew; fastAsked = Date.now(); return n; }
     function fastCheck(it, sent) {
       var a = {}, stop = new AbortController(), over = false, mine = FAST;
       Object.keys(answers).forEach(function (k) { a[k] = answers[k]; });

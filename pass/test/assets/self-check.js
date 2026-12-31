@@ -38,7 +38,8 @@
   }
   function pts(n) { return n + (n === 1 ? ' point' : ' points'); }
   function num(n) { return String(Math.round(n * 10) / 10); }
-  function say(text) { root.innerHTML = ''; root.appendChild(el('h1', null, 'Assignments')); root.appendChild(el('p', 'sck-say', text)); }
+  var LOAD = window.SCK_LOAD || { step: function () {}, done: function () {}, problem: function () {} };   // test-loading.js
+  function say(text) { LOAD.problem(); root.innerHTML = ''; root.appendChild(el('h1', null, 'Assignments')); root.appendChild(el('p', 'sck-say', text)); }
 
   /* ---- one request at a time ---- */
   var line = Promise.resolve();
@@ -79,6 +80,7 @@
   }
 
   function signInCard(s) {
+    LOAD.problem();
     root.innerHTML = '';
     root.appendChild(el('h1', null, 'Assignments'));
     var box = el('div', 'sck-card sck-signin');
@@ -135,7 +137,7 @@
   }
 
   function openOne(s) {
-    say('Loading your assignment...');
+    LOAD.step('open');
     var one = /[?&]embed=1\b/.test(location.search) && (/[?&]q=([\w-]+)/.exec(location.search) || [])[1], v = second();
     (v ? ask('checkTestStart', { id: id, v: v }).then(function (r) { return r && r.items ? r : ask('checkOpen', { id: id }); }) : ask('checkOpen', one ? { id: id, q: one } : { id: id })).then(function (r) {
       if (r && r.error === 'signin') return signInCard({ again: true });   // the pass ran out: the sign-in card, not a dead end
@@ -145,8 +147,8 @@
       if (r.lesson && !(r.test && r.test.teacher && /[?&]live=1\b/.test(location.search))) return playLesson(r.lesson, !!(r.test && r.test.teacher));
       if (r.part2) toPart2();
       var kind = r.settings && r.settings.kind;
-      if (kind && kind !== 'Self-Check' && MODES[kind]) return MODES[kind].draw(s, r, baseApi(r));
-      draw(s, r);
+      if (kind && kind !== 'Self-Check' && MODES[kind]) MODES[kind].draw(s, r, baseApi(r)); else draw(s, r);
+      LOAD.done();
     }, function () { say(problem(null)); });
   }
 
