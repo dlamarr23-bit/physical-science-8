@@ -5,9 +5,32 @@
    SCK_SIDE.make(o)       o = { id, side: T.side, video: link, ask(action, data), big(src, alt), start: width } -> the box
    SCK_SIDE.width(id, w)  the width this student left the bar at (0 = never moved); with w, keeps it
    SCK_SIDE.article(html, big) -> the article, built again from a short list of tags
+   SCK_SIDE.early(id, side)  gets the article and its first pictures while the start screen is still up (Classwork: the class website's copy)
    A tab's frame is made the first time its tab is opened, then only hidden: a simulation keeps its place while the question or tab changes. */
 (function () {
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+
+  /* ---------------- the class website's copy of the article (2026-12-31) ----------------
+     Google takes 4 seconds for it, the website a tenth of one (/api/article/<id>/<code>, the code comes with the questions). Classwork only. '' = it has none: ask Google. */
+  var copies = {}, COPY_MS = 9000;
+  function copy(id, v) {
+    var k = id + '/' + v;
+    if (!copies[k]) copies[k] = new Promise(function (done) {
+      var t = setTimeout(function () { done(''); }, COPY_MS);
+      function end(html) { clearTimeout(t); done(html); }
+      try {
+        fetch('/api/article/' + encodeURIComponent(id) + '/' + encodeURIComponent(v), { credentials: 'omit' }).then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (r) { end(r && r.html && r.v === v ? r.html : ''); }).catch(function () { end(''); });
+      } catch (e) { end(''); }
+    });
+    return copies[k];
+  }
+  function early(id, side) {
+    if (!side || !side.art) return;
+    copy(id, side.art.v).then(function (html) {
+      (String(html).match(/<img src="[^"]+"/g) || []).slice(0, 4).forEach(function (m) { var u = m.slice(10, -1).replace(/&amp;/g, '&'), im; if (PIC.test(u)) { im = new Image(); im.referrerPolicy = 'no-referrer'; im.src = u; } });
+    });
+  }
 
   /* ---------------- what this student left ---------------- */
   function kept(id) { try { return JSON.parse(localStorage.getItem('ps8-side:' + id) || '{}') || {}; } catch (e) { return {}; } }
@@ -118,7 +141,8 @@
       var key = 'ps8-art:' + o.id, saved = null, tries = 0;
       try { saved = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch (e) { saved = null; }
       if (saved && saved.v === s.art.v && saved.html) { draw(saved.html); return; }
-      ask();
+      if (o.quick) { say('Getting the article...'); copy(o.id, s.art.v).then(function (html) { if (html) got(html); else ask(); }); } else ask();
+      function got(html) { try { sessionStorage.setItem(key, JSON.stringify({ v: s.art.v, html: html })); } catch (e) { /* asked again next time */ } draw(html); }
       function say(text, again) {
         t.panel.innerHTML = '';
         var p = el('p', 'tsd-say', text); p.setAttribute('role', 'status'); t.panel.appendChild(p);
@@ -127,7 +151,7 @@
       function ask() {
         say('Getting the article...');
         o.ask('checkArticle', { id: o.id, v: s.art.v }).then(function (r) {
-          if (r && r.ok && r.html) { try { sessionStorage.setItem(key, JSON.stringify({ v: s.art.v, html: r.html })); } catch (e) { /* asked again next time */ } draw(r.html); return; }
+          if (r && r.ok && r.html) { got(r.html); return; }
           bad(r && r.message);
         }, function () { bad(''); });
       }
@@ -191,5 +215,5 @@
     if ((t === 'dark') !== isDark() && window.PAGE_STYLES && PAGE_STYLES.set) PAGE_STYLES.set(t === 'dark');   // Classwork only: a Test has no dark page
   });
 
-  window.SCK_SIDE = { make: make, width: width, article: article, isDark: isDark };
+  window.SCK_SIDE = { early: early, make: make, width: width, article: article, isDark: isDark };
 }());

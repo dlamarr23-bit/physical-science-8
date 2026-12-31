@@ -176,6 +176,7 @@
     function load(payload) {
       if (window.QTABLES) QTABLES.reset();
       A = payload; T = A.test || {}; st = T.state || {}; settings = A.settings || settings;
+      if (!embed && T.label === 'Classwork' && window.SCK_SIDE) SCK_SIDE.early(A.id, T.side || (A.ahead && A.ahead.test && A.ahead.test.side));
       items = A.items || []; byId = {};
       items.forEach(function (it) { byId[it.id] = it; });
       answers = {};
@@ -1329,7 +1330,7 @@
       stage.addEventListener('focusout', function () { if (all && Object.keys(laterIds).length) { clearTimeout(laterT); laterT = setTimeout(laterNow, 200); } });
       middle = stage; qpane = null;
       // an article or simulations too: the video becomes one of the tabs on the left (test-side.js)
-      leftSide = !embed && T.side && window.SCK_SIDE ? SCK_SIDE.make({ id: A.id, side: T.side, video: T.video, ask: api.ask, big: bigPicture }) : null;
+      leftSide = !embed && T.side && window.SCK_SIDE ? SCK_SIDE.make({ id: A.id, side: T.side, quick: T.label === 'Classwork', video: T.video, ask: api.ask, big: bigPicture }) : null;
       var vid = leftSide || (!embed && T.video && window.QKINDS ? QKINDS.embed(T.video) : null);
       if (vid) middle = videoBeside(vid);
       root.classList.toggle('vid', !!vid);

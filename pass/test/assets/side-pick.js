@@ -29,7 +29,7 @@
       s.busy = '';
       if (r && r.ok) { s.loaded = true; s.article = r.article; s.changed = !!r.changed; s.gone = !!r.gone; if (r.html) s.html = r.html; }
       else { s.loaded = true; s.bad = r && r.message || 'That didn\'t work. Try again in a minute.'; }
-      if (action === 'checkArticleRefresh' && r && r.ok) s.fresh = true;
+      if (action === 'checkArticleRefresh' && r && r.ok) { s.fresh = true; if (r.v && !/^(localhost|127\.)/.test(location.hostname)) fetch('/api/article/' + o.id + '/' + r.v).catch(function () { /* only a head start */ }); }
       draw(o);
     }, function () { s.busy = ''; s.loaded = true; s.bad = 'No answer. Check the internet and try again.'; draw(o); });
   }
