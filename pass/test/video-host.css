@@ -58,6 +58,13 @@ button.linkbtn{ border:0; background:none; color:inherit; padding:0 2px; font:in
 .qtext{ overflow-wrap:break-word; }
 .ctext{ min-width:0; overflow-wrap:anywhere; }
 .vh-cpic{ display:block; max-width:100%; max-height:110px; border-radius:4px; background:#fff; }
+/* answer columns (laid in video-host.js) */
+.choices.vh-cols{ grid-template-columns:repeat(var(--vh-c, 2), minmax(0, 1fr)); }
+.vh-cols .ctext{ min-width:0; overflow-wrap:anywhere; }
+.vh-pics .vh-cpic{ max-height:150px; }
+.vh-many .choice{ flex-direction:column; align-items:flex-start; gap:6px; }
+.vh-many .ctext{ flex:none; width:100%; }
+@media (max-width:560px){ .choices.vh-cols{ grid-template-columns:minmax(0, 1fr); } .choices.vh-pics{ grid-template-columns:repeat(2, minmax(0, 1fr)); } }
 
 /* ---------- on a phone: the page's own order, as it always was ---------- */
 #app.vh-self{ display:flex; flex-direction:column; }
@@ -107,19 +114,20 @@ html:not(.vh-wide) .wrap:has(.vh-self) .vcstyle{ float:none; width:max-content; 
 .vh-wide .overlay textarea{ min-height:150px; }
 .vh-wide .overlay .qimg img, .vh-wide #livehost .qimg img{ max-height:230px; }
 .vh-wide .overlay .fb{ min-height:58px; }
-/* after the video: like the other Classwork (REV in video-host.js). The bar across the top, the question on the right, nothing under the video */
+/* the bar across the top and the questions on the right, like the other Classwork (REV in video-host.js): .vh-bars the entire time, .vh-review after the
+   video. Nothing is under the video */
 .vq-again{ display:none; }
-.vh-wide .wrap:has(.vh-review){ padding-bottom:0; }
+.vh-wide .wrap:has(.vh-bars){ padding-bottom:0; }
 .vh-wide #app.vh-review{ grid-template-rows:repeat(6, auto) 1fr; }
-.vh-review > #vhTop{ position:relative; z-index:6; }
-.vh-review .vq{ position:relative; top:auto; flex-wrap:nowrap; gap:6px 8px; margin:2px 0 8px; padding:5px 10px; }
+.vh-bars > #vhTop{ position:relative; z-index:6; }
+.vh-bars .vq{ position:relative; top:auto; flex-wrap:nowrap; gap:6px 8px; margin:2px 0 8px; padding:5px 10px; }
 .vq button.secondary{ flex:none; min-height:30px; padding:3px 11px; font-size:13px; background:var(--s-card, #fff); color:var(--s-ink, #111); border-color:var(--s-line, #111); }
 .vq .vq-q::before{ content:''; display:inline-block; width:13px; height:11px; margin-right:7px; vertical-align:-1px; background:linear-gradient(currentColor 0 0) 0 0/100% 2px no-repeat, linear-gradient(currentColor 0 0) 0 50%/100% 2px no-repeat, linear-gradient(currentColor 0 0) 0 100%/100% 2px no-repeat; }
 .vq button.vq-arrow{ width:32px; padding:0; font-size:18px; line-height:1; }
 .vq .vq-count{ flex:1 1 120px; min-width:0; display:flex; align-items:center; gap:10px; min-height:30px; margin-left:4px; padding:0; border:0; background:none; box-shadow:none; color:inherit; font-size:13px; text-align:left; }
 .vq-segs{ flex:1 1 auto; min-width:50px; display:flex; gap:2px; height:12px; }
 .vq-segs i{ flex:1 1 0; min-width:2px; border:1px solid currentColor; border-radius:2px; }
-.vq-segs .st-ok{ background:#2f9e5b; } .vq-segs .st-part{ background:#f1c232; } .vq-segs .st-no{ background:#cf4037; } .vq-segs .st-ans{ background:#5b8def; }
+.vq-segs .st-ok{ background:#2f9e5b; } .vq-segs .st-part{ background:#f1c232; } .vq-segs .st-no{ background:#cf4037; } .vq-segs .st-ans{ background:#5b8def; } .vq-segs .st-lock{ opacity:.5; background:repeating-linear-gradient(135deg, currentColor 0 1px, transparent 1px 4px); }
 .vq-segs .here{ outline:2px solid currentColor; outline-offset:1px; }
 .vq-words, .vq-grade{ flex:none; white-space:nowrap; }
 .vq-grade{ margin:0 4px; font-size:13px; } .vq-grade[hidden]{ display:none; }
@@ -127,22 +135,32 @@ html:not(.vh-wide) .wrap:has(.vh-self) .vcstyle{ float:none; width:max-content; 
 .vq-tiles{ display:grid; grid-template-columns:repeat(auto-fill, minmax(104px, 1fr)); gap:7px; }
 .vq-tiles .vq-tile{ display:flex; flex-direction:column; align-items:flex-start; gap:1px; min-height:44px; padding:4px 9px; text-align:left; line-height:1.25; }
 .vq-tile b{ font-size:15px; } .vq-tile small{ font-size:12px; }
-.vq-tile.vq-ans{ border-style:dashed; }
+.vq-tile.vq-ans{ border-style:dashed; } .vq-tile.vq-lk > *{ opacity:.75; }
+.vq-lk small::before, .vq-lkt::before{ content:''; display:inline-block; width:.8em; height:.95em; margin-right:.35em; vertical-align:-.08em; background:currentColor; -webkit-mask:var(--vq-lock) center/contain no-repeat; mask:var(--vq-lock) center/contain no-repeat; }
+.vh-bars{ --vq-lock:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 19'%3E%3Cpath d='M2 8h12a1.5 1.5 0 0 1 1.500 1.500v7A1.500 1.500 0 0 1 14 18H2a1.500 1.500 0 0 1-1.500-1.500v-7A1.500 1.500 0 0 1 2 8z'/%3E%3Cpath d='M4 8.500V5.200a4 4 0 0 1 8 0v3.300' fill='none' stroke='%23000' stroke-width='2.200'/%3E%3C/svg%3E"); }
 .vq-tile[aria-current]{ outline:3px solid var(--focus); outline-offset:1px; }
 .vh-review #vhSide{ gap:8px; overflow:visible; }
-.vh-review #vhSide > :is(.progress, .directions, .qchips, .skipnote){ display:none; }
-.vh-review #vhSide > .fixlist{ flex:0 1 auto; min-height:0; display:flex; flex-direction:column; gap:14px; overflow:auto; margin:0 -8px 0 -4px; padding:2px 8px 6px 4px; }
-.vh-review .fixlist > *{ flex:none; } .vh-review .fixlist > :is(.strip, .intro){ display:none; }
-.vh-review .fixlist .item{ margin:0; }
-.vh-review .fixlist .slot.flash .item{ box-shadow:none; }
-.vh-review:not(.vh-all) .fixlist > :not([data-now]), .vh-all .fixlist > .vq-end{ display:none; }
-.vh-review .fixlist > .vq-end{ order:9999; }
+.vh-bars #vhSide > :is(.progress, .qchips), .vh-review #vhSide > :is(.directions, .skipnote), .vh-bars:not(.vh-review) .vq-foot{ display:none; }
+.vh-bars #vhSide > .fixlist{ flex:0 1 auto; min-height:0; display:flex; flex-direction:column; gap:14px; overflow:auto; margin:0 -8px 0 -4px; padding:2px 8px 6px 4px; }
+.vh-bars:not(.vh-review) #vhSide > .fixlist{ flex:none; margin:0; padding:0 4px 2px 0; }
+.vh-bars.vh-all:not(.vh-review) #vhSide > .fixlist{ flex:0 1 auto; min-height:150px; } .vh-all #vhSide > .skipnote{ display:none; }
+html[data-style="memphis"] .vh-bars #vhSide > .directions{ margin:0 7px; }   /* (its corner squares) */
+.vh-bars .fixlist > *{ flex:none; } .vh-bars .fixlist > :is(.strip, .intro){ display:none; }
+.vh-bars .fixlist .item{ margin:0; }
+.vh-bars .fixlist .slot.flash .item{ box-shadow:none; }
+.vh-bars:not(.vh-all) .fixlist > :not([data-now]), .vh-all .fixlist > .vq-end{ display:none; }
+.vh-bars .fixlist > .vq-end{ order:9999; }
+.vh-peek > #stage > .overlay{ visibility:hidden; }
+.vh-wide .vh-self.vh-peek > #stage.qopen ~ #vhSide{ visibility:visible; }
+.vh-bars .slotnote{ margin:0; }
+.vq-lock{ padding:13px 16px; } .vq-lock p{ margin:0; } .vq-lock .vq-lkt{ margin-bottom:4px; font-weight:700; font-size:17px; }
+.vq-lkb{ display:flex; flex-wrap:wrap; gap:8px; margin-top:11px; } .vq-lkb button{ padding:6px 13px; font-size:14px; }
 .vh-all .fixlist > .slot[data-now] > .item{ outline:3px solid var(--focus); outline-offset:-1px; }
-.vh-review .fixlist textarea{ min-height:130px; }
-.vh-review .fixlist .qimg img{ max-height:230px; }
-.vh-review .fixlist .fb{ min-height:40px; }
+.vh-bars .fixlist textarea{ min-height:130px; }
+.vh-bars .fixlist .qimg img{ max-height:230px; }
+.vh-bars .fixlist .fb{ min-height:40px; }
 .vh-review .vq-again{ display:block; }
-.vh-review .fixlist .row .meta{ flex:1; }
+.vh-bars .fixlist .row .meta{ flex:1; }
 .vq-wait{ padding:16px; font-weight:700; } .vq-wait p{ margin:0 0 6px; } .vq-wait p + p{ font-weight:400; }
 .vq-end h2{ outline:none; } .vq-end .vq-tiles{ margin-top:12px; }
 .vq-foot{ display:flex; justify-content:space-between; gap:10px; } .vq-foot [hidden]{ display:none; }
@@ -154,10 +172,13 @@ html[data-style] .vq-foot button.blue{ background:var(--s-ink); color:var(--s-ca
 .vh-review .finish #finishBtn{ flex:none; order:2; padding:8px 18px; font-size:15px; } .vh-review .finish .vh-gc{ order:3; flex:none; margin:0; }
 .vh-review .finish .meta{ margin:0 !important; }
 .vq-note{ grid-column:1; grid-row:7; overflow:auto; margin-top:6px; font-size:14px; line-height:1.45; color:var(--s-onbg, var(--s-ink, #111)); }
+/* small words right on the page, in three styles whose page color is a little close to its words: a faint backing */
+html:not([data-theme="dark"]):is([data-style="trail"], [data-style="gingerbread"]) .vh-bars :is(.vq-note, #vhSide > .skipnote){ background:rgba(0,0,0,.14); border-radius:6px; padding:4px 8px; }
+html[data-style="zine"]:not([data-theme="dark"]) .vh-bars :is(.vq-note, #vhSide > .skipnote, #vhSide > .directions){ background:rgba(255,255,255,.16); } html[data-style="zine"] .vh-bars :is(.vq-note, #vhSide > .skipnote){ padding:4px 8px; }
 .vq-note p{ margin:0 2px 6px; } .vq-note summary{ width:max-content; padding:2px; font-weight:700; cursor:pointer; } .vq-note details > div{ padding:4px 2px; white-space:pre-line; }
 /* a tight one, step by step (fit in video-host.js) */
 .vh-wide .s1 .qimg img{ max-height:150px; }
-.vh-wide .s1 .vh-cpic{ max-height:78px; }
+.vh-wide .s1 .vh-cpic{ max-height:78px; } .vh-wide .s1 .vh-pics .vh-cpic{ max-height:110px; } .vh-wide .s2 .vh-pics .vh-cpic{ max-height:78px; }
 .vh-wide .s1 textarea{ min-height:96px; }
 .vh-wide .s1 .choices{ gap:6px; padding:8px 10px; }
 .vh-wide .s1 .choice{ padding:5px 10px; }

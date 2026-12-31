@@ -539,7 +539,7 @@
       }
       if (PUB[k] && /^(match|sort|order|dragwords|labeldrag|mixed|drop|drop2)$/.test(k)) { area.innerHTML = '<div class="qe-soft">' + esc(kindName(k)) + '</div>'; return area; }   // question-kinds.js did not load
       if (k === 'choice' || k === 'select') {
-        var cs = choices(r).map(function (c, j) { c.n = j; return c; }).filter(function (c) { return key || c.t.trim() || c.pic; }), allPic = cs.length && cs.every(function (c) { return c.pic; }), n = it.cols || (allPic ? (cs.length === 4 ? 4 : Math.min(3, cs.length)) : 1), got = mine.split(',');
+        var cs = choices(r).map(function (c, j) { c.n = j; return c; }).filter(function (c) { return key || c.t.trim() || c.pic; }), allPic = cs.length && cs.every(function (c) { return c.pic; }), n = it.cols || (allPic ? (inVid(r) ? Math.min(2, cs.length) : cs.length === 4 ? 4 : Math.min(3, cs.length)) : 1), got = mine.split(',');
         h = '<div class="qe-chs" style="--c:' + n + '">';
         cs.forEach(function (c, j) {
           var on = key ? c.right : got.indexOf(String(c.n)) !== -1;
@@ -944,6 +944,15 @@
       return chipBox(f, C.chips(v.replace(/\|/g, ',')), ph);
     }
 
+    // How many answers are on one row (Choice layout). Right under the choices, in a Video Check too; never in a review game, which has its own tiles
+    function colsHtml(r) {
+      if (game(r) && !inVid(r)) return '';
+      var now = get(r, 'Choice layout').trim().charAt(0);
+      return '<div class="qe-ncol" role="group" aria-label="Answers on one row"><b>Answers on one row</b><div class="qe-seg">' + [['', 'Auto'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']].map(function (o) {
+        var on = o[0] ? now === o[0] : !/[1-4]/.test(now);
+        return '<button type="button" class="' + (on ? 'on' : '') + '" data-qe="cols" data-v="' + o[0] + '" aria-pressed="' + on + '" title="' + (o[0] === '' ? 'Pictures go side by side, words go under each other' : o[0] === '1' ? 'Every answer on its own row' : o[0] === '2' ? 'A and B on one row' : o[0] + ' answers on one row') + '">' + o[1] + '</button>';
+      }).join('') + '</div></div>';
+    }
     function ansHtml(r, k) {
       var h = XT.ans(r, k), i, m, a, n;
       if (h) return h;
@@ -953,9 +962,9 @@
           h += line({ list: 'ch', i: j, cls: c.right ? 'right' : '', f: 'ch:' + (j + 1), v: c.t, ph: c.pic ? 'Words under the picture (optional)' : 'Choice ' + letter(j), say: 'Choice ' + letter(j), pic: c.pic, picdel: 'chpicdel" data-i="' + j,
             pre: '<span class="qe-lt' + (k === 'select' ? ' sq' : '') + '">' + letter(j) + '</span>', post: '<button type="button" class="qe-ib" data-qe="chpic" data-i="' + j + '" title="Add a picture to this choice" aria-label="Add a picture to choice ' + letter(j) + '">' + I.pic + '</button>' + okBtn(c.right, 'right', j, 'Make this the right answer') + (a.length > 2 ? xBtn('chdel', j, 'Take out choice ' + letter(j)) : '') });
         });
-        return '<div class="qe-lns">' + h + '</div>' + (a.length < MAX_CHOICES ? plus('chadd', 'Add a choice') : '') + '<p class="qe-tip">' + (k === 'select' ? 'Click ✓ on every right answer.' : 'Click ✓ on the right answer.') + '</p>';
+        return '<div class="qe-lns">' + h + '</div><div class="qe-under">' + (a.length < MAX_CHOICES ? plus('chadd', 'Add a choice') : '') + colsHtml(r) + '</div><p class="qe-tip">' + (k === 'select' ? 'Click ✓ on every right answer.' : 'Click ✓ on the right answer.') + '</p>';
       }
-      if (k === 'tf') { var tv = tfOf(r); return '<div class="qe-lns">' + ['True', 'False'].map(function (t, j) { return '<div class="qe-ln' + (tv === j ? ' right' : '') + '"><span class="qe-lt">' + letter(j) + '</span><div class="qe-lb"><span class="qe-fix">' + t + '</span></div>' + okBtn(tv === j, 'tf', j, 'Make this the right answer') + '</div>'; }).join('') + '</div><p class="qe-tip">Click ✓ on the right answer.</p>'; }
+      if (k === 'tf') { var tv = tfOf(r); return '<div class="qe-lns">' + ['True', 'False'].map(function (t, j) { return '<div class="qe-ln' + (tv === j ? ' right' : '') + '"><span class="qe-lt">' + letter(j) + '</span><div class="qe-lb"><span class="qe-fix">' + t + '</span></div>' + okBtn(tv === j, 'tf', j, 'Make this the right answer') + '</div>'; }).join('') + '</div><div class="qe-under">' + colsHtml(r) + '</div><p class="qe-tip">Click ✓ on the right answer.</p>'; }
       n = k === 'short' ? shown(r, 'Idea') : 0;
       if (n > 1) {
         for (i = 1; i <= n; i++) h += '<div class="qe-kp"><b>' + i + '</b>' + keysHtml('Idea ' + i + ' key words', '+ answer, then Enter') + xBtn('idel', i, 'Take out line ' + i, ' data-w="Idea"') + '</div>';
@@ -1151,10 +1160,9 @@
       return h + XT.boxes(r, k);
     }
     function layHtml(r, k) {
-      var cols = get(r, 'Choice layout').trim(), place = lc(get(r, 'Picture place')).trim() || 'left', w = Number(get(r, 'Side width')) || 50, h = sub('Layout');
+      var place = lc(get(r, 'Picture place')).trim() || 'left', w = Number(get(r, 'Side width')) || 50, h = sub('Layout');
       var seg = function (act, now, list) { return '<div class="qe-seg">' + list.map(function (o) { return '<button type="button" class="' + (now === o[0] ? 'on' : '') + '" data-qe="' + act + '" data-v="' + o[0] + '" aria-pressed="' + (now === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>'; };
       h += '<div class="qe-lay">';
-      if (k === 'choice' || k === 'select' || k === 'tf') h += '<div><b>Answer columns</b>' + seg('cols', cols, [['', 'Auto'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']]) + '</div>';
       h += '<div><b>Picture and side column</b>' + seg('place', place, [['left', 'Left'], ['right', 'Right'], ['above', 'Above'], ['below', 'Below']]) + '</div>';
       if (place === 'left' || place === 'right') h += '<div><b>How wide it is</b><span class="qe-rng"><input type="range" min="30" max="70" step="5" value="' + (w >= 30 && w <= 70 ? w : 50) + '" data-width aria-label="Width of the side column"><output>' + (w >= 30 && w <= 70 ? w : 50) + '%</output></span></div>';
       h += '<div><b>Beside the answers</b><span class="qe-row">' + (E.pan.side ? '' : '<button type="button" class="b sm" data-qe="sideadd" data-v="Side panel">+ Side text</button>') + (E.pan.vid ? '' : '<button type="button" class="b sm" data-qe="sideadd" data-v="Side video">+ Side video</button>') + (E.pan.side && E.pan.vid ? '<small>Side text and a video are on.</small>' : '') + '</span></div>';
