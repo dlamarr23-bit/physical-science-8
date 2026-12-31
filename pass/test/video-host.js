@@ -398,6 +398,14 @@
     if (S.teacher) b.kept = KEEP;
     return b;
   }
+  var COUNTS = false;
+  function counted() {
+    var c = RAW && RAW.credit, e = 0, n = 0;
+    if (!c || !c.fullAt || !c.roundTo) return null;
+    S.questions.forEach(function (q, i) { if (q.type === 'note') return; n++; e += c[(S.results[i] || {}).status || 'blank'] || 0; });
+    return n ? Math.round(Math.round(Math.min(1, e / n / c.fullAt) * S.maxPoints / c.roundTo) * c.roundTo * 1000) / 1000 : 0;
+  }
+  function recount() { if (!LINE.some(function (e) { return !e.d; })) COUNTS = counted() === S.grade; }
   function calm() { fails = 0; since = 0; told = false; HALT = ''; draw(); }
   function no(r, k, q) { return (r[k] || []).indexOf(q) !== -1; }
   function got(r, sent, prog, done, t0, w) {
@@ -427,6 +435,7 @@
       if (x.a !== (q in KEPT_AS ? KEPT_AS[q] : fromPage(Q(i), saved[i]))) take(q, { answers: one_(q, x.a), results: one_(q, res), k: one_(q, x.k), tries: one_(q, x.n) }, []);
       else if (JSON.stringify(res) !== JSON.stringify(S.results[i])) setResult(i, res);
     });
+    recount();
     if (prog) { PROG = null; prog.ok({ saved: true }); }
     if (r.mode === 'live' && S.mode === 'self') JOIN = 'live'; else if (r.mode === 'self') { if (JOIN === 'live') JOIN = null; if (S.mode === 'live') liveCheckSoon(); }
     if (out.dropped.length) { merge(); if (!stay.length) toast('Your teacher changed this Video Check.', 4000); }
@@ -495,7 +504,7 @@
   function shutNow(r, lost, locked) {
     if (!S.locked) {
       S.locked = true; S.shut = !locked; S.preventSkip = false; S.closedNote = r.message || 'This Video Check is closed.';
-      document.querySelectorAll('textarea, .choice, .row button').forEach(function (x) { x.disabled = true; });
+      document.querySelectorAll('textarea, .choice, .row button:not(.vq-again)').forEach(function (x) { x.disabled = true; });
       closedBar(); updateFinish(); if (S.mode === 'self') { drawChips(); updateOverlayButtons(); }
     }
     if (!locked) { S.shut = true; S.closedNote = S.closedNote || r.message || 'This Video Check is closed.'; }   // (answers locked before it closed: it is closed now all the same)
@@ -547,9 +556,10 @@
   }
   /* ---------- the student's requests, as the page asks them ---------- */
   function waitCard(text) {   // the "Loading question 3" card over the video, while the question can't come
-    var sum = document.querySelector('#overlay .sum'), p = $('vhWhy');
+    var sum = document.querySelector('#overlay .sum, .slot[data-now] .vq-wait'), p = $('vhWhy');
     if (!sum || $('obtns')) return;
-    if (!p) { p = mk('p'); p.id = 'vhWhy'; p.setAttribute('role', 'status'); sum.appendChild(p); }
+    if (!p) { p = mk('p'); p.id = 'vhWhy'; p.setAttribute('role', 'status'); }
+    if (p.parentNode !== sum) sum.appendChild(p);
     if (p.textContent !== text) p.textContent = text;
   }
   // It still isn't there after five times: nobody may be stuck behind a question that doesn't come
@@ -953,9 +963,16 @@
       start();
     });
   };
+  var PRESS = 0, LATE = false;                    // a dot, a chip or a question's tile is being pressed; something was to be drawn again meanwhile
+  function letGo() {
+    clearTimeout(PRESS); PRESS = 0;
+    if (!LATE) return;
+    LATE = false;
+    if (S && S.mode === 'self' && $('chips')) { drawChips(); revPaint(); }
+  }
   function wrap(name, f) { var was = window[name]; window[name] = function () { return f.call(this, was, arguments); }; }
   function takeOver() {
-    window.SAYS = { until: 'until it closes', preview: 'This is what students see. Nothing you do here is saved, and only you can skip ahead.',
+    window.SAYS = { until: 'until it closes', preview: 'This is what students see. Nothing you do here is saved. To skip around, click the timeline or a number on it.',
       noClass: 'This Video Check isn\'t assigned to a class yet. Pick its classes on the Assign tab, then come back here. You can still preview it below.' };
     // The teacher's formatting, and a picture as a choice
     // His preview saves nothing, so it never says Saved (the same words as the other assignments' preview)
@@ -972,7 +989,9 @@
     };
     window.isRetryable = function (err) { return !!(err && err.again); };   // (an answer that waits is tried again here, see flush)
     wrap('RETRY_FAST', function (was, a) { a[0](a[1], a[2]); });
-    window.localGrade = function () { return S.grade; };                    // the server's: late work and points given by hand are in it
+    // The server's: late work and points given by hand are in it. A fast check has its color before the server has counted it: until then the page counts it
+    // itself, but only where its own count was the server's the last time (no late work, nothing by hand)
+    window.localGrade = function () { return COUNTS && LINE.some(function (e) { return !e.d; }) ? counted() : S.grade; };
     window.signedOutMidway = function () { if (S && S.mode !== 'wait' && S.questions) signedOut(); else { S = null; window.showSignIn({ title: document.title, again: true }, false); } };
     window.showError = function (err) {
       if (!T && !S || $('app').hidden) { window.cpFail(err); return; }
@@ -992,13 +1011,20 @@
     // YouTube's clock runs up to half a second ahead while it plays and steps back when it stops. Without this the video would stop at the same question
     // again right after Continue. Only going back 2 seconds or more asks it once more; Rewatch always does.
     var LEFT = -1, onward = function (was, a) { var i = T ? TL.open : openQ; if (T && i >= 0 && !TL.preview) GOING.push(i); was.apply(null, a); if (i >= 0 && i !== (T ? TL.open : openQ)) LEFT = i; };
+    wrap('leaveQuestion', function (was) { if (hops() && openQ >= 0) armed[openQ] = false; was(); });   // (YouTube's clock is late after a jump: not the same question twice)
     wrap('leaveQuestion', onward); wrap('teacherContinue', onward);
     window.stopAhead = function (i) { if (i === LEFT && P.time() > qt(i) + 0.4) LEFT = -1; return i === LEFT || i === (T ? TL.open : openQ) ? 2 : 0.4; };
     // Closed: only what this student already reached can open
     wrap('reachable', function (was, a) { return !(S.shut && Q(a[0]).hidden) && !Q(a[0]).out && was(a[0]); });
-    wrap('needsStop', function (was, a) { return !(S.shut && Q(a[0]).hidden) && was(a[0]); });
+    wrap('needsStop', function (was, a) { return !(S.shut && Q(a[0]).hidden) && !(REV && a[0] !== AGAIN) && was(a[0]); });
     wrap('fetchQuestion', function (was, a) { if (S.shut) return; was.apply(null, a); });
-    wrap('drawMarkers', function (was) { was(); if (S) { var l = document.querySelectorAll('#tl .mk'); S.questions.forEach(function (q, i) { if (q.out && l[i]) l[i].remove(); }); } });
+    /* Typed, then straight to a dot, a chip or a question's tile: pressing the mouse leaves the box, that checks it, and all of these are drawn again. The
+       button under the mouse would be another one by then, and Chrome sends no click for it. So while one is pressed they stay, and are drawn right after. */
+    wrap('drawChips', function (was) { if (PRESS) LATE = true; else was(); });
+    document.addEventListener('pointerdown', function (e) { if (S && S.mode === 'self' && e.target.closest && e.target.closest('#tl, #chips, #vqEnd')) { clearTimeout(PRESS); PRESS = setTimeout(letGo, 4000); } }, true);
+    ['pointerup', 'pointercancel'].forEach(function (x) { document.addEventListener(x, function () { if (PRESS) { clearTimeout(PRESS); PRESS = setTimeout(letGo, 300); } }, true); });
+    document.addEventListener('click', letGo, true);   // (before what the click does)
+    wrap('drawMarkers', function (was) { if (PRESS) { LATE = true; return; } was(); if (S) { var l = document.querySelectorAll('#tl .mk'); S.questions.forEach(function (q, i) { if (q.out && l[i]) l[i].remove(); else if (l[i] && hops() && !reachable(i)) l[i].replaceWith(hopDot(i, l[i])); }); } });
     wrap('finish', function (was) { finishVideo(was); });
     wrap('updateFinish', function (was) {
       was();
@@ -1129,24 +1155,47 @@
   function isWide() { return window.innerWidth >= 900; }
   function view() {
     wrap('renderSelf', function (was) {
-      LOST = [];
+      LOST = []; REV = null; AGAIN = HOP = -1;
       was();
+      if (hops()) $('tl').addEventListener('click', hopLine);
+      document.querySelectorAll('#app > .banner.blue').forEach(function (b) { b.textContent = b.textContent.replace('is open below to fix', 'is open to fix'); });
       if (S.shut || S.locked && S.closedNote) closedBar();
       arrange(); captions(S.video); size(); draw();
       if (LINE.length) { LINE.forEach(function (e) { var i = place(e.q); if (i >= 0 && !e.d) setMeta(i, 'Saving…', '#666'); }); setTimeout(flush, 0); }
       typedAgain();
       updateFinish();
+      recount(); review(); if (REV) REV.begun = true;
+    });
+    wrap('syncList', function (was, a) { was(a[0]); review(); });
+    wrap('updateProgress', function (was) { was(); revPaint(); });
+    // The end of the video. Someone who plays it again stays at the question they were on
+    wrap('nextEndStep', function (was) {
+      var to = HOP; HOP = -1;
+      if (!overHere()) return was();
+      window.endQueue = []; review();
+      if (REV.begun) return;
+      if (inRev(to)) REV.at = to;
+      leaveFull(); revShow(REV.at, true);
+    });
+    wrap('rewatch', function (was, a) { if (REV) { revLeave(a[0]); AGAIN = a[0]; } was(a[0]); });
+    wrap('openQuestion', function (was, a) {
+      if (!inRev(a[0])) return was(a[0], a[1]);
+      AGAIN = -1;
+      if (P && P.state() === 'playing') P.pause();
+      if (a[1] === 'video') leaveFull();
+      revShow(a[0], true);
     });
     wrap('renderStudentLive', function (was) { was(); lines(); typedAgain(); size(); draw(); if (LINE.length) setTimeout(flush, 0); });
     wrap('renderWait', function (was) { was(); document.querySelector('.livebox').classList.add('vh-wait'); HALT = ''; JOIN = null; draw(); size(); });
     wrap('stageOverlay', function (was, a) { tightest = 0; var c = was(a[0], a[1]); if (isWide() && !fullEl() && window.scrollY) window.scrollTo(0, 0); size(); return c; });
     wrap('closeOverlayEl', function (was, a) { was(a[0]); size(); });
-    wrap('paintCard', function (was, a) { var i = a[0], f = $('f' + i); was(i); if (f && S && THEIRS[IDS[i]] && answerOf(i) !== saved[i]) f.textContent = ''; fit(); });
+    wrap('paintCard', function (was, a) { var i = a[0], f = $('f' + i); was(i); if (f && S && THEIRS[IDS[i]] && answerOf(i) !== saved[i]) f.textContent = ''; revPaint(); fit(); });
     wrap('applyStyle', function (was, a) { var s = was(a[0], a[1]); tightest = 0; size(); return s; });
     wrap('showLiveQ', function (was, a) { tightest = 0; was(a[0]); size(); });
     wrap('buildCard', function (was, a) {
       var c = was(a[0], a[1]), t = c.querySelector('textarea'), n = Q(a[0]).least;
       if (t && n) t.placeholder = 'Type your answer here… (at least ' + n + (n === 1 ? ' complete sentence)' : ' complete sentences)');
+      if (qt(a[0]) != null && c.querySelector('.row')) c.querySelector('.row').insertBefore(bt('Rewatch this part', 'secondary vq-again', function () { rewatch(a[0]); }), c.querySelector('.row').firstChild);   // (shown after the video)
       return c;
     });
     // A chip or a dot: beside the video there is room for the question itself, so nothing scrolls. The list under the video stays for looking them all over
@@ -1157,13 +1206,13 @@
       if (P && P.state() === 'playing') P.pause();
       openQuestion(i, 'nav');
     });
-    wrap('clearApp', function (was) { $('app').className = ''; ['toast', 'confirmBox'].forEach(function (x) { document.body.appendChild($(x)); }); return was(); });
+    wrap('clearApp', function (was) { REV = null; $('app').className = ''; ['toast', 'confirmBox'].forEach(function (x) { document.body.appendChild($(x)); }); return was(); });
     document.addEventListener('fullscreenchange', function () {   // what the page says must be on the screen too
       var f = fullEl(), to = f && f === $('stage') ? f : document.body;
       ['toast', 'confirmBox'].forEach(function (x) { to.appendChild($(x)); });
       tightest = 0; size();
     });
-    window.addEventListener('resize', function () { tightest = 0; size(); });
+    window.addEventListener('resize', function () { tightest = 0; if (S && S.mode === 'self' && $('fixlist')) review(); size(); });
     document.addEventListener('load', function (e) { if (e.target && e.target.tagName === 'IMG') size(); }, true);
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { tightest = 0; size(); });   // (a style's own font can be wider)
     guards();
@@ -1200,8 +1249,9 @@
     document.documentElement.classList.toggle('vh-wide', isWide() && !T);
     if (wide && stage && !fullEl()) {
       var top = Math.round(stage.getBoundingClientRect().top + window.scrollY), under = ($('vhCap') ? $('vhCap').offsetHeight + 6 : 0) + $('tl').offsetHeight + app.querySelector('.times').offsetHeight + 26, W = app.clientWidth, h = window.innerHeight - top - under;
-      var w = Math.max(400, Math.min(W - 18 - 340, Math.floor(h * 16 / 9)));
+      var w = Math.max(400, Math.min(REV ? Math.round(W * .46) : W - 18 - 340, Math.floor(h * 16 / 9)));
       app.style.setProperty('--vh-w', w + 'px'); app.style.setProperty('--vh-s', (W - w - 18) + 'px'); app.style.setProperty('--vh-h', Math.max(300, window.innerHeight - top - 8) + 'px');
+      if (REV) $('vqNote').style.maxHeight = Math.max(40, window.innerHeight - Math.round($('vqNote').getBoundingClientRect().top + window.scrollY) - 8) + 'px';
     }
     fit();
   }
@@ -1223,6 +1273,10 @@
       for (n = tightest; n < STEPS.length; n++) { ov.className = 'overlay ' + STEPS[n]; if (!it || slim(it, function () { return it.scrollHeight - it.clientHeight - 1; }) && it.scrollWidth <= it.clientWidth + 1) break; }
     } else if (live) {
       for (n = tightest; n < STEPS.length; n++) { live.className = STEPS[n]; if (slim(live, function () { return document.documentElement.scrollHeight - window.innerHeight - 1; })) break; }
+    } else if (REV) {
+      var fl = $('fixlist');
+      if (REV.all) { fl.className = 'fixlist'; return; }
+      for (n = tightest; n < STEPS.length; n++) { fl.className = 'fixlist ' + STEPS[n]; if (slim(fl, function () { return fl.scrollHeight - fl.clientHeight - 1; }) && fl.scrollWidth <= fl.clientWidth + 1) break; }
     } else return;
     tightest = Math.min(n, STEPS.length - 1);
   }
@@ -1232,6 +1286,221 @@
     var ov = $('overlay'), st = $('stage'), n;
     if (!ov || !st || !st.classList.contains('qopen') || !isWide() || $('tMiss') && !$('tMiss').hidden || $('tAnswers') && !$('tAnswers').hidden) return;
     for (n = 0; n < 4; n++) { [1, 2, 3].forEach(function (k) { st.classList.toggle('t' + k, k === n); }); if (slim(ov, function () { return ov.scrollHeight - ov.clientHeight - 1; })) break; }
+  }
+
+  /* ---------- after the video: like the other Classwork (Donny, 2026-12-30) ----------
+     From 900 pixels on. The bar at the top has the list of the questions, one colored piece for each, how many are answered and the grade so far, and "All
+     questions". The question is on the right with Check, Back and Next; the video stays on the left and can be played again while they answer. Nothing is under
+     the video. The cards are the ones of the list under the video (#fixlist), which moves over here; openQ stays -1. On a phone it is the old page.
+     REV: { at: the question (its place), -1 = "Review your answers" after the last one; all: every question at once; begun: where to start is decided }. */
+  var REV = null, AGAIN = -1, VIEWKEY = 'ps8-question-view';   // (the same choice as in the other Classwork, self-check-test.js)
+  var ST = { ok: 'Right', part: 'Partly right', no: 'Not right yet', ans: 'Not checked yet', blank: 'Not answered' };
+  function overHere() { return isWide() && !T && !EMBED && !!S && S.mode === 'self' && reachedEnd && !!$('vhSide'); }
+  function inRev(i) { return !!REV && revList().indexOf(i) !== -1; }
+  // The questions in their order, with the notes after the video. A note in the video belongs to its moment: its dot opens it
+  function revList() { return timedOrder().concat(endOrder()).filter(function (i) { var q = Q(i); return !q.out && !(q.type === 'note' && qt(i) != null) && !(S.shut && q.hidden); }); }
+  function isQ(i) { return Q(i).type !== 'note'; }
+  function stateOf(i) {
+    var a = answerOf(i);
+    return a && a !== saved[i] ? 'ans' : { correct: 'ok', partial: 'part', incorrect: 'no' }[(S.results[i] || {}).status] || 'blank';
+  }
+  function bt(label, cls, f, title) { var b = mk('button', cls || 'secondary', label); b.type = 'button'; if (title) { b.title = title; b.setAttribute('aria-label', title); } b.addEventListener('click', f); return b; }
+
+  // Comes and goes with what is so: the end of the video, a wider or smaller window. Then the questions that came, and the colors
+  function review() {
+    if (!overHere()) { if (REV) revOff(); return; }
+    if (!REV) revOn();
+    revSlots(); revPaint();
+  }
+  function revOn() {
+    var app = $('app'), side = $('vhSide'), box = $('fixlist'), at = null, foot, end, note, d;
+    if (openQ === -2 || openQ >= 0 && openFrom === 'end') { if (openQ >= 0) at = openQ; closeQuestionOverlay(); }
+    REV = { at: at, all: false, begun: at != null };
+    try { REV.all = localStorage.getItem(VIEWKEY) === 'all'; } catch (e) { /* one at a time */ }
+    app.classList.add('vh-review');
+    side.insertBefore(box, side.firstChild); box.hidden = false;
+    end = mk('div', 'item vq-end'); end.id = 'vqEnd'; box.appendChild(end);
+    box.onscroll = revSpy;
+    if (!box.vqHears) { box.vqHears = true; ['pointerdown', 'focusin'].forEach(function (n) { box.addEventListener(n, function (e) { var s = REV && REV.all && e.target.closest('.slot'); if (s && REV.at !== +s.id.slice(4)) { spyOff = now() + 400; REV.at = +s.id.slice(4); revPaint(); } }); }); }
+    foot = mk('div', 'vq-foot'); foot.id = 'vqFoot';
+    foot.appendChild(bt('\u2039 Back', 'secondary', function () { revStep(-1); })).id = 'vqBack2'; foot.appendChild(bt('Next \u203a', 'blue', function () { revStep(1); })).id = 'vqNext2';
+    side.insertBefore(foot, box.nextSibling);
+    $('vhTop').appendChild(revBar());
+    note = mk('div', 'vq-note'); note.id = 'vqNote'; note.appendChild(mk('p'));
+    d = side.querySelector('.directions');
+    if (d && d.textContent) { var x = note.appendChild(mk('details')); x.appendChild(mk('summary', null, 'Directions')); x.appendChild(mk('div', null, d.textContent)); }
+    app.insertBefore(note, side);
+    if (window.scrollY && !fullEl()) window.scrollTo(0, 0);
+    tightest = 0;
+    revSlots();
+    if (REV.at == null) REV.at = revFirst();
+    if (REV.all && REV.at < 0) REV.at = revList()[0];
+    revPaint(); size();
+  }
+  function revOff() {
+    var app = $('app'), side = $('vhSide'), box = $('fixlist');
+    REV = null; AGAIN = -1;
+    if (!app || !side || !box) return;
+    app.classList.remove('vh-review', 'vh-all');
+    app.insertBefore(box, side); box.className = 'fixlist';
+    ['vqEnd', 'vqFoot', 'vhBar', 'vqNote'].forEach(function (x) { if ($(x)) $(x).remove(); });
+    [].slice.call(box.querySelectorAll('.slot')).forEach(function (s) { s.removeAttribute('data-now'); s.style.order = ''; if (!$('fixhead') || s.querySelector('.vq-wait') || !isQ(+s.id.slice(4))) s.remove(); });   // (syncList puts the rest there again, under its heading)
+    syncList(true); size();
+  }
+  // Each question has its place in the list, also one that is still on its way
+  function revSlots() {
+    var box = $('fixlist'), end = $('vqEnd');
+    revList().forEach(function (i, n) {
+      var s = $('slot' + i), w;
+      if (!s) { s = mk('div', 'slot'); s.id = 'slot' + i; box.insertBefore(s, end); }
+      if (s.style.order !== String(n)) s.style.order = n;
+      if (openQ === i) return;
+      if (Q(i).hidden && !isQ(i)) fetchQuestion(i, Math.max(maxW, endT()));   // (syncList asks for the questions only)
+      if (Q(i).hidden) { if (!s.firstChild) { w = mk('div', 'item vq-wait'); w.appendChild(mk('p', null, 'Loading ' + (isQ(i) ? 'question ' + Q(i).num : 'a note') + '\u2026')); s.appendChild(w); } }
+      else if (!cardEl[i] || cardEl[i].parentNode !== s) { s.textContent = ''; attachCard(i, s); tightest = 0; if (REV.want === i) { REV.want = -1; if (REV.at === i && !S.locked) toField(firstField(s)); } }
+    });
+  }
+  function revFirst() { var l = revList(), i = l.filter(function (x) { return isQ(x) && stateOf(x) === 'blank'; })[0]; return S.locked && l.length ? l[0] : i == null ? -1 : i; }
+  // What was typed is checked when they go on, as Continue does in the video
+  function revLeave(i) { if (i >= 0 && !S.locked && Q(i) && !Q(i).hidden && typedQ(Q(i)) && !triesQ(Q(i)) && answerOf(i) && answerOf(i) !== saved[i]) check(i, false); }
+  function revShow(i, focus) {
+    if (!REV) return;
+    var was = REV.at, box = $('fixlist'), s;
+    if (was !== i) revLeave(was);
+    if (openQ !== -1) closeQuestionOverlay();
+    REV.at = i; REV.begun = true; tightest = 0;
+    revPaint(); fit();
+    s = i < 0 ? $('vqEnd') : $('slot' + i);
+    spyOff = now() + 400;
+    if (!REV.all) box.scrollTop = 0; else if (s) box.scrollTop += s.getBoundingClientRect().top - box.getBoundingClientRect().top - 2;
+    REV.want = focus && i >= 0 && Q(i).hidden ? i : -1;   // still on its way: the cursor goes there when it comes
+    if (focus && s) toField(i < 0 ? s.querySelector('h2') : S.locked ? null : firstField(s));
+  }
+  var spyOff = 0;   // not while the page itself scrolls to a question
+  function revSpy() {
+    var box = $('fixlist'), b, far, line, at;
+    if (!REV || !REV.all || now() < spyOff) return;
+    b = box.getBoundingClientRect(); far = box.scrollHeight - box.clientHeight; line = b.top + b.height * Math.max(.1, Math.min(.9, far > 0 ? box.scrollTop / far : 0));
+    at = revList().filter(function (i) { return $('slot' + i) && $('slot' + i).getBoundingClientRect().top <= line; }).pop();
+    if (at != null && at !== REV.at) { REV.at = at; revPaint(); }
+  }
+  function toField(f) { if (f) try { f.focus({ preventScroll: true }); } catch (e) { /* it can't take it */ } }
+  function revStep(n) {
+    var l = revList(), k = REV.at < 0 ? l.length : l.indexOf(REV.at), to = k + n;
+    if (to < 0 || to > l.length || to === l.length && REV.all) return;
+    revShow(to === l.length ? -1 : l[to], true);
+  }
+  function revAll(on) {
+    try { localStorage.setItem(VIEWKEY, on ? 'all' : 'one'); } catch (e) { /* this visit only */ }
+    REV.all = on;
+    if (on && REV.at < 0) REV.at = revList()[0];
+    revShow(REV.at);
+  }
+  function revBar() {
+    var b = mk('div', 'progress vq'), g = mk('button', 'vq-count'), s = mk('span', 'vq-segs');
+    b.id = 'vhBar'; b.setAttribute('role', 'group'); b.setAttribute('aria-label', 'Questions');
+    b.appendChild(bt('', 'secondary vq-q', revMenu)).id = 'vqList'; b.lastChild.setAttribute('aria-expanded', 'false');
+    b.appendChild(bt('\u2039', 'secondary vq-arrow', function () { revStep(-1); }, 'The question before')).id = 'vqBack';
+    b.appendChild(bt('\u203a', 'secondary vq-arrow', function () { revStep(1); }, 'The next question')).id = 'vqNext';
+    g.type = 'button'; g.id = 'vqCount'; g.title = 'See all the questions and jump to one'; s.setAttribute('aria-hidden', 'true');
+    g.appendChild(s); g.appendChild(mk('span', 'vq-words')); g.addEventListener('click', revMenu); b.appendChild(g);
+    b.appendChild(mk('span', 'vq-grade')).id = 'vqGrade';
+    b.appendChild(bt('', 'secondary vq-all', function () { revAll(!REV.all); })).id = 'vqAll';
+    return b;
+  }
+  // A numbered tile for each question, in its color
+  function revTiles(host, then) {
+    var g = mk('div', 'vq-tiles');
+    revList().forEach(function (i) {
+      if (!isQ(i)) return;
+      var st = stateOf(i), t = bt('', 'secondary qchip vq-tile ' + ({ ok: 'correct-bg', part: 'partial-bg', no: 'incorrect-bg', ans: 'vq-ans' }[st] || ''), function () { if (then) then(); revShow(i, true); });
+      t.appendChild(mk('b', null, Q(i).num)); t.appendChild(mk('small', null, ST[st])); t.setAttribute('aria-label', 'Question ' + Q(i).num + ', ' + ST[st].toLowerCase());
+      if (i === REV.at) t.setAttribute('aria-current', 'true');
+      g.appendChild(t);
+    });
+    host.appendChild(g);
+    return g;
+  }
+  function revMenu() {
+    var p = $('vqPop'), first;
+    if (p) return shut();
+    p = mk('div', 'vq-pop'); p.id = 'vqPop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Questions');
+    first = revTiles(p, shut); $('vhBar').appendChild(p); $('vqList').setAttribute('aria-expanded', 'true');
+    first = first.querySelector('[aria-current]') || first.firstChild; if (first) first.focus();
+    function shut() { p.remove(); document.removeEventListener('pointerdown', out, true); document.removeEventListener('keydown', key, true); if ($('vqList')) { $('vqList').setAttribute('aria-expanded', 'false'); $('vqList').focus({ preventScroll: true }); } }
+    function out(e) { if (!p.contains(e.target) && !e.target.closest('#vqList, #vqCount')) shut(); }
+    function key(e) { if (e.key === 'Escape') { e.stopPropagation(); shut(); } }
+    document.addEventListener('pointerdown', out, true); document.addEventListener('keydown', key, true);
+  }
+  function revCount() {
+    var n = { ok: 0, part: 0, no: 0, ans: 0, blank: 0, all: 0, checked: 0 };
+    revList().forEach(function (i) { if (!isQ(i)) return; n.all++; n[stateOf(i)]++; if (((S.results[i] || {}).status || 'blank') !== 'blank') n.checked++; });
+    return n;
+  }
+  function revPaint() {
+    if (!REV || !$('vhBar')) return;
+    if (PRESS) { LATE = true; return; }
+    var l = revList(), n = revCount(), at, k, sig, t, end = $('vqEnd');
+    if (REV.at !== -1 && l.indexOf(REV.at) === -1) REV.at = revFirst();   // he took that one out
+    at = REV.at; k = at < 0 ? l.length : l.indexOf(at);
+    sig = JSON.stringify([at, REV.all, l.map(function (i) { return [i, stateOf(i), Q(i).num, !!Q(i).hidden]; }), S.grade, S.showGrade, S.maxPoints, S.locked, S.shut, S.turnedIn, n.checked]);
+    if (sig === REV.sig) return;
+    REV.sig = sig;
+    $('app').classList.toggle('vh-all', REV.all);
+    l.forEach(function (i) { var s = $('slot' + i); if (s) s.toggleAttribute('data-now', i === at); });
+    end.toggleAttribute('data-now', at < 0);
+    $('vqList').textContent = at < 0 ? 'Review your answers' : isQ(at) ? 'Question ' + Q(at).num + ' of ' + n.all : 'Note';
+    $('vqBack').disabled = $('vqBack2').disabled = k <= 0;
+    $('vqNext').disabled = k >= l.length - (REV.all ? 1 : 0); $('vqNext2').hidden = at < 0;
+    $('vqNext2').textContent = k === l.length - 1 ? 'Review your answers \u203a' : 'Next \u203a';
+    t = document.querySelector('#vqCount .vq-segs'); t.textContent = '';
+    l.forEach(function (i) { if (isQ(i)) t.appendChild(mk('i', 'st-' + stateOf(i) + (i === at ? ' here' : ''))); });
+    t = (n.all - n.blank) + ' of ' + n.all + ' answered' + (n.ok ? ', ' + n.ok + ' right' : '');
+    document.querySelector('#vqCount .vq-words').textContent = t;
+    $('vqCount').setAttribute('aria-label', t + (n.part ? ', ' + n.part + ' partly right' : '') + (n.no ? ', ' + n.no + ' not right yet' : '') + '. See all the questions.');
+    t = $('vqGrade'); t.hidden = !S.showGrade; t.textContent = 'Grade so far: '; t.appendChild(mk('b', null, n.checked ? S.grade + ' / ' + S.maxPoints : 'none yet'));
+    $('vqAll').textContent = REV.all ? 'One at a time' : 'All questions'; $('vqAll').title = REV.all ? 'Show one question at a time' : 'Show every question, and scroll';
+    $('vqNote').firstChild.textContent = S.shut ? 'You can look at your work here and play the video again.' : S.locked ? 'Your answers are locked. You can still play the video again.' :
+      'You\'ve watched the whole video. Answer or fix any question on the right. You can play any part again.';
+    end.textContent = '';
+    if (at < 0) {
+      var s = end.appendChild(mk('div', 'sum')), h = s.appendChild(mk('h2', null, 'Review your answers')), left = n.all - n.ok;
+      h.tabIndex = -1;
+      s.appendChild(mk('p', null, [[n.ok, 'right'], [n.part, 'partly right'], [n.no, 'not right yet'], [n.ans, 'not checked yet'], [n.blank, 'not answered']].filter(function (x) { return x[0]; }).map(function (x) { return x[0] + ' ' + x[1]; }).join(', ') + '.'));
+      s.appendChild(mk('p', null, !left ? 'Every answer is right. Nice work!' : S.locked ? 'Click a question to look at it.' : 'Click a question to go back to it. You can fix answers ' + SAYS.until + '.'));
+      revTiles(s);
+    }
+  }
+
+  /* ---------- the teacher's preview: skipping around (Donny, 2026-12-30: "Currently it forces me to watch the whole video") ----------
+     The video's own bar always let him, but it hides while the video plays. The timeline under it is always there: a click on it goes to that part, and a
+     number the video hasn't reached yet goes to its question. A student's dots stay locked until the video has been there. */
+  var HOP = -1;                                   // the question to show once the jump to the end has arrived
+  function hops() { return !!S && !!S.teacher && S.mode === 'self' && !EMBED && !T; }
+  function hopDot(i, old) {
+    var b = bt(old.textContent, old.className.replace(' locked', ''), function () { hopTo(i); });
+    b.style.left = old.style.left; b.title = old.title.replace(' comes up', ''); b.setAttribute('aria-label', b.title);
+    return b;
+  }
+  // What is open closes first (typed words are checked on the way, as with Continue), and the video doesn't play on by itself
+  function hopOff() { if (openQ >= 0) { window.openFrom = 'nav'; leaveQuestion(); } else if (openQ !== -1) closeQuestionOverlay(); }
+  function hopTo(i) {
+    if (!P || !P.ready) return;
+    var at = qt(i);
+    hopOff(); P.pause();
+    if (at == null) { HOP = endOrder().filter(function (k) { return !Q(k).out && isQ(k); })[0]; if (HOP == null) HOP = i; return hopEnd(); }
+    P.seek(at); window.maxW = Math.max(maxW, at); window.lastT = at; armed[i] = false;
+    openQuestion(i, 'video');
+    drawChips(); drawTimeline(at); syncList(true);
+  }
+  function hopEnd() { P.pause(); window.maxW = endT(); P.seek(endT()); }   // (tickSelf sees the end and opens the questions)
+  function hopLine(e) {
+    if (e.target.closest('.mk') || !P || !P.ready || !endT()) return;
+    var r = $('tl').getBoundingClientRect(), t = VS + (endT() - VS) * Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    hopOff();
+    if (t > endT() - 1) return hopEnd();
+    P.seek(t); window.maxW = Math.max(maxW, t);
+    drawChips(); drawTimeline(t); syncList(true);
   }
 
   /* captions: the words file next to a class video (waves.mp4, waves.vtt), in a bar under the picture like the other assignments' player (video-player.js), so
