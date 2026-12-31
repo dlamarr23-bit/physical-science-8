@@ -1409,7 +1409,7 @@
     if (!wait && !hops()) return;
     r = c.appendChild(mk('div', 'vq-lkb'));
     if (wait) r.appendChild(bt('\u2039 Back to ' + nameOf(openQ), 'blue', watchBack));
-    if (hops()) r.appendChild(bt('Skip to this question', 'secondary', function () { hopTo(i); }));
+    if (hops()) r.appendChild(bt('Skip to this question', 'secondary', function () { hopTo(i, true); }));
   }
   function nameOf(i) { return isQ(i) ? 'question ' + Q(i).num : 'the note'; }
   function peeks() { return !!REV && !REV.end && openQ !== -1 && (REV.look >= 0 || REV.list); }   // the open question's card is hidden behind something else
@@ -1583,11 +1583,11 @@
   }
   // What is open closes first (typed words are checked on the way, as with Continue), and the video doesn't play on by itself
   function hopOff() { BACK = -1; if (openQ >= 0) { window.openFrom = 'nav'; leaveQuestion(); } else if (openQ !== -1) closeQuestionOverlay(); }
-  function hopTo(i) {
+  function hopTo(i, this1) {   // this1 = this question; else the number at the end of the timeline = the first one after the video
     if (!P || !P.ready) return;
     var at = qt(i);
     hopOff(); P.pause();
-    if (at == null) { HOP = endOrder().filter(function (k) { return !Q(k).out && isQ(k); })[0]; if (HOP == null) HOP = i; return hopEnd(); }
+    if (at == null) { HOP = this1 ? i : endOrder().filter(function (k) { return !Q(k).out && isQ(k); })[0]; if (HOP == null) HOP = i; return hopEnd(); }
     P.seek(at); window.maxW = Math.max(maxW, at); window.lastT = at; armed[i] = false;
     openQuestion(i, 'video');
     drawChips(); drawTimeline(at); syncList(true);
