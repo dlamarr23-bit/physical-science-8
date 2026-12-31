@@ -85,9 +85,11 @@ write('bridge/index.html', renderBridge());
 const preview = readFileSync(join(here, 'server/pass-preview.js'), 'utf8');
 const server = readFileSync(join(here, 'server/worker.js'), 'utf8')
   .split("' | __SITE_TITLE__'").join(JSON.stringify(' | ' + site.title));
+const cover = readFileSync(join(here, 'server/cover.js'), 'utf8').replace(/^export /gm, '');
 // The preview's names stay inside its own block, so they never clash with the worker's.
-write('_worker.js', '// Built by app-source/build.mjs from app-source/server/pass-preview.js and app-source/server/worker.js. Edit those, not this.\n\n' +
-  'const { passPreview, testPreview } = (() => {\n' + preview + '\nreturn { passPreview, testPreview };\n})();\n\n' + server, ROOT);
+write('_worker.js', '// Built by app-source/build.mjs from app-source/server/pass-preview.js, cover.js and worker.js. Edit those, not this.\n\n' +
+  'const { passPreview, testPreview } = (() => {\n' + preview + '\nreturn { passPreview, testPreview };\n})();\n\n' +
+  'const { coverApi } = (() => {\n' + cover + '\nreturn { coverApi };\n})();\n\n' + server, ROOT);
 write('_routes.json', JSON.stringify({
   version: 1,
   include: ['/api/*', '/app/flashcards', '/app/flashcards/*', '/app/live', '/app/live/*', '/pass', '/pass/', '/pass/test/', '/app-source/*', '/game-server/*'],

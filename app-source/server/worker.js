@@ -87,7 +87,7 @@ export default {
     if (!url.pathname.startsWith('/api/') && !url.pathname.startsWith(APP + '/')) return env.ASSETS.fetch(request);
     if (url.pathname.startsWith('/api/')) {
       try {
-        const res = await api(request, env, url);
+        const res = await api(request, env, url, ctx);
         // A game connection (WebSocket) is passed back exactly as it came.
         return res.webSocket ? res : finish(res);
       } catch (error) {
@@ -537,7 +537,7 @@ function fresh(res) {
 
 /* ---------------- the API ---------------- */
 
-async function api(request, env, url) {
+async function api(request, env, url, ctx) {
   const [a, b, c] = url.pathname.slice('/api/'.length).split('/');
   const method = request.method;
 
@@ -577,6 +577,8 @@ async function api(request, env, url) {
     if (!/^[0-9a-f]{40}$/.test(b)) return json({ error: 'Not found.' }, 404);
     return env.LIVE.get(env.LIVE.idFromName('qc:' + b), { locationHint: 'wnam' }).fetch(request);
   }
+  // The start screen of an assignment, before Google has answered (cover.js).
+  if (a === 'cover' && b && !c) return coverApi(request, env, ctx, url, b);
   // Class Pass and the class leaderboard (no teacher password needed for these).
   if (a === 'pass') return passApi(request, env, url, b);
   if (a === 'board' && !b && method === 'GET') return boardsApi(request, env, url);
