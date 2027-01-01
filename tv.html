@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Class TV · Physical Science 8</title>
+<link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon-192.png">
+<link rel="stylesheet" href="/assets/tv/draw.css">
+<link rel="stylesheet" href="/assets/tv/tv.css">
+<script src="/assets/tv/opentype.js" defer></script>
+<script src="/assets/tv/draw.js" defer></script>
+<script src="/assets/tv/plan.js" defer></script>
+<script src="/assets/tv/tv.js" defer></script>
+</head>
+<body>
+<div id="stage" aria-live="off"></div>
+<div id="dark" hidden></div>
+<button type="button" id="start"><b>Click anywhere to fill the whole screen</b><span>The slideshow is already running. It changes days by itself, and your changes show up without starting over.</span></button>
+<div id="bar" hidden>
+  <button type="button" data-c="prev" aria-label="The slide before">&#9664;</button>
+  <button type="button" data-c="hold" id="hold">Pause</button>
+  <button type="button" data-c="next" aria-label="The next slide">&#9654;</button>
+  <span id="where"></span>
+  <button type="button" data-c="full">Full screen</button>
+</div>
+<p id="note" hidden></p>
+<noscript>This page needs JavaScript.</noscript>
+</body>
+</html>

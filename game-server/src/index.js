@@ -36,6 +36,7 @@ import { SurgeRoom } from './surge.js';
 import { VideoRoom } from './vcroom.js';
 import { CheckRoom } from './checkroom.js';
 import { ScreenRoom } from './screens.js';
+import { TvRoom, tvOf } from './tv.js';
 export { Leaderboard } from './board.js';
 
 const LIFETIME_MS = 3 * 60 * 60 * 1000;
@@ -238,6 +239,8 @@ export class LiveGame extends DurableObject {
     if (url.pathname.startsWith('/api/check/')) return this.qcRoom().fetch(url, request);
     // The screens after a turn-in (screens.js): only the site's server makes this address, never a visitor.
     if (url.pathname === '/screens' && request.method === 'POST') return this.scrRoom().fetch(request);
+    // Class TV (tv.js): the same, only from the site's server.
+    if (url.pathname === '/tv' || url.pathname === '/tv/ws') return this.tvRoom().fetch(url, request);
     if (url.pathname === '/init' && request.method === 'POST') return this.init(await request.json());
     // The Teacher Remote (Mole Hunt, C): the site asks for the host key only
     // after checking the teacher password, so a phone can join as the host.
@@ -510,6 +513,8 @@ export class LiveGame extends DurableObject {
   async webSocketMessage(ws, raw) {
     const vc = vcOf(ws);
     if (vc) return this.vcRoom().message(ws, raw, vc);
+    const tv = tvOf(ws);
+    if (tv) return this.tvRoom().message(ws, raw, tv);
     const g = await this.load();
     // Surge Showdown has its own messages (a new question set can be long).
     if (g && g.kind === 'surge') return this.surgeRoom().message(ws, raw);
@@ -569,6 +574,8 @@ export class LiveGame extends DurableObject {
     try { ws.close(1000, 'Bye'); } catch { /* already closed */ }
     const vc = vcOf(ws);
     if (vc) return this.vcRoom().closed(ws, vc);
+    const tv = tvOf(ws);
+    if (tv) return this.tvRoom().closed(ws, tv);
     const g = await this.load();
     if (!g) return;
     if (g.kind === 'surge') return this.surgeRoom().wsClosed(ws);
@@ -2093,6 +2100,12 @@ LiveGame.prototype.qcRoom = function () {
 LiveGame.prototype.scrRoom = function () {
   if (!this.scr) this.scr = new ScreenRoom(this);
   return this.scr;
+};
+
+// Class TV (tv.js, Donny 2027-01-01): one Durable Object, named 'tv:all', told apart by the 'tv' attachment on its connections.
+LiveGame.prototype.tvRoom = function () {
+  if (!this.tv) this.tv = new TvRoom(this);
+  return this.tv;
 };
 
 // This Worker has no pages of its own. The Pages site reaches the games

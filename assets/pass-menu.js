@@ -423,8 +423,9 @@
       if(view.teacher) item("Lesson Plans", p + "lesson-plans.html");
       if(view.teacher) item("Class videos", p + "class-videos.html");
       if(view.teacher) item("Screens", p + "screens.html");
+      if(view.teacher) item("Class TV", p + "class-tv.html");
       if(view.teacher) item("Easter Eggs", p + "easter-eggs.html");
-      if(view.teacher && !/\/(easter-eggs|screens|lesson-plans|launchpad|feedback|site-check|class-videos)(\.html)?$/.test(location.pathname)) item("Hide an Easter egg here").addEventListener("click", function(){ closeMenu(); if(window.PS8Eggs) window.PS8Eggs.hide(); });
+      if(view.teacher && !/\/(easter-eggs|screens|lesson-plans|launchpad|feedback|site-check|class-videos|class-tv)(\.html)?$/.test(location.pathname)) item("Hide an Easter egg here").addEventListener("click", function(){ closeMenu(); if(window.PS8Eggs) window.PS8Eggs.hide(); });
       if(view.teacher) item("Feedback inbox", p + "feedback.html");
       if(view.teacher) item("Site check", p + "site-check.html");
       if(view.teacher) item("Student view").addEventListener("click", function(){ closeMenu(); setStudentView(true); });

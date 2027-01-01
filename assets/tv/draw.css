@@ -1,0 +1,25 @@
+/* Class TV: a slide (assets/tv/draw.js). The slide is a size container, so 1cqw is a hundredth of its width on a little card and on the TV. */
+.tv-s{ position:relative; width:100%; aspect-ratio:16/9; overflow:hidden; background:#000; container-type:inline-size; isolation:isolate; user-select:none; }
+.tv-s .tv-bg, .tv-s .tv-cut{ position:absolute; inset:0; overflow:hidden; }
+.tv-s .tv-bg.fh{ transform:scaleX(-1); }
+.tv-s .tv-cut > *{ position:absolute; max-width:none; display:block; object-fit:fill; border:0; }
+.tv-s .tv-p{ position:absolute; }
+.tv-s .tv-a{ position:absolute; inset:0; }
+.tv-s svg{ position:absolute; inset:0; width:100%; height:100%; overflow:visible; display:block; }
+/* coming on and going away, with the same timing as his slides */
+@keyframes tv-fade{ from{ opacity:0; } }
+@keyframes tv-right{ from{ transform:translateX(110cqw); } }
+@keyframes tv-left{ from{ transform:translateX(-110cqw); } }
+@keyframes tv-up{ from{ transform:translateY(62cqw); } }
+@keyframes tv-down{ from{ transform:translateY(-62cqw); } }
+@keyframes tv-pop{ from{ transform:scale(0); } }
+@keyframes tv-show{ from{ visibility:hidden; } }
+@keyframes tv-gone{ to{ opacity:0; visibility:hidden; } }
+.tv-a[data-an]{ animation:tv-fade var(--t) ease-out var(--d) both; }
+.tv-a[data-an="right"]{ animation-name:tv-right; }
+.tv-a[data-an="left"]{ animation-name:tv-left; }
+.tv-a[data-an="up"]{ animation-name:tv-up; }
+.tv-a[data-an="down"]{ animation-name:tv-down; }
+.tv-a[data-an="pop"]{ animation-name:tv-pop; }
+.tv-a[data-an="show"]{ animation-name:tv-show; animation-timing-function:step-end; }
+.tv-a[data-an$=" out"]{ animation-name:tv-gone; }

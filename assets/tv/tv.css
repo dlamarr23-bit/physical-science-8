@@ -1,0 +1,28 @@
+/* The Class TV page (tv.html): one slide at a time, as big as the screen */
+html,body{ margin:0; height:100%; background:#000; color:#fff; overflow:hidden; font-family:Poppins,"Segoe UI",Arial,sans-serif; }
+body.quiet{ cursor:none; }
+[hidden]{ display:none !important; }
+#stage{ position:fixed; inset:0; margin:auto; width:min(100vw,177.778vh); height:min(56.25vw,100vh); overflow:hidden; perspective:2400px; background:#000; }
+.lay{ position:absolute; inset:0; background:#000; backface-visibility:hidden; }
+.lay .tv-s{ width:100%; height:100%; aspect-ratio:auto; }
+.lay.wait{ visibility:hidden; }
+.lay.wait .tv-a{ animation:none !important; }
+/* the change from one slide to the next: fade (his TV ADS slides), cube (his jokes), or none */
+.lay.in-fade{ animation:lay-fade .7s ease both; z-index:2; }
+@keyframes lay-fade{ from{ opacity:0; } }
+#stage.cube{ overflow:visible; transform-style:preserve-3d; background:none; }   /* its own black would stand in front of the turning sides */
+#stage.cube .lay{ transform-origin:50% 50% calc(min(100vw, 177.778vh) / -2); }
+.lay.in-cube{ animation:cube-in .9s ease-in-out both; } .lay.out-cube{ animation:cube-out .9s ease-in-out both; }
+@keyframes cube-in{ from{ transform:rotateY(90deg); } 50%{ transform:translateZ(-30vw) rotateY(45deg); } to{ transform:rotateY(0deg); } }
+@keyframes cube-out{ from{ transform:rotateY(0deg); } 50%{ transform:translateZ(-30vw) rotateY(-45deg); } to{ transform:rotateY(-90deg); } }
+.lay.same .tv-a[data-an]:not([data-an$=" out"]){ animation:none; }   /* a slide he changed while it was on: nothing comes in again */
+#dark{ position:fixed; inset:0; background:#000; z-index:20; }
+#start{ position:fixed; inset:0; z-index:30; border:0; background:rgba(4,14,24,.55); color:#fff; font:inherit; cursor:pointer; display:flex; flex-direction:column; gap:12px; align-items:center; justify-content:center; text-align:center; padding:20px; }
+#start b{ font-size:clamp(22px,3.4vw,54px); background:#123C5E; border-radius:12px; padding:.5em 1em; }
+#start span{ font-size:clamp(14px,1.5vw,24px); max-width:34em; background:rgba(4,14,24,.8); border-radius:8px; padding:.5em .9em; }
+#bar{ position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:25; display:flex; gap:10px; align-items:center; background:rgba(4,14,24,.9); border-radius:12px; padding:10px 14px; font-size:16px; }
+#bar button{ font:inherit; font-weight:700; border:0; border-radius:8px; background:#fff; color:#0b1722; min-height:44px; min-width:48px; padding:0 14px; cursor:pointer; }
+#bar button:hover{ background:#cfe1ef; } #bar span{ padding:0 8px; white-space:nowrap; }
+:focus-visible{ outline:4px solid #f2a900; outline-offset:2px; }
+#note{ position:fixed; left:0; right:0; top:40%; margin:0; text-align:center; font-size:clamp(18px,2.4vw,36px); padding:0 20px; z-index:10; }
+@media (prefers-reduced-motion:reduce){ .lay.in-cube,.lay.out-cube{ animation-name:lay-fade; } .lay.out-cube{ animation:none; } }

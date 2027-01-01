@@ -591,6 +591,8 @@ async function api(request, env, url, ctx) {
   if (a === 'article' && b && c) return articleApi(request, env, ctx, url, b, c);
   // The screen that pops up after a student turns something in (screens.js).
   if (a === 'screens' && b === 'pick' && !c && method === 'POST') return screensPick(request, env);
+  // Class TV: what the TV reads, and its live line (tv.js).
+  if (a === 'tv' && (!b || b === 'ws') && !c && method === 'GET') return tvOpen(request, env, b);
   // The Easter eggs hidden on the pages (eggs.js).
   if (a === 'eggs' && !b && method === 'GET') return eggsForPages(env);
   // Class Pass and the class leaderboard (no teacher password needed for these).
@@ -654,6 +656,7 @@ async function api(request, env, url, ctx) {
   if (a === 'calendar' && b === 'earlier' && !c && method === 'GET') return getCalendarEarlier(env);
   if (a === 'screens' && !c && (!b || b === 'earlier')) return screensApi(request, env, b);
   if (a === 'eggs' && !c && (!b || b === 'all' || b === 'earlier')) return eggsApi(request, env, b);
+  if (a === 'tv' && b && !c && method === 'PUT') return tvPut(request, env, b);
   if (a === 'guest' && b === 'code' && !c) return guestCodeApi(request, env, 'guest-pass');
   if (a === 'class-videos' && b === 'code' && !c) return guestCodeApi(request, env, 'video-guest');
   if (a === 'roster') return rosterApi(request, env, url, b);
