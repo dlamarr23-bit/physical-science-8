@@ -32,6 +32,8 @@
 //     (/api/extra-credit-books: anyone reads it, only the teacher changes it)
 //   - keeps the class calendar for that site's /calendar page
 //     (/api/calendar: anyone reads the school years he shows, only the teacher changes it)
+//   - keeps the screens that pop up after a student turns something in, for that site's
+//     /screens page (/api/screens, teacher only; /api/screens/pick for a student's page; screens.js)
 //   - takes the class list from the teacher's Class List Google Sheet
 //     (/api/classlist/sync, with the Class list key; /api/classlist for the teacher)
 //   - keeps the guest code that lets a teacher from another school into that
@@ -585,6 +587,8 @@ async function api(request, env, url, ctx) {
   if (a === 'cover' && b && !c) return coverApi(request, env, ctx, url, b);
   // The article beside its questions, for a page that has the article's own code (cover.js).
   if (a === 'article' && b && c) return articleApi(request, env, ctx, url, b, c);
+  // The screen that pops up after a student turns something in (screens.js).
+  if (a === 'screens' && b === 'pick' && !c && method === 'POST') return screensPick(request, env);
   // Class Pass and the class leaderboard (no teacher password needed for these).
   if (a === 'pass') return passApi(request, env, url, b);
   if (a === 'board' && !b && method === 'GET') return boardsApi(request, env, url);
@@ -644,6 +648,7 @@ async function api(request, env, url, ctx) {
   if (a === 'extra-credit-books' && b === 'earlier' && !c && method === 'GET') return getExtraCreditBooksEarlier(env);
   if (a === 'calendar' && !b && method === 'PUT') return putCalendar(request, env);
   if (a === 'calendar' && b === 'earlier' && !c && method === 'GET') return getCalendarEarlier(env);
+  if (a === 'screens' && !c && (!b || b === 'earlier')) return screensApi(request, env, b);
   if (a === 'guest' && b === 'code' && !c) return guestCodeApi(request, env, 'guest-pass');
   if (a === 'class-videos' && b === 'code' && !c) return guestCodeApi(request, env, 'video-guest');
   if (a === 'roster') return rosterApi(request, env, url, b);

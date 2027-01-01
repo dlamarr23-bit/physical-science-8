@@ -420,6 +420,7 @@
       if(view.teacher) item("Assignment Launchpad", p + "launchpad.html");
       if(view.teacher) item("Lesson Plans", p + "lesson-plans.html");
       if(view.teacher) item("Class videos", p + "class-videos.html");
+      if(view.teacher) item("Screens", p + "screens.html");
       if(view.teacher) item("Feedback inbox", p + "feedback.html");
       if(view.teacher) item("Site check", p + "site-check.html");
       if(view.teacher) item("Student view").addEventListener("click", function(){ closeMenu(); setStudentView(true); });

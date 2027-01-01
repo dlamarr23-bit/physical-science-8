@@ -35,6 +35,7 @@ import { molehunt } from './molehunt.js';
 import { SurgeRoom } from './surge.js';
 import { VideoRoom } from './vcroom.js';
 import { CheckRoom } from './checkroom.js';
+import { ScreenRoom } from './screens.js';
 export { Leaderboard } from './board.js';
 
 const LIFETIME_MS = 3 * 60 * 60 * 1000;
@@ -235,6 +236,8 @@ export class LiveGame extends DurableObject {
     if (url.pathname.startsWith('/api/vclive/') && request.headers.get('Upgrade') === 'websocket') return this.vcRoom().connect(url, request);
     // Fast answer checks (checkroom.js): the site passes /api/check/<room> straight through.
     if (url.pathname.startsWith('/api/check/')) return this.qcRoom().fetch(url, request);
+    // The screens after a turn-in (screens.js): only the site's server makes this address, never a visitor.
+    if (url.pathname === '/screens' && request.method === 'POST') return this.scrRoom().fetch(request);
     if (url.pathname === '/init' && request.method === 'POST') return this.init(await request.json());
     // The Teacher Remote (Mole Hunt, C): the site asks for the host key only
     // after checking the teacher password, so a phone can join as the host.
@@ -2084,6 +2087,12 @@ LiveGame.prototype.vcRoom = function () {
 LiveGame.prototype.qcRoom = function () {
   if (!this.qc) this.qc = new CheckRoom(this);
   return this.qc;
+};
+
+// Who has seen which screen after a turn-in (screens.js, Donny 2026-12-31): one Durable Object, named 'scr:all'.
+LiveGame.prototype.scrRoom = function () {
+  if (!this.scr) this.scr = new ScreenRoom(this);
+  return this.scr;
 };
 
 // This Worker has no pages of its own. The Pages site reaches the games
