@@ -28,6 +28,8 @@
 //     /lesson-plans page (/api/lesson-plans), which only the teacher can see
 //   - keeps the Extra Credit book list for that site's /extra-credit page
 //     (/api/extra-credit-books: anyone reads it, only the teacher changes it)
+//   - keeps the class calendar for that site's /calendar page
+//     (/api/calendar: anyone reads the school years he shows, only the teacher changes it)
 //   - takes the class list from the teacher's Class List Google Sheet
 //     (/api/classlist/sync, with the Class list key; /api/classlist for the teacher)
 //   - keeps the guest code that lets a teacher from another school into that
@@ -589,6 +591,8 @@ async function api(request, env, url, ctx) {
   if (a === 'book-text' && b && !c && method === 'GET') return getBookText(env, b);
   // The Extra Credit book list: anyone may read it (only the teacher changes it, below).
   if (a === 'extra-credit-books' && !b && method === 'GET') return getExtraCreditBooks(env);
+  // The class calendar: anyone may read the school years the teacher shows (only the teacher changes it, below).
+  if (a === 'calendar' && !b && method === 'GET') return getCalendar(request, env);
   // A review game's Google Sheet sends its students' points (with the key from the teacher's Leaderboard page).
   if (a === 'review' && b === 'results' && !c && method === 'POST') return reviewResults(request, env);
   // The teacher's Class List Google Sheet sends the class list (with the Class list key from the Leaderboard page).
@@ -634,6 +638,8 @@ async function api(request, env, url, ctx) {
   if (a === 'lesson-plans' && b === 'earlier' && !c && method === 'GET') return getLessonPlansEarlier(env);
   if (a === 'extra-credit-books' && !b && method === 'PUT') return putExtraCreditBooks(request, env);
   if (a === 'extra-credit-books' && b === 'earlier' && !c && method === 'GET') return getExtraCreditBooksEarlier(env);
+  if (a === 'calendar' && !b && method === 'PUT') return putCalendar(request, env);
+  if (a === 'calendar' && b === 'earlier' && !c && method === 'GET') return getCalendarEarlier(env);
   if (a === 'guest' && b === 'code' && !c) return guestCodeApi(request, env, 'guest-pass');
   if (a === 'class-videos' && b === 'code' && !c) return guestCodeApi(request, env, 'video-guest');
   if (a === 'roster') return rosterApi(request, env, url, b);
@@ -937,6 +943,88 @@ function cleanLessonPlan(p) {
     .map((c) => (c && typeof c === 'object' ? { id: id(c.id), e: text(c.e, 8).trim(), bg: color(c.bg), n: text(c.n, 40).trim() } : null))
     .filter((c) => c && c.id && c.e);
   return { v: 1, settings: { testColor }, topics, icons, lessons, quick: items(p.quick, 400), tray: items(p.tray, 600), cal };
+}
+
+/* ---------------- the class calendar ---------------- */
+
+// The physical science site's /calendar page (Donny, 2026-12-31): his class calendar, moved there from his Google Slides
+// one. Each school year ("2026-27") is a list of events; a new year is made on the page from the one before it and stays
+// hidden (show: false) until he shows it, so only a browser signed in with the teacher password is sent hidden years.
+// Until the first save nothing is kept here and the page shows assets/calendar/start.json. Saving works like the Lesson
+// Plans: the whole calendar each time; base is the saved time it started from (409 if another device saved since; force
+// keeps his anyway); the first save of each day keeps the calendar as it was (KV class-calendar-earlier).
+const MAX_CALENDAR = 2 * 1024 * 1024;
+
+async function getCalendar(request, env) {
+  const kept = env.FLASHCARDS ? await env.FLASHCARDS.get('class-calendar', 'json') : null;
+  if (!kept || !kept.cal) return json({ cal: null, saved: 0 });
+  if (await isEditor(request, env)) return json({ cal: kept.cal, saved: kept.saved || 0 });
+  const years = Object.fromEntries(Object.entries(kept.cal.years || {}).filter(([, y]) => y && y.show));
+  return json({ cal: { ...kept.cal, years }, saved: kept.saved || 0 });
+}
+
+async function getCalendarEarlier(env) {
+  const kept = await env.FLASHCARDS.get('class-calendar-earlier', 'json');
+  return json({ cal: (kept && kept.cal) || null, saved: (kept && kept.saved) || 0 });
+}
+
+async function putCalendar(request, env) {
+  const buf = await readLimited(request, MAX_CALENDAR);
+  if (!buf) return json({ error: 'The calendar is too big to save.' }, 413);
+  let body;
+  try { body = JSON.parse(new TextDecoder().decode(buf)); } catch { body = null; }
+  const cal = cleanCalendar(body && body.cal);
+  if (!cal) return json({ error: 'The calendar could not be saved. Reload the page and try again.' }, 400);
+  const now = await env.FLASHCARDS.get('class-calendar', 'json');
+  if (now && now.saved && now.saved !== body.base && !body.force) {
+    return json({ error: 'The calendar was changed on another device.' }, 409);
+  }
+  const saved = Date.now();
+  const day = (t) => new Date(t - 8 * 3600e3).toISOString().slice(0, 10); // a California day, near enough
+  if (now && now.cal && day(now.saved) !== day(saved)) await env.FLASHCARDS.put('class-calendar-earlier', JSON.stringify(now));
+  await env.FLASHCARDS.put('class-calendar', JSON.stringify({ cal, saved }));
+  return json({ ok: true, saved });
+}
+
+// Only the parts the page uses, each trimmed to a sensible size. Links must be http(s), and a picture must be one on
+// this site (assets/calendar/, or one he added, /api/images/...), so nothing saved here can run code on the page.
+function cleanCalendar(c) {
+  if (!c || typeof c !== 'object' || !c.years || typeof c.years !== 'object') return null;
+  const text = (v, max) => (typeof v === 'string' ? v.replace(/\r/g, '').trim().slice(0, max) : '');
+  const link = (v) => { const u = text(v, 2000); return /^https?:\/\/[^\s"'<>]+$/i.test(u) ? u : ''; };
+  const date = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '');
+  const picture = (v) => { const u = text(v, 200); return /^\/assets\/calendar\/[a-z0-9-]+\.webp$/.test(u) || /^\/api\/images\/[0-9a-f]{64}$/.test(u) ? u : ''; };
+  const spot = (v) => (Number.isFinite(v) ? Math.min(100, Math.max(0, Math.round(v * 10) / 10)) : 50);
+  const years = {};
+  for (const [key, y] of Object.entries(c.years).slice(0, 30)) {
+    const m = /^(\d{4})-(\d{2})$/.exec(key);
+    if (!m || Number(m[2]) !== (Number(m[1]) + 1) % 100 || !y || !Array.isArray(y.events)) continue;
+    const from = m[1] + '-07-01', to = (Number(m[1]) + 1) + '-06-30';
+    const ids = new Set();
+    const events = [];
+    for (const x of y.events.slice(0, 1000)) {
+      if (!x || typeof x !== 'object') continue;
+      const d = date(x.d);
+      if (!d || d < from || d > to) continue;
+      const ev = { id: /^[A-Za-z0-9]{1,24}$/.test(String(x.id || '')) ? String(x.id) : '', d, t: text(x.t, 300) };
+      if (!ev.id || ids.has(ev.id)) ev.id = 'e' + Math.random().toString(36).slice(2, 10);
+      if (date(x.e) > d && date(x.e) <= to) ev.e = date(x.e);
+      if (picture(x.img)) { ev.img = picture(x.img); ev.alt = text(x.alt, 150); }
+      if (link(x.u)) {
+        ev.u = link(x.u);
+        if (x.hide) { ev.hide = true; ev.x = spot(x.x); ev.y = spot(x.y); }
+      }
+      if (x.off) ev.off = true;
+      if (x.k === 'first' || x.k === 'last') ev.k = x.k;
+      if (!ev.t && !ev.img && !ev.u) continue;
+      ids.add(ev.id);
+      events.push(ev);
+    }
+    years[key] = { show: Boolean(y.show), events };
+  }
+  if (!Object.keys(years).length) return null;
+  const cv = c.cover && typeof c.cover === 'object' ? c.cover : {};
+  return { v: 1, cover: { a: text(cv.a, 40) || 'Mr. LaMarr', b: text(cv.b, 40) || 'Science', u: link(cv.u) }, years };
 }
 
 /* ---------------- the Extra Credit book list ---------------- */

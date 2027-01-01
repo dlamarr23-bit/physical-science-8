@@ -158,7 +158,8 @@ button{ font-family:inherit; }
   .menu-btn::before{ content:"\2630"; font-size:1.05rem; line-height:1.2; }
   .brand small{ display:none; }
 }
-@media (max-width:350px){ .topbar nav.inline-links{ flex-wrap:wrap; justify-content:center; } }
+/* since Calendar joined the links (2026-12-31) they need two short rows on most phones */
+@media (max-width:490px){ .topbar nav.inline-links{ flex-wrap:wrap; justify-content:center; } }
 
 /* ---------------- Class Pass button and its menu (pass-menu.js) ---------------- */
 .cp-menu{ position:relative; flex:none; }

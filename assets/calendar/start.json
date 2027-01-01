@@ -1,0 +1,369 @@
+{
+ "v": 1,
+ "cover": {
+  "a": "Mr. LaMarr",
+  "b": "Science",
+  "u": "https://docs.google.com/presentation/d/e/2PACX-1vTwaot33UF6QkLoDudLh6iJGjjbxhtp6zCxW1JAUXuKR99TeqyZdvBMU4aqVw31bSJ9yjMYV7xJwGjb/pub?start=false&loop=false&delayms=3000&slide=id.p"
+ },
+ "years": {
+  "2026-27": {
+   "show": true,
+   "events": [
+    {
+     "id": "s1",
+     "d": "2026-08-11",
+     "t": "FIRST DAY OF SCHOOL",
+     "k": "first"
+    },
+    {
+     "id": "s2",
+     "d": "2026-08-14",
+     "t": "Water Balloon Toss"
+    },
+    {
+     "id": "s3",
+     "d": "2026-08-19",
+     "t": "",
+     "img": "/assets/calendar/lab-safety.webp",
+     "alt": "Lab Safety Test",
+     "u": "https://docs.google.com/presentation/d/e/2PACX-1vRa_kZ4OfNS9nylJgfvqUkvHzDfuFs1X8XdoKDf6lEczJcBvwNFYaJTImphgm0ZpdwJBoYymPD1hB4M/pub?start=false&loop=false&delayms=3000&slide=id.p",
+     "hide": true,
+     "x": 47.3,
+     "y": 25.7
+    },
+    {
+     "id": "s4",
+     "d": "2026-08-21",
+     "t": "Family Outdoor Movie Night"
+    },
+    {
+     "id": "s5",
+     "d": "2026-08-28",
+     "t": "",
+     "img": "/assets/calendar/frame-of-reference.webp",
+     "alt": "Frame of Reference Quiz",
+     "u": "https://docs.google.com/presentation/d/e/2PACX-1vQOaqXc6Lygb-bI21DuaajIGbRUWHM81wsjIRK_9Naa_i9vf-Zr5sLBk_wOyYyQKCsRLoAAMxzHsDFp/pub?start=false&loop=false&delayms=3000"
+    },
+    {
+     "id": "s6",
+     "d": "2026-09-02",
+     "t": "Intruder Drill"
+    },
+    {
+     "id": "s7",
+     "d": "2026-09-07",
+     "t": "Labor Day Holiday - NO SCHOOL",
+     "off": true
+    },
+    {
+     "id": "s8",
+     "d": "2026-09-11",
+     "t": "1st Quarter Progress Reports"
+    },
+    {
+     "id": "s9",
+     "d": "2026-09-16",
+     "t": "Handel’s Fundraiser"
+    },
+    {
+     "id": "s10",
+     "d": "2026-09-17",
+     "t": "",
+     "img": "/assets/calendar/speed-graphs.webp",
+     "alt": "Speed and Distance/Time Graphs Test"
+    },
+    {
+     "id": "s11",
+     "d": "2026-09-25",
+     "t": "Fall Carnival"
+    },
+    {
+     "id": "s12",
+     "d": "2026-09-30",
+     "t": "CAASPP Prep Day"
+    },
+    {
+     "id": "s13",
+     "d": "2026-10-01",
+     "t": "",
+     "img": "/assets/calendar/inertia-net-forces.webp",
+     "alt": "Inertia and Net Forces Test"
+    },
+    {
+     "id": "s14",
+     "d": "2026-10-02",
+     "t": "Student of the Month"
+    },
+    {
+     "id": "s15",
+     "d": "2026-10-05",
+     "t": "Fall Break - NO SCHOOL",
+     "off": true
+    },
+    {
+     "id": "s16",
+     "d": "2026-10-07",
+     "t": "Wear Pink Wednesdays"
+    },
+    {
+     "id": "s17",
+     "d": "2026-10-14",
+     "t": "Wear Pink Wednesdays"
+    },
+    {
+     "id": "s18",
+     "d": "2026-10-14",
+     "t": "Safety Drill"
+    },
+    {
+     "id": "s19",
+     "d": "2026-10-16",
+     "t": "End of 1st Quarter",
+     "img": "/assets/calendar/energy-friction.webp",
+     "alt": "Energy Transfer via Friction Test"
+    },
+    {
+     "id": "s20",
+     "d": "2026-10-21",
+     "t": "Wear Pink Wednesdays"
+    },
+    {
+     "id": "s21",
+     "d": "2026-10-22",
+     "t": "Minimum Day\nPeriods 1, 2, 3"
+    },
+    {
+     "id": "s22",
+     "d": "2026-10-23",
+     "t": "Minimum Day\nPeriods 4, 5, 6"
+    },
+    {
+     "id": "s23",
+     "d": "2026-10-28",
+     "t": "Wear Pink Wednesdays"
+    },
+    {
+     "id": "s24",
+     "d": "2026-10-30",
+     "t": "🎃Costume Contest🎃",
+     "u": "https://docs.google.com/presentation/d/e/2PACX-1vRDJEefrTgscVJmtzDAqm7hN7D3KYRWmK0VjLoI3qCeWYnP8O3_kubjJZZoh7OUZxkd5xZGvHAozj3f/pub?start=false&loop=false&delayms=3000",
+     "hide": true,
+     "x": 50,
+     "y": 50
+    },
+    {
+     "id": "s25",
+     "d": "2026-11-04",
+     "t": "Topper’s Pizza Spirit Night"
+    },
+    {
+     "id": "s26",
+     "d": "2026-11-06",
+     "t": "Student of the Month"
+    },
+    {
+     "id": "s27",
+     "d": "2026-11-11",
+     "t": "Veteran’s Day",
+     "off": true
+    },
+    {
+     "id": "s28",
+     "d": "2026-11-13",
+     "t": "2nd Quarter Progress Reports"
+    },
+    {
+     "id": "s29",
+     "d": "2026-11-13",
+     "t": "Taste of Diversity"
+    },
+    {
+     "id": "s30",
+     "d": "2026-11-13",
+     "t": "Team Spirit Day"
+    },
+    {
+     "id": "s31",
+     "d": "2026-11-18",
+     "t": "CAASPP TEST PREP"
+    },
+    {
+     "id": "s32",
+     "d": "2026-11-19",
+     "t": "",
+     "img": "/assets/calendar/kinetic-energy.webp",
+     "alt": "Kinetic Energy and Speed Test"
+    },
+    {
+     "id": "s33",
+     "d": "2026-11-20",
+     "t": "Turkey Bowl"
+    },
+    {
+     "id": "s34",
+     "d": "2026-11-23",
+     "t": "THANKSGIVING BREAK",
+     "e": "2026-11-27",
+     "off": true
+    },
+    {
+     "id": "s35",
+     "d": "2026-12-04",
+     "t": "Student of the Month"
+    },
+    {
+     "id": "s36",
+     "d": "2026-12-11",
+     "t": "",
+     "img": "/assets/calendar/gravity.webp",
+     "alt": "Gravity Test"
+    },
+    {
+     "id": "s37",
+     "d": "2026-12-17",
+     "t": "End of Quarter 2",
+     "img": "/assets/calendar/magnetism.webp",
+     "alt": "Magnetism Quiz"
+    },
+    {
+     "id": "s38",
+     "d": "2026-12-21",
+     "t": "WINTER BREAK",
+     "e": "2026-12-31",
+     "off": true
+    },
+    {
+     "id": "s39",
+     "d": "2026-12-25",
+     "t": "",
+     "u": "https://docs.google.com/presentation/d/e/2PACX-1vRCYBDHpsQXwVpUEAvUoxIdAtmjzQPDiXF4GJT48bICEEnwkr-P04EFeKcI14GekxU3HilGJQZ71AVW/pub?start=false&loop=false&delayms=3000",
+     "hide": true,
+     "x": 50,
+     "y": 50
+    },
+    {
+     "id": "s40",
+     "d": "2027-01-06",
+     "t": "",
+     "img": "/assets/calendar/lab-safety.webp",
+     "alt": "Lab Safety Test"
+    },
+    {
+     "id": "s41",
+     "d": "2027-01-13",
+     "t": "CAASPP TEST PREP"
+    },
+    {
+     "id": "s42",
+     "d": "2027-01-20",
+     "t": "FIRE DRILL"
+    },
+    {
+     "id": "s43",
+     "d": "2027-01-28",
+     "t": "",
+     "img": "/assets/calendar/energy-and-temperature.webp",
+     "alt": "Energy Transfer and Temperature Test"
+    },
+    {
+     "id": "s44",
+     "d": "2027-02-03",
+     "t": "CAASPP TEST PREP"
+    },
+    {
+     "id": "s45",
+     "d": "2027-02-11",
+     "t": "",
+     "img": "/assets/calendar/molecular-level.webp",
+     "alt": "Changes in Energy at the Molecular Level Test"
+    },
+    {
+     "id": "s46",
+     "d": "2027-02-26",
+     "t": "",
+     "img": "/assets/calendar/phase-changes.webp",
+     "alt": "Phase Changes and Energy Transfer Test"
+    },
+    {
+     "id": "s47",
+     "d": "2027-03-02",
+     "t": "WALK TO HART"
+    },
+    {
+     "id": "s48",
+     "d": "2027-03-03",
+     "t": "CAASPP TEST PREP"
+    },
+    {
+     "id": "s49",
+     "d": "2027-03-04",
+     "t": "BLOCK MINIMUM DAY\nPERIODS 1, 2, 3"
+    },
+    {
+     "id": "s50",
+     "d": "2027-03-05",
+     "t": "BLOCK MINIMUM DAY\nPERIODS 4, 5, 6"
+    },
+    {
+     "id": "s51",
+     "d": "2027-03-17",
+     "t": "",
+     "img": "/assets/calendar/molecular-composition.webp",
+     "alt": "Molecular Composition Test"
+    },
+    {
+     "id": "s52",
+     "d": "2027-03-31",
+     "t": "CAASPP TEST PREP"
+    },
+    {
+     "id": "s53",
+     "d": "2027-04-01",
+     "t": "MINIMUM DAY - OPEN HOUSE"
+    },
+    {
+     "id": "s54",
+     "d": "2027-04-02",
+     "t": "",
+     "img": "/assets/calendar/physical-chemical-properties.webp",
+     "alt": "Physical and Chemical Properties Test"
+    },
+    {
+     "id": "s55",
+     "d": "2027-04-27",
+     "t": "",
+     "img": "/assets/calendar/conservation-of-mass.webp",
+     "alt": "Conservation of Mass Test"
+    },
+    {
+     "id": "s56",
+     "d": "2027-05-04",
+     "t": "CAASPP TESTING - MINIMUM DAY"
+    },
+    {
+     "id": "s57",
+     "d": "2027-05-06",
+     "t": "CAASPP TESTING - MINIMUM DAY"
+    },
+    {
+     "id": "s58",
+     "d": "2027-05-11",
+     "t": "CAASPP TESTING - MINIMUM DAY"
+    },
+    {
+     "id": "s59",
+     "d": "2027-05-28",
+     "t": "",
+     "img": "/assets/calendar/waves.webp",
+     "alt": "Waves Test"
+    },
+    {
+     "id": "s60",
+     "d": "2027-06-03",
+     "t": "LAST DAY OF SCHOOL - MINIMUM DAY",
+     "k": "last"
+    }
+   ]
+  }
+ }
+}
