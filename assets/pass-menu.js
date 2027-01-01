@@ -44,6 +44,8 @@
    links (replacements to pick) and how much of each free limit the site has used.
    Lesson Plans (Donny, 2026-11-25): the teacher's menu links to lesson-plans.html, his day-by-day plans (moved from his
    LESSON PLANS Google Doc), saved through the bridge (lessonPlans, saveLessonPlans).
+   Easter eggs (Donny, 2026-12-31): eggs.js, loaded from here on every page, has the hidden spots; the teacher's menu links to
+   easter-eggs.html and has Hide an Easter egg here.
    Class videos (Donny, 2026-12-28): the teacher's menu links to class-videos.html, every video on the class video site.
    Another teacher can watch there with the viewing code from that page's own button (2026-12-30); it opens no other page.
 
@@ -421,6 +423,8 @@
       if(view.teacher) item("Lesson Plans", p + "lesson-plans.html");
       if(view.teacher) item("Class videos", p + "class-videos.html");
       if(view.teacher) item("Screens", p + "screens.html");
+      if(view.teacher) item("Easter Eggs", p + "easter-eggs.html");
+      if(view.teacher && !/\/(easter-eggs|screens|lesson-plans|launchpad|feedback|site-check|class-videos)(\.html)?$/.test(location.pathname)) item("Hide an Easter egg here").addEventListener("click", function(){ closeMenu(); if(window.PS8Eggs) window.PS8Eggs.hide(); });
       if(view.teacher) item("Feedback inbox", p + "feedback.html");
       if(view.teacher) item("Site check", p + "site-check.html");
       if(view.teacher) item("Student view").addEventListener("click", function(){ closeMenu(); setStudentView(true); });
@@ -603,6 +607,7 @@
     gate();
     footerLink();
     themeSimLinks();
+    if(!window.PS8Eggs){ var eggs = document.createElement("script"); eggs.src = prefix() + "assets/eggs.js"; eggs.async = true; document.head.appendChild(eggs); }
     document.addEventListener("click", function(e){ if(wrap && !wrap.contains(e.target)) closeMenu(); });
     document.addEventListener("keydown", function(e){ if(e.key === "Escape") closeMenu(); });
     startBridge();

@@ -76,6 +76,15 @@ function fromHash() {
 const HOUSE = '<svg viewBox="0 0 48 46" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 23 24 4l8 7V6h7v11l6 6h-5v17a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3V23z"/><rect x="19" y="21" width="10" height="10" rx="1"/></svg>';
 const out = (u, cls, inner, label) => '<a class="' + cls + '" href="' + esc(u) + '" target="_blank" rel="noopener"' + (label ? ' aria-label="' + esc(label) + '"' : "") + ">" + inner + "</a>";
 
+// His five Easter eggs from the slides moved to the site's Easter eggs (2026-12-31, assets/eggs.js, which draws the spots):
+// their old links go, so an egg is never there twice.
+const MOVED = /\/e\/2PACX-1v(?:Twaot33UF6|Ra_kZ4OfNS9|QOaqXc6Lygb|RDJEefrTgsc|RCYBDHpsQXw)/;
+function noOldEggs(cal) {
+  if (cal.cover && MOVED.test(cal.cover.u)) cal.cover.u = "";
+  Object.values(cal.years).forEach((y) => y.events.forEach((e) => { if (MOVED.test(e.u)) { delete e.u; delete e.hide; delete e.x; delete e.y; } }));
+  return cal;
+}
+
 function wordsHTML(e) {
   let t = esc(e.t);
   if (e.u && !e.img) {
@@ -197,6 +206,7 @@ function drawStrip() {
     (statBad ? '<button class="cal-btn" type="button" data-act="again">Save again</button>' : "") +
     (keys.length > 1 ? keys.map((k) => '<button class="cal-btn" type="button" data-year="' + k + '" aria-pressed="' + (k === year) + '">' + k + "</button>").join("") : "") +
     (at < 0 ? '<button class="cal-btn" type="button" data-act="cover">Change the cover</button>' : "") +
+    '<button class="cal-btn" type="button" data-act="egg">Hide an Easter egg</button>' +
     (miss.length ? '<button class="cal-btn" type="button" data-act="missing">' + miss.length + (miss.length === 1 ? " day off to add" : " days off to add") + "</button>" : "") +
     '<button class="cal-btn" type="button" data-act="earlier">Earlier copy</button>' +
     '<button class="cal-btn' + (due ? " go" : "") + '" type="button" data-act="next">Make ' + next + "</button>" +
@@ -279,7 +289,7 @@ function cardHTML(e, i) {
     "<label>Words" + (e.img ? " on the picture (can be empty)" : "") + '<textarea data-f="t" maxlength="300" rows="2">' + esc(e.t) + "</textarea></label>" +
     (e.img ? '<label>What the picture says (for read aloud)<input type="text" data-f="alt" maxlength="150" value="' + esc(e.alt) + '"></label>' : "") +
     '<label>Link (if there is one)<input type="url" data-f="u" value="' + esc(e.u) + '" placeholder="https://"></label>' +
-    (e.u ? '<label class="ck"><input type="checkbox" data-f="hide"' + (e.hide ? " checked" : "") + "> Hide the link (Easter egg)</label>" + (spot ? '<p class="cal-hint">Click the picture on the left to move the hidden spot.</p>' : "") : "") +
+    (e.u && e.hide ? '<label class="ck"><input type="checkbox" data-f="hide"' + (e.hide ? " checked" : "") + "> Hide the link (Easter egg)</label>" + (spot ? '<p class="cal-hint">Click the picture on the left to move the hidden spot.</p>' : "") : "") +
     '<label class="ck"><input type="checkbox" data-f="off"' + (e.off ? " checked" : "") + "> No school</label></div>" +
     '<div class="cal-two" style="grid-column:1/-1"><label>Day<input type="date" data-f="d" value="' + e.d + '"></label><label>Last day (for a break)<input type="date" data-f="e" value="' + esc(e.e) + '"></label><label>Repeat every week until<input type="date" data-f="rep" value="' + esc(e.rep) + '"></label></div>' +
     (W.pick === i ? '<div class="cal-pick"><p><b>Pick one you have used,</b> or paste one with Ctrl+V.</p><button class="cal-btn go" type="button" data-act="file">Choose from this computer</button><div class="cal-picks">' +
@@ -375,7 +385,7 @@ dlg.addEventListener("drop", (e) => { if (!W || !e.dataTransfer.files.length) re
 
 /* ---- the cover ---- */
 function openCover() {
-  openDlg("The cover", '<label>Top line<input type="text" id="cvTop" maxlength="40" value="' + esc(S.cover.a) + '"></label><label>Second line<input type="text" id="cvSecond" maxlength="40" value="' + esc(S.cover.b) + '"></label><label>Hidden link on your eye (Easter egg)<input type="url" id="cvEgg" value="' + esc(S.cover.u) + '"></label><p class="cal-hint">The years change by themselves.</p>',
+  openDlg("The cover", '<label>Top line<input type="text" id="cvTop" maxlength="40" value="' + esc(S.cover.a) + '"></label><label>Second line<input type="text" id="cvSecond" maxlength="40" value="' + esc(S.cover.b) + '"></label><p class="cal-hint">The years change by themselves.</p>',
     '<span class="sp"></span><button class="cal-btn" type="button" data-act="close">Cancel</button><button class="cal-btn go" type="button" data-act="savecover">Save</button>');
 }
 
@@ -406,12 +416,13 @@ function planYear(first, last) {
     const same = old.filter((e) => e.off && !used.has(e.id) && Math.abs(daysApart(plus(e.d, move), o.a)) <= 9).sort((a, b) => Math.abs(daysApart(plus(a.d, move), o.a)) - Math.abs(daysApart(plus(b.d, move), o.a)))[0];
     const e = same ? copy(same) : {t:o.t, off:true};
     if (same) used.add(same.id);
-    e.id = nid(); e.d = o.a; if (o.b > o.a) e.e = o.b; else delete e.e;
+    // the same id as last year, so an Easter egg hidden on it comes along
+    e.id = same ? same.id : nid(); e.d = o.a; if (o.b > o.a) e.e = o.b; else delete e.e;
     row("off", e);
   });
   old.forEach((e) => {
     if (used.has(e.id)) return;
-    const c = copy(e); c.id = nid();
+    const c = copy(e);
     c.d = e.k === "first" ? first : e.k === "last" && last ? last : plus(e.d, move);
     if (e.e) c.e = plus(c.d, daysApart(e.d, e.e));
     row(e.k ? "ends" : e.off ? "off" : e.img ? "pics" : "rest", c, {was:e.d});
@@ -480,7 +491,8 @@ const ACT = {
   del: (b) => { const e = W.list.splice(cardOf(b), 1)[0]; W.gone.push(e.id); W.pick = -1; drawDay(); },
   file: (b) => { fileFor = cardOf(b); filePick.click(); },
   cover: openCover,
-  savecover: () => { const a = $("#cvTop").value.trim(), b = $("#cvSecond").value.trim(), u = $("#cvEgg").value.trim(); closeDlg(); change(() => { S.cover = {a:a || "Mr. LaMarr", b:b || "Science", u}; }, "Changed the cover."); },
+  egg: () => { if (window.PS8Eggs) window.PS8Eggs.hide(); },
+  savecover: () => { const a = $("#cvTop").value.trim(), b = $("#cvSecond").value.trim(); closeDlg(); change(() => { S.cover = {a:a || "Mr. LaMarr", b:b || "Science", u:S.cover.u || ""}; }, "Changed the cover."); },
   next: () => { planYear(); drawYear(); },
   makeyear: makeYear,
   missing: openMissing,
@@ -491,7 +503,7 @@ const ACT = {
   earlier: () => {
     api("GET", "calendar/earlier").then((d) => {
       if (!d.cal) return toast("There is no earlier copy yet. One is kept the first time you change something each day.");
-      if (confirm("Go back to the calendar as it was on " + new Date(d.saved).toLocaleString([], {month:"long", day:"numeric", hour:"numeric", minute:"2-digit"}) + "?")) change(() => { S = d.cal; if (!S.years[year]) year = pickYear(); }, "This is the earlier calendar.");
+      if (confirm("Go back to the calendar as it was on " + new Date(d.saved).toLocaleString([], {month:"long", day:"numeric", hour:"numeric", minute:"2-digit"}) + "?")) change(() => { S = noOldEggs(d.cal); if (!S.years[year]) year = pickYear(); }, "This is the earlier calendar.");
     }, (e) => toast(e.message));
   }
 };
@@ -534,7 +546,7 @@ function load() {
     return fetch("/assets/calendar/start.json").then((r) => r.json()).then((cal) => ({cal, saved:0}));
   }).then((d) => {
     const firstTime = !S;
-    S = d.cal; base = d.saved || 0; undo = []; dirty = false; stat("");
+    S = noOldEggs(d.cal); base = d.saved || 0; undo = []; dirty = false; stat("");
     if (!S.cover) S.cover = {a:"Mr. LaMarr", b:"Science", u:""};
     if (firstTime || !S.years[year]) { year = pickYear(); at = fromHash(); }
     draw();

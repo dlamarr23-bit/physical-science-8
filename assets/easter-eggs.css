@@ -1,0 +1,30 @@
+/* The Easter Eggs page (easter-eggs.html, teacher only). It uses the Screens page's look (screens.css) and the small egg pictures of
+   eggs-hide.css; what is only here starts with ege. */
+.ege-top{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:14px; } .ege-sp{ flex:1; }
+.ege-seg{ display:inline-flex; flex-wrap:wrap; border:2px solid var(--scr-btn); border-radius:8px; overflow:hidden; }
+.ege-seg button{ border:0; background:none; color:var(--ink); font:inherit; font-weight:700; font-size:14px; padding:7px 15px; min-height:40px; cursor:pointer; } .ege-seg button:hover{ background:var(--scr-strip); } .ege-seg button[aria-pressed=true]{ background:var(--scr-btn); color:#fff; }
+.ege-chips{ display:flex; flex-wrap:wrap; gap:6px; } .ege-chips button{ border:1.5px solid var(--line); background:var(--card); color:var(--ink); border-radius:99px; font:inherit; font-size:14px; padding:6px 13px; min-height:38px; cursor:pointer; } .ege-chips button:hover{ background:var(--scr-strip); } .ege-chips button[aria-pressed=true]{ border-color:var(--ink); background:var(--scr-strip); }
+.ege-cols{ display:grid; grid-template-columns:minmax(0,1fr) 380px; gap:18px; align-items:start; }
+.ege-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(188px,1fr)); gap:12px; } .ege-grid.small{ grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); max-height:330px; overflow:auto; padding:3px; }
+.ege-card{ text-align:left; background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:0 0 8px; overflow:hidden; font:inherit; cursor:pointer; }
+.ege-card .eh-pic{ border-radius:0; } .ege-card b,.ege-card small{ display:block; padding:0 10px; line-height:1.3; } .ege-card b{ margin-top:7px; font-size:15px; } .ege-card small{ color:var(--ink-soft); font-size:13px; margin-top:2px; }
+.ege-card:hover{ border-color:var(--ink); } .ege-card[aria-pressed=true]{ outline:4px solid var(--scr-btn); outline-offset:-1px; } .ege-card.off .eh-pic{ opacity:.4; }
+.ege-none{ padding:24px; text-align:center; color:var(--ink-soft); }
+#egSide{ position:sticky; top:84px; max-height:calc(100vh - 100px); overflow:auto; }
+.ege-big{ display:block; width:100%; border:0; padding:0; background:#000; cursor:pointer; } .ege-big .eh-pic{ border-radius:0; background-size:100% 100%; } .ege-big .eh-pic.go{ aspect-ratio:3; }
+.ege-body{ padding:12px 14px 10px; display:grid; gap:8px; } .ege-body h3{ font-size:15px; margin-top:4px; } .ege-body p{ font-size:14px; color:var(--ink-soft); } .ege-body > .scr-b{ justify-self:start; }
+.ege-line{ display:flex; gap:8px; } .ege-line input{ flex:1; width:10px; font-weight:700; } .ege-line .scr-b{ flex:none; }
+.ege-url{ overflow-wrap:anywhere; } .scr-chk small{ display:block; font-size:13px; color:var(--ink-soft); }
+.ege-hide{ display:flex; gap:8px; align-items:center; font-weight:700; } .ege-hide select,.ege-add select{ flex:1; width:100%; }
+.ege-add{ margin-bottom:14px; } .ege-add label{ display:flex; gap:10px; align-items:center; font-weight:700; max-width:520px; } .ege-add select{ flex:1; }
+.ege-spots{ list-style:none; margin:0; padding:0; display:grid; gap:8px; } .ege-spots.two{ grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); padding:12px; }
+.ege-spot{ display:flex; gap:10px; border:1px solid var(--line); border-radius:8px; padding:8px 10px; } .ege-spot > div{ flex:1; } .ege-spot b{ display:block; font-size:15px; } .ege-spot span{ font-size:14px; }
+.ege-mini{ flex:none; width:112px; border:0; padding:0; background:none; cursor:pointer; align-self:start; } .ege-acts{ display:flex; gap:7px; margin-top:6px; } .ege-acts .scr-b{ min-height:36px; padding:4px 11px; }
+.ege-gone{ display:block; background:var(--scr-warn); border-radius:6px; padding:4px 8px; margin-top:4px; }
+.ege-hots{ margin:0; padding-left:20px; font-size:14px; overflow-wrap:anywhere; }
+.scr-box > h2 small{ font-weight:400; font-size:14px; margin-left:6px; }
+.ege-dlg{ width:min(700px,calc(100vw - 24px)); } .ege-form{ display:grid; gap:14px; } .ege-form .scr-plus{ width:100%; } .ege-form label.wide{ display:block; margin-bottom:8px; } .ege-form label.wide input,.ege-form label.wide select{ width:100%; margin-top:4px; } .ege-form p{ font-size:14px; } .ege-form .ege-seg{ justify-self:start; } .ege-got{ max-width:420px; margin:0 auto 10px; } #adBody{ text-align:left; }
+.ege-hoted{ display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:18px; padding:14px 16px; align-items:start; } .ege-art{ position:relative; background:#000; width:100%; max-width:calc((100vh - 130px) * 2); cursor:crosshair; margin-top:20px; } .ege-art > img,.ege-art > .eh-pic{ position:absolute; inset:0; width:100%; height:100%; aspect-ratio:auto; pointer-events:none; }
+#hotSide{ display:grid; gap:10px; } #hotSide select,#hotSide input[type=text]{ width:100%; } .ege-kinds input{ width:20px; height:20px; accent-color:var(--scr-btn); margin:0; }
+@media (max-width:900px){ .ege-cols,.ege-hoted{ grid-template-columns:minmax(0,1fr); } #egSide{ position:static; max-height:none; } }
+@media (max-width:600px){ .ege-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); } .ege-spots.two{ grid-template-columns:minmax(0,1fr); } }

@@ -64,12 +64,12 @@ html[data-theme="dark"] .cal-tab[aria-current="true"]{ background-color:#000; }
 .cal-ev{ white-space:pre-line; }
 .cal-ev + .cal-ev{ margin-top:.15em; }
 .cal-ev a{ color:inherit; text-decoration:underline; text-underline-offset:2px; }
-.cal-ev a.cal-egg{ text-decoration:none; cursor:default; }
-.cal-num a.cal-egg{ color:inherit; text-decoration:none; cursor:default; pointer-events:auto; }
+.cal-ev a.cal-egg{ text-decoration:none; cursor:pointer; }
+.cal-num a.cal-egg{ color:inherit; text-decoration:none; cursor:pointer; pointer-events:auto; }
 .cal-pic{ position:absolute; inset:0; }
 .cal-pic img{ display:block; width:100%; height:100%; object-fit:fill; }
 .cal-pic a{ display:block; height:100%; }
-.cal-spot{ position:absolute; width:2.2cqw; height:2.2cqw; transform:translate(-50%,-50%); border-radius:50%; cursor:default; z-index:3; }
+.cal-spot{ position:absolute; width:2.2cqw; height:2.2cqw; transform:translate(-50%,-50%); border-radius:50%; cursor:pointer; z-index:3; }
 /* on a picture the words and the number turn white with a black edge, like the words he put on his slides */
 .cal-day.pic .cal-num, .cal-day.pic .cal-words{
   color:#fff; text-shadow:-1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000, 1.5px 1.5px 0 #000, 0 2px 0 #000, 0 -2px 0 #000, 2px 0 0 #000, -2px 0 0 #000;
