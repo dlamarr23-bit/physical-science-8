@@ -237,12 +237,13 @@
       });
     }
     // The done screen: what was earned, and fireworks for a perfect score just turned in. rv = the score the student may see.
-    function done(box, rv, fresh) {
+    // after = a promise: the fireworks wait for the teacher's screen to be closed (test-screens.js).
+    function done(box, rv, fresh, after) {
       if (!wins() || !mine) return;
       marks = rv && rv.items || null;
       var p = panel(true);
       if (p) box.appendChild(p);
-      if (fresh && rv && !rv.waiting && rv.outOf > 0 && rv.score >= rv.outOf) setTimeout(function () { W.celebrate(ctx.num(rv.score), ctx.num(rv.outOf)); }, 400);
+      if (fresh && rv && !rv.waiting && rv.outOf > 0 && rv.score >= rv.outOf) Promise.resolve(after).then(function () { setTimeout(function () { if (document.contains(box)) W.celebrate(ctx.num(rv.score), ctx.num(rv.outOf)); }, 400); });
     }
     return { load: load, bar: bar, paint: paint, checked: checked, tile: tile, counts: counts, heads: heads, done: done, calm: function () { if (W) W.calm(); }, state: state };
   };

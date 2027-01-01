@@ -714,7 +714,7 @@
       if (!since) flush();   // else it goes along with the next try
     },
     turnIn: function (a, ok, fail) {
-      DONE = { ok: ok, fail: function (err) { fail(err.again ? Object.assign(new Error((noNet() ? 'No internet right now.' : 'The class website is slow right now.') + ' This isn\'t turned in yet. Your answers are saved. Press I\'m finished again in a minute.'), { again: true }) : err); } };
+      DONE = { ok: function (r) { ok(r); screenAfter(); }, fail: function (err) { fail(err.again ? Object.assign(new Error((noNet() ? 'No internet right now.' : 'The class website is slow right now.') + ' This isn\'t turned in yet. Your answers are saved. Press I\'m finished again in a minute.'), { again: true }) : err); } };
       flush();
     },
     // The next question. It is asked for until it is here: without it the video can't go on
@@ -2036,6 +2036,12 @@
     if (window.P && P.pause) try { P.pause(); } catch (e) { /* no video */ }
     toast('Opening ' + moreWords() + '\u2026', 9000);
     location.assign(TEST + '?a=' + id + '&part=2' + location.hash);
+  }
+  // The teacher's screen for this grade (test-screens.js, the class website's /screens page), when the grade shows. With questions after the video it
+  // comes after those instead. Turning in again shows one only when the grade moved to another range.
+  function screenAfter() {
+    if (!window.SCK_SCREENS || !RAW || !RAW.scr || !S.showGrade || MORE()) return;
+    SCK_SCREENS.after({ who: RAW.scr, id: id, att: 1, fresh: true, score: S.grade, outOf: S.maxPoints, line: S.grade + ' / ' + S.maxPoints, words: 'Your Video Check is turned in. Now click Mark as done in Google Classroom.', button: 'Done' });
   }
   // Watched far enough? The server has the last word (scP2Seen)
   function seenAll() { return S.turnedIn || !S.preventSkip || S.mode !== 'self' || Math.max(maxW, S.watched || 0) >= endT() - 2; }

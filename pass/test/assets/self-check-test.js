@@ -2691,6 +2691,7 @@
       if (d.timeUp && !d.fixed) box.appendChild(el('p', 'sck-ts-msg', W('Time ran out, so your test was submitted with the answers you saved.')));
       if (d.submitted && !d.preview) box.appendChild(el('p', null, 'Submitted ' + api.stamp(d.submitted) + '.'));
       if (d.preview) box.appendChild(el('p', null, 'Preview: nothing was saved. This is what a student sees once scores show (' + whatWords(d.review && d.review.what || T.what) + ').'));
+      var popped = screenFor(d, box);
       var rv = d.review, fix = !d.preview && d.fix && (d.fix.ids || []).length ? d.fix : null;
       if (rv) {
         var sc = el('div', 'sck-ts-score');
@@ -2703,7 +2704,7 @@
         if (d.fixed && d.was != null) box.appendChild(el('p', 'sck-ts-was', rv.pct > d.was ? 'It was ' + d.was + '% before.' : 'It stayed the same. Your better answers were kept.'));
         if (rv.waiting) box.appendChild(el('p', 'sck-ts-was', (rv.waiting === 1 ? '1 question is' : rv.waiting + ' questions are') + ' waiting for your teacher, so your score can go up.'));
         if (fix) box.appendChild(fixBox(fix));
-        if (PROG) PROG.done(box, rv, d.fresh);
+        if (PROG) PROG.done(box, rv, d.fresh, popped);
         if (rv.items) box.appendChild(reviewList(rv));
       } else if (fix) {
         var sc2 = el('div', 'sck-ts-score');
@@ -2764,6 +2765,21 @@
       box.appendChild(row);
       root.appendChild(box);
       var h = box.querySelector('h1'); h.tabIndex = -1; h.focus();
+    }
+    // The teacher's screen for this score (test-screens.js, the class website's /screens page). It waits while the score doesn't show, or while a question
+    // still needs the teacher. Never holds the results up.
+    function screenFor(d, box) {
+      var rv = d.review;
+      if (!window.SCK_SCREENS || !T.scr) return null;
+      return SCK_SCREENS.after({ who: T.scr, id: A.id, att: d.preview ? 1 : st.att || 1, fresh: !!d.fresh || !!d.preview, preview: !!d.preview, waits: !rv || !!rv.waiting,
+        score: rv && rv.score, outOf: rv && rv.outOf, pct: rv && !rv.late ? rv.pct : null, line: rv ? api.num(rv.score) + ' / ' + rv.outOf : '',
+        words: d.preview ? 'Preview: this is what a student sees.' : d.fixed ? 'Your fixes are submitted.' : W('Your test is submitted.'),
+        gone: function () { return !document.contains(box); },
+        again: function (open) {
+          var row = box.querySelector('.sck-ts-startbtns'), b = button('See my screen again', 'soft');
+          b.addEventListener('click', open);
+          if (row) row.appendChild(b);
+        } });
     }
     // Back to the questions in the video (a Video Check with a second part)
     function videoLink() {
