@@ -314,7 +314,7 @@ function cpPearDeck(notes) {
   if (/text/.test(k)) return cpMarkClean({ t: "text", w: 6, st: [] });
   if (/number/.test(k)) return cpMarkClean({ t: "number", a: [], r: false });
   if (/drag/.test(k)) return cpMarkClean({ t: "drag", i: [{ s: "dot", c: CP_MARK_COLORS[0] }] });
-  if (/choice/.test(k)) {
+  if (/choice|poll/.test(k)) {   // newer decks also have "Poll Slide" (the same lines, never a right answer)
     var o = opts("Your current options are") || [], right = opts("Correct options are") || [];
     var c = right.map(function (r) { return o.indexOf(r); }).filter(function (i) { return i >= 0; });
     if (!o.length) o = ["Option 1", "Option 2"];
