@@ -86,10 +86,17 @@ const preview = readFileSync(join(here, 'server/pass-preview.js'), 'utf8');
 const server = readFileSync(join(here, 'server/worker.js'), 'utf8')
   .split("' | __SITE_TITLE__'").join(JSON.stringify(' | ' + site.title));
 const cover = readFileSync(join(here, 'server/cover.js'), 'utf8').replace(/^export /gm, '');
+// The daily agenda's rules (server/agenda.js), for the server and for the two pages that use them.
+const agenda = readFileSync(join(here, 'server/agenda.js'), 'utf8')
+  .replace('__AGENDA_DAYS__', () => readFileSync(join(here, 'content/agenda-days.json'), 'utf8').trim());
+const agendaNames = [...agenda.matchAll(/^export (?:const|function) (\w+)/gm)].map((m) => m[1]).join(', ');
+const agendaCode = '(() => {\n' + agenda.replace(/^export /gm, '') + '\nreturn { ' + agendaNames + ' };\n})();\n';
+write('assets/agenda-rules.js', '// Built by app-source/build.mjs from app-source/server/agenda.js and content/agenda-days.json. Edit those, not this.\n\nwindow.PS8Agenda = ' + agendaCode, ROOT);
 // The preview's names stay inside its own block, so they never clash with the worker's.
-write('_worker.js', '// Built by app-source/build.mjs from app-source/server/pass-preview.js, cover.js and worker.js. Edit those, not this.\n\n' +
+write('_worker.js', '// Built by app-source/build.mjs from app-source/server/pass-preview.js, cover.js, agenda.js and worker.js. Edit those, not this.\n\n' +
   'const { passPreview, testPreview } = (() => {\n' + preview + '\nreturn { passPreview, testPreview };\n})();\n\n' +
-  'const { coverApi, articleApi } = (() => {\n' + cover + '\nreturn { coverApi, articleApi };\n})();\n\n' + server, ROOT);
+  'const { coverApi, articleApi } = (() => {\n' + cover + '\nreturn { coverApi, articleApi };\n})();\n\n' +
+  'const agendaRules = ' + agendaCode + '\n' + server, ROOT);
 write('_routes.json', JSON.stringify({
   version: 1,
   include: ['/api/*', '/app/flashcards', '/app/flashcards/*', '/app/live', '/app/live/*', '/pass', '/pass/', '/pass/test/', '/app-source/*', '/game-server/*'],

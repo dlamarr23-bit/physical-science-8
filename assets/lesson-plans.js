@@ -20,12 +20,20 @@
      back to the tray); the icon in front of a link is his pick from his own icon list (click it while editing);
      the link type on the right is gone; ⧉ copies a link to another day; + Add sits in each day's header instead of
      on a row of its own; and any link can have a note, which opens under it on today's lessons (or every day).
+   - Update 2026-12-31: the class agenda (/agenda) fills itself in from these days. Each day has a preview of what
+     students get (assets/agenda-rules.js decides, the same rules the server uses): a switch on each link puts it on the
+     agenda or hides it, a click on a box changes its words, small words, picture, link and order, and a click on the
+     objective changes it and the standards. Those changes stay with the link (item.ag) and the lesson (goal, std), so
+     they are there again next school year. Each topic now has a unit (topic.unit, else from its name), and the days wear
+     the unit's color from style.css instead of a color of their own.
    ============================================================ */
 (function(){
   "use strict";
   if(!document.getElementById("lp")) return;
 
-  var SWATCHES = ["#e03131","#e8590c","#f59f00","#5c940d","#2f9e44","#0c8599","#1971c2","#4263eb","#7048e8","#9c36b5","#c2255c","#868e96"];
+  var AG = window.PS8Agenda; /* the agenda's rules (agenda-rules.js) */
+  var SWATCHES = ["#e03131","#e8590c","#f59f00","#5c940d","#2f9e44","#0c8599","#1971c2","#4263eb","#7048e8","#9c36b5","#c2255c","#868e96"]; /* box colors for his icons */
+  var UNITS = [["u0","No unit"],["u1","Unit 1"],["u2","Unit 2"],["u3","Unit 3"],["u4","Unit 4"],["u5","Unit 5"],["u6","Unit 6"]];
   // highlights (Donny 2026-11-25): any link can have one (item.h = a color, or "none"); tests get the test color unless he picks another
   var HL = ["#ffd43b","#ff922b","#ff6b6b","#f06595","#cc5de8","#845ef7","#4dabf7","#38d9a9","#69db7c","#adb5bd"];
   var TEST_COLOR = "#ff922b";
@@ -136,13 +144,13 @@
     var okDate = function(v){ return /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : ""; };
     var str = function(v, max){ return typeof v === "string" ? v.slice(0, max) : ""; };
     var objs = function(a){ return (Array.isArray(a) ? a : []).filter(function(x){ return x && typeof x === "object"; }); };
-    var items = function(a){ return objs(a).map(function(x){ var it = {id:okId(x.id), t:str(x.t, 500), u:safeUrl(x.u)}; if(x.h === "none" || isColor(x.h)) it.h = x.h; if(/^[A-Za-z0-9]{1,24}$/.test(String(x.ic || ""))) it.ic = String(x.ic); if(str(x.n, 1000).trim()) it.n = str(x.n, 1000).trim(); return it; }).filter(function(x){ return x.t || x.u; }); };
+    var items = function(a){ return objs(a).map(function(x){ var it = {id:okId(x.id), t:str(x.t, 500), u:safeUrl(x.u)}; if(x.h === "none" || isColor(x.h)) it.h = x.h; if(/^[A-Za-z0-9]{1,24}$/.test(String(x.ic || ""))) it.ic = String(x.ic); if(str(x.n, 1000).trim()) it.n = str(x.n, 1000).trim(); var ag = AG.cleanAg(x.ag); if(ag) it.ag = ag; return it; }).filter(function(x){ return x.t || x.u; }); };
     var ps = p.settings && typeof p.settings === "object" ? p.settings : {};
     var q = {v:1, settings:{testColor:ps.testColor === "none" || isColor(ps.testColor) ? ps.testColor : TEST_COLOR}, quick:items(p.quick), tray:items(p.tray), cal:{}};
     q.icons = Array.isArray(p.icons) ? objs(p.icons).map(function(c){ return {id:okId(c.id), e:str(c.e, 8).trim(), bg:isColor(c.bg) ? c.bg : "", n:str(c.n, 40).trim()}; }).filter(function(c){ return c.e; })
       : DEFAULT_ICONS.map(function(d){ return {id:nid(), e:d[0], bg:"", n:d[1]}; });
-    q.topics = objs(p.topics).map(function(t){ return {id:okId(t.id), emoji:str(t.emoji, 16), name:str(t.name, 120) || "Topic", color:/^#[0-9a-f]{6}$/i.test(t.color) ? t.color : "#868e96"}; });
-    q.lessons = objs(p.lessons).map(function(l){ return {id:okId(l.id), topic:/^[A-Za-z0-9]{1,24}$/.test(String(l.topic || "")) ? String(l.topic) : "", items:items(l.items)}; });
+    q.topics = objs(p.topics).map(function(t){ var o = {id:okId(t.id), emoji:str(t.emoji, 16), name:str(t.name, 120) || "Topic", color:/^#[0-9a-f]{6}$/i.test(t.color) ? t.color : "#868e96"}; if(/^u[0-6]$/.test(t.unit || "")) o.unit = t.unit; return o; });
+    q.lessons = objs(p.lessons).map(function(l){ return Object.assign({id:okId(l.id), topic:/^[A-Za-z0-9]{1,24}$/.test(String(l.topic || "")) ? String(l.topic) : "", items:items(l.items)}, AG.cleanDay(l)); });
     Object.keys(p.cal && typeof p.cal === "object" ? p.cal : {}).forEach(function(k){
       var C = p.cal[k]; if(!/^\d{4}-\d{2}$/.test(k) || !C || !okDate(C.first)) return;
       var y = {first:okDate(C.first), last:okDate(C.last), est:Boolean(C.est)};
@@ -184,13 +192,14 @@
 
   /* ---------------- helpers ---------------- */
   function topicOf(id){ return S.topics.filter(function(t){ return t.id === id; })[0] || {id:"", emoji:"", name:"No topic", color:"#868e96"}; }
+  var unitOf = function(t){ return AG.topicInfo(t).unit; };
   function onColor(hex){
     var h = String(hex || "#868e96").replace("#", "");
     var c = [0, 2, 4].map(function(i){ var v = parseInt(h.substr(i, 2), 16) / 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); });
     var L = .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
     return 1.05 / (L + .05) >= 3.6 ? "#ffffff" : "#111111";
   }
-  var tv = function(id){ var t = topicOf(id); return "--tc:" + t.color + ";--on:" + onColor(t.color); };
+  var tv = function(id){ var u = unitOf(topicOf(id)); return "--tc:var(--" + u + ");--on:var(--" + u + "-on)"; };
   var tpill = function(id){ var t = topicOf(id); return '<em class="tpill" style="' + tv(id) + '">' + esc(t.emoji) + " " + esc(t.name) + "</em>"; };
   function kindOf(it){
     var u = it.u || "";
@@ -217,9 +226,9 @@
   // a link taken off its last lesson day goes back to the holding tray, so it is not forgotten (call inside change)
   function toTray(it){
     if(!it.u || usedOnDays().has(it.u) || S.tray.some(function(x){ return x.u === it.u; })) return false;
-    var c = {id:nid(), t:it.t, u:it.u}; ["h", "ic", "n"].forEach(function(k){ if(it[k]) c[k] = it[k]; }); S.tray.push(c); return true;
+    S.tray.push(copyOf(it)); return true;
   }
-  var copyOf = function(x){ var c = {id:nid(), t:x.t, u:x.u}; ["h", "ic", "n"].forEach(function(k){ if(x[k]) c[k] = x[k]; }); return c; };
+  var copyOf = function(x){ var c = {id:nid(), t:x.t, u:x.u}, ag = AG.cleanAg(x.ag); ["h", "ic", "n"].forEach(function(k){ if(x[k]) c[k] = x[k]; }); if(ag) c.ag = ag; return c; };
   function getList(c){ if(c === "tray") return S.tray; if(c === "quick") return S.quick; if(c && c[0] === "L"){ var l = S.lessons[+c.slice(1)]; return l ? l.items : null; } return null; }
   function findItem(id){
     var conts = ["tray", "quick"].concat(S.lessons.map(function(_, i){ return "L" + i; }));
@@ -240,7 +249,7 @@
   function itemHTML(it, o){
     o = o || {};
     var k = kindOf(it), name = it.t || k.name, url = safeUrl(it.u), hl = hlOf(it, k);
-    var cls = "it" + (url ? "" : " note") + (k === TEST ? " test" : "") + (hl ? " hl" : "") + (sel.has(it.id) ? " sel" : "");
+    var cls = "it" + (o.box && !o.box.on ? " offl" : "") + (url ? "" : " note") + (k === TEST ? " test" : "") + (hl ? " hl" : "") + (sel.has(it.id) ? " sel" : "");
     var st = hl ? ' style="--hl:' + hl + '"' : "";
     var showNote = Boolean(it.n && o.notesOpen && !editing);
     var mark = it.n && !showNote ? '<span class="nmk" data-lpa="shownote" data-id="' + it.id + '" title="' + esc(it.n) + '" aria-label="Note: ' + esc(it.n) + '">' + NOTE_MARK + "</span>" : "";
@@ -257,11 +266,11 @@
         '<button class="hlb" data-lpa="hl" data-id="' + it.id + '" title="Highlight" aria-label="Highlight ' + esc(name) + '">' + HL_ICON + "</button>" +
         '<button class="rm" data-lpa="rm" data-id="' + it.id + '" title="Remove" aria-label="Remove ' + esc(name) + '">×</button>');
     // open, highlight and remove float over the right end on hover (.acts), so pointing at a link never moves anything
-    return '<div class="' + cls + '"' + st + ' data-id="' + it.id + '" draggable="true" tabindex="0" title="' + esc(name) + '">' + inner + (acts ? '<span class="acts">' + acts + "</span>" : "") + "</div>";
+    return '<div class="' + cls + '"' + st + ' data-id="' + it.id + '" draggable="true" tabindex="0" title="' + esc(name) + '">' + inner + (o.box ? eyeHTML(o.box, name) : "") + (acts ? '<span class="acts">' + acts + "</span>" : "") + "</div>";
   }
   function itemsHTML(c, cls, o){
     o = o || {};
-    var list = o.list || getList(c) || [], h = list.map(function(x){ return itemHTML(x, {notesOpen:o.notesOpen}); }).join("");
+    var list = o.list || getList(c) || [], h = list.map(function(x, i){ return itemHTML(x, {notesOpen:o.notesOpen, box:o.boxes && o.boxes[i]}); }).join("");
     if(!list.length && (o.emptyText || !editing)) h += '<span class="empty">' + esc(o.emptyText || "Nothing planned yet") + "</span>";
     if(editing && !o.noAdd) h += '<button class="add" data-lpa="add" data-c="' + c + '">+ Add</button>';
     return '<div class="items ' + cls + (active === c ? " active" : "") + '" data-drop="' + c + '">' + h + "</div>";
@@ -281,6 +290,56 @@
       return '<button style="' + tv(t.id) + '" class="' + (t.id === L.topic ? "on" : "") + '" data-lpa="settopic" data-li="' + li + '" data-t="' + t.id + '"><i></i>' + esc(t.name) + "</button>";
     }).join("") + "</div>";
   }
+
+  /* ---------------- the class agenda: a switch on each link, and the preview of a day ---------------- */
+  var pv = {mode:["today", "all", "off"].indexOf(store.get("lp-agenda")) >= 0 ? store.get("lp-agenda") : "today", open:{}}, ed = null; /* ed: what is being edited in a preview, {id: a link} or {day: a lesson} */
+  function eyeHTML(b, name){
+    return '<button type="button" class="eye" role="switch" aria-checked="' + b.on + '" data-lpa="eye" data-id="' + b.id + '" title="' + (b.on ? "Students see this on the agenda. Click to hide it." : "Hidden from students. Click to put it on the agenda.") +
+      '" aria-label="Show ' + esc(name) + ' to students"><i></i><span>' + (b.on ? "On agenda" : "Hidden" + (b.why ? ": " + b.why : "")) + "</span></button>";
+  }
+  // the preview that opens by itself: today's, or the next school day's on a weekend or a break
+  function soonDay(){ return CAL.lessonDate.filter(function(d){ return d && d >= TODAY; })[0] || ""; }
+  function pvOpen(li){ var id = S.lessons[li].id; return id in pv.open ? pv.open[id] : pv.mode === "all" || (pv.mode === "today" && CAL.lessonDate[li] === soonDay()); }
+  var pic = function(p, n){ return '<img class="bx-pic" src="/assets/type-icons/' + esc(p) + '.png" width="' + n + '" height="' + n + '" alt="" loading="lazy" draggable="false">'; };
+  var words = function(b){ return "<span><b>" + esc(b.t) + "</b>" + (b.s ? "<small>" + esc(b.s) + "</small>" : "") + "</span>"; };
+  var PIC_NAMES = {"video-check":"Video", brainpop:"BrainPOP", sim:"Simulation", "practice-set":"Practice", "review-game":"Review game", "escape-room":"Escape room", "live-lesson":"Live lesson", "self-check":"Self-check"};
+  var picName = function(p){ return PIC_NAMES[p] || p.charAt(0).toUpperCase() + p.slice(1); };
+  function boxEditor(b, it){
+    var ag = it.ag || {};
+    return '<li class="bx-ed" data-edit="' + b.id + '"><div class="bx-live">' + pic(b.p, 46) + words(b) + "</div>" +
+      '<label>Words on the box<input type="text" data-ag="t" maxlength="160" value="' + esc(b.t) + '"></label>' +
+      '<label>Small words under it (optional)<input type="text" data-ag="s" maxlength="160" value="' + esc(b.s) + '" placeholder="Like: finish this by Friday"></label>' +
+      '<label class="wide">Link for students (optional)<input type="url" data-ag="u" value="' + esc(ag.u || "") + '" placeholder="' + (b.noLink ? "No link yet: yours opens a teacher page. Paste a student link here." : b.u ? "Same link as your lesson plan" : "Paste a link here") + '"></label>' +
+      '<div class="bx-pics" role="group" aria-label="Picture">' + AG.PICTURES.map(function(p){ return '<button type="button" data-lpa="boxpic" data-p="' + p + '" aria-pressed="' + (p === b.p) + '" title="' + picName(p) + '" aria-label="' + picName(p) + '">' + pic(p, 34) + "</button>"; }).join("") + "</div>" +
+      '<div class="bx-acts"><button type="button" class="lp-btn go" data-lpa="boxdone">Done</button><button type="button" class="lp-btn" data-lpa="boxmove" data-by="-1">Move back</button><button type="button" class="lp-btn" data-lpa="boxmove" data-by="1">Move forward</button>' +
+      '<button type="button" class="lp-btn" data-lpa="eye" data-id="' + b.id + '">Hide from students</button></div></li>';
+  }
+  var stdLine = function(c){ var s = AG.STANDARDS[c]; return '<span class="std"><b>' + esc(c) + ": " + esc(s.name) + "</b> " + esc(s.words) + "</span>"; };
+  function preview(li, a){
+    var L = S.lessons[li], d = CAL.lessonDate[li], on = a.boxes.filter(function(b){ return b.on; });
+    var when = !d ? "" : d === TODAY ? "Students see this now" : d < TODAY ? "Students can look back at this" : "Opens to students " + fShort(d);
+    var lock = editing ? "" : " disabled";
+    var goal = ed && ed.day === L.id
+      ? '<div class="pv-goal ed"><label>Learning objective<textarea data-goal rows="2" maxlength="400">' + esc(a.goal) + '</textarea></label><div class="pv-std">' +
+        a.std.map(function(c){ return '<button type="button" class="code" data-lpa="stdrm" data-c="' + esc(c) + '" title="Take this standard off">' + esc(c) + ": " + esc(AG.STANDARDS[c].name) + " &times;</button>"; }).join("") +
+        '<select data-stdadd aria-label="Add a standard"><option value="">+ Add a standard</option>' + Object.keys(AG.STANDARDS).filter(function(c){ return a.std.indexOf(c) < 0; }).map(function(c){ return '<option value="' + esc(c) + '">' + esc(c) + ": " + esc(AG.STANDARDS[c].name) + "</option>"; }).join("") +
+        '</select><button type="button" class="lp-btn go" data-lpa="boxdone">Done</button></div></div>'
+      : '<button type="button" class="pv-goal" data-lpa="goaledit" data-l="' + L.id + '"' + lock + ' title="Change the objective and standards"><span>' + esc(a.goal) + '</span><span class="pen">' + EDIT_ICON + "</span>" + a.std.map(stdLine).join("") + "</button>";
+    return '<section class="pv" style="--accent:var(--' + a.unit + ");--on-accent:var(--" + a.unit + "-on);--accent-tint:var(--" + a.unit + '-tint)" aria-label="Student agenda preview"><div class="pv-h"><b>Student agenda preview</b><span>' + when + "</span>" +
+      (a.changed && editing ? '<button type="button" class="lp-btn sm" data-lpa="agreset" data-l="' + L.id + '">Undo my edits</button>' : "") +
+      (d && d <= TODAY && year === pickYear() ? '<a class="lp-btn sm" href="/agenda?day=' + d + '" target="_blank" rel="noopener">See the full page</a>' : "") + "</div>" + goal +
+      '<ul class="pv-boxes">' + (on.map(function(b){ var it = L.items.filter(function(x){ return x.id === b.id; })[0];
+        return ed && ed.id === b.id ? boxEditor(b, it) : '<li><button type="button" class="bx" data-lpa="boxedit" data-id="' + b.id + '"' + lock + ' title="Change this box">' + pic(b.p, 40) + words(b) + '<span class="pen">' + EDIT_ICON + "</span></button></li>"; }).join("") || '<li class="none">No boxes yet. Use the switch beside a link to add one.</li>') + "</ul></section>";
+  }
+  // change one thing about a link's box ("" or null takes his change off, so the automatic one is back)
+  function setAg(it, key, v){
+    var ag = Object.assign({}, it.ag); if(v === "" || v == null) delete ag[key]; else ag[key] = v;
+    ag = AG.cleanAg(ag); if(ag) it.ag = ag; else delete it.ag;
+  }
+  var lessonOf = function(id){ return S.lessons.filter(function(l){ return l.id === id; })[0]; };
+  var boxOf = function(id){ var f = findItem(id); return f && f.c[0] === "L" ? AG.boxesOf(S.lessons[+f.c.slice(1)]).filter(function(b){ return b.id === id; })[0] : null; };
+  function startEdit(what, sel1){ snapshot(); ed = what; render(); var el = $(sel1); if(el){ el.focus({preventScroll:true}); el.closest(".bx-ed,.pv-goal").scrollIntoView({block:"nearest"}); } }
+  function stopEdit(){ ed = null; render(); }
 
   /* ---------------- the planner: shelf + day list ---------------- */
   function uniqueLinks(tid){
@@ -317,12 +376,13 @@
         if(!lateShown && d.late && d.li != null){ lateShown = true; ag += '<h3 class="lateh">After the last day of school (' + fShort(CAL.C.last) + "). These lessons don't fit in " + esc(year) + ".</h3>"; }
         if(d.off){ ag += '<div class="offrow" data-date="' + d.d + '"><b>' + fShort(d.d) + "</b> \u{1F5D3}️ No School: " + esc(d.off) + " " + flags(d) + dots("offmenu", "d", d.d, "Day off options") + "</div>"; return; }
         if(d.li == null){ ag += '<div class="offrow" data-date="' + d.d + '"><b>' + fShort(d.d) + "</b> " + (d.late ? "After the last day of school" : "No lesson planned") + " " + flags(d) + "</div>"; return; }
-        var L = S.lessons[d.li];
+        var L = S.lessons[d.li], a = AG.dayOf(S, L), open = pvOpen(d.li), shown = a.boxes.filter(function(b){ return b.on; }).length;
         ag += '<article class="day' + (d.late ? " late" : "") + '" style="' + tv(L.topic) + '" data-daybox="' + d.li + '" data-date="' + d.d + '"><div class="date"><span>' + DOW[d.w] + "</span><b>" + (+d.d.slice(8)) + "</b><span>" + fmt(d.d, {month:"short"}).toUpperCase() + "</span></div>" +
           '<div class="body"><div class="top">' + tpill(L.topic) + "<small>School day " + d.n + "</small>" + flags(d) +
+          '<button type="button" class="pv-tog" data-lpa="pvtog" data-li="' + d.li + '" aria-expanded="' + open + '">' + (open ? "Hide agenda preview" : "Agenda preview: " + (shown === 1 ? "1 box" : shown + " boxes")) + "</button>" +
           (editing ? '<button class="addb" data-lpa="add" data-c="L' + d.li + '" title="Add a link or note to this day" aria-label="Add a link or note to ' + fShort(d.d) + '">+ Add</button>' : "") +
           dots("daymenu", "li", d.li, "Day options") + "</div>" +
-          itemsHTML("L" + d.li, "list", {noAdd:true, notesOpen:ui.notesAll || d.today, emptyText:editing ? "No links yet. Use + Add, or drop links here." : ""}) + "</div></article>";
+          '<div class="split' + (open ? " on" : "") + '">' + itemsHTML("L" + d.li, "list", {noAdd:true, boxes:a.boxes, notesOpen:ui.notesAll || d.today, emptyText:editing ? "No links yet. Use + Add, or drop links here." : ""}) + (open ? preview(d.li, a) : "") + "</div></div></article>";
       });
     });
     if(!S.lessons.length) ag += '<p class="lp-hint">No lessons yet. Use + Add a lesson day in a day\'s menu, or Backup &gt; Restore from a backup file.</p>';
@@ -364,8 +424,9 @@
       '<button class="addy" data-lpa="addyear" title="Add the ' + next + ' school year">+ ' + next + "</button></div>" +
       '<button class="lp-btn" data-lpa="calendar">School calendar</button>' +
       '<label class="sw"><input type="checkbox" id="lpEditSw"' + (editing ? " checked" : "") + "><span>Editing</span></label>" +
-      '<button class="lp-btn" data-lpa="topics" title="Topic colors and the test highlight">Colors</button>' +
+      '<button class="lp-btn" data-lpa="topics" title="The unit color of each topic, and the test highlight">Colors</button>' +
       '<button class="lp-btn" data-lpa="notesmode" title="Where link notes open under their link">' + NOTE_MARK + " Notes open: " + (ui.notesAll ? "every day" : "today") + "</button>" +
+      '<div class="seg" role="group" aria-label="Agenda preview open"><span class="lp-lbl">Agenda preview open</span>' + [["today", "Today"], ["all", "Every day"], ["off", "Closed"]].map(function(m){ return '<button data-lpa="pvmode" data-m="' + m[0] + '" aria-pressed="' + (pv.mode === m[0]) + '">' + m[1] + "</button>"; }).join("") + "</div>" +
       '<button class="lp-btn" data-lpa="undo"' + (undo.length ? "" : " disabled") + ">Undo</button>" +
       '<button class="lp-btn" data-lpa="backup">Backup</button>' +
       '<span class="save" id="lpSave"></span>' +
@@ -430,7 +491,7 @@
   /* ---------------- changes ---------------- */
   function snapshot(){ undo.push(JSON.stringify(S)); if(undo.length > 40) undo.shift(); }
   function change(fn, msg){ snapshot(); fn(); render(); queueSave(); if(msg) toast(msg, true); }
-  function doUndo(){ if(!undo.length) return; S = JSON.parse(undo.pop()); sel.clear(); render(); queueSave(); toast("Undone"); }
+  function doUndo(){ if(!undo.length) return; ed = null; S = JSON.parse(undo.pop()); sel.clear(); render(); queueSave(); toast("Undone"); }
   function moveItems(ids, to, idx, copy){
     var target = getList(to); if(!target) return;
     change(function(){
@@ -472,7 +533,7 @@
   }
   function moveNote(id, d){ var n = findNote(id); if(!n || n.d === d) return; change(function(){ findNote(id).d = d; }, "Moved " + n.t + " to " + fShort(d) + ". Date notes stay on their date when lessons move."); }
   function removeNote(id){ var n = findNote(id); if(!n) return; change(function(){ var C = S.cal[year]; C.notes = C.notes.filter(function(x){ return x.id !== id; }); }, "Removed " + n.t + " from " + fShort(n.d) + "."); }
-  function setClip(items){ var plain = items.map(function(x){ return x.u ? (x.t ? x.t + " " + x.u : x.u) : x.t; }).join("\n"); clip = {items:items.map(function(x){ return {t:x.t, u:x.u, h:x.h, ic:x.ic, n:x.n}; }), sig:plain}; return plain; }
+  function setClip(items){ var plain = items.map(function(x){ return x.u ? (x.t ? x.t + " " + x.u : x.u) : x.t; }).join("\n"); clip = {items:items.map(function(x){ return {t:x.t, u:x.u, h:x.h, ic:x.ic, n:x.n, ag:AG.cleanAg(x.ag)}; }), sig:plain}; return plain; }
   function parseClip(html, txt){
     var out = [];
     if(html && /<a\s/i.test(html)){
@@ -498,7 +559,7 @@
   function pasteItems(dest, items){
     if(!items.length){ toast("Nothing to paste."); return; }
     change(function(){
-      var made = items.map(function(x){ var it = {id:nid(), t:x.t, u:safeUrl(x.u)}; if(x.h === "none" || isColor(x.h)) it.h = x.h; if(x.ic) it.ic = x.ic; if(x.n) it.n = x.n; return it; });
+      var made = items.map(function(x){ var it = {id:nid(), t:x.t, u:safeUrl(x.u)}; if(x.h === "none" || isColor(x.h)) it.h = x.h; if(x.ic) it.ic = x.ic; if(x.n) it.n = x.n; if(x.ag) it.ag = AG.cleanAg(x.ag); return it; });
       getList(dest.c).splice.apply(getList(dest.c), [dest.i, 0].concat(made));
       sel = new Set(made.map(function(m){ return m.id; })); selShelf = false;
     }, "Pasted " + plural(items.length, "link") + " into " + contName(dest.c) + ".");
@@ -729,9 +790,8 @@
     var draw = function(){
       return "<h4>Colors</h4><h5>Every test</h5>" + hlRow("tc", S.settings.testColor, "") + '<p class="tip">To highlight any other link, point at it and click the highlighter.</p><h5>Topics</h5>' + S.topics.map(function(t, i){
         return '<div class="pt-row" data-i="' + i + '"><div class="pt-top"><input type="text" class="pt-emoji" data-f="emoji" value="' + esc(t.emoji) + '" aria-label="Emoji"><input type="text" data-f="name" value="' + esc(t.name) + '" aria-label="Topic name"></div>' +
-          '<div class="pt-sw">' + SWATCHES.map(function(c){ return '<button type="button" data-sw="' + c + '" style="--c:' + c + '" class="' + (c === t.color ? "on" : "") + '" aria-label="Color ' + c + '"></button>'; }).join("") +
-          '<input type="color" data-f="color" value="' + esc(t.color) + '" aria-label="Any color" title="Any color"></div></div>';
-      }).join("") + '<div class="row"><button class="lp-btn" type="button" data-pt="add">+ New topic</button></div><p class="tip">The color shows up everywhere: the days, the week headings and the shelf.</p>';
+          '<div class="pt-sw">' + UNITS.map(function(u){ var on = u[0] === unitOf(t); return '<button type="button" data-sw="' + u[0] + '" style="--c:var(--' + u[0] + ')" class="' + (on ? "on" : "") + '" aria-pressed="' + on + '" title="' + u[1] + '" aria-label="' + u[1] + '"></button>'; }).join("") + "<small>" + UNITS[+unitOf(t)[1]][1] + "</small></div></div>";
+      }).join("") + '<div class="row"><button class="lp-btn" type="button" data-pt="add">+ New topic</button></div><p class="tip">The circles are the unit colors on your website. The one you pick is used here and on the class agenda.</p>';
     };
     openPop(anchor, draw(), function(w){
       var mark = function(){ if(!topicsDirty){ snapshot(); topicsDirty = true; } };
@@ -740,15 +800,14 @@
         if(e.target.hasAttribute("data-tc-pick") && isColor(e.target.value)){ mark(); S.settings.testColor = e.target.value; $$("[data-tc]", w).forEach(function(b){ b.classList.remove("on"); }); render(); queueSave(); return; }
         var f = e.target.dataset.f; if(!f) return; var i = +e.target.closest(".pt-row").dataset.i; mark();
         S.topics[i][f] = f === "name" ? e.target.value.slice(0, 120) : e.target.value; render(); queueSave();
-        if(f === "color") $$('.pt-row[data-i="' + i + '"] [data-sw]', w).forEach(function(b){ b.classList.toggle("on", b.dataset.sw === e.target.value); });
       });
       w.addEventListener("click", function(e){
         e.stopPropagation();
         var tb = e.target.closest("[data-tc]");
         if(tb && tb.tagName !== "INPUT"){ mark(); S.settings.testColor = tb.dataset.tc; $$("[data-tc]", w).forEach(function(b){ b.classList.toggle("on", b === tb); }); render(); queueSave(); return; }
         var sw = e.target.closest("[data-sw]");
-        if(sw){ var row = sw.closest(".pt-row"), i = +row.dataset.i; mark(); S.topics[i].color = sw.dataset.sw; $$("[data-sw]", row).forEach(function(b){ b.classList.toggle("on", b === sw); }); $('[data-f="color"]', row).value = sw.dataset.sw; render(); queueSave(); return; }
-        if(e.target.closest('[data-pt="add"]')){ mark(); S.topics.push({id:nid(), emoji:"⭐", name:"New topic", color:SWATCHES[S.topics.length % SWATCHES.length]}); w.innerHTML = draw(); render(); queueSave(); toast("Added a topic. Pick it from any day's ⋯ menu."); }
+        if(sw){ var row = sw.closest(".pt-row"), i = +row.dataset.i; mark(); S.topics[i].unit = sw.dataset.sw; w.innerHTML = draw(); render(); queueSave(); return; }
+        if(e.target.closest('[data-pt="add"]')){ mark(); S.topics.push({id:nid(), emoji:"⭐", name:"New topic", color:"#868e96", unit:"u0"}); w.innerHTML = draw(); render(); queueSave(); toast("Added a topic. Pick it from any day's ⋯ menu."); }
       });
     });
   }
@@ -861,7 +920,26 @@
     reload: function(){ location.reload(); },
     keepmine: function(){ saveNow(true); },
     retry: function(){ saveNow(true); },
-    signin: function(){ window.PS8Pass.teacherSignIn(); }
+    signin: function(){ window.PS8Pass.teacherSignIn(); },
+    pvtog: function(b){ var li = +b.dataset.li; pv.open[S.lessons[li].id] = !pvOpen(li); ed = null; render(); },
+    pvmode: function(b){ pv.mode = b.dataset.m; pv.open = {}; ed = null; store.set("lp-agenda", pv.mode); render(); },
+    eye: function(b){
+      var id = b.dataset.id, box = boxOf(id); if(!box) return; var on = !box.on; ed = null;
+      change(function(){ setAg(findItem(id).it, "on", on === box.auto ? null : on); }, on ? box.t + " is on the agenda." + (box.u ? "" : " It has no link for students.") : box.t + " is hidden from students.");
+    },
+    boxedit: function(b){ startEdit({id:b.dataset.id}, '.bx-ed [data-ag="t"]'); },
+    goaledit: function(b){ startEdit({day:b.dataset.l}, ".pv-goal [data-goal]"); },
+    boxdone: function(){ stopEdit(); },
+    boxpic: function(b){ var f = ed && findItem(ed.id); if(!f) return; setAg(f.it, "p", b.dataset.p); render(); queueSave(); },
+    boxmove: function(b){
+      var f = ed && findItem(ed.id); if(!f) return;
+      var by = +b.dataset.by, on = AG.boxesOf({items:f.list}).map(function(x){ return x.on; }), j = f.i + by;
+      while(f.list[j] && !on[j]) j += by;
+      if(!f.list[j]) return;
+      var x = f.list.splice(f.i, 1)[0]; f.list.splice(j, 0, x); render(); queueSave();
+    },
+    stdrm: function(b){ var l = ed && lessonOf(ed.day); if(!l) return; l.std = AG.dayOf(S, l).std.filter(function(c){ return c !== b.dataset.c; }); render(); queueSave(); },
+    agreset: function(b){ ed = null; change(function(){ var l = lessonOf(b.dataset.l); if(!l) return; delete l.goal; delete l.std; l.items.forEach(function(x){ delete x.ag; }); }, "This day's agenda is back to what was filled in by itself."); }
   };
 
   document.addEventListener("click", function(e){
@@ -878,6 +956,7 @@
       selShelf = shelf; active = null; paintSel(); return;
     }
     if(!editing && it && (!act || act.contains(it))) return;
+    if(t.closest(".pv") && !act) return; /* typing in a box, or the full page link */
     if(act && ACT[act.dataset.lpa] && !act.disabled){ e.preventDefault(); ACT[act.dataset.lpa](act, e); return; }
     if(!editing) return;
     var box = t.closest("[data-drop]") || (t.closest("[data-daybox]") && $("[data-drop]", t.closest("[data-daybox]")));
@@ -889,8 +968,19 @@
     var nt = e.target.closest("[data-note]"); if(nt && !e.target.closest(".x")){ e.preventDefault(); openNoteEdit(nt, null, nt.dataset.note); return; }
     var it = e.target.closest(".it[data-id]"); if(it && !e.target.closest(".acts")){ e.preventDefault(); var f = findItem(it.dataset.id); if(f) openEdit(it, f.c, f.it.id, Boolean(it.closest("[data-shelf-copy]"))); }
   });
+  // typing in the preview: kept as he types, drawn again when he is done
+  document.addEventListener("input", function(e){
+    var t = e.target; if(!S || !ed || !t.closest(".pv")) return;
+    if(t.hasAttribute("data-goal")){ var l = lessonOf(ed.day); if(l){ if(t.value.trim()) l.goal = t.value.replace(/\s+/g, " ").trim().slice(0, 400); else delete l.goal; queueSave(); } return; }
+    var f = t.dataset.ag && findItem(ed.id); if(!f) return;
+    var v = t.value.trim(), b = boxOf(ed.id);
+    setAg(f.it, t.dataset.ag, t.dataset.ag === "t" && v === b.own ? "" : v);
+    var live = $(".bx-live span", t.closest(".bx-ed")); if(live) live.outerHTML = words(boxOf(ed.id));
+    queueSave();
+  });
   document.addEventListener("change", function(e){
-    if(e.target.id === "lpEditSw"){ editing = e.target.checked; store.set("lp-editing", editing ? "on" : "off"); sel.clear(); active = null; closePop(); render(); }
+    if(e.target.hasAttribute("data-stdadd") && ed && e.target.value){ var l = lessonOf(ed.day); if(l){ l.std = AG.dayOf(S, l).std.concat(e.target.value).slice(0, 6); render(); queueSave(); } return; }
+    if(e.target.id === "lpEditSw"){ editing = e.target.checked; ed = null; store.set("lp-editing", editing ? "on" : "off"); sel.clear(); active = null; closePop(); render(); }
     if(e.target.id === "lpFile" && e.target.files && e.target.files[0]){
       var mode = e.target.dataset.mode;
       readPlanFile(e.target.files[0], function(p){
@@ -915,6 +1005,7 @@
   var pasteTimer = null;
   document.addEventListener("keydown", function(e){
     if(!S) return;
+    if(ed && e.target.closest && e.target.closest(".pv") && (e.key === "Escape" || (e.key === "Enter" && e.target.tagName === "INPUT"))){ e.preventDefault(); stopEdit(); return; }
     if(e.key === "Escape"){ if(!$("#lpPop").hidden){ closePop(); return; } if(!DLG.hidden){ closeCal(); return; } if(sel.size || active){ sel.clear(); active = null; paintSel(); } return; }
     if(typing(e.target)) return;
     var mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();

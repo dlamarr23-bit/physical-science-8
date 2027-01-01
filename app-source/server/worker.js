@@ -25,7 +25,9 @@
 //   - keeps the teacher's Assignment Launchpad list for that site's
 //     /launchpad page (/api/launchpad), which only the teacher can see
 //   - keeps the teacher's day-by-day lesson plans for that site's
-//     /lesson-plans page (/api/lesson-plans), which only the teacher can see
+//     /lesson-plans page (/api/lesson-plans), which only the teacher can see,
+//     and gives students each day's agenda from them (/api/agenda: today and
+//     earlier only, and only what he shows; the rules are in agenda.js)
 //   - keeps the Extra Credit book list for that site's /extra-credit page
 //     (/api/extra-credit-books: anyone reads it, only the teacher changes it)
 //   - keeps the class calendar for that site's /calendar page
@@ -593,6 +595,8 @@ async function api(request, env, url, ctx) {
   if (a === 'extra-credit-books' && !b && method === 'GET') return getExtraCreditBooks(env);
   // The class calendar: anyone may read the school years the teacher shows (only the teacher changes it, below).
   if (a === 'calendar' && !b && method === 'GET') return getCalendar(request, env);
+  // The daily agenda, made from the teacher's Lesson Plans: today and the days before it, never a day that has not come yet.
+  if (a === 'agenda' && !b && method === 'GET') return getAgenda(env);
   // A review game's Google Sheet sends its students' points (with the key from the teacher's Leaderboard page).
   if (a === 'review' && b === 'results' && !c && method === 'POST') return reviewResults(request, env);
   // The teacher's Class List Google Sheet sends the class list (with the Class list key from the Leaderboard page).
@@ -876,6 +880,15 @@ async function getLessonPlans(env) {
   return json({ plan: (saved && saved.plan) || null, saved: (saved && saved.saved) || 0 });
 }
 
+// The /agenda page (Donny, 2026-12-31): what students see of the plan. Anyone may read it, so agendaFor (agenda.js) leaves
+// out every later day, his notes, and every link that is not switched on. "Today" is the day in California.
+async function getAgenda(env) {
+  const kept = env.FLASHCARDS ? await env.FLASHCARDS.get('lesson-plans', 'json') : null;
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  if (!kept || !kept.plan) return json({ today, days: [], off: [], first: '', last: '', next: '' });
+  return json(agendaRules.agendaFor(kept.plan, today));
+}
+
 async function getLessonPlansEarlier(env) {
   const saved = await env.FLASHCARDS.get('lesson-plans-earlier', 'json');
   return json({ plan: (saved && saved.plan) || null, saved: (saved && saved.saved) || 0 });
@@ -917,13 +930,16 @@ function cleanLessonPlan(p) {
       // ic: the icon he picked for it (an id from icons below); n: his note on it (Donny 2026-12-01)
       if (id(x.ic)) it.ic = id(x.ic);
       if (text(x.n, 1000).trim()) it.n = text(x.n, 1000).trim();
+      // ag: what he changed on its box on the agenda (agenda.js)
+      const ag = agendaRules.cleanAg(x.ag);
+      if (ag) it.ag = ag;
       return it;
     })
     .filter((x) => x && x.id && (x.t || x.u));
   const topics = (Array.isArray(p.topics) ? p.topics.slice(0, 80) : [])
-    .map((t) => (t && typeof t === 'object' ? { id: id(t.id), emoji: text(t.emoji, 16), name: text(t.name, 120).trim(), color: /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : '#868e96' } : null))
+    .map((t) => (t && typeof t === 'object' ? { id: id(t.id), emoji: text(t.emoji, 16), name: text(t.name, 120).trim(), color: /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : '#868e96', ...(/^u[0-6]$/.test(t.unit || '') ? { unit: t.unit } : {}) } : null))
     .filter((t) => t && t.id && t.name);
-  const lessons = p.lessons.slice(0, 400).map((l) => (l && typeof l === 'object' ? { id: id(l.id), topic: id(l.topic), items: items(l.items, 120) } : null))
+  const lessons = p.lessons.slice(0, 400).map((l) => (l && typeof l === 'object' ? { id: id(l.id), topic: id(l.topic), items: items(l.items, 120), ...agendaRules.cleanDay(l) } : null))
     .filter((l) => l && l.id);
   const cal = {};
   for (const [y, c] of Object.entries(p.cal).slice(0, 40)) {

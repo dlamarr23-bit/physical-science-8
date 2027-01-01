@@ -136,8 +136,8 @@ button{ font-family:inherit; }
   padding:7px 7px; border-radius:999px; color:var(--ink-soft); font-weight:600; font-size:.83rem; white-space:nowrap;
 }
 .topbar nav.inline-links a:hover, .topbar nav.inline-links a.active{ background:var(--accent-tint); color:var(--accent-dark); text-decoration:none; }
-/* squeezed: then the links drop to their own row */
-@media (max-width:960px){
+/* squeezed: then the links drop to their own row (1095 since Agenda joined them, 2026-12-31) */
+@media (max-width:1095px){
   .topbar-inner{ flex-wrap:wrap; row-gap:6px; }
   .topbar nav.inline-links{ order:3; width:100%; margin-left:0; }
 }
@@ -147,7 +147,7 @@ button{ font-family:inherit; }
   .topbar-inner{ padding:6px 20px; column-gap:10px; row-gap:4px; }
   .brand{ flex:1 1 0; }
   .menu-btn{ padding:7px 12px; font-size:.85rem; }
-  .topbar nav.inline-links{ max-width:460px; margin:0 auto; justify-content:space-between; gap:0; }
+  .topbar nav.inline-links{ max-width:620px; margin:0 auto; justify-content:space-between; gap:0; }
   .topbar nav.inline-links a{ padding:6px 7px; font-size:clamp(.74rem,3.4vw,.86rem); }
 }
 /* small phones: Contents is just its icon (the button keeps its name for screen readers) and the school line
@@ -158,8 +158,8 @@ button{ font-family:inherit; }
   .menu-btn::before{ content:"\2630"; font-size:1.05rem; line-height:1.2; }
   .brand small{ display:none; }
 }
-/* since Calendar joined the links (2026-12-31) they need two short rows on most phones */
-@media (max-width:490px){ .topbar nav.inline-links{ flex-wrap:wrap; justify-content:center; } }
+/* since Calendar and Agenda joined the links (2026-12-31) they need two short rows on phones */
+@media (max-width:660px){ .topbar nav.inline-links{ flex-wrap:wrap; justify-content:center; } }
 
 /* ---------------- Class Pass button and its menu (pass-menu.js) ---------------- */
 .cp-menu{ position:relative; flex:none; }
