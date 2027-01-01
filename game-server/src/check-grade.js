@@ -1,6 +1,6 @@
 // MADE BY class-tools scripts/test-fast.js (npm run build there) from the assignments program's own grading code. Never edit this file.
 // It grades one pressed "Check answer" for checkroom.js. There is no answer key in it: the questions are only in the room.
-export const GRADER = '96fff27a894a';
+export const GRADER = '4770e7160e02';
 // The MD5 the program uses to keep a long answer short (scHash). The letters outside plain English are handled as Google does it: UTF-8.
 function scHash(s) {
   const b = new TextEncoder().encode(String(s)), n = ((b.length + 8) >> 6) + 1, w = new Int32Array(n * 16), K = scHash.K || (scHash.K = Int32Array.from({ length: 64 }, (_, i) => Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) | 0));
@@ -742,7 +742,7 @@ function scLsText(item, a) {
   if (t === 'number') return String(a).slice(0, 40).trim();
   if (t === 'choice' || t === 'poll') {
     var picks = typeof a === 'string' ? scTrPicks(item, a) : [].concat(a).map(Number).filter(function (k, i, l) { return k >= 0 && k < m.o.length && Math.floor(k) === k && l.indexOf(k) === i; }).sort(function (x, y) { return x - y; });
-    if (t === 'choice' || !m.m) picks = picks.slice(0, 1);
+    if (!m.m) picks = picks.slice(0, 1);
     return picks.map(function (k) { return k + 1; }).join(',');
   }
   if (t === 'drag') {
@@ -756,8 +756,8 @@ function scLsValue(item, text) {
   var t = item.mark.t;
   text = String(text || '');
   if (!text) return null;
-  if (t === 'choice') return Number(text.split(',')[0]) - 1;
-  if (t === 'poll') return text.split(',').map(function (x) { return Number(x) - 1; });
+  if (t === 'choice' && !item.mark.m) return Number(text.split(',')[0]) - 1;
+  if (t === 'choice' || t === 'poll') return text.split(',').map(function (x) { return Number(x) - 1; });
   if (t === 'drag') return text.split(';').map(function (p) { p = p.split(','); return { x: Number(p[0]), y: Number(p[1]), on: p[2] === '1' }; });
   if (t === 'draw') return parseInt(text, 10) || 0;
   return text;
@@ -790,6 +790,7 @@ function cpMarkClean(m) {
     out.o = list(m.o, L.opts);
     out.c = (Array.isArray(m.c) ? m.c : []).map(Number).filter(function (i, k, a) { return i >= 0 && i < out.o.length && Math.floor(i) === i && a.indexOf(i) === k; }).sort();
     out.r = !!m.r && out.c.length > 0;
+    if (m.m) out.m = true;
   }
   if (t === "poll") { out.o = list(m.o, L.pollOpts); out.m = !!m.m; }
   if (t === "draw") out.k = cpMarkInt_(m.k, L.marks, 3);
@@ -810,6 +811,10 @@ function cpMarkNumber_(s) {
   var n = Number(s);
   return isFinite(n) ? n : null;
 }
+function cpPicksRight(m, a) {
+  var p = (Array.isArray(a) ? a : a == null || a === "" ? [] : [a]).map(Number).filter(function (i, k, l) { return i >= 0 && i < m.o.length && l.indexOf(i) === k; });
+  return p.length > 0 && p.every(function (i) { return m.c.indexOf(i) !== -1; }) && (!m.m || p.length === m.c.length);
+}
 function cpAnswerCounts(m, a) {
   m = cpMarkClean(m);
   if (!cpMarkIsQuestion(m)) return { ok: false, why: "" };
@@ -826,9 +831,8 @@ function cpAnswerCounts(m, a) {
     return right ? { ok: true, why: "" } : { ok: false, why: "Only a correct answer counts on this slide." };
   }
   if (m.t === "choice") {
-    var i = Number(a);
-    if (!(i >= 0 && i < m.o.length)) return { ok: false, why: "Pick an answer." };
-    return !m.r || m.c.indexOf(i) !== -1 ? { ok: true, why: "" } : { ok: false, why: "Only a correct answer counts on this slide." };
+    if (!(Array.isArray(a) ? a : [a]).some(function (i) { i = Number(i); return i >= 0 && i < m.o.length; })) return { ok: false, why: "Pick an answer." };
+    return !m.r || cpPicksRight(m, a) ? { ok: true, why: "" } : { ok: false, why: m.m ? "Pick all the right answers and no wrong ones. Only that counts on this slide." : "Only a correct answer counts on this slide." };
   }
   if (m.t === "poll") {
     var picks = (Array.isArray(a) ? a : [a]).map(Number).filter(function (k) { return k >= 0 && k < m.o.length; });
