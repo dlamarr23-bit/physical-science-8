@@ -226,7 +226,7 @@ var CP_ART = (function () {
 // A mark (short keys, since it lives in the notes):
 //   text   { t, w: words needed, st: [sentence starters] }
 //   number { t, a: [accepted numbers as text], r: must be right }
-//   choice { t, o: [options], c: [indexes of correct options], r: must be right }
+//   choice { t, o: [options], c: [indexes of correct options], r: must be right, m: true = can pick more than one (2027-01-01; left out when not) }
 //   poll   { t, o: [options], m: can pick more than one }
 //   draw   { t, k: marks (strokes) needed }
 //   drag   { t, i: [{ s: dot|star|check|x|arrow|word, c: "#rrggbb", w: words on a word label }] }
@@ -272,6 +272,7 @@ function cpMarkClean(m) {
     out.o = list(m.o, L.opts);
     out.c = (Array.isArray(m.c) ? m.c : []).map(Number).filter(function (i, k, a) { return i >= 0 && i < out.o.length && Math.floor(i) === i && a.indexOf(i) === k; }).sort();
     out.r = !!m.r && out.c.length > 0;
+    if (m.m) out.m = true;
   }
   if (t === "poll") { out.o = list(m.o, L.pollOpts); out.m = !!m.m; }
   if (t === "draw") out.k = cpMarkInt_(m.k, L.marks, 3);
@@ -333,7 +334,7 @@ function cpPearDeck(notes) {
     var o = opts("Your current options are") || [], right = opts("Correct options are") || [];
     var c = right.map(function (r) { return o.indexOf(r); }).filter(function (i) { return i >= 0; });
     if (!o.length) o = ["Option 1", "Option 2"];
-    return c.length ? cpMarkClean({ t: "choice", o: o, c: c, r: false }) : cpMarkClean({ t: "poll", o: o, m: false });
+    return c.length ? cpMarkClean({ t: "choice", o: o, c: c, r: false, m: c.length > 1 }) : cpMarkClean({ t: "poll", o: o, m: false });
   }
   return { t: "none" };
 }
@@ -345,7 +346,7 @@ function cpMarkSummary(m, slideNum) {
   var n = CP_MARK_NAMES[m.t];
   if (m.t === "text") return n + ". At least " + m.w + " word" + (m.w === 1 ? "" : "s") + "." + (m.st.length ? " Starters: " + m.st.join(" / ") : "");
   if (m.t === "number") return n + "." + (m.a.length ? " Right answer" + (m.a.length > 1 ? "s: " : ": ") + m.a.join(", ") + "." : "") + (m.r ? " Must be right." : " Any number counts.");
-  if (m.t === "choice") return n + ". " + m.o.map(function (o, i) { return o + (m.c.indexOf(i) !== -1 ? " (correct)" : ""); }).join(", ") + "." + (m.r ? " Must be right." : " Any pick counts.");
+  if (m.t === "choice") return n + ". " + m.o.map(function (o, i) { return o + (m.c.indexOf(i) !== -1 ? " (correct)" : ""); }).join(", ") + "." + (m.m ? " Can pick more than one." : "") + (m.r ? " Must be right." : " Any pick counts.");
   if (m.t === "poll") return n + ". " + m.o.join(", ") + "." + (m.m ? " Pick any." : "");
   if (m.t === "draw") return n + ". At least " + m.k + " mark" + (m.k === 1 ? "" : "s") + ".";
   if (m.t === "drag") return n + ". " + m.i.map(function (x) { return x.s === "word" ? '"' + x.w + '"' : x.s; }).join(", ") + ".";
@@ -431,6 +432,12 @@ function cpDressAsks(page, mark, W, H, newId, keepPear) {
   return { asks: asks, pear: pear, banner: !!want && !has };
 }
 
+/** A Choice's pick (or picks) against its right answers. When students can pick more than one: every right one and no wrong one. */
+function cpPicksRight(m, a) {
+  var p = (Array.isArray(a) ? a : a == null || a === "" ? [] : [a]).map(Number).filter(function (i, k, l) { return i >= 0 && i < m.o.length && l.indexOf(i) === k; });
+  return p.length > 0 && p.every(function (i) { return m.c.indexOf(i) !== -1; }) && (!m.m || p.length === m.c.length);
+}
+
 /** Does this answer count for the participation grade? Returns { ok, why } (why = what the student still needs). */
 function cpAnswerCounts(m, a) {
   m = cpMarkClean(m);
@@ -448,9 +455,8 @@ function cpAnswerCounts(m, a) {
     return right ? { ok: true, why: "" } : { ok: false, why: "Only a correct answer counts on this slide." };
   }
   if (m.t === "choice") {
-    var i = Number(a);
-    if (!(i >= 0 && i < m.o.length)) return { ok: false, why: "Pick an answer." };
-    return !m.r || m.c.indexOf(i) !== -1 ? { ok: true, why: "" } : { ok: false, why: "Only a correct answer counts on this slide." };
+    if (!(Array.isArray(a) ? a : [a]).some(function (i) { i = Number(i); return i >= 0 && i < m.o.length; })) return { ok: false, why: "Pick an answer." };
+    return !m.r || cpPicksRight(m, a) ? { ok: true, why: "" } : { ok: false, why: m.m ? "Pick all the right answers and no wrong ones. Only that counts on this slide." : "Only a correct answer counts on this slide." };
   }
   if (m.t === "poll") {
     var picks = (Array.isArray(a) ? a : [a]).map(Number).filter(function (k) { return k >= 0 && k < m.o.length; });
@@ -468,7 +474,7 @@ function cpAnswerCounts(m, a) {
 }
 
 if (typeof module !== "undefined") module.exports = { cpMarkNew: cpMarkNew, cpMarkClean: cpMarkClean, cpMarkRead: cpMarkRead, cpPearDeck: cpPearDeck,
-  cpMarkSummary: cpMarkSummary, cpMarkWrite: cpMarkWrite, cpPearBarCut: cpPearBarCut, cpPearBar: cpPearBar, cpDressAsks: cpDressAsks, CP_BANNER_WORDS: CP_BANNER_WORDS, cpAnswerCounts: cpAnswerCounts, cpMarkIsQuestion: cpMarkIsQuestion };
+  cpMarkSummary: cpMarkSummary, cpMarkWrite: cpMarkWrite, cpPearBarCut: cpPearBarCut, cpPearBar: cpPearBar, cpDressAsks: cpDressAsks, CP_BANNER_WORDS: CP_BANNER_WORDS, cpAnswerCounts: cpAnswerCounts, cpPicksRight: cpPicksRight, cpMarkIsQuestion: cpMarkIsQuestion };
 /*@@MARKS-END*/
 </script>
 <script>
@@ -796,13 +802,13 @@ function drawNumber(c, s) {
   inp.addEventListener("blur", function () { saveNow(s.id); });
   c.appendChild(inp);
 }
-/** Choice (one pick) and Poll (one, or several when the teacher allowed it). */
+/** Choice and Poll: one pick, or several when the teacher allowed it. */
 function drawChoices(c, s, m, value, onPick) {
-  var many = m.t === "poll" && m.m;
-  c.appendChild(el("p", "ask", m.t === "choice" ? "Pick one answer." : many ? "Vote: pick as many as you like." : "Vote: pick one."));
-  var box = el("div", "choices"), picks = many ? [].concat(value || []) : value;
+  var many = !!m.m;
+  c.appendChild(el("p", "ask", m.t === "choice" ? (many ? "Pick all the right answers. There can be more than one." : "Pick one answer.") : many ? "Vote: pick as many as you like." : "Vote: pick one."));
+  var box = el("div", "choices"), picks = many ? [].concat(value == null || value === "" ? [] : value).map(Number) : value;
   (m.o || []).forEach(function (o, i) {
-    var on = many ? picks.indexOf(i) !== -1 : (m.t === "poll" ? [].concat(picks == null ? [] : picks)[0] === i : Number(picks) === i && picks !== "" && picks != null);
+    var on = many ? picks.indexOf(i) !== -1 : [].concat(picks == null || picks === "" ? [] : picks).map(Number)[0] === i;
     var b = btn("", "choice" + (on ? " on" : ""), function () {
       if (!canAnswer()) return;
       var v;
@@ -829,7 +835,7 @@ function drawAnswerSlide(c, s) {
   c.appendChild(el("p", "ask", "Compare the answer on the slide with yours. You can go back and add to your answer."));
   var q = S.slides[idxOf(s.mark.f)];
   if (s.check) {
-    var k = el("div", "check " + (s.check.right ? "right" : "wrong"), "You answered: " + s.check.picked + (s.check.right ? ". That matches ✓" : ". That doesn't match. Look at why."));
+    var k = el("div", "check " + (s.check.right ? "right" : "wrong"), "You answered: " + s.check.picked + (s.check.right ? ". That matches ✓" : s.check.some ? ". Part of that matches. Look at why." : ". That doesn't match. Look at why."));
     c.appendChild(k);
   } else if (q && A[q.id] != null && A[q.id] !== "") {
     c.appendChild(el("div", "check", "Your answer: " + answerWords(q, A[q.id])));
@@ -838,8 +844,7 @@ function drawAnswerSlide(c, s) {
 }
 function answerWords(q, v) {
   var m = q.mark;
-  if (m.t === "choice") return m.o[Number(v)] || "";
-  if (m.t === "poll") return [].concat(v).map(function (k) { return m.o[k]; }).join(", ");
+  if (m.t === "choice" || m.t === "poll") return [].concat(v).map(function (k) { return m.o[k]; }).join(", ");
   if (m.t === "draw") return "your drawing";
   if (m.t === "drag") return "where you put the pieces";
   return String(v);

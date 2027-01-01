@@ -195,7 +195,7 @@
           return '<div class="qe-ln' + (ok ? ' right' : '') + '">' + (m.t === 'choice' ? '<button type="button" class="qe-ok' + (ok ? ' on' : '') + '" data-act="right" data-i="' + i + '" aria-pressed="' + ok + '" aria-label="Choice ' + letter(i) + ' is right">' + I.ok + '</button>' : '') + '<span class="qe-lt">' + letter(i) + '</span><input class="qe-in qe-lb" type="text" maxlength="120" data-ch="' + i + '" value="' + esc(x) + '" placeholder="Type a choice" aria-label="Choice ' + letter(i) + '">' +
             (m.o.length < 3 || (r.done && i < was) ? '' : '<button type="button" class="qe-x" data-act="chdel" data-i="' + i + '" aria-label="Take out choice ' + letter(i) + '">×</button>') + '</div>';
         }).join('') + '</div>' + (m.o.length < most ? '<button type="button" class="qe-plus" data-act="chadd">+ Add a choice</button>' : '');
-        h += m.t === 'choice' ? tick('r', m.r, 'Only the right choice counts for points') : tick('m', m.m, 'Students can pick more than one');
+        h += tick('m', m.m, 'Students can pick more than one') + (m.t === 'choice' ? tick('r', m.r, m.m ? 'Only all the right choices together count for points' : 'Only the right choice counts for points') : '');
       }
       if (m.t === 'text') h += '<div class="qe-row"><label class="qe-ptsin">At least <input type="number" min="1" max="60" data-mk="w" value="' + m.w + '" aria-label="Words needed"> words</label></div>' + sub('Sentence starters', 'one on each line, up to 6') + '<textarea class="qe-in box" rows="2" data-mk="st" placeholder="Like: I think that" aria-label="Sentence starters">' + esc(m.st.join('\n')) + '</textarea>';
       if (m.t === 'number') h += sub('Right answers', 'one on each line. Leave it empty if any number is fine') + '<textarea class="qe-in box" rows="1" data-mk="a" placeholder="Like: 15" aria-label="Right answers">' + esc(m.a.join('\n')) + '</textarea>' + tick('r', m.r, 'Only a right number counts for points');
@@ -213,7 +213,7 @@
     }
     function tick(k, on, t) { return '<div><label class="qe-chk"><input type="checkbox" data-mk="' + k + '"' + (on ? ' checked' : '') + '> ' + t + '</label></div>'; }
     function markClosed(m) {
-      if (m.t === 'choice' || m.t === 'poll') return choicesClosed(m.o.map(function (x, i) { return { v: x, ok: m.t === 'choice' && m.c.indexOf(i) !== -1 }; }));
+      if (m.t === 'choice' || m.t === 'poll') return choicesClosed(m.o.map(function (x, i) { return { v: x, ok: m.t === 'choice' && m.c.indexOf(i) !== -1 }; })) + (m.m ? '<p class="se-say">Students can pick more than one</p>' : '');
       return '<p class="se-say"><b>' + MARKS.filter(function (x) { return x[0] === m.t; })[0][1] + '</b> ' + (m.t === 'text' ? 'At least ' + many(m.w, 'word') + (m.st.length ? '. Starters: ' + esc(m.st.join(' / ')) : '') : m.t === 'number' ? (m.a.length ? 'Right answer: ' + esc(m.a.join(' or ')) : 'Any number') : m.t === 'draw' ? 'At least ' + many(m.k, 'mark') + ' with the pen' : m.t === 'drag' ? m.i.map(function (x) { return x.s === 'word' ? '"' + esc(x.w) + '"' : x.s; }).join(', ') : m.t === 'answer' && byU(m.f) ? 'for slide ' + byU(m.f).slide : '') + '</p>';
     }
     function slidePic(r) { return V ? '' : r.pic ? '<div class="se-slide" data-slide="' + esc(r.u) + '">' + (pics[r.u] ? '<img src="' + pics[r.u] + '" alt="Slide ' + r.slide + '"' + (r.cut ? ' style="clip-path:inset(0 0 ' + Math.round(r.cut * 100) + '% 0)"' : '') + '>' : '<span>Slide ' + r.slide + '</span>') + '</div>' : ''; }
@@ -667,6 +667,7 @@
         else if (k === 't') { r.now = fresh(t.value, m); return edited(r, true); }
         else if (k === 'st' || k === 'a') m[k] = t.value.split('\n').map(function (x) { return x.trim(); }).filter(String);
         else if (k === 'w' || k === 'k') { v = Math.round(+t.value); if (v >= 1) m[k] = Math.min(v, k === 'w' ? 60 : 30); }
+        else if (k === 'm' && m.t === 'choice') { if (t.checked) m.m = true; else delete m.m; return edited(r, true); }
         else if (k === 'r' || k === 'm') m[k] = t.checked;
         else if (k === 'f') m.f = t.value;
         return edited(r);
@@ -752,7 +753,7 @@
         remember(r, ''); r.refused = '';
         if (isLive()) {
           var m = r.now;
-          if (act === 'right') { var p = m.c.indexOf(i); if (p === -1) m.c.push(i); else m.c.splice(p, 1); m.c.sort(); if (!m.c.length) m.r = false; }
+          if (act === 'right') { var p = m.c.indexOf(i); if (p === -1) m.c.push(i); else m.c.splice(p, 1); m.c.sort(); if (!m.c.length) m.r = false; if (p === -1 && m.c.length === 2) m.m = true; else if (m.c.length < 2) delete m.m; }   // two right ones: students can pick both
           else if (m.t === 'drag') { if (act === 'chadd') m.i.push({ s: 'dot', c: COLORS[m.i.length % COLORS.length][0], w: '' }); else m.i.splice(i, 1); }
           else if (act === 'chadd') m.o.push('');
           else { m.o.splice(i, 1); if (m.c) m.c = m.c.filter(function (x) { return x !== i; }).map(function (x) { return x > i ? x - 1 : x; }); }
