@@ -67,7 +67,7 @@
      together) is tried again a little later, three times. */
   function api(body, tries) {
     tries = tries || 0;
-    if (!APP_URL) return Promise.resolve({ error: 'setup', message: 'Tests are not set up on this website yet. Tell your teacher.' });
+    if (!APP_URL) return Promise.resolve({ error: 'setup', message: 'Assignments are not set up on this website yet. Tell your teacher.' });
     return fetch(APP_URL, { method: 'POST', body: JSON.stringify(body), credentials: 'omit', redirect: 'follow' })
       .then(function (res) { return res.json(); })
       .then(function (r) {
@@ -188,7 +188,7 @@
       if (c && c.email) remember(c.email);
       if (r.opened && (!r.opened.error || r.opened.error === 'missing')) early = { at: Date.now(), who: r.pass, p: Promise.resolve(r.opened) };
       return s;
-    }, function () { note = 'The tests did not answer. Check the internet connection and try again.'; return null; });
+    }, function () { note = 'The assignments did not answer. Check the internet connection and try again.'; return null; });
   }
 
   /* ---------- ready ---------- */

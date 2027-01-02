@@ -298,7 +298,7 @@
     /* Questions: one question, every student */
     function questionsTab() {
       var it = item(RS.qid) || RS.data.items[0];
-      if (!it) return '<div class="rs-empty">This test has no questions.</div>';
+      if (!it) return '<div class="rs-empty">This assignment has no questions.</div>';
       var h = '<div class="rs-strip">';
       RS.data.items.forEach(function (x) {
         var s = qStats(x);

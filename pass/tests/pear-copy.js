@@ -69,14 +69,14 @@
   }
 
   if (!/(^|\.)(peardeck|edulastic)\.com$/i.test(location.hostname)) {
-    say(['This button works on Pear Assessment. Open one of your tests there (Test library, then click the test), then click ', ['Copy from Pear'], ' again.']);
+    say(['This button works on Pear Assessment. Open one of your assessments there (Test library, then click the test), then click ', ['Copy from Pear'], ' again.']);
     return;
   }
   var path = location.pathname + location.hash;
   var at = path.indexOf('/tests/'), ids = (at === -1 ? '' : path.slice(at)).match(/[0-9a-f]{24}/g);
   var id = ids && ids[0];
   if (!id) {
-    say(['Open the test first: in Pear, go to your Test library and click the test so it opens (its Review page). Then click ', ['Copy from Pear'], ' again.']);
+    say(['Open the assessment first: in Pear, go to your Test library and click the assessment so it opens (its Review page). Then click ', ['Copy from Pear'], ' again.']);
     return;
   }
   var tok = '';
@@ -85,16 +85,16 @@
     var key = keys.filter(function (k) { return /role:teacher/.test(k); })[0] || keys[0];
     tok = key ? localStorage.getItem(key) || '' : '';
   } catch (e) { tok = ''; }
-  if (!tok) { say('Pear isn\'t signed in on this tab. Sign in to Pear, open the test, then try again.', null, true); return; }
+  if (!tok) { say('Pear isn\'t signed in on this tab. Sign in to Pear, open the assessment, then try again.', null, true); return; }
 
-  say('Reading the test from Pear...', [['Close', close]]);
+  say('Reading the assessment from Pear...', [['Close', close]]);
   fetch('/api/test/' + id + '?data=true&requestLatest=true', { headers: { Authorization: tok }, credentials: 'include' }).then(function (r) {
-    if (r.status === 401 || r.status === 403) throw new Error('Pear wouldn\'t share this test with this sign-in. Reload the Pear page, then try again.');
-    if (!r.ok) throw new Error('Pear didn\'t send the test (error ' + r.status + '). Reload the Pear page, then try again.');
+    if (r.status === 401 || r.status === 403) throw new Error('Pear wouldn\'t share this assessment with this sign-in. Reload the Pear page, then try again.');
+    if (!r.ok) throw new Error('Pear didn\'t send the assessment (error ' + r.status + '). Reload the Pear page, then try again.');
     return r.json();
   }).then(function (j) {
     var t = j && (j.result || j);
-    if (!t || !Array.isArray(t.itemGroups)) throw new Error('Pear sent something that isn\'t a test. Open the test\'s Review page, then try again.');
+    if (!t || !Array.isArray(t.itemGroups)) throw new Error('Pear sent something that isn\'t an assessment. Open the assessment\'s Review page, then try again.');
     var slim = JSON.parse(JSON.stringify({ title: t.title, itemGroups: t.itemGroups.map(function (g) {
       return { groupName: g.groupName, items: (g.items || []).map(function (it) {
         return { itemLevelScoring: it.itemLevelScoring, itemLevelScore: it.itemLevelScore, maxScore: it.maxScore, data: { questions: (it.data && it.data.questions) || [], resources: (it.data && it.data.resources) || [] } };
@@ -102,8 +102,8 @@
     }) }, function (k, v) { return DROP.indexOf(k) !== -1 ? undefined : v; }));
     var n = 0;
     slim.itemGroups.forEach(function (g) { g.items.forEach(function (it) { it.data.questions.forEach(function (q) { if (q && !/^(passage|sectionLabel|text|video|protractor|calculator|ruler)$/.test(q.type)) n++; }); }); });
-    if (!n) throw new Error('This test has no questions yet.');
-    var title = String(t.title || 'this test').replace(/\s+/g, ' ').trim();
+    if (!n) throw new Error('This assessment has no questions yet.');
+    var title = String(t.title || 'this assessment').replace(/\s+/g, ' ').trim();
     var w = null;
     var ready = function () {
       say([[title], ': ' + n + ' question' + (n === 1 ? '' : 's') + ' ready.'], [['Close', close], ['Open on my Launchpad', open]]);
@@ -112,12 +112,12 @@
       w = window.open(PAGE, '_blank');   // always a new tab, so it always knows this Pear tab opened it
       if (!w) { say('Chrome kept the new tab from opening. Click Open on my Launchpad again.', [['Close', close], ['Open on my Launchpad', open]], true); return; }
       // Signing in leaves that page, and the new tab may forget this one, so the test can't always go over by itself then: click again
-      say(['Your Launchpad is opening in a new tab and the test goes over by itself. If it asks you to sign in, sign in, then come back here and click ', ['Open on my Launchpad'], ' again.'], [['Close', close], ['Open on my Launchpad', open]]);
+      say(['Your Launchpad is opening in a new tab and the assessment goes over by itself. If it asks you to sign in, sign in, then come back here and click ', ['Open on my Launchpad'], ' again.'], [['Close', close], ['Open on my Launchpad', open]]);
     };
     window.__ps8PearListen = function (e) {
       if (e.origin !== HOME || !w || e.source !== w || !e.data || typeof e.data !== 'object') return;
       if (e.data.ps8Pear === 'ready') w.postMessage({ ps8Pear: 'test', from: 'pear', test: slim }, HOME);
-      else if (e.data.ps8Pear === 'got') say([[title], ' went over. Finish there: check the name, then click Make the test. You can close this box.'], [['Close', close]]);
+      else if (e.data.ps8Pear === 'got') say([[title], ' went over. Finish there: check the name, then click Make the assessment. You can close this box.'], [['Close', close]]);
     };
     window.addEventListener('message', window.__ps8PearListen);
     ready();

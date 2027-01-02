@@ -28,7 +28,9 @@ html.night .sck-ts{ --ts-go:#2f8a5c; --ts-warn:#f5cf7d; --ts-warn-bg:rgba(242,17
 /* the teacher's bar */
 .sck-ts-tbar{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; padding:5px 12px; margin:8px auto; max-width:900px; border-radius:4px; background:var(--ts-blue-bg); border:1px solid var(--ts-blue); color:var(--ink); font-size:.88rem; }
 .sck-ts-app .sck-ts-tbar{ margin:0; border-radius:0; max-width:none; border-width:0 0 1px; }
+.sck-ts-tbar.named{ max-width:none; margin:8px; }   /* one line, with the classwork's name in it */
 .sck-ts-ttag{ font-weight:800; color:var(--ts-blue); }
+.sck-ts-tname{ font-weight:700; overflow-wrap:anywhere; }
 .sck-ts-tgrow{ flex:1 1 200px; color:var(--ink-soft); display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; }
 .sck-ts-tchips{ display:inline-flex; flex-wrap:wrap; gap:6px; }
 .sck-ts-problems{ max-width:900px; margin:0 auto 12px; padding:10px 14px; border-radius:4px; background:var(--ts-warn-bg); border:1px solid var(--ts-warn); color:var(--ink); font-size:.9rem; }

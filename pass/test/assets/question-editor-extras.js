@@ -46,7 +46,7 @@
     function ans(r, k) {
       if (k === 'stars') {
         var link = get(r, LINK).trim(), now = X.pan().own ? 'own' : gameOf(link), h = '';
-        if (!X.work()) h += '<p class="qe-tip bad">Star games only work in Classwork. On a test, students can\'t play this and it counts 0 points.</p>';
+        if (!X.work()) h += '<p class="qe-tip bad">Star games only work in Classwork. On an assessment, students can\'t play this and it counts 0 points.</p>';
         h += X.sub('Which game', 'its stars are the points: 5 stars on every level = every point') + '<div class="qe-lns">' + GAMES.concat([['own', 'Another game', 'a star game from your sim library']]).map(function (g) {
           return '<button type="button" class="qe-xgame' + (g[0] === now ? ' on' : '') + '" data-qe="xgame" data-v="' + g[0] + '" aria-pressed="' + (g[0] === now) + '"><b>' + g[1] + '</b><span>' + g[2] + '</span></button>';
         }).join('') + '</div>';
@@ -252,7 +252,7 @@
       if (readAreas(get(AREAS)).length < 2) return ['Draw at least 2 areas on the picture, a right one and a wrong one'];
       return get('Right choice').trim() ? [] : ['No right area picked yet'];
     }
-    if (k === 'stars') return work ? gameOk(get(LINK)) ? [] : ['This link isn\'t a game from your sim library, so students get the Atom Challenge'] : ['Star games only work in Classwork. On a test, students can\'t play this and it counts 0 points'];
+    if (k === 'stars') return work ? gameOk(get(LINK)) ? [] : ['This link isn\'t a game from your sim library, so students get the Atom Challenge'] : ['Star games only work in Classwork. On an assessment, students can\'t play this and it counts 0 points'];
     return [];
   };
 })();

@@ -87,7 +87,7 @@
     'Highlighter': 'Drag across any words to highlight them', 'Scratch pad': 'Draw or write on the page',
     'Magnifier': 'Make the words under the mouse bigger', 'Line reader': 'A strip that helps you read one line at a time',
     'Calculator': 'Open the calculator', 'Reference': 'Open the reference sheet', 'Break': 'Take a break. The clock stops.',
-    'Display': 'Change text size and colors', 'Check answer': 'See if this answer is right', 'Hint': 'Show or hide a hint', 'Exit': 'Leave the test (your answers are saved)', 'Leave preview': 'Close the preview'
+    'Display': 'Change text size and colors', 'Check answer': 'See if this answer is right', 'Hint': 'Show or hide a hint', 'Exit': 'Leave the assessment (your answers are saved)', 'Leave preview': 'Close the preview'
   };
 
   function hashText(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -163,7 +163,7 @@
 
     // The label the teacher picked (2026-12-21): for Classwork, the page's own words say classwork where they say test.
     // Only the fixed words on this page go through here, never a question, a title or an answer.
-    function W(text) { return T.label === 'Classwork' ? text.replace(/\btest\b/g, 'classwork').replace(/\bTest\b/g, 'Classwork') : text; }
+    function W(text) { return T.label === 'Classwork' ? text.replace(/\b([Aa])n assessment\b/g, '$1 classwork').replace(/\bassessment\b/g, 'classwork').replace(/\bAssessment\b/g, 'Classwork') : text; }
     document.title = A.title + ' | ' + (T.label === 'Classwork' ? 'Classwork' : 'Assessment');
     var crumbLast = document.querySelector('.crumbs [aria-current]');
     if (crumbLast) {
@@ -346,13 +346,14 @@
       if (T.attempts > 1) box.appendChild(el('span', 'sck-ts-chip ' + (T.retakeSelf || T.retakesOpen ? 'sub' : 'idle'),
         T.retakeSelf ? 'Retakes: students start them' : T.retakesOpen ? 'Retakes open' : 'Retakes closed'));
     }
-    function teacherBar() {
+    function teacherBar(name) {
       if (!preview || embed) return;
-      root.appendChild(makeTbar());   // things to fix show on the Questions tab, not here (2026-12-15)
+      root.appendChild(makeTbar(name));   // things to fix show on the Questions tab, not here (2026-12-15)
     }
-    function makeTbar() {
+    function makeTbar(name) {
       var b = el('div', 'sck-ts-tbar');
       b.appendChild(el('span', 'sck-ts-ttag', 'Teacher preview'));
+      if (name && T.label === 'Classwork' && A.title) { b.classList.add('named'); b.appendChild(el('b', 'sck-ts-tname', A.title)); }   // beside the questions, where the name isn't on the page already (2027-01-01: Classwork, not an assessment)
       var mid = el('span', 'sck-ts-tgrow');
       mid.appendChild(el('span', 'sck-ts-tnote', 'This is what students see. Nothing you answer here is saved.'));
       b.appendChild(mid);
@@ -383,7 +384,7 @@
       teacherBar();
       var card = el('section', 'sck-ts-start');
       var top = el('div', 'sck-ts-starttop');
-      top.appendChild(el('span', 'sck-ts-type', T.label === 'Classwork' ? 'Classwork' : T.type || 'Test'));
+      top.appendChild(el('span', 'sck-ts-type', T.label === 'Classwork' ? 'Classwork' : T.type === 'Practice' ? 'Practice' : 'Assessments'));
       top.appendChild(whoBox());
       card.appendChild(top);
       card.appendChild(el('h1', 'sck-ts-title', A.title));
@@ -391,11 +392,11 @@
       // Directions, picture, numbers, tools and rules: test-cover.js draws them, for the start screen before Google answers too
       SCK_COVER.words(card, { A: A, T: T, intro: settings.intro, count: T.count || items.length, attempt: st.att || 0 });
       var started = !!st.started && !preview;
-      if (started) card.appendChild(el('p', 'sck-ts-resume', W('You started this test at ') + api.clock(st.started) + '. Your answers are saved' + (endAt ? ', and you have ' + mmss((endAt - now()) / 1000) + ' left.' : '.')));
+      if (started) card.appendChild(el('p', 'sck-ts-resume', W('You started this assessment at ') + api.clock(st.started) + '. Your answers are saved' + (endAt ? ', and you have ' + mmss((endAt - now()) / 1000) + ' left.' : '.')));
       var pwIn = null;
       if (T.password && !started && !embed) {
         var lab = el('label', 'sck-ts-pw');
-        lab.appendChild(el('span', null, W('Test password')));
+        lab.appendChild(el('span', null, W('Assessment password')));
         pwIn = el('input');
         pwIn.type = 'text'; pwIn.autocomplete = 'off'; pwIn.spellcheck = false;
         lab.appendChild(pwIn);
@@ -411,8 +412,8 @@
       notNow.href = preview ? '/pass/tests/#assignments' : (A.classroom || 'https://classroom.google.com/h');
       if (preview && window.parent !== window) notNow.target = '_top';
       if (preview) notNow.addEventListener('click', function (e) { if (window.opener && !window.opener.closed) { e.preventDefault(); window.close(); } });
-      var go = button(started ? W('Continue test') : W('Start test'), 'go');
-      if (!A.open && !preview) { go.disabled = true; msg.textContent = A.closedNote || W('This test is closed.'); }
+      var go = button(started ? W('Continue assessment') : W('Start assessment'), 'go');
+      if (!A.open && !preview) { go.disabled = true; msg.textContent = A.closedNote || W('This assessment is closed.'); }
       row.appendChild(notNow);
       if (A.part2) row.appendChild(videoLink());
       if (T.view && !preview && items.length) row.appendChild(viewButton());
@@ -430,7 +431,7 @@
           leftN = 0; startFull(); showPlayer(); return;
         }
         if (A.ahead && !pwIn) { startFull(); sitChecked = pressed = true; begin(); return; }
-        go.disabled = true; msg.textContent = W('Opening your test...');
+        go.disabled = true; msg.textContent = W('Opening your assessment...');
         startFull();
         sitChecked = pressed = true;
         api.ask('checkTestStart', { id: A.id, v: visit, password: pwIn ? pwIn.value : '' }).then(function (r) {
@@ -604,7 +605,7 @@
       lockBox.setAttribute('role', 'dialog'); lockBox.setAttribute('aria-modal', 'true'); lockBox.setAttribute('aria-labelledby', 'sckTsLock');
       var card = el('div', 'sck-ts-lockcard');
       var ic = el('div', 'sck-ts-doneicon'); ic.innerHTML = why === 'side' ? ICON.warn : why === 'gg' ? ICON.chat : ICON.lock; card.appendChild(ic);
-      var h = el('h2', null, why === 'gg' ? 'Check GoGuardian' : why === 'out' ? 'It opened in its own window' : why === 'side' ? W('Your test is side by side with something else') : W('Your test is out of full screen')); h.id = 'sckTsLock';
+      var h = el('h2', null, why === 'gg' ? 'Check GoGuardian' : why === 'out' ? 'It opened in its own window' : why === 'side' ? W('Your assessment is side by side with something else') : W('Your assessment is out of full screen')); h.id = 'sckTsLock';
       card.appendChild(h);
       if (why === 'gg') {
         var ol = el('ol', 'sck-ts-ggsteps');
@@ -614,10 +615,10 @@
         ggLeft = el('p', 'sck-ts-ggleft'); card.appendChild(ggLeft); ggPaint();
       } else if (why === 'out') card.appendChild(el('p', null, 'Opening it doesn\'t count as leaving. When you are done, close that window, then click here.'));
       else if (why === 'side') {
-        card.appendChild(el('p', null, W('Close the other page or side panel so your test fills the screen. This counts as leaving the test page, and your teacher can see it.')));
+        card.appendChild(el('p', null, W('Close the other page or side panel so your assessment fills the screen. This counts as leaving the assessment page, and your teacher can see it.')));
         if (fullCan()) card.appendChild(el('p', null, 'Or click anywhere here to go back to full screen.'));
       } else card.appendChild(el('p', null, 'Click anywhere, tap, or press any key to go back to it.'));
-      var b = button(fullCan() || why === 'gg' ? W('Back to my test') : 'I closed it', 'go');
+      var b = button(fullCan() || why === 'gg' ? W('Back to my assessment') : 'I closed it', 'go');
       b.addEventListener('click', function () { if (ggAt) { ggBack(); return; } startFull(); setTimeout(lockCheck, 300); });
       card.appendChild(b);
       lockBox.appendChild(card);
@@ -694,13 +695,13 @@
         // the preview counts here (nothing is sent): the warning a student sees, and the pause after the warnings
         leftN++;
         if (T.leave === 'pause' && leftN >= T.leaveMax) {
-          modal(W('Your test is paused'), W('You left the test page ') + plural(leftN, 'time') + '. A student now waits for you to let them back in from the Live class view. (Preview: press the button to go on.)', [{ label: 'Let me back in (preview)', cls: 'go', go: function () { leftN = 0; startFull(); } }], { alert: true });
+          modal(W('Your assessment is paused'), W('You left the assessment page ') + plural(leftN, 'time') + '. A student now waits for you to let them back in from the Live class view. (Preview: press the button to go on.)', [{ label: 'Let me back in (preview)', cls: 'go', go: function () { leftN = 0; startFull(); } }], { alert: true });
           return;
         }
         var pb = el('div');
-        pb.appendChild(el('p', null, W('You left the test page for ') + mmss(ms / 1000) + '. Your teacher can see that you left (' + plural(leftN, 'time') + ').'));
-        pb.appendChild(el('p', null, T.leave === 'pause' ? 'Stay on this page until you submit. After ' + plural(T.leaveMax, 'time') + W(', your test pauses and your teacher has to let you back in.') : 'Stay on this page until you submit.'));
-        modal(W('You left the test page'), pb, [{ label: W('Back to my test'), cls: 'go', go: function () { startFull(); } }], { alert: true });
+        pb.appendChild(el('p', null, W('You left the assessment page for ') + mmss(ms / 1000) + '. Your teacher can see that you left (' + plural(leftN, 'time') + ').'));
+        pb.appendChild(el('p', null, T.leave === 'pause' ? 'Stay on this page until you submit. After ' + plural(T.leaveMax, 'time') + W(', your assessment pauses and your teacher has to let you back in.') : 'Stay on this page until you submit.'));
+        modal(W('You left the assessment page'), pb, [{ label: W('Back to my assessment'), cls: 'go', go: function () { startFull(); } }], { alert: true });
         return;
       }
       if (!inTest() || ms < 5000) return;
@@ -721,9 +722,9 @@
         if (!r.left) return;   // not counted
         if (warned) warned.close();
         var body = el('div');
-        body.appendChild(el('p', null, W('You left the test page for ') + mmss(ms / 1000) + '. Your teacher can see that you left (' + plural(r.left, 'time') + ').'));
-        body.appendChild(el('p', null, T.leave === 'pause' ? 'Stay on this page until you submit. After ' + plural(r.max, 'time') + W(', your test pauses and your teacher has to let you back in.') : 'Stay on this page until you submit.'));
-        warned = modal(W('You left the test page'), body, [{ label: W('Back to my test'), cls: 'go', go: function () { startFull(); } }], { alert: true });
+        body.appendChild(el('p', null, W('You left the assessment page for ') + mmss(ms / 1000) + '. Your teacher can see that you left (' + plural(r.left, 'time') + ').'));
+        body.appendChild(el('p', null, T.leave === 'pause' ? 'Stay on this page until you submit. After ' + plural(r.max, 'time') + W(', your assessment pauses and your teacher has to let you back in.') : 'Stay on this page until you submit.'));
+        warned = modal(W('You left the assessment page'), body, [{ label: W('Back to my assessment'), cls: 'go', go: function () { startFull(); } }], { alert: true });
       }, function () { leaving = false; });
     }
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') { goneAway(); saveNow(); } else cameBack(); });
@@ -1147,7 +1148,7 @@
     var sayEl = null;
     function say(text) { if (sayEl) { sayEl.textContent = ''; setTimeout(function () { sayEl.textContent = text; }, 50); } }
     function timeUp() {
-      if (preview) { modal('Time is up', W('In a real test, this is when it is submitted with the answers saved so far.'), [{ label: 'OK' }]); return; }
+      if (preview) { modal('Time is up', W('In a real assessment, this is when it is submitted with the answers saved so far.'), [{ label: 'OK' }]); return; }
       submit(true);
     }
 
@@ -1166,7 +1167,7 @@
         var ic = el('div', 'sck-ts-doneicon'); ic.innerHTML = ICON.pause; card.appendChild(ic);
         var h = el('h2', null, 'You are on a break'); h.id = 'sckTsBrk'; card.appendChild(h);
         card.appendChild(el('p', null, endAt ? 'The clock is stopped. You have ' + mmss((endAt - now()) / 1000) + ' left when you come back.' : 'Your answers are saved. Take the time you need.'));
-        var back = button(W('Back to my test'), 'go');
+        var back = button(W('Back to my assessment'), 'go');
         back.addEventListener('click', function () { takeBreak(false); });
         card.appendChild(back);
         breakBox.appendChild(card);
@@ -1223,14 +1224,14 @@
       if (!viewing) keptAnswers();
       focusMode(true);
       root.innerHTML = '';
-      teacherBar();
+      teacherBar(true);
       all = canAll() && wantAll(); blocks = {};
       app = el('div', 'sck-ts-app' + (all ? ' allq' : ''));
       applyOpt();
       sayEl = el('div', 'sck-ts-sr'); sayEl.setAttribute('aria-live', 'assertive'); app.appendChild(sayEl);
       bar = el('div', 'sck-ts-bar');
       bar.setAttribute('role', 'toolbar');
-      bar.setAttribute('aria-label', W('Test tools'));
+      bar.setAttribute('aria-label', W('Assessment tools'));
       var navs = el('div', 'sck-ts-navs');
       qBtn = button('', 'qpick', 'list');
       qBtn.setAttribute('aria-haspopup', 'dialog');
@@ -2400,7 +2401,7 @@
       if (window.SCK_LENS && settings.hideFromLens === true && !preview) window.SCK_LENS({ el: el, root: app }, [app]);
       if (settings.blockCopy !== false) ['copy', 'cut', 'contextmenu', 'dragstart'].forEach(function (n) { app.addEventListener(n, function (e) { if (ownTyping(e) && n !== 'dragstart') return; e.preventDefault(); }); });
       if (settings.blockPaste !== false) ['paste', 'drop'].forEach(function (n) {
-        app.addEventListener(n, function (e) { if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) { if (n === 'paste' && ownWords && e.clipboardData && e.clipboardData.getData('text/plain').replace(/\r/g, '') === ownWords) return; e.preventDefault(); setStatus(W('Pasting is turned off for this test.'), 'warn'); } });
+        app.addEventListener(n, function (e) { if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) { if (n === 'paste' && ownWords && e.clipboardData && e.clipboardData.getData('text/plain').replace(/\r/g, '') === ownWords) return; e.preventDefault(); setStatus(W('Pasting is turned off for this assessment.'), 'warn'); } });
       });
     }
 
@@ -2536,7 +2537,7 @@
       if (PROG) PROG.heads(g);
       box.appendChild(g);
       var row = el('div', 'sck-ts-revbtns');
-      var back = button('Back to the questions', 'soft', 'back'), sub = button(preview ? 'Submit (preview)' : fixing ? 'Submit my fixes' : W('Submit test'), 'go');
+      var back = button('Back to the questions', 'soft', 'back'), sub = button(preview ? 'Submit (preview)' : fixing ? 'Submit my fixes' : W('Submit assessment'), 'go');
       back.addEventListener('click', function () { backBtns.concat(nextBtns).forEach(function (b) { b.hidden = false; }); var k = cur; cur = -1; go(Math.max(0, k)); });
       sub.addEventListener('click', submitDialog);
       row.appendChild(back); row.appendChild(sub);
@@ -2554,7 +2555,7 @@
       if (esc) { first = esc.at; body.insertBefore(el('p', 'sck-es-left', esc.words), body.firstChild); }
       if (first !== -1 && !(T.noBack && first < cur)) btns.push({ label: 'Go to question ' + qNo(first), cls: esc ? 'go' : undefined, go: function () { nextBtns.forEach(function (b) { b.hidden = false; }); cur = -1; go(first); } });   // (the review screen hid Next)
       btns.push({ label: esc && esc.at !== -1 ? 'Turn it in anyway' : 'Submit', cls: esc && esc.at !== -1 ? 'soft' : 'go', go: function () { submit(false); } });
-      modal(esc ? esc.title : fixing ? 'Submit your fixes?' : W('Submit your test?'), body, btns, { alert: true });
+      modal(esc ? esc.title : fixing ? 'Submit your fixes?' : W('Submit your assessment?'), body, btns, { alert: true });
     }
     function submit(auto) {
       if (submitted) return;
@@ -2564,7 +2565,7 @@
       stopClock();
       clearTimeout(saveTimer);
       clearTimeout(checkTimer); checking = '';
-      setStatus(fixing ? 'Submitting your fixes...' : W(auto ? 'Time is up. Submitting your test...' : 'Submitting your test...'), '');
+      setStatus(fixing ? 'Submitting your fixes...' : W(auto ? 'Time is up. Submitting your assessment...' : 'Submitting your assessment...'), '');
       // every drawing first. When one can't be saved, a student who pressed Submit keeps the page; when time is up it goes in without it.
       // Pictures and drawings share one wait. Under a time limit it stops when the time runs out, then starts once more by itself (tick):
       // 40 seconds more at most, so the turn-in is there inside the minute the sheet still takes it.
@@ -2684,11 +2685,11 @@
       var box = el('section', 'sck-ts-done');
       var icon = el('div', 'sck-ts-doneicon'); icon.innerHTML = ICON.check; box.appendChild(d.escaped ? LEVELS.art() : icon);
       if (d.preview) leaveFull();
-      box.appendChild(el('h1', null, d.preview ? 'Preview submitted' : d.fixed ? 'Your fixes are submitted' : W('Your test is submitted')));
+      box.appendChild(el('h1', null, d.preview ? 'Preview submitted' : d.fixed ? 'Your fixes are submitted' : W('Your assessment is submitted')));
       box.appendChild(el('p', 'sck-ts-who', A.title));
       if (!d.preview && SESSION && SESSION.outLink()) { var wl = el('p', 'sck-ts-who', whoLine()); wl.appendChild(SESSION.outLink()); box.appendChild(wl); }
       if (d.note) box.appendChild(el('p', 'sck-ts-msg', d.note));
-      if (d.timeUp && !d.fixed) box.appendChild(el('p', 'sck-ts-msg', W('Time ran out, so your test was submitted with the answers you saved.')));
+      if (d.timeUp && !d.fixed) box.appendChild(el('p', 'sck-ts-msg', W('Time ran out, so your assessment was submitted with the answers you saved.')));
       if (d.submitted && !d.preview) box.appendChild(el('p', null, 'Submitted ' + api.stamp(d.submitted) + '.'));
       if (d.preview) box.appendChild(el('p', null, 'Preview: nothing was saved. This is what a student sees once scores show (' + whatWords(d.review && d.review.what || T.what) + ').'));
       var popped = screenFor(d, box);
@@ -2750,10 +2751,10 @@
         if (A.part2) row.appendChild(videoLink());
         if (T.view && items.length) row.appendChild(viewButton());
         if (d.again) {
-          var re = button(W('Retake the test'), 'soft');
+          var re = button(W('Retake the assessment'), 'soft');
           re.addEventListener('click', function () {
             var nextAtt = (st.att || 1) + 1;
-            modal(W('Retake the test?'), 'This starts attempt ' + nextAtt + ofAll(T.attempts || nextAtt) + ' with blank answers' + (T.minutes ? ' and a fresh clock of ' + plural(T.minutes, 'minute') : '') + '. Your new attempt becomes your grade.',
+            modal(W('Retake the assessment?'), 'This starts attempt ' + nextAtt + ofAll(T.attempts || nextAtt) + ' with blank answers' + (T.minutes ? ' and a fresh clock of ' + plural(T.minutes, 'minute') : '') + '. Your new attempt becomes your grade.',
               [{ label: 'Not now' }, { label: 'Start attempt ' + nextAtt, cls: 'go', go: function () {
                 re.disabled = true;
                 api.ask('checkTestStart', { id: A.id, v: visit, again: true }).then(function (r) { if (r && r.test) { submitted = false; pads = {}; DP.reset(); if (QX) QX.reset(); load(r); startFull(); route(); } else { re.disabled = false; api.say(api.problem(r)); } }, function () { re.disabled = false; });
@@ -2773,7 +2774,7 @@
       if (!window.SCK_SCREENS || !T.scr) return null;
       return SCK_SCREENS.after({ who: T.scr, id: A.id, att: d.preview ? 1 : st.att || 1, fresh: !!d.fresh || !!d.preview, preview: !!d.preview, waits: !rv || !!rv.waiting,
         score: rv && rv.score, outOf: rv && rv.outOf, pct: rv && !rv.late ? rv.pct : null, line: rv ? api.num(rv.score) + ' / ' + rv.outOf : '',
-        words: d.preview ? 'Preview: this is what a student sees.' : d.fixed ? 'Your fixes are submitted.' : W('Your test is submitted.'),
+        words: d.preview ? 'Preview: this is what a student sees.' : d.fixed ? 'Your fixes are submitted.' : W('Your assessment is submitted.'),
         gone: function () { return !document.contains(box); },
         again: function (open) {
           var row = box.querySelector('.sck-ts-startbtns'), b = button('See my screen again', 'soft');
@@ -2863,9 +2864,9 @@
       root.innerHTML = '';
       var box = el('section', 'sck-ts-done paused');
       var icon = el('div', 'sck-ts-doneicon'); icon.innerHTML = ICON.lock; box.appendChild(icon);
-      box.appendChild(el('h1', null, W('Your test is paused')));
+      box.appendChild(el('h1', null, W('Your assessment is paused')));
       var w = why || st.why;
-      box.appendChild(el('p', null, w === 'left' ? W('You left the test page too many times.') : w === 'sitting' ? W('This test has to be finished in one sitting, and it was opened again in a new page.') : W('Your teacher paused your test.')));
+      box.appendChild(el('p', null, w === 'left' ? W('You left the assessment page too many times.') : w === 'sitting' ? W('This assessment has to be finished in one sitting, and it was opened again in a new page.') : W('Your teacher paused your assessment.')));
       box.appendChild(el('p', null, 'Ask your teacher to let you back in. Your answers are saved.'));
       var msg = el('p', 'sck-ts-msg'); msg.setAttribute('role', 'status'); box.appendChild(msg);
       var row = el('div', 'sck-ts-startbtns'), chk = button('Check again', 'go');
@@ -2888,10 +2889,10 @@
     function exitPressed() {
       if (viewing) { viewing = false; submitted = false; if (st.sub) showDone({ review: T.review, submitted: st.sub, timeUp: st.timeUp, again: T.again }); else showStart(); return; }
       if (preview) { submitted = false; stopClock(); leaveFull(); showStart(); return; }
-      var body = fixing ? 'Your fixes are saved, but your score changes only after you submit them. You can come back and finish later.' : T.oneSitting ? W('This test has to be finished in one sitting. If you leave now, your test pauses, and your teacher has to let you back in.') :
+      var body = fixing ? 'Your fixes are saved, but your score changes only after you submit them. You can come back and finish later.' : T.oneSitting ? W('This assessment has to be finished in one sitting. If you leave now, your assessment pauses, and your teacher has to let you back in.') :
         endAt ? 'Your answers are saved, but the clock keeps running while you are away. You have ' + mmss((endAt - now()) / 1000) + ' left.' :
         'Your answers are saved. You can come back and finish it later.';
-      modal(W('Leave the test?'), body, [{ label: W('Stay in the test'), cls: 'go', focus: true }, { label: 'Exit', cls: 'soft', go: function () {
+      modal(W('Leave the assessment?'), body, [{ label: W('Stay in the assessment'), cls: 'go', focus: true }, { label: 'Exit', cls: 'soft', go: function () {
         saveNow(); drawSaveAll();
         var t0 = Date.now(), leaving = function () { if (inflight || dirty || checking || Date.now() - t0 < 20000 && (upflight || drawWaiting() || QX && QX.waiting())) { setTimeout(leaving, 300); return; } leaveFull(); location.href = A.classroom || 'https://classroom.google.com/h'; };
         leaving();
@@ -3036,7 +3037,7 @@
           var who = el('th'); who.scope = 'row';
           who.appendChild(el('span', null, x.name || x.code));
           who.appendChild(el('span', 'sck-ts-per', /^\d+$/.test(String(x.period)) ? 'P' + x.period : String(x.period)));
-          if (x.accom) { var ac = el('div', 'sck-ts-accom', x.accom); ac.title = 'Test accommodations (the Accommodations button sets them for every test)'; who.appendChild(ac); }
+          if (x.accom) { var ac = el('div', 'sck-ts-accom', x.accom); ac.title = 'Accommodations (the Accommodations button sets them for every assignment)'; who.appendChild(ac); }
           tr.appendChild(who);
           var stc = el('td'), chip = el('span', 'sck-ts-chip ' + ({ 'Not started': 'idle', 'In progress': 'busy', 'On a break': 'busy', 'Paused': 'pause', 'Submitted': 'sub', 'Time ran out': 'sub' })[x.status], x.status);
           stc.appendChild(chip);
@@ -3070,7 +3071,7 @@
           var done = x.status === 'Submitted' || x.status === 'Time ran out';
           // Let retake: only when the student can't start one on their own right now.
           if (done && !x.vd && !(selfRetake && x.att < data.attempts)) act.appendChild(actBtn('Let retake', 'checkTestRetake', x,
-            name + ' can take the test again now (attempt ' + (x.att + 1) + '). Their submitted answers stay in their record, and the new attempt becomes their grade.'));
+            name + ' can take the assignment again now (attempt ' + (x.att + 1) + '). Their submitted answers stay in their record, and the new attempt becomes their grade.'));
           if (!done && data.minutes !== 0 && T.minutes) act.appendChild(timeBtn(x));
           if (x.status === 'In progress') {
             var gt = button('Check GoGuardian', 'small soft');
@@ -3116,15 +3117,15 @@
           var tm = pick('Extra time', [['', 'None'], ['1.5', '1.5 times as long'], ['2', 'Twice as long'], ['none', 'No time limit']], ac.time ? String(ac.time) : '');
           var fw = pick('Fewer answer choices (one-answer multiple choice)', [['', 'All choices'], ['3', '3 choices'], ['2', '2 choices']], ac.fewer ? String(ac.fewer) : '');
           var boxes = {};
-          [['read', 'Read aloud'], ['big', 'Larger text'], ['breaks', 'Breaks that stop the clock'], ['calc', 'A calculator on every test'],
+          [['read', 'Read aloud'], ['big', 'Larger text'], ['breaks', 'Breaks that stop the clock'], ['calc', 'A calculator on every assignment'],
             ['free', 'No full screen lock (no cover when they leave full screen, and side by side doesn\'t count; leaving the tab still does)'],
-            ['spell', 'Spelling help on every test (even when a test turns it off)']].forEach(function (k) {
+            ['spell', 'Spelling help on every assignment (even when an assignment turns it off)']].forEach(function (k) {
             var lab = el('label', 'sck-ts-check'), cb = el('input');
             cb.type = 'checkbox'; cb.checked = !!ac[k[0]];
             lab.appendChild(cb); lab.appendChild(el('span', null, k[1]));
             body.appendChild(lab); boxes[k[0]] = cb;
           });
-          body.appendChild(el('p', 'sck-ts-why', 'These follow ' + (x.name || 'this student') + ' on every test. A test they already started keeps its clock.'));
+          body.appendChild(el('p', 'sck-ts-why', 'These follow ' + (x.name || 'this student') + ' on every assignment. An assignment they already started keeps its clock.'));
           modal('Accommodations for ' + (x.name || 'this student'), body, [{ label: 'Cancel' }, { label: 'Save', cls: 'go', go: function () {
             var out = {};
             if (tm.value) out.time = tm.value === 'none' ? 'none' : Number(tm.value);
@@ -3137,7 +3138,7 @@
       }
       function drawQuestions() {
         var its = data.items || [], done = its.length ? its[0].done : 0;
-        sum.appendChild(el('span', 'sck-ts-relstate', done ? 'From ' + plural(done, 'submitted test') + (chosen === 'all' ? '' : ' in this period') + '. Hardest first.' : 'No one has submitted yet.'));
+        sum.appendChild(el('span', 'sck-ts-relstate', done ? 'From ' + plural(done, 'submitted assignment') + (chosen === 'all' ? '' : ' in this period') + '. Hardest first.' : 'No one has submitted yet.'));
         if (!done) return;
         var t = el('table', 'sck-ts-live sck-ts-items'), hr = el('tr');
         ['#', 'Question', 'Right', 'How the class did', 'Average'].forEach(function (h) { var th = el('th', null, h); th.scope = 'col'; hr.appendChild(th); });
@@ -3178,7 +3179,7 @@
       }
       function drawWritten() {
         var its = (data.items || []).filter(function (x) { return x.kind === 'typed' || x.kind === 'short'; });
-        if (!its.length) { sum.appendChild(el('span', 'sck-ts-relstate', 'This test has no written answers.')); return; }
+        if (!its.length) { sum.appendChild(el('span', 'sck-ts-relstate', 'This assignment has no written answers.')); return; }
         if (!wq || !its.some(function (x) { return x.id === wq; })) wq = (its.filter(function (x) { return x.kind === 'typed'; })[0] || its[0]).id;
         var pick = el('select'); pick.setAttribute('aria-label', 'Question');
         its.forEach(function (x) { var o = el('option', null, 'Question ' + x.n + ': ' + x.q.slice(0, 70) + (x.q.length > 70 ? '...' : '')); o.value = x.id; pick.appendChild(o); });
@@ -3217,7 +3218,7 @@
                 api.ask('checkTestGrade', { id: A.id, code: x.code, qid: r.qid, pts: v, key: x.key }).then(function (g) {
                   if (g && g.error === 'changed') { saved.textContent = 'Getting the new answer...'; newCard(x.code, card, api.problem(g)); return; }
                   if (!g || !g.ok) { saved.textContent = api.problem(g); return; }
-                  saved.textContent = v == null ? 'Key words' : 'Saved. Test score ' + api.num(g.score) + ' / ' + data.outOf;
+                  saved.textContent = v == null ? 'Key words' : 'Saved. Score ' + api.num(g.score) + ' / ' + data.outOf;
                 }, function () { saved.textContent = api.problem(null); });
               });
               top2.appendChild(pl); top2.appendChild(saved);

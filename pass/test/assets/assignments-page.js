@@ -22,7 +22,7 @@
   var DAY = 86400000;
   var KINDS = {
     'Self-Check': { tag: 'k-sc', icon: '✍️', say: 'Questions students answer and check themselves. Each answer turns green, yellow or red.' },
-    'Assessment': { tag: 'k-ts', icon: '📋', say: 'A test: a start screen, one question per screen, a timer if you want one, and scores you show when you are ready.' },
+    'Assessment': { tag: 'k-ts', icon: '📋', say: 'An assessment: a start screen, one question per screen, a timer if you want one, and scores you show when you are ready.' },
     'Escape room': { tag: 'k-er', icon: '🔐', say: 'Problems in a row. Each right answer opens the next one.' }
   };
   var KIND_ORDER = ['Assessment'];
@@ -31,7 +31,10 @@
   function kname(k) { return k === 'Self-Check' ? 'Quick Check' : k; }
   // The label beside a title (Donny, 2026-12-21: "I want to be able to use the label Classwork instead of tests for some
   // assignments"): the list's Type column, '' = Test. scLabel in apps-script/SelfCheckBoard.gs reads it the same way.
-  var LABELS = [['Test', 'k-ts', '📋', 'Students see the word test on every screen.'], ['Classwork', 'k-cw', '📝', 'Students see the word classwork instead. Only classwork can have Check answer, Help me write, fixing missed questions and page styles.']];
+  var LABELS = [['Test', 'k-ts', '📋', 'Students see the word assessment on every screen.'], ['Classwork', 'k-cw', '📝', 'Students see the word classwork instead. Only classwork can have Check answer, Help me write, fixing missed questions and page styles.']];
+  // What he and his students read for it (2027-01-01: "reword all tests to Assessments", the names of his grade categories in Google Classroom and
+  // Infinite Campus). Everything saved (the Type column, tsType, data-v) still says Test, so no old assignment had to change.
+  function labelSay(l) { return l === 'Test' ? 'Assessments' : l; }
   function labelOf(a) { return /^classwork$/i.test(String(a && a.type || '').trim()) ? 'Classwork' : 'Test'; }
   function labelTag(l) { return l === 'Classwork' ? 'k-cw' : 'k-ts'; }
   // A review game (2026-12-24, SelfCheckGame.gs) is Classwork that is played: a Classwork with the setting "Play it as a review game" on.
@@ -44,7 +47,7 @@
   function lessonOf(a) { return !!(a && a.lesson) && labelOf(a) === 'Classwork' && !gameOf(a) && !watchOf(a); }
   // An Escape Room (2026-12-29, SelfCheckEscape.gs): ordinary Classwork with a lock on every question ("Make it an Escape Room" on)
   function escapeOf(a) { return !!(a && a.escape) && labelOf(a) === 'Classwork' && !gameOf(a) && !watchOf(a) && !lessonOf(a); }
-  function wordOf(a) { return gameOf(a) ? 'Review game' : watchOf(a) ? 'Video Check' : lessonOf(a) ? 'Live Lesson' : escapeOf(a) ? 'Escape Room' : labelOf(a); }
+  function wordOf(a) { return gameOf(a) ? 'Review game' : watchOf(a) ? 'Video Check' : lessonOf(a) ? 'Live Lesson' : escapeOf(a) ? 'Escape Room' : labelSay(labelOf(a)); }
   function tagOf(a) { return gameOf(a) ? 'k-rg' : watchOf(a) ? 'k-vc' : lessonOf(a) ? 'k-ll' : escapeOf(a) ? 'k-er' : labelTag(labelOf(a)); }
   // The Answer type cell for each kind of question, and how it reads here
   var QTYPES = [
@@ -586,7 +589,7 @@
       Object.keys(ui.sel).forEach(function (k) { if (!find(k)) delete ui.sel[k]; });
       h += '<div class="pt-tools"><input class="pt-search" type="search" placeholder="Find an assignment" value="' + esc(ui.search) + '" data-fk="search" data-in="search" aria-label="Find an assignment">';
       h += '<button type="button" class="chip' + (ui.kind === 'all' ? ' on' : '') + '" data-act="kindf" data-v="all">All <em>' + all.length + '</em></button>';
-      LABELS.forEach(function (l) { var k = l[0]; if (counts[k]) h += '<button type="button" class="chip' + (ui.kind === k ? ' on' : '') + '" data-act="kindf" data-v="' + esc(k) + '">' + PIC.img(lc(k)) + esc(k === 'Test' ? 'Tests' : k) + ' <em>' + counts[k] + '</em></button>'; });
+      LABELS.forEach(function (l) { var k = l[0]; if (counts[k]) h += '<button type="button" class="chip' + (ui.kind === k ? ' on' : '') + '" data-act="kindf" data-v="' + esc(k) + '">' + PIC.img(lc(k)) + esc(labelSay(k)) + ' <em>' + counts[k] + '</em></button>'; });
       if (!ui.arrange) {
         h += '<select class="field fsel' + (ui.per !== 'all' ? ' on' : '') + '" data-ch="perf" aria-label="Show one class"><option value="all">All classes</option>' + allPeriods().map(function (p) { return '<option value="' + esc(p) + '"' + (ui.per === p ? ' selected' : '') + '>' + esc(className(p)) + '</option>'; }).join('') + '</select>';
         h += '<select class="field fsel' + (ui.status !== 'all' ? ' on' : '') + '" data-ch="statusf" aria-label="Show by status">' + STATUS_F.map(function (o) { return '<option value="' + o[0] + '"' + (ui.status === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>';
@@ -613,7 +616,7 @@
         var fix = needsFix(a), sm = a.summary || {}, bp = sm.byPeriod || {};
         var r = '<tr class="row' + (ui.sel[a.id] ? ' picked' : '') + '"' + (arr ? '' : ' data-act="open" data-id="' + esc(a.id) + '" tabindex="0"') + '>' + (arr ? '' : '<td class="ck" data-act="sel" data-id="' + esc(a.id) + '"><input type="checkbox" data-act="sel" data-id="' + esc(a.id) + '" aria-label="Pick ' + esc(a.title) + '"' + (ui.sel[a.id] ? ' checked' : '') + '></td>') + '<td class="ttl">';
         if (arr) r += '<span class="mv"><button type="button" class="b icon sm" data-act="mvA" data-id="' + esc(a.id) + '" data-v="-1"' + (i === 0 ? ' disabled' : '') + ' aria-label="Move ' + esc(a.title) + ' up">▲</button><button type="button" class="b icon sm" data-act="mvA" data-id="' + esc(a.id) + '" data-v="1"' + (i === n - 1 ? ' disabled' : '') + ' aria-label="Move ' + esc(a.title) + ' down">▼</button></span>';
-        r += PIC.icon(a) + (arr ? '<span class="kind ' + tagOf(a) + '">' + wordOf(a) + '</span>' : '<button type="button" class="kind ' + tagOf(a) + '" data-act="label" data-id="' + esc(a.id) + '" title="Click to change its label or unit" aria-label="' + labelOf(a) + ': change the label or unit of ' + esc(a.title) + '">' + labelOf(a) + '</button>') + esc(a.title || '(no title yet)');
+        r += PIC.icon(a) + (arr ? '<span class="kind ' + tagOf(a) + '">' + wordOf(a) + '</span>' : '<button type="button" class="kind ' + tagOf(a) + '" data-act="label" data-id="' + esc(a.id) + '" title="Click to change its label or unit" aria-label="' + labelSay(labelOf(a)) + ': change the label or unit of ' + esc(a.title) + '">' + labelSay(labelOf(a)) + '</button>') + esc(a.title || '(no title yet)');
         if (arr) r += '<label class="tounit">Unit <select class="field" data-ch="toUnit" data-id="' + esc(a.id) + '">' + unitNames().map(function (u) { return '<option value="' + esc(u) + '"' + ((a.group || '') === u ? ' selected' : '') + '>' + esc(u || 'No unit') + '</option>'; }).join('') + '</select></label>';
         else r += fix ? '<small class="redw">' + plural(fix, 'question') + ' need' + (fix === 1 ? 's' : '') + ' a fix</small>' : '';
         r += '</td><td><button type="button" class="pill ' + (a.open ? 'open' : 'shut') + '" data-act="toggleOpen" data-id="' + esc(a.id) + '" title="Click to ' + (a.open ? 'close' : 'open') + ' it">' + (a.open ? 'Open' : 'Closed') + '</button></td>';
@@ -664,7 +667,7 @@
       }
       h += '</tbody></table></div>';
       if (!arr && nSel) h += bulkBar(nSel);
-      h += (arr ? '' : '<p class="why">Click an assignment to open it. Click a column heading to sort by it. The Open / Closed button opens or closes it right here, and its label (Test or Classwork) changes with a click too.</p>' + delLink());
+      h += (arr ? '' : '<p class="why">Click an assignment to open it. Click a column heading to sort by it. The Open / Closed button opens or closes it right here, and its label (Assessments or Classwork) changes with a click too.</p>' + delLink());
       return h;
     }
 
@@ -676,7 +679,7 @@
       h += '<span class="bgrp"><button class="b sm" type="button" data-act="bulkOpen" data-v="1">Open</button><button class="b sm" type="button" data-act="bulkOpen" data-v="0">Close</button></span>';
       h += '<span class="bgrp">' + GR.bulkHtml() + '<button class="b sm" type="button" data-act="bulkDue">Set</button></span>';
       h += '<span class="bgrp"><span class="why">Unit</span><select class="field" id="bulkUnit" aria-label="Move the picked to this unit">' + unitNames().map(function (u) { return '<option value="' + esc(u) + '">' + esc(u || 'No unit') + '</option>'; }).join('') + '</select><button class="b sm" type="button" data-act="bulkUnit">Move</button></span>';
-      h += '<span class="bgrp"><span class="why">Label</span>' + LABELS.map(function (l) { return '<button class="b sm" type="button" data-act="bulkLabel" data-v="' + l[0] + '">' + l[0] + '</button>'; }).join('') + '</span>';
+      h += '<span class="bgrp"><span class="why">Label</span>' + LABELS.map(function (l) { return '<button class="b sm" type="button" data-act="bulkLabel" data-v="' + l[0] + '">' + labelSay(l[0]) + '</button>'; }).join('') + '</span>';
       h += '<span class="bgrp"><button class="b sm danger" type="button" data-act="bulkDelete">Delete</button></span>';
       return h + '<button class="b link sm" type="button" data-act="selNone">Clear</button></div>';
     }
@@ -699,7 +702,7 @@
       h += '<span class="pt-grow"></span><span class="saved" role="status">✓ Saved</span>';
       h += '<a class="b" href="/pass/test/?a=' + encodeURIComponent(a.id) + '" target="_blank" rel="noopener">👁 <span>Preview</span></a>';
       h += '<button class="b" type="button" data-act="copyLink"><span>Copy<span class="long2"> student</span> link</span></button>';
-      h += '<span class="menu"><button class="b icon" type="button" data-act="menu" aria-label="More" aria-expanded="' + !!ui.menu + '">⋯</button>' + (ui.menu ? '<div class="menu-items"><button type="button" data-act="label" data-id="' + esc(a.id) + '">Change label or unit</button>' + (IN && IN.framed && IN.carded(a.id) ? '' : '<button type="button" data-act="toLaunchpad" title="Put this test on the class website\'s Launchpad (Edit, Live and Results buttons, completion and grades to send)">Add to Launchpad</button>') + '<button type="button" data-act="dup">Make a copy</button><button type="button" data-act="share1" title="A link that opens only this assignment, for one person on your class list">Link for one person</button><button type="button" data-act="toggleOpen" data-id="' + esc(a.id) + '">' + (a.open ? 'Close it' : 'Open it') + '</button>' + (a.sheetUrl ? '<button type="button" data-act="openSheet">Open its Google Sheet</button>' : '') + '<hr><button type="button" class="danger" data-act="del" data-id="' + esc(a.id) + '">Delete</button></div>' : '') + '</span>';
+      h += '<span class="menu"><button class="b icon" type="button" data-act="menu" aria-label="More" aria-expanded="' + !!ui.menu + '">⋯</button>' + (ui.menu ? '<div class="menu-items"><button type="button" data-act="label" data-id="' + esc(a.id) + '">Change label or unit</button>' + (IN && IN.framed && IN.carded(a.id) ? '' : '<button type="button" data-act="toLaunchpad" title="Put this assignment on the class website\'s Launchpad (Edit, Live and Results buttons, completion and grades to send)">Add to Launchpad</button>') + '<button type="button" data-act="dup">Make a copy</button><button type="button" data-act="share1" title="A link that opens only this assignment, for one person on your class list">Link for one person</button><button type="button" data-act="toggleOpen" data-id="' + esc(a.id) + '">' + (a.open ? 'Close it' : 'Open it') + '</button>' + (a.sheetUrl ? '<button type="button" data-act="openSheet">Open its Google Sheet</button>' : '') + '<hr><button type="button" class="danger" data-act="del" data-id="' + esc(a.id) + '">Delete</button></div>' : '') + '</span>';
       h += '</div><div class="ap-tabs" role="tablist">';
       [['questions', 'Questions'], ['settings', 'Settings'], ['assign', 'Assign'], ['results', 'Results']].forEach(function (t) {
         h += '<button type="button" role="tab" aria-selected="' + (route.tab === t[0]) + '" class="ap-tab' + (route.tab === t[0] ? ' on' : '') + '" data-act="tab" data-v="' + t[0] + '">' + t[1] + ' ' + tc[t[0]] + '</button>';
@@ -1017,7 +1020,7 @@
       if (!spot) { if (PV.box) PV.box.style.display = 'none'; return; }
       if (!PV.box) {
         PV.box = document.createElement('div'); PV.box.className = 'asg-livepv';
-        PV.frame = document.createElement('iframe'); PV.frame.title = 'What students see: this question in the test';
+        PV.frame = document.createElement('iframe'); PV.frame.title = 'What students see: this question in the assignment';
         PV.box.appendChild(PV.frame); document.body.appendChild(PV.box);
       }
       var src = '/pass/test/?a=' + encodeURIComponent(spot.dataset.a) + '&embed=1&q=' + encodeURIComponent(spot.dataset.q) + '&n=' + PV.n;
@@ -1196,13 +1199,13 @@
         h += gfCard(a, Q, x, i, !stu && x === r);
       });
       if (ui.pendingSec && ui.pendingSec.id === a.id && !stu) h += '<div class="gf-secwrap">' + secLine(ui.pendingSec.name, -1) + '</div><div class="gfc gf-empty">Add a question to start this part.</div>';
-      if (!Q.rows.length && !ui.pendingSec) h += '<div class="gfc gf-empty">No questions yet. Click <b>' + ICON.plus + '</b> on the right to add one, or ' + ICON.imp + ' to paste a whole test in.</div>';
+      if (!Q.rows.length && !ui.pendingSec) h += '<div class="gfc gf-empty">No questions yet. Click <b>' + ICON.plus + '</b> on the right to add one, or ' + ICON.imp + ' to paste a whole assignment in.</div>';
       h += '</div>';
       if (!stu) h += gfSide(a, r);
       h += '</div></div>';
       if (ui.pvOpen && r && ui.pvOpen === r.id) {
         var n = gfNum(Q, r);
-        h += '<div class="pvmodal" data-act="pvveil"><div class="pvdlg" role="dialog" aria-modal="true" aria-label="Preview of question ' + n + '"><header><b>Preview · Q' + n + '</b><span class="why">' + (kindOf(a) === 'Assessment' ? 'The question as students get it in the test. Nothing you answer is saved.' : 'Answer it the way a student would. Nothing is saved.') + '</span><span class="pt-grow"></span>' + (kindOf(a) === 'Assessment' ? '<button class="b sm" type="button" data-act="pvreload">Refresh</button>' : '') + '<button class="b sm main" type="button" data-act="pvclose">Close</button></header><div class="pvbody">';
+        h += '<div class="pvmodal" data-act="pvveil"><div class="pvdlg" role="dialog" aria-modal="true" aria-label="Preview of question ' + n + '"><header><b>Preview · Q' + n + '</b><span class="why">' + (kindOf(a) === 'Assessment' ? 'The question as students get it in the assignment. Nothing you answer is saved.' : 'Answer it the way a student would. Nothing is saved.') + '</span><span class="pt-grow"></span>' + (kindOf(a) === 'Assessment' ? '<button class="b sm" type="button" data-act="pvreload">Refresh</button>' : '') + '<button class="b sm main" type="button" data-act="pvclose">Close</button></header><div class="pvbody">';
         if (kindOf(a) === 'Assessment') h += '<div id="asgLivePv" class="livespot" data-a="' + esc(a.id) + '" data-q="' + esc(r.id) + '"></div>';
         else h += tryHtml(a, Q, r, qtypeOf(Q, r));
         h += '</div></div></div>';
@@ -1216,7 +1219,7 @@
       h += '<h2 class="gf-title">' + esc(a.title) + '</h2>';
       if (!open) h += s ? '<div class="gf-dir sck-rich">' + richHtml(s) + '</div>' : '<div class="gf-dir ph">Directions students read first' + (ui.gfStudent ? '' : ' (click to add)') + '</div>';
       else if (s === undefined) h += '<div class="gf-dir">' + esc(D(a.id).settingsErr || 'Loading...') + '</div>';
-      else h += '<div class="gf-dirbox ce rich" contenteditable="true" role="textbox" aria-multiline="true" data-rich="@intro" data-fk="dir" data-ph="Directions students read first" aria-label="Directions">' + richHtml(s) + '</div>' + rtBar(true) + '<p class="gf-tip">The first thing students read, on the test\'s start screen. Changes save by themselves.</p>';
+      else h += '<div class="gf-dirbox ce rich" contenteditable="true" role="textbox" aria-multiline="true" data-rich="@intro" data-fk="dir" data-ph="Directions students read first" aria-label="Directions">' + richHtml(s) + '</div>' + rtBar(true) + '<p class="gf-tip">The first thing students read, on the assignment\'s start screen. Changes save by themselves.</p>';
       return h + '</div></section>';
     }
     function gfCard(a, Q, r, i, open) {
@@ -1296,7 +1299,7 @@
         if (!any) out.push('No key words yet, so Auto Grade gives 0 points (add key words, or turn Auto Grade off)');
       }
       if (k === 'label' && typeof gfLabelProblems === 'function') gfLabelProblems(Q, r).forEach(function (p) { out.push(p); });
-      if (k === 'other') out.push('Tests can\'t use this kind of question. Pick another kind below.');
+      if (k === 'other') out.push('Assignments can\'t use this kind of question. Pick another kind below.');
       // A review game leaves these out. Said here at once; what the server says about it (NOT_IN_GAME) is about the last save.
       if (gameOf(own) && !/^(choice|select|tf)$/.test(k)) out.push('A review game only uses multiple choice and true or false, so students don\'t get this one');
       if (stops && k !== 'other' && ASG_VT.KINDS.indexOf(k) === -1) out.push((ASG_VT.NOT[k] || 'This kind of question') + ' can\'t stop a video, so students don\'t get this one. ' + (twoOf(own) ? 'Clear its Pause at time to ask it after the video' : 'To ask it after the video, turn on "More questions after the video" in Settings'));
@@ -1514,7 +1517,7 @@
       if (ui.gfMenu === r.id) {
         var Qr = D(route.id).q, at = Qr.rows.indexOf(r);
         h += '<div class="gf-menu" role="menu"><button type="button" role="menuitem" data-act="qmove" data-v="up"' + (at === 0 ? ' disabled' : '') + '>Move up</button><button type="button" role="menuitem" data-act="qmove" data-v="down"' + (at === Qr.rows.length - 1 ? ' disabled' : '') + '>Move down</button>';
-        if (k !== 'note') h += '<button type="button" role="menuitem" data-act="pvopen">' + ICON.eye + ' Preview in the test</button>';
+        if (k !== 'note') h += '<button type="button" role="menuitem" data-act="pvopen">' + ICON.eye + ' Preview as a student</button>';
         h += '</div>';
       }
       return h + '</span></div>';
@@ -1533,7 +1536,7 @@
     }
     // The side bar that follows the open card
     function gfSide(a, r) {
-      var h = '<nav class="gf-side" aria-label="Add to the test"><span class="gf-sbw"><button class="gf-sb" type="button" data-act="gfaddq" title="Add a question" aria-label="Add a question" aria-haspopup="menu" aria-expanded="' + (ui.gfPick === '+') + '">' + ICON.plus + '</button>' + (ui.gfPick === '+' ? gfPicker('', true) : '') + '</span>';
+      var h = '<nav class="gf-side" aria-label="Add to the assignment"><span class="gf-sbw"><button class="gf-sb" type="button" data-act="gfaddq" title="Add a question" aria-label="Add a question" aria-haspopup="menu" aria-expanded="' + (ui.gfPick === '+') + '">' + ICON.plus + '</button>' + (ui.gfPick === '+' ? gfPicker('', true) : '') + '</span>';
       h += '<button class="gf-sb" type="button" data-act="gfimport" title="Import questions" aria-label="Import questions">' + ICON.imp + '</button>';
       if (gfAllowed('note')) h += '<button class="gf-sb" type="button" data-act="gftitle" title="Add a title and text" aria-label="Add a title and text">' + ICON.tt + '</button>';
       h += '<button class="gf-sb" type="button" data-act="picpick" data-v="Picture (Drive or https link)" title="' + (r ? 'Add a picture to the open question' : 'Open a question first, then add its picture') + '" aria-label="Add a picture"' + (r && gfKindOf(D(a.id).q, r) !== 'label' ? '' : ' disabled') + '>' + ICON.pic + '</button>';
@@ -1872,10 +1875,10 @@
       var t = ui.tryText[r.id] || '';
       var h2 = '<div class="try"><h4>Try it</h4><p>Type an answer the way a student would. It is checked the same way, but nothing is saved.</p>';
       h2 += '<textarea class="tbox" id="asgTry" data-fk="try" data-in="try" placeholder="Type a student answer...">' + esc(t) + '</textarea><div id="asgTryOut"></div>';
-      if (w === 'written') h2 += '<div class="keep" id="asgKeep"' + (t.trim() ? '' : ' hidden') + '><span>Keep it as a test answer:</span><button class="b sm" type="button" data-act="keep" data-v="green">✓ Should be green</button><button class="b sm" type="button" data-act="keep" data-v="not">✗ Should not be green</button></div>';
+      if (w === 'written') h2 += '<div class="keep" id="asgKeep"' + (t.trim() ? '' : ' hidden') + '><span>Keep it as a sample answer:</span><button class="b sm" type="button" data-act="keep" data-v="green">✓ Should be green</button><button class="b sm" type="button" data-act="keep" data-v="not">✗ Should not be green</button></div>';
       h2 += '</div>';
       if (w !== 'written') return h2;
-      h2 += '<div class="tests"><h4>Test answers</h4><p>Answers you keep to prove the key words work. <b>Students never see them.</b> If one stops coming out right, it shows as a fix on the left.</p>';
+      h2 += '<div class="tests"><h4>Sample answers</h4><p>Answers you keep to prove the key words work. <b>Students never see them.</b> If one stops coming out right, it shows as a fix on the left.</p>';
       h2 += '<label class="tl ok">✓ An answer that should be green<textarea class="field auto" rows="1" data-qset="Example answer" data-fk="exg" placeholder="Like: Friction pushes against the motion, so it slows down.">' + esc(cell(Q, r, 'Example answer')) + '</textarea></label>';
       h2 += '<label class="tl bad">✗ An answer that should not be green<textarea class="field auto" rows="1" data-qset="Example wrong answer" data-fk="exw" placeholder="Like: It runs out of force.">' + esc(cell(Q, r, 'Example wrong answer')) + '</textarea></label>';
       return h2 + '</div>';
@@ -2223,7 +2226,7 @@
       return card('🛡️', 'Stop copying', '', tg(a.id, 'blockCopy', 'No copying from the page', 'Read aloud tools like Read&Write still work.') + tg(a.id, 'hideFromLens', 'Hide questions from Google Lens', 'The questions go blank when the page loses focus.'));
     }
     function labelCard(a) {
-      var b = '<div class="presets two">' + LABELS.map(function (l) { var on = labelOf(a) === l[0]; return '<button type="button" class="preset' + (on ? ' on' : '') + '" data-act="setLabel" data-v="' + l[0] + '" aria-pressed="' + on + '"><b>' + l[0] + '</b>' + esc(l[3]) + '</button>'; }).join('') + '</div>';
+      var b = '<div class="presets two">' + LABELS.map(function (l) { var on = labelOf(a) === l[0]; return '<button type="button" class="preset' + (on ? ' on' : '') + '" data-act="setLabel" data-v="' + l[0] + '" aria-pressed="' + on + '"><b>' + labelSay(l[0]) + '</b>' + esc(l[3]) + '</button>'; }).join('') + '</div>';
       b += '<p class="why">Unit: <b>' + esc(a.group || 'No unit') + '</b> <button class="b sm" type="button" data-act="label" data-id="' + esc(a.id) + '">Change the unit</button></p>';
       return card('🏷️', 'Label and unit', 'The label is the word beside its title. The unit is the heading it sits under on your list.', b);
     }
@@ -2240,19 +2243,19 @@
       var id = a.id, two = twoOf(a), type = String(sv(id, 'tsType')) === 'Practice' ? 'Practice' : 'Test';
       var b0 = '<div class="presets">' + TS_TYPES.map(function (t) {
         var mine = labelOf(a) !== 'Classwork' && S.usual && S.usual[usualKey(t[0])] && Object.keys(S.usual[usualKey(t[0])]).length;
-        return preset('tsType', t[0], type === t[0], t[0], mine ? 'Uses your saved ' + t[0] + ' defaults.' : t[1]);
+        return preset('tsType', t[0], type === t[0], labelSay(t[0]), mine ? 'Uses your saved ' + labelSay(t[0]) + ' defaults.' : t[1]);
       }).join('') + '</div>';
       used.tsType = 1;
-      b0 += '<p class="why">' + (labelOf(a) === 'Classwork' ? 'This only changes when they see their score. Students see Classwork on the start screen either way.' : 'Picking one puts in your saved defaults for it. Students see Test or Practice on the start screen.') + '</p>';
-      b0 += '<div class="inl mt"><span class="tagnote">' + (labelOf(a) === 'Classwork' ? 'Start every new Classwork with these settings (a time limit and password are left out)' : 'Save this test\'s settings as my defaults for') + '</span>' + (labelOf(a) === 'Classwork' ? ['Classwork'] : ['Test', 'Practice']).map(function (t) {
+      b0 += '<p class="why">' + (labelOf(a) === 'Classwork' ? 'This only changes when they see their score. Students see Classwork on the start screen either way.' : 'Picking one puts in your saved defaults for it. Students see Assessments or Practice on the start screen.') + '</p>';
+      b0 += '<div class="inl mt"><span class="tagnote">' + (labelOf(a) === 'Classwork' ? 'Start every new Classwork with these settings (a time limit and password are left out)' : 'Save this assessment\'s settings as my defaults for') + '</span>' + (labelOf(a) === 'Classwork' ? ['Classwork'] : ['Test', 'Practice']).map(function (t) {
         var st = ui.usualSay && ui.usualSay.id === id && ui.usualSay.v === t ? ui.usualSay.state : '';
-        return '<button class="b sm" type="button" data-act="saveUsual" data-v="' + t + '"' + (st === 'saving' ? ' disabled' : '') + '>' + (st === 'saving' ? 'Saving ' + t + '...' : t === 'Classwork' ? 'Save as my Classwork defaults' : t) + '</button>';
+        return '<button class="b sm" type="button" data-act="saveUsual" data-v="' + t + '"' + (st === 'saving' ? ' disabled' : '') + '>' + (st === 'saving' ? 'Saving ' + labelSay(t) + '...' : t === 'Classwork' ? 'Save as my Classwork defaults' : labelSay(t)) + '</button>';
       }).join('') + (ui.usualSay && ui.usualSay.id === id && ui.usualSay.state !== 'saving' ? '<span class="' + (ui.usualSay.state === 'bad' ? 'bad' : 'okmsg') + '">' + esc(ui.usualSay.msg) + '</span>' : '') + '</div>';
       var att = Number(sv(id, 'tsAttempts')), one = att === 1;
       var b1 = '<div class="nums">' + numIn(id, 'tsMinutes', 'Time limit (minutes)', '0 = no time limit') + numIn(id, 'tsAttempts', 'Times they can take it', '0 = as many as they want. The latest counts.');
       if (has(id, 'tsPassword')) { used.tsPassword = 1; b1 += '<div class="num"><label for="t-tsPassword">Password to start</label><input id="t-tsPassword" type="text" value="' + esc(sv(id, 'tsPassword')) + '" placeholder="none" data-sset="tsPassword" data-fk="t-tsPassword"><small>a word you write on the board</small></div>'; }
       b1 += '</div>';
-      if (has(id, 'tsRetakes')) b1 += dep(!one, solo('Retakes', one ? 'Only when they can take it more than once. You can still let one student take it again from the Live class view.' : 'When a student with tries left can take it again.', segOf(id, 'tsRetakes', [['By test type', 'As the test type says'], ['Only when I open retakes', 'Wait for me to open them'], ['Students start them on their own', 'They start them on their own']])));
+      if (has(id, 'tsRetakes')) b1 += dep(!one, solo('Retakes', one ? 'Only when they can take it more than once. You can still let one student take it again from the Live class view.' : 'When a student with tries left can take it again.', segOf(id, 'tsRetakes', [['By test type', 'As the kind above says'], ['Only when I open retakes', 'Wait for me to open them'], ['Students start them on their own', 'They start them on their own']])));
       var ev = !has(id, 'tsEval') ? '' : solo('Points on questions with several parts', String(sv(id, 'tsEval')) === 'All or nothing' ? 'The whole question has to be right to earn its points.' : 'A pick-all-that-apply, dropdown or match table question earns the share of its parts that are right.', segOf(id, 'tsEval', [['Partial credit', 'Part credit'], ['All or nothing', 'All or nothing']]));
       if (!two) b1 += ev;
       var leave = String(sv(id, 'tsLeave') || 'Warn and report');
@@ -2262,17 +2265,17 @@
         tg(id, 'tsSpell', 'Spelling help', 'A misspelled word in a written answer gets a red line, and clicking it shows "Did you mean" choices. Turn it off when spelling counts.');
       if (has(id, 'tsLeave')) {
         used.tsLeave = 1;
-        b2 += '<div class="see-h mt">If they leave the test page</div><div class="presets">' + preset('tsLeave', 'Allowed', leave === 'Allowed', 'Nothing happens', 'They can leave the page') +
+        b2 += '<div class="see-h mt">If they leave the page</div><div class="presets">' + preset('tsLeave', 'Allowed', leave === 'Allowed', 'Nothing happens', 'They can leave the page') +
           preset('tsLeave', 'Warn and report', leave === 'Warn and report', 'Warn them and tell me', 'Opens full screen. Leaving shows a warning, and you see how many times') +
-          preset('tsLeave', 'Pause after warnings', leave === 'Pause after warnings', 'Pause the test', 'After a few warnings the test pauses until you let them back in') + '</div>';
+          preset('tsLeave', 'Pause after warnings', leave === 'Pause after warnings', 'Pause the assignment', 'After a few warnings the assignment pauses until you let them back in') + '</div>';
         b2 += dep(leave === 'Pause after warnings', '<div class="nums mt">' + numIn(id, 'tsLeaveMax', 'Warnings before it pauses', 'times they can leave') + '</div>');
       }
       var tools = String(sv(id, 'tsTools') == null ? '' : sv(id, 'tsTools')).split(/\s*[,;\n]\s*/).filter(String).map(lc), b3 = '';
       if (has(id, 'tsTools')) { used.tsTools = 1; b3 += '<div class="cks">' + TS_TOOLS.map(function (t) { var on = tools.indexOf(lc(t[0])) !== -1; return '<button type="button" class="ck' + (on ? ' on' : '') + '" role="checkbox" aria-checked="' + on + '" data-act="tool" data-v="' + esc(t[0]) + '"><span class="box"></span><span><b>' + t[0] + '</b>' + t[1] + '</span></button>'; }).join('') + '</div>'; }
       if (has(id, 'tsCalc')) b3 += solo('Calculator', '', segOf(id, 'tsCalc', [['None', 'None'], ['Basic', 'Basic'], ['Scientific', 'Scientific']]));
-      b3 += textIn(id, 'tsReference', 'Reference sheet (optional)', 'a Google Drive or https picture link', 'A picture they can open during the test, like a formula sheet.');
+      b3 += textIn(id, 'tsReference', 'Reference sheet (optional)', 'a Google Drive or https picture link', 'A picture they can open during the assignment, like a formula sheet.');
       if (!two) b3 += textIn(id, 'tsPicture', 'Start screen picture (optional)', 'a Google Drive or https picture link', 'Shows beside the directions on the start screen.');
-      if (labelOf(a) === 'Classwork') b3 += tg(id, 'tsStyles', 'Students can pick a style', 'The Style list and the light or dark button from your Self-Checks. Each student\'s pick is kept on their device. Tests never have it.');
+      if (labelOf(a) === 'Classwork') b3 += tg(id, 'tsStyles', 'Students can pick a style', 'The Style list and the light or dark button from your Self-Checks. Each student\'s pick is kept on their device. Assessments never have it.');
       // Classwork (2026-12-22): Check as they go, and corrections under a score. A video beside every question, for any label.
       var work = labelOf(a) === 'Classwork', b4 = '', b5 = '';
       ['tsChecks', 'tsFix', 'tsFixAt', 'tsVideo', 'tsVideoWidth', 'tsStyles', 'tsVideoName', 'tsArticle', 'tsArticleName', 'tsSim', 'tsSimName', 'tsSim2', 'tsSim2Name', 'tsWay', 'tsLateMail'].forEach(function (k) { used[k] = 1; });
@@ -2341,7 +2344,7 @@
       used.tsReleased = used.tsRetakesOpen = 1;
       c2 += textIn(id, 'tsBands', 'Score bands', 'Proficient 70%, Basic 50%, Below basic 0%', 'Names and the lowest score for each. They color scores in the Live class view.');
       if (two) { b4 += ev; b0 = b1 = b5 = ''; }
-      return card('📋', labelOf(a) === 'Classwork' ? 'What kind of classwork?' : 'What kind of test?', '', b0) + card('⏱️', 'Time and tries', '', b1) + card('🔒', 'While they take it', '', b2) + card('🧰', 'Student tools', 'What students get in the test\'s toolbar. A student with the read aloud accommodation always gets Read aloud.', b3) + (has(id, 'tsArticle') && window.SIDE_PICK ? card('📄', 'Article and simulations beside the questions', '', SIDE_PICK.card({ id: id, sv: function (k) { return sv(id, k); }, textIn: function (k, l, ph, say) { return textIn(id, k, l, ph, say); }, esc: esc, dep: dep, ask: askNow, set: function (v, w) { setS(id, v, w); }, render: render })) : '') + (has(id, 'tsVideo') ? card('🎬', 'Video beside the questions', '', b5) : '') + (work && (has(id, 'tsChecks') || has(id, 'tsFix')) ? card('✅', 'Checks, corrections and grading', 'Classwork only.', b4) : '') + (b8 ? card('🏆', 'Progress and motivation', 'Classwork only.', b8) : '') + card('✏️', 'Writing help', 'Classwork only.', b6) + card('🙋', 'Disputed answers', '', b7) + card('📊', 'When do students see their score?', '', c2);
+      return card('📋', labelOf(a) === 'Classwork' ? 'What kind of classwork?' : 'What kind of assessment?', '', b0) + card('⏱️', 'Time and tries', '', b1) + card('🔒', 'While they take it', '', b2) + card('🧰', 'Student tools', 'What students get in the toolbar. A student with the read aloud accommodation always gets Read aloud.', b3) + (has(id, 'tsArticle') && window.SIDE_PICK ? card('📄', 'Article and simulations beside the questions', '', SIDE_PICK.card({ id: id, sv: function (k) { return sv(id, k); }, textIn: function (k, l, ph, say) { return textIn(id, k, l, ph, say); }, esc: esc, dep: dep, ask: askNow, set: function (v, w) { setS(id, v, w); }, render: render })) : '') + (has(id, 'tsVideo') ? card('🎬', 'Video beside the questions', '', b5) : '') + (work && (has(id, 'tsChecks') || has(id, 'tsFix')) ? card('✅', 'Checks, corrections and grading', 'Classwork only.', b4) : '') + (b8 ? card('🏆', 'Progress and motivation', 'Classwork only.', b8) : '') + card('✏️', 'Writing help', 'Classwork only.', b6) + card('🙋', 'Disputed answers', '', b7) + card('📊', 'When do students see their score?', '', c2);
     }
     // A test uses only these of the general settings: tries, credit by color, full credit at, rounding, hints, small wins and
     // the rest are Quick Check only (a test grades every question right or wrong, with partial credit per its own rule).
@@ -3222,7 +3225,7 @@
         var units = []; unitNames().forEach(function (u) { if (u) units.push(u); });
         h += '<h2>' + KINDS[nw.kind].icon + ' New ' + (KIND_ORDER.length < 2 ? 'assignment' : esc(lc(kname(nw.kind)))) + '</h2><p class="lede">' + (nw.label === GAME ? 'Students play it for points: one question at a time, with streaks, power-ups and a leaderboard. Their best game is the grade. It has no due date and never closes unless you pick one.' : nw.label === VIDEO ? 'A video that stops for questions, live with the whole class or on their own. You pick the video and add the questions next.' : nw.label === LESSON ? 'Your Google Slides on every student\'s screen, with questions on the slides. You paste the link of your deck next.' : nw.label === ESCAPE ? 'Classwork with a lock on every question. A right answer opens the next one, and students try to open them all.' : nw.label === 'Classwork' ? 'It has no time limit, shows scores right away, and closes at the end of the quarter, unless you saved your own Classwork defaults.' : 'It starts with your usual settings.') + ' You can change everything after.</p>';
         h += '<div class="form-row"><label for="nwTitle">Name</label><input id="nwTitle" type="text" value="' + esc(nw.title) + '" placeholder="Like: Newton\'s Third Law" data-nw="title" autofocus></div>';
-        h += '<div class="form-row"><label>Label <span class="faint">(what it is called)</span></label><div class="cchips">' + LABELS.map(function (l) { return l[0]; }).concat(GAME, VIDEO, LESSON, ESCAPE).map(function (l) { var on = nw.label === l; return '<button type="button" class="cchip' + (on ? ' on' : '') + '" data-act="nwLabel" data-v="' + l + '" aria-pressed="' + on + '">' + l + '</button>'; }).join('') + '</div></div>';
+        h += '<div class="form-row"><label>Label <span class="faint">(what it is called)</span></label><div class="cchips">' + LABELS.map(function (l) { return l[0]; }).concat(GAME, VIDEO, LESSON, ESCAPE).map(function (l) { var on = nw.label === l; return '<button type="button" class="cchip' + (on ? ' on' : '') + '" data-act="nwLabel" data-v="' + l + '" aria-pressed="' + on + '">' + labelSay(l) + '</button>'; }).join('') + '</div></div>';
         h += '<div class="form-row"><label for="nwUnit">Unit <span class="faint">(optional)</span></label><input id="nwUnit" type="text" list="asgUnits" value="' + esc(nw.unit) + '" placeholder="Like: Forces and motion" data-nw="unit"><datalist id="asgUnits">' + units.map(function (u) { return '<option value="' + esc(u) + '">'; }).join('') + '</datalist></div>';
         h += '<div class="form-row"><label>Classes <span class="faint">(you can change these later on Assign)</span></label><div class="cchips">' + allPeriods().map(function (c) { var on = nw.classes.indexOf(c) !== -1; return '<button type="button" class="cchip' + (on ? ' on' : '') + '" data-act="nwCls" data-v="' + esc(c) + '" aria-pressed="' + on + '">' + esc(className(c)) + '</button>'; }).join('') + '</div><small class="why">None picked = only the test class (' + esc(className('Test')) + ') for now.</small></div>';
         h += '<div class="dlg-foot">' + (KIND_ORDER.length < 2 ? '<button class="b" type="button" data-act="close">Cancel</button>' : '<button class="b" type="button" data-act="nwBack">Back</button>') + '<button class="b main" type="button" data-act="nwMake"' + (nw.busy ? ' disabled' : '') + '>' + (nw.busy ? 'Making it... (a few seconds)' : 'Make it') + '</button></div>';
@@ -3244,7 +3247,7 @@
       if (!a) return;
       if (!lb || lb.id !== a.id) lb = { id: a.id, label: labelOf(a), unit: a.group || '', fresh: '' };
       var h = '<h2>Label and unit</h2><p class="lede">' + esc(a.title) + '</p>';
-      h += '<div class="picks">' + LABELS.map(function (l) { var on = lb.label === l[0]; return '<button type="button" class="pick' + (on ? ' on' : '') + '" data-act="lbPick" data-v="' + l[0] + '" aria-pressed="' + on + '"><b>' + l[2] + ' ' + l[0] + '</b>' + esc(l[3]) + '</button>'; }).join('') + '</div>';
+      h += '<div class="picks">' + LABELS.map(function (l) { var on = lb.label === l[0]; return '<button type="button" class="pick' + (on ? ' on' : '') + '" data-act="lbPick" data-v="' + l[0] + '" aria-pressed="' + on + '"><b>' + l[2] + ' ' + labelSay(l[0]) + '</b>' + esc(l[3]) + '</button>'; }).join('') + '</div>';
       h += '<div class="form-row lb-unit"><label>Unit</label><div class="cchips">' + unitNames().map(function (u) { var on = !lb.fresh.trim() && lb.unit === u; return '<button type="button" class="cchip' + (on ? ' on' : '') + '" data-act="lbUnit" data-v="' + esc(u) + '" aria-pressed="' + on + '">' + esc(u || 'No unit') + '</button>'; }).join('') + '</div></div>';
       h += '<div class="form-row"><label for="lbNew">Or a new unit</label><input id="lbNew" type="text" maxlength="80" value="' + esc(lb.fresh) + '" placeholder="Like: Forces and motion"></div>';
       openLayer(h + '<div class="dlg-foot"><button class="b" type="button" data-act="close">Cancel</button><button class="b main" type="button" data-act="lbSave" autofocus>Save</button></div>', 'small');
@@ -3253,7 +3256,7 @@
       var a = lb && find(lb.id);
       if (!a) { closeLayer(); return; }
       var set = {}, unit = lb.fresh.trim() || lb.unit, words = [];
-      if (lb.label !== labelOf(a)) { set.type = lb.label === 'Test' ? '' : lb.label; words.push('is labeled ' + lb.label); }
+      if (lb.label !== labelOf(a)) { set.type = lb.label === 'Test' ? '' : lb.label; words.push('is labeled ' + labelSay(lb.label)); }
       if (unit !== (a.group || '')) { set.group = unit; words.push('is in ' + (unit || 'No unit')); }
       closeLayer();
       if (!words.length) return;
@@ -3266,17 +3269,17 @@
     function gameFirst(ids, label, go) {
       var had = label !== 'Test' ? [] : ids.map(find).filter(function (a) { var s = a && a.summary || {}; return a && (a.game || a.watch || a.lesson) && (s.started || s.turnedIn); }), vid = had.length && had.every(function (a) { return !a.game; });
       if (!had.length) { go(); return; }
-      if (had.every(lessonOf)) { confirmDlg('Make ' + (had.length > 1 ? 'these Live Lessons Tests?' : 'this Live Lesson a Test?'), 'Students have worked on ' + list(had.map(function (a) { return '"' + esc(a.title) + '"'; })) + '. A Test can\'t be a Live Lesson: ' + LESSON_WORDS + 'Label it Classwork again to bring all of that back.', had.length > 1 ? 'Make them Tests' : 'Make it a Test', go); return; }
+      if (had.every(lessonOf)) { confirmDlg('Make ' + (had.length > 1 ? 'these Live Lessons Assessments?' : 'this Live Lesson an Assessment?'), 'Students have worked on ' + list(had.map(function (a) { return '"' + esc(a.title) + '"'; })) + '. An Assessment can\'t be a Live Lesson: ' + LESSON_WORDS + 'Label it Classwork again to bring all of that back.', had.length > 1 ? 'Make them Assessments' : 'Make it an Assessment', go); return; }
       if (vid) {
-        confirmDlg('Make ' + (had.length > 1 ? 'these Video Checks Tests?' : 'this Video Check a Test?'), 'Students have worked on ' + list(had.map(function (a) { return '"' + esc(a.title) + '"'; })) + '. A Test can\'t be a Video Check: ' + WATCH_WORDS + 'Label it Classwork again to bring all of that back.', had.length > 1 ? 'Make them Tests' : 'Make it a Test', go);
+        confirmDlg('Make ' + (had.length > 1 ? 'these Video Checks Assessments?' : 'this Video Check an Assessment?'), 'Students have worked on ' + list(had.map(function (a) { return '"' + esc(a.title) + '"'; })) + '. An Assessment can\'t be a Video Check: ' + WATCH_WORDS + 'Label it Classwork again to bring all of that back.', had.length > 1 ? 'Make them Assessments' : 'Make it an Assessment', go);
         return;
       }
-      confirmDlg('Make ' + (had.length > 1 ? 'these review games Tests?' : 'this review game a Test?'), 'Students have played ' + (had.length > 1 ? list(had.map(function (a) { return '"' + esc(a.title) + '"'; })) : '"' + esc(had[0].title) + '"') +
-        '. A Test can\'t be a game: ' + OFF_WORDS + 'Label it Classwork again to bring all of that back.', had.length > 1 ? 'Make them Tests' : 'Make it a Test', go);
+      confirmDlg('Make ' + (had.length > 1 ? 'these review games Assessments?' : 'this review game an Assessment?'), 'Students have played ' + (had.length > 1 ? list(had.map(function (a) { return '"' + esc(a.title) + '"'; })) : '"' + esc(had[0].title) + '"') +
+        '. An Assessment can\'t be a game: ' + OFF_WORDS + 'Label it Classwork again to bring all of that back.', had.length > 1 ? 'Make them Assessments' : 'Make it an Assessment', go);
     }
     function setLabels(ids, label) { gameFirst(ids, label, function () { relabel(ids, label); }); }
     function relabel(ids, label) {
-      editMany(ids, { type: label === 'Test' ? '' : label }, (ids.length === 1 ? find(ids[0]).title + ' is' : plural(ids.length, 'assignment') + ' are') + ' labeled ' + label + '.');
+      editMany(ids, { type: label === 'Test' ? '' : label }, (ids.length === 1 ? find(ids[0]).title + ' is' : plural(ids.length, 'assignment') + ' are') + ' labeled ' + labelSay(label) + '.');
     }
 
     /* ---------------- Delete, and putting one back (2026-12-21; apps-script/SelfCheckDelete.gs) ---------------- */
@@ -3723,7 +3726,7 @@
           if (tsAs) { ui.usualSay = { id: id, v: tsAs, state: 'saving' }; render(); }
           var said = function (ok, msg) { if (tsAs) { ui.usualSay = { id: id, v: tsAs, state: ok ? 'saved' : 'bad', msg: msg }; render(); } };
           askNow('checkUsualSet', { kind: tsAs ? usualKey(tsAs) : kindOf(a), values: all0 }).then(function (x) {
-            if (x && x.ok) { S.usual = x.usual; said(true, '✓ Saved as your ' + tsAs + ' defaults'); toast(tsAs ? 'Saved as your ' + tsAs + ' defaults.' + (tsAs === 'Classwork' ? ' New Classwork starts with them.' : tsAs === 'Test' ? ' New tests start with them.' : ' Picking Practice puts them in.') : 'Saved. Every new ' + kindOf(a) + ' starts with these settings.'); render(); } else { said(false, 'Not saved: ' + problem(x)); toast('Not saved: ' + problem(x), null, true); }
+            if (x && x.ok) { S.usual = x.usual; said(true, '✓ Saved as your ' + labelSay(tsAs) + ' defaults'); toast(tsAs ? 'Saved as your ' + labelSay(tsAs) + ' defaults.' + (tsAs === 'Classwork' ? ' New Classwork starts with them.' : tsAs === 'Test' ? ' New assessments start with them.' : ' Picking Practice puts them in.') : 'Saved. Every new ' + kindOf(a) + ' starts with these settings.'); render(); } else { said(false, 'Not saved: ' + problem(x)); toast('Not saved: ' + problem(x), null, true); }
           }, function () { said(false, 'Not saved: ' + problem(null)); toast('Not saved: ' + problem(null), null, true); });
           return;
         case 'backUsual':
@@ -4208,16 +4211,16 @@
     function pearHelpDlg(lost) {
       var src = location.origin + location.pathname.replace(/[^\/]*$/, '') + 'pear-copy.js';
       var mark = "javascript:(function(){var s=document.createElement('script');s.src='" + src + "?v='+Date.now();document.head.appendChild(s);})()";
-      var h = '<h2>Copy a test from Pear</h2>';
-      if (lost) h += '<div class="warn">This page didn\'t get a test from Pear. Start from the <b>Copy from Pear</b> button on your bookmarks bar, with the test open in Pear.</div>';
+      var h = '<h2>Copy an assessment from Pear</h2>';
+      if (lost) h += '<div class="warn">This page didn\'t get an assessment from Pear. Start from the <b>Copy from Pear</b> button on your bookmarks bar, with the assessment open in Pear.</div>';
       h += '<p class="lede"><b>Set it up once</b></p><ol class="pear-steps">' +
         '<li>Press <b>Ctrl + Shift + B</b> so your bookmarks bar shows (under the address bar).</li>' +
         '<li>Drag this button up onto the bookmarks bar: <a class="b main pear-mark" href="' + esc(mark) + '" title="Drag me to your bookmarks bar" id="pearMark">Copy from Pear</a></li></ol>' +
-        '<p class="lede"><b>Then, for each test</b></p><ol class="pear-steps">' +
-        '<li>In Pear Assessment, open the test (Test library, then click the test).</li>' +
+        '<p class="lede"><b>Then, for each assessment</b></p><ol class="pear-steps">' +
+        '<li>In Pear Assessment, open the assessment (Test library, then click the test).</li>' +
         '<li>Click <b>Copy from Pear</b> on your bookmarks bar.</li>' +
         '<li>In the box that shows up on Pear, click <b>Open on my Launchpad</b>.</li>' +
-        '<li>Here, check the name, then click <b>Make the test</b>.</li></ol>' +
+        '<li>Here, check the name, then click <b>Make the assessment</b>.</li></ol>' +
         '<p class="faint">Your Pear sign-in stays on Pear\'s page. Only the questions, answer keys and pictures come over; the pictures are copied into your Google Drive.</p>' +
         '<div class="dlg-foot"><button class="b main" type="button" data-act="close">Got it</button></div>';
       openLayer(h, 'pear-dlg');
@@ -4229,22 +4232,22 @@
       if (!window.PEAR_IMPORT) { toast('The Pear part of this page didn\'t load. Reload the page, then click Open on my Launchpad again.', null, true); return; }
       var conv;
       try { conv = PEAR_IMPORT.convert(test, { rich: pearRich, plain: pearPlain }); } catch (e) { conv = null; }
-      if (!conv || !conv.rows.some(function (r) { return r.kind !== 'note'; })) { toast('That Pear test had no questions this page could read.', null, true); return; }
+      if (!conv || !conv.rows.some(function (r) { return r.kind !== 'note'; })) { toast('That Pear assessment had no questions this page could read.', null, true); return; }
       var qs = conv.rows.filter(function (r) { return r.kind !== 'note'; }).length, by = conv.counts;
       var kinds = Object.keys(by).filter(function (k) { return k !== 'note'; }).map(function (k) { return by[k] + ' ' + lc(GF_NAME[k] || k); }).join(', ');
       var units = []; (S.list || []).forEach(function (a) { if (a.group && units.indexOf(a.group) === -1) units.push(a.group); });
-      var h = '<h2>Bring in a test from Pear</h2><p class="lede big"><b>' + esc(conv.title || 'Pear test') + '</b>: ' + plural(qs, 'question') + ' (' + esc(kinds) + ')' +
+      var h = '<h2>Bring in an assessment from Pear</h2><p class="lede big"><b>' + esc(conv.title || 'Pear assessment') + '</b>: ' + plural(qs, 'question') + ' (' + esc(kinds) + ')' +
         (by.note ? ', ' + plural(by.note, 'reading passage') : '') + ', worth ' + num(conv.points) + ' points.' +
         (conv.pics.length ? ' ' + plural(conv.pics.length, 'picture') + ' will be copied into your Google Drive.' : '') + '</p>';
       h += '<div class="form-row"><label for="pearTitle">Name</label><input id="pearTitle" type="text" value="' + esc(conv.title) + '" autofocus></div>';
       h += '<div class="form-row"><label for="pearUnit">Unit <span class="faint">(optional)</span></label><input id="pearUnit" type="text" list="pearUnits" placeholder="Like: Forces and motion"><datalist id="pearUnits">' +
         units.map(function (u) { return '<option value="' + esc(u) + '">'; }).join('') + '</datalist></div>';
-      h += '<div class="form-row"><label>Label</label><div class="cchips" id="pearLabel">' + LABELS.map(function (l, i) { return '<button type="button" class="cchip' + (i ? '' : ' on') + '" data-v="' + l[0] + '" aria-pressed="' + !i + '">' + l[0] + '</button>'; }).join('') + '</div></div>';
+      h += '<div class="form-row"><label>Label</label><div class="cchips" id="pearLabel">' + LABELS.map(function (l, i) { return '<button type="button" class="cchip' + (i ? '' : ' on') + '" data-v="' + l[0] + '" aria-pressed="' + !i + '">' + labelSay(l[0]) + '</button>'; }).join('') + '</div></div>';
       if (conv.changes.length) {
         h += '<p class="lede"><b>' + plural(uniqN(conv.changes), 'question') + ' change on the way in</b> (this program asks them a little differently):</p><ul class="pear-changes">' +
-          conv.changes.map(function (c) { return '<li>' + (c.n ? 'Question ' + c.n + ' ' : 'The test ') + esc(c.text) + '</li>'; }).join('') + '</ul>';
+          conv.changes.map(function (c) { return '<li>' + (c.n ? 'Question ' + c.n + ' ' : 'The assessment ') + esc(c.text) + '</li>'; }).join('') + '</ul>';
       }
-      h += '<p id="pearSay" class="gf-tip" aria-live="polite"></p><div class="dlg-foot"><button class="b" type="button" data-act="close">Cancel</button><button class="b main" type="button" id="pearGo">Make the test</button></div>';
+      h += '<p id="pearSay" class="gf-tip" aria-live="polite"></p><div class="dlg-foot"><button class="b" type="button" data-act="close">Cancel</button><button class="b main" type="button" id="pearGo">Make the assessment</button></div>';
       openLayer(h, 'pear-dlg');
       var go0 = document.getElementById('pearGo'), say = function (t, bad) { var p = document.getElementById('pearSay'); if (p) { p.textContent = t; p.className = bad ? 'warn' : 'gf-tip'; } };
       var pl = document.getElementById('pearLabel'), label = 'Test';
@@ -4267,7 +4270,7 @@
             if (r.err) lines.push('<div class="warn">Not every question came over: ' + esc(r.err) + ' The ones that did are on the Questions tab.</div>');
             if (r.missedPics) lines.push('<p class="lede">' + plural(r.missedPics, 'picture') + ' couldn\'t be copied into Drive, so ' + (r.missedPics === 1 ? 'it still shows' : 'they still show') + ' from Pear\'s site. If Pear goes away, add ' + (r.missedPics === 1 ? 'it' : 'them') + ' again on the card.</p>');
             if (!r.shared) lines.push('<p class="lede">Your district didn\'t let the pictures be shared with "anyone with the link", so students may not see them. In Drive, share the Question pictures folder with your students.</p>');
-            if (conv.changes.length) lines.push('<p class="lede">Look over the ones that changed:</p><ul class="pear-changes">' + conv.changes.map(function (c) { return '<li>' + (c.n ? 'Question ' + c.n + ' ' : 'The test ') + esc(c.text) + '</li>'; }).join('') + '</ul>');
+            if (conv.changes.length) lines.push('<p class="lede">Look over the ones that changed:</p><ul class="pear-changes">' + conv.changes.map(function (c) { return '<li>' + (c.n ? 'Question ' + c.n + ' ' : 'The assessment ') + esc(c.text) + '</li>'; }).join('') + '</ul>');
             openLayer('<h2>Brought in ' + plural(r.added, 'question') + '</h2><p class="lede big">' + esc(t) + ' is on your Launchpad, worth ' + num(conv.points) + ' points. Nobody can see it until you assign it.</p>' + lines.join('') +
               '<div class="dlg-foot"><button class="b main" type="button" data-act="close">Look at the questions</button></div>', 'pear-dlg');
           });
@@ -4278,7 +4281,7 @@
     // Makes the test, copies the pictures, adds the questions. Answers { id, added, err, missedPics, shared }.
     function pearMake(conv, title, unit, say, label) {
       var id = '', got = {}, shared = true, added = 0;
-      say('Making the test...');
+      say('Making the assessment...');
       return askNow('checkMake', { title: title, kind: 'Assessment', type: label === 'Classwork' ? label : '', group: unit, periods: 'Test' }).then(function (x) {
         if (!x || !x.ok || !x.id) throw x;
         id = x.id;

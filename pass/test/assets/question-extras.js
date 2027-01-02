@@ -249,7 +249,7 @@
       delete games[it.id];
       var box = el('div', 'qx qx-stars'), line = el('div', 'qx-sline'), url = starsUrlOk(it.game);
       line.setAttribute('role', 'status');
-      if (!url) { line.textContent = it.game ? 'This game can\'t show here. Tell your teacher.' : 'This game can\'t be played on a test. Go on to the next question.'; box.appendChild(line); area.appendChild(box); return { mark: function () {}, lock: function () {} }; }
+      if (!url) { line.textContent = it.game ? 'This game can\'t show here. Tell your teacher.' : 'This game can\'t be played on an assessment. Go on to the next question.'; box.appendChild(line); area.appendChild(box); return { mark: function () {}, lock: function () {} }; }
       var src = url;
       try { var u = new URL(url); u.searchParams.set('theme', document.documentElement.classList.contains('night') ? 'dark' : 'light'); src = u.href; } catch (e) { /* as it is */ }
       var f = el('iframe', 'qx-game');

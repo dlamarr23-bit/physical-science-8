@@ -6,7 +6,7 @@
    keyFor is the same rule as scPreviewKind in SelfCheck.gs: change both (dev/pictures-types-check.mjs compares them). Buttons carry data-pic. */
 (function () {
   'use strict';
-  var LIST = [['test', 'Test'], ['classwork', 'Classwork'], ['self-check', 'Self-Check'], ['reading', 'Reading'], ['lab', 'Lab'], ['sim', 'Sim'], ['practice-set', 'Practice Set'],
+  var LIST = [['test', 'Assessments'], ['classwork', 'Classwork'], ['self-check', 'Self-Check'], ['reading', 'Reading'], ['lab', 'Lab'], ['sim', 'Sim'], ['practice-set', 'Practice Set'],
     ['video-check', 'Video Check'], ['brainpop', 'BrainPOP'], ['live-lesson', 'Live Lesson'], ['review-game', 'Review Game'], ['escape-room', 'Escape Room'], ['game', 'Game'], ['other', 'Assignment']];
   var NAME = {}; LIST.forEach(function (l) { NAME[l[0]] = l[1]; });
   var WORDS = {

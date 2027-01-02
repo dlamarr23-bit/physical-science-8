@@ -40,7 +40,7 @@
       b += '<p class="nm"><b>' + (K.stored ? 'Paste the new key.' : 'One step to do once, for all your games.') + '</b>' + (K.stored ? '' : ' Until then, the game\'s own leaderboard still works.') + '</p>';
       b += '<ol class="gm-steps"><li>Open the <a href="/leaderboard" target="_blank" rel="noopener">Leaderboard page</a> and sign in as the teacher.</li><li>Open <b>Review game key</b> at the bottom and click <b>Copy the key</b>.</li><li>Paste it here.</li></ol>';
       b += '<div class="inl"><input id="gmKey" class="field gm-hide" type="text" autocomplete="off" spellcheck="false" maxlength="200" aria-label="Your Review game key" placeholder="Paste the key" data-fk="gmKey" value="' + esc(K.draft) + '"><button class="b sm main" type="button" data-gm="save" data-id="' + id + '"' + (K.busy ? ' disabled' : '') + '>' + (K.busy === 'save' ? 'Saving...' : 'Save the key') + '</button>' + (K.stored ? '<button class="b sm" type="button" data-gm="shut">Cancel</button>' : '') + '</div>';
-      return b + '<p class="why">It is kept with your tests and never shown again.</p>' + say(a.id) + '</div>';
+      return b + '<p class="why">It is kept with your assignments and never shown again.</p>' + say(a.id) + '</div>';
     }
     // The card. P: the page's pieces { sv, tg, numIn, dep, points, all (how many questions a game can use), left (how many it can't) }
     function cardHtml(a, P) {

@@ -35,7 +35,7 @@
       q.key = key;
       var h = '<div class="arow"><span class="lbl">When each class closes<small>at the start of class</small></span><div class="gr-closes">', d = q.data;
       if (!d) h += '<span class="why">' + (q.err ? esc(q.err) : 'Looking up the quarter...') + '</span>';
-      else if (d.stays && !picked[a.id] && !ctx.picking(a.id, 'autoClose')) h += '<span class="why">This one was made before Tests could close this way, so it stays open. Press Quarter end again and Save to close it then.</span>';
+      else if (d.stays && !picked[a.id] && !ctx.picking(a.id, 'autoClose')) h += '<span class="why">This one was made before assignments could close this way, so it stays open. Press Quarter end again and Save to close it then.</span>';
       else if (!d.closes.length) h += '<span class="why">Check classes above to see their closing times.</span>';
       else if (d.closes.some(function (c) { return !c.test; }) && !d.closes.some(function (c) { return c.at && !c.test; })) h += '<div class="warn">The last day of the quarter isn\'t known yet, so this stays open. ' + esc(d.problem || '') + ' Type the dates in Quarter dates.</div>';
       else h += d.closes.map(function (c) { return '<span class="gr-close"><b>' + esc(ctx.className(c.period)) + '</b> ' + (c.at ? esc(when(c.at)) + (c.at < Date.now() && a.open !== false ? ' (already past)' : '') : c.test ? 'stays open' : 'no date yet') + '</span>'; }).join('');

@@ -15,7 +15,7 @@
   /* ---- the words of the start screen: directions and picture side by side, the numbers, the tools, the rules ---- */
   // o: { A: { points, part2 }, T: the test's rules, intro, count, attempt: this try's number or 0 }
   function words(card, o) {
-    var T = o.T, lead = card, W = function (t) { return T.label === 'Classwork' ? t.replace(/\btest\b/g, 'classwork').replace(/\bTest\b/g, 'Classwork') : t; };
+    var T = o.T, lead = card, W = function (t) { return T.label === 'Classwork' ? t.replace(/\b([Aa])n assessment\b/g, '$1 classwork').replace(/\bassessment\b/g, 'classwork').replace(/\bAssessment\b/g, 'Classwork') : t; };
     // The directions and the picture sit side by side, so the start screen fits without scrolling.
     if (o.intro && T.picture) { lead = el('div', 'sck-ts-startrow'); card.appendChild(lead); }
     if (o.intro) lead.appendChild(window.SCK_RICH ? SCK_RICH.into(el('div', 'sck-ts-intro'), o.intro) : el('div', 'sck-ts-intro', o.intro));   // formatted directions (self-check-rich.js)
@@ -36,9 +36,9 @@
     }
     var rules = [];
     if (T.minutes) rules.push('The clock starts when you press Start and keeps running if you leave the page.');
-    if (T.leave !== 'off') rules.push((T.free ? '' : W('The test opens full screen, and it stays covered until it is full screen again. ')) + W('If you leave the test page') + (T.free ? '' : ' or put it side by side with something else') + ', your teacher can see it' + (T.leave === 'pause' ? ', and after ' + plural(T.leaveMax, 'time') + W(' your test pauses.') : '.'));
+    if (T.leave !== 'off') rules.push((T.free ? '' : W('The assessment opens full screen, and it stays covered until it is full screen again. ')) + W('If you leave the assessment page') + (T.free ? '' : ' or put it side by side with something else') + ', your teacher can see it' + (T.leave === 'pause' ? ', and after ' + plural(T.leaveMax, 'time') + W(' your assessment pauses.') : '.'));
     if (T.leave !== 'off') rules.push('Using the GoGuardian button at the top doesn\'t count as leaving.');
-    if (T.oneSitting) rules.push(W('Finish in one sitting: if you close or reload the page, your test pauses until your teacher lets you back in.'));
+    if (T.oneSitting) rules.push(W('Finish in one sitting: if you close or reload the page, your assessment pauses until your teacher lets you back in.'));
     if (T.noBack) rules.push('You can\'t go back to a question once you move on.');
     if (o.A.part2) rules.unshift('These are the questions after the video. The video is beside them, so you can watch any part again. Both parts make one grade.');
     if (rules.length) { var ul = el('ul', 'sck-ts-rules'); rules.forEach(function (r) { ul.appendChild(el('li', null, r)); }); card.appendChild(ul); }
