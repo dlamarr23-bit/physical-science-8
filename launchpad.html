@@ -487,10 +487,10 @@
     <div class="lp-foot" id="lpFoot">
       <span>To add a Self-Check: open its sheet, choose Self-Check &gt; Show student link, then click + New &gt; Add a link and paste.</span>
       <button class="lp-linkbtn" type="button" id="lpNoCard" hidden></button>
-      <button class="lp-linkbtn" type="button" id="lpDeleted">🗑 Recently deleted tests</button>
+      <button class="lp-linkbtn" type="button" id="lpDeleted">🗑 Recently deleted assignments</button>
       <button class="lp-linkbtn" type="button" id="lpYear">🎒 Start a new school year</button>
     </div>
-    <div class="lp-bulk" id="lpBulk" role="region" aria-label="Change the picked tests" hidden></div>
+    <div class="lp-bulk" id="lpBulk" role="region" aria-label="Change the picked assignments" hidden></div>
   </div>
 </main>
 <aside class="lp-panel" id="lpPanel" hidden aria-labelledby="lpPanelTitle"></aside>
@@ -995,17 +995,17 @@ document.addEventListener("DOMContentLoaded", function(){
   function testsAsk(action, data){
     var CP = window.IS8ClassPass, st = CP && CP.who();
     var fail = function(text){ var e = new Error(text); e.code = "TESTS"; return Promise.reject(e); };
-    if(!st) return fail("The tests' sign-in didn't load. Reload this page.");
-    if(!st.setUp) return fail("Tests aren't connected to their web app yet.");
-    if(!st.signedIn || !st.teacher) return fail("Sign in to your tests first (the box above the table).");
+    if(!st) return fail("The assignments' sign-in didn't load. Reload this page.");
+    if(!st.setUp) return fail("Assignments aren't connected to their web app yet.");
+    if(!st.signedIn || !st.teacher) return fail("Sign in to your assignments first (the box above the table).");
     return CP.send(action, data || {}).then(function(r){
       if(!r || r.error){
-        var e = new Error(r && r.error === "signin" ? "Your sign-in for the tests ran out. Sign in again (the box above the table)." :
-          (r && (r.message || (r.error !== "Not found." ? r.error : "")) || "The tests didn't answer. Try again in a minute."));
+        var e = new Error(r && r.error === "signin" ? "Your sign-in for the assignments ran out. Sign in again (the box above the table)." :
+          (r && (r.message || (r.error !== "Not found." ? r.error : "")) || "The assignments didn't answer. Try again in a minute."));
         e.code = "TESTS"; if(r && r.error === "signin") drawSign(); throw e;
       }
       return r;
-    }, function(){ var e = new Error("The tests didn't answer. Check the internet connection and try again."); e.code = "TESTS"; throw e; });
+    }, function(){ var e = new Error("The assignments didn't answer. Check the internet connection and try again."); e.code = "TESTS"; throw e; });
   }
   // No numbers yet is not a failure (2026-12-21: 34 closed tests said "Couldn't load"): the tests' timer only counts open ones, and ones closed
   // less than two weeks past their due date
@@ -1037,7 +1037,7 @@ document.addEventListener("DOMContentLoaded", function(){
       if(run !== testRun) return;
       cards.forEach(function(a){
         var c = r.cards && r.cards[testId(a.link)];
-        var m = !c ? {state: "error", reason: "The tests didn't answer for this one."} : c.missing ? {state: "error", gone: true, reason: "This one was deleted. Click \u22EF, then Delete, to take its card off, or put it back with Recently deleted at the bottom of this page."} : notCounted(c) || readMetrics(c);
+        var m = !c ? {state: "error", reason: "The assignments didn't answer for this one."} : c.missing ? {state: "error", gone: true, reason: "This one was deleted. Click \u22EF, then Delete, to take its card off, or put it back with Recently deleted at the bottom of this page."} : notCounted(c) || readMetrics(c);
         // its label (Test or Classwork, 2026-12-21) is its type here too; saved with the next change to the list
         if(c && !c.missing && (c.label === "Test" || c.label === "Classwork") && (a.kind === "Test" || a.kind === "Classwork")) a.kind = c.label;
         if(c && !c.missing && m.state === "none") m.disputes = readDisputes(c.assignment && c.assignment.disputes);
@@ -1119,7 +1119,7 @@ document.addEventListener("DOMContentLoaded", function(){
         tb.appendChild(t.returns ? sureBtn("Send " + (t.n === 1 ? "it" : "these " + t.n), "Students will see their new grades in Classroom. Send " + (t.n === 1 ? "it" : "them") + "?", go) :
           btn("Send " + (t.n === 1 ? "it" : "these " + t.n) + " as drafts", "", go));
         tb.appendChild(el("p", "lp-note-small", "Only grades that changed go to Classroom. A grade you changed in Classroom yourself stays as you left it."));
-      } else tb.appendChild(el("p", "lp-note-small", "✓ Every grade is in Classroom (counted " + dayTime(d.at) + "). Grades go by themselves every 10 minutes while the test is open."));
+      } else tb.appendChild(el("p", "lp-note-small", "✓ Every grade is in Classroom (counted " + dayTime(d.at) + "). Grades go by themselves every 10 minutes while the assignment is open."));
       s.appendChild(tb);
     } else s.appendChild(el("p", "lp-note-small", d ? "Not in Google Classroom yet, or its grades are off (Assign and Classroom)." : "The numbers aren't counted yet."));
     if(c.busy) s.appendChild(el("div", "lp-up-msg wait", c.busy));
@@ -1364,7 +1364,7 @@ document.addEventListener("DOMContentLoaded", function(){
     var list = kinds.length > 1 ? ["All"].concat(kinds) : [];
     if(needCount){ if(!list.length) list = ["All"]; list.push(NEED); }
     list.forEach(function(k){
-      var b = el("button", "lp-chip" + (k === NEED ? " need" : "") + (k === pick ? " on" : ""), k === NEED ? NEED + " (" + needCount + ")" : k);
+      var b = el("button", "lp-chip" + (k === NEED ? " need" : "") + (k === pick ? " on" : ""), k === NEED ? NEED + " (" + needCount + ")" : kindSay(k));
       b.type = "button";
       b.setAttribute("aria-pressed", String(k === pick));
       b.addEventListener("click", function(){ pick = k; draw(); });
@@ -1397,7 +1397,7 @@ document.addEventListener("DOMContentLoaded", function(){
   }
   function meta(a){
     var m = el("div", "lp-meta");
-    if(a.kind) m.appendChild(el("span", "lp-tag", a.kind));
+    if(a.kind) m.appendChild(el("span", "lp-tag", kindSay(a.kind)));
     m.appendChild(document.createTextNode(showDate(a.date)));
     return m;
   }
@@ -1597,7 +1597,7 @@ document.addEventListener("DOMContentLoaded", function(){
   // the row's chip: opens the panel at its Grades part
   function toSendChip(a, t){
     var x = el("button", "lp-tosend", "↻ " + t.n + " to send"); x.type = "button"; x.dataset.focus = "send:" + a.id;
-    withTip(x, plural(t.n, "grade") + (isTest(a) ? " in this test's Results " : " in Live Results ") + (t.n === 1 ? "isn't" : "aren't") + " in Classroom yet: " + toSendWords(t) + ". Click to send " + (t.n === 1 ? "it" : "them") + ".");
+    withTip(x, plural(t.n, "grade") + (isTest(a) ? " in this assignment's Results " : " in Live Results ") + (t.n === 1 ? "isn't" : "aren't") + " in Classroom yet: " + toSendWords(t) + ". Click to send " + (t.n === 1 ? "it" : "them") + ".");
     x.addEventListener("click", function(){ openPanel(a, "grades"); });
     return x;
   }
@@ -1988,7 +1988,7 @@ document.addEventListener("DOMContentLoaded", function(){
     var say = el("span", null);
     say.setAttribute("role", "status");
     var tests = items.filter(isTest), testAt = tests.reduce(function(t, a){ var m = metrics[a.id]; return m && m.state === "done" ? Math.max(t, m.at || 0) : t; }, 0);
-    if(!helperReady() && tests.length) say.textContent = busy ? "Counting the tests..." : (testAt ? "Tests counted " + time(testAt) + ". " : "") + (tests.length === items.length ? "" : "The other assignments' numbers come from your Class List sheet (see its box above).");
+    if(!helperReady() && tests.length) say.textContent = busy ? "Counting the assignments..." : (testAt ? "Website assignments counted " + time(testAt) + ". " : "") + (tests.length === items.length ? "" : "The other assignments' numbers come from your Class List sheet (see its box above).");
     else if(!helperReady()) say.textContent = "Completion numbers come from your Class List sheet (see its box above).";
     else if(helper.needsOk) say.textContent = "No numbers until your Class List sheet gets your OK (see its box above).";
     else if(metGettingSaved) say.textContent = "Getting the saved numbers for past quarters...";
@@ -2120,12 +2120,16 @@ document.addEventListener("DOMContentLoaded", function(){
   /* ---------- one row (2026-12-11: compact, A with B's Panel) ----------
      Type badge and title, date, the periods, overall, a code dot, then Open, Copy link, Results and ⋯ as small icons. Clicking the row
      (or its title) opens the side panel; the dot opens it at the code. */
-  var KIND_ICON = {"Self-Check": "SC", "Reading": "RD", "Lab": "LB", "Video Check": "VC", "Review Game": "RG", "Escape Room": "ER", "Test": "TS", "Classwork": "CW", "LL": "LL", "Live Lesson": "LL", "BrainPOP": "BP", "Practice Set": "PS", "Sim": "SM", "Game": "GM"};
+  // What a type is called on this page (Donny, 2027-01-01: "reword all tests to Assessments", the names of his grade categories in Google Classroom
+  // and Infinite Campus). The saved list, the filter and the tests program still say Test, so nothing already saved had to change.
+  function kindSay(k){ return k === "Test" ? "Assessments" : k; }
+  function kindRead(k){ return /^(tests?|assessments?)$/i.test(k) ? "Test" : k; }   // typed by him in Other...
+  var KIND_ICON = {"Self-Check": "SC", "Reading": "RD", "Lab": "LB", "Video Check": "VC", "Review Game": "RG", "Escape Room": "ER", "Test": "AS", "Classwork": "CW", "LL": "LL", "Live Lesson": "LL", "BrainPOP": "BP", "Practice Set": "PS", "Sim": "SM", "Game": "GM"};
   /* Each type's badge (2026-12-11, Donny: "I would like to be able to edit the buttons with the colors and abbreviations all the
      way to the left"): click one in the table to change that type's letters and color, for every card of that type. Saved with
      the list (kinds in KV launchpad, through the bridge), so every computer shows the same. */
   var KIND_COLORS = [["blue", "Blue"], ["purple", "Purple"], ["green", "Green"], ["orange", "Orange"], ["gold", "Gold"], ["pink", "Pink"], ["teal", "Teal"], ["red", "Red"], ["gray", "Gray"]];
-  var KIND_DEFAULT_COLOR = {SC: "blue", RD: "purple", LB: "green", VC: "orange", RG: "gold", ER: "pink", TS: "red", CW: "teal"};
+  var KIND_DEFAULT_COLOR = {SC: "blue", RD: "purple", LB: "green", VC: "orange", RG: "gold", ER: "pink", AS: "red", CW: "teal"};
   var kindLook = {};
   /* The badge is the type's little picture (2026-12-23, Donny: "I want icons to display for the different assignments"), 96x96 in
      /assets/type-icons/<key>.png. The badge editor's Picture / Letters switches a type back to its letters (kinds[type].show = "letters").
@@ -2173,10 +2177,10 @@ document.addEventListener("DOMContentLoaded", function(){
     paintBadge(b, look, editFor || a ? typeKey(editFor || a) : typeWord(k) || "other", editFor ? " lp-kind-btn" : "");
     if(editFor){
       b.type = "button"; b.dataset.focus = "kind:" + editFor.id;
-      withTip(b, (k || "No type") + (k ? ": click to change its picture, letters or color" : " (give the card a type to change its badge)"));
+      withTip(b, (kindSay(k) || "No type") + (k ? ": click to change its picture, letters or color" : " (give the card a type to change its badge)"));
       b.setAttribute("aria-haspopup", "dialog");
       b.addEventListener("click", function(e){ e.stopPropagation(); if(kindFor === k && kindBox) closeKindEditor(true); else if(k) openKindEditor(k, b); });
-    } else if(tip) withTip(b, k || "No type"); else { b.title = k || "No type"; b.setAttribute("aria-label", k || "No type"); }
+    } else if(tip) withTip(b, kindSay(k) || "No type"); else { b.title = kindSay(k) || "No type"; b.setAttribute("aria-label", kindSay(k) || "No type"); }
     return b;
   }
   var kindFor = "", kindBox = null, kindBtn = null;
@@ -2190,10 +2194,10 @@ document.addEventListener("DOMContentLoaded", function(){
     if(typeof closeMenu === "function") closeMenu(false);
     kindFor = kind; kindBtn = btn;
     var look = kindLookOf(kind), def = kindDefault(kind), abbr = look.abbr, color = look.color, letters = look.letters, key = typeWord(kind) || "other";
-    var box = el("div", "lp-kindpop"); box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Badge for " + kind);
+    var box = el("div", "lp-kindpop"); box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Badge for " + kindSay(kind));
     var top = el("div", "lp-kindpop-top"), prev = el("span", "lp-kind");
     top.appendChild(prev);
-    top.appendChild(el("strong", null, kind + " badge"));
+    top.appendChild(el("strong", null, kindSay(kind) + " badge"));
     box.appendChild(top);
     var seg = el("div", "lp-view"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Show");
     var segs = [["Picture", false], ["Letters", true]].map(function(s){ var b = el("button", null, s[0]); b.type = "button"; b.addEventListener("click", function(){ letters = s[1]; show(); }); seg.appendChild(b); return b; });
@@ -2210,7 +2214,7 @@ document.addEventListener("DOMContentLoaded", function(){
     });
     box.appendChild(sw);
     var n = items.filter(function(a){ return a.kind === kind; }).length;
-    box.appendChild(el("p", "lp-kindpop-note", "Changes the badge on all " + n + " " + kind + " card" + (n === 1 ? "" : "s") + "."));
+    box.appendChild(el("p", "lp-kindpop-note", "Changes the badge on all " + n + " " + kindSay(kind) + " card" + (n === 1 ? "" : "s") + "."));
     var err = el("p", "lp-kindpop-err"); err.setAttribute("role", "alert"); err.hidden = true; box.appendChild(err);
     var row = el("div", "lp-kindpop-btns");
     var ok = el("button", "lp-btn", "Save"), back = el("button", "lp-btn alt", "Default"), no = el("button", "lp-btn alt", "Cancel");
@@ -2274,7 +2278,7 @@ document.addEventListener("DOMContentLoaded", function(){
   }
   // the code dot: its color and words (the whole note is in its tip and in the panel)
   function codeDot(a){
-    if(isTest(a)) return {cls: "ok", word: "Always the newest code (tests run on the class website)"};
+    if(isTest(a)) return {cls: "ok", word: "Always the newest code (it runs on the class website)"};
     var note = codeNote(a), id = appId(a.link), code = id && codes[id];
     if(!id) return {cls: "none", word: "No student link"};
     if(!note) return {cls: "none", word: "Not checked yet (Check for updates)"};
@@ -2646,7 +2650,7 @@ document.addEventListener("DOMContentLoaded", function(){
     var h = el("h2", null, a.title); h.id = "lpPanelTitle"; h.tabIndex = -1; head.appendChild(h);
     var meta = el("div", "lp-p-meta");
     meta.appendChild(kindBadge(a.kind, false, null, a));
-    if(a.kind) meta.appendChild(el("span", null, a.kind));
+    if(a.kind) meta.appendChild(el("span", null, kindSay(a.kind)));
     if(a.date) meta.appendChild(el("span", null, showDate(a.date)));
     if(a.unit) meta.appendChild(el("span", null, a.unit));
     if(info && info.version) meta.appendChild(el("span", null, "Code " + info.version));
@@ -2675,7 +2679,7 @@ document.addEventListener("DOMContentLoaded", function(){
     var secs = {};
     function sec(key, title){ var s = el("section", "lp-p-sec"); s.dataset.sec = key; s.appendChild(el("h3", null, title)); box.appendChild(s); secs[key] = s; return s; }
     if(isTest(a)){
-      testSec(sec("classroom", isGame(a) ? "Review game" : isWatch(a) ? VIDEO : isTaught(a) ? "Live Lesson" : isRoom(a) ? ESCAPE : "Test"), a);
+      testSec(sec("classroom", isGame(a) ? "Review game" : isWatch(a) ? VIDEO : isTaught(a) ? "Live Lesson" : isRoom(a) ? ESCAPE : a.kind === "Classwork" ? "Classwork" : "Assessment"), a);
       testGradesSec(sec("grades", "Grades"), a, c);
     } else if(!info){
       var why = sec("classroom", "Controls");
@@ -2714,7 +2718,7 @@ document.addEventListener("DOMContentLoaded", function(){
     while(comp.childNodes.length > 1) comp.removeChild(comp.lastChild);
     detailCompletion(comp, a, periodCols());
     while(code.childNodes.length > 1) code.removeChild(code.lastChild);
-    if(isTest(a)){ code.appendChild(el("p", "lp-unavailable", "Tests run on the class website, so every test always has the newest code. Nothing to update.")); return; }
+    if(isTest(a)){ code.appendChild(el("p", "lp-unavailable", "This one runs on the class website, so it always has the newest code. Nothing to update.")); return; }
     var original = card(a);
     Array.from(original.children).forEach(function(n){
       if(n.tagName !== "H2" && !n.classList.contains("lp-meta") && !n.classList.contains("lp-btns")) code.appendChild(n);
@@ -2948,7 +2952,7 @@ document.addEventListener("DOMContentLoaded", function(){
     }
     var rows = items.filter(function(a){
       var inPick = pick === "All" || (pick === NEED ? Boolean((codeNote(a) || {}).need) : a.kind === pick);
-      return inPick && (!q || [a.title, a.kind, a.unit].join(" ").toLowerCase().indexOf(q) !== -1);
+      return inPick && (!q || [a.title, a.kind, kindSay(a.kind), a.unit].join(" ").toLowerCase().indexOf(q) !== -1);
     });
     if(!rows.length){ closeMenu(false); list.appendChild(el("p", "lp-empty", "No assignments match.")); return; }
     var t = topics(rows), top = topics(items).order, periods = periodCols(), scroll = el("div", "lp-table-scroll"), table = el("table", "lp-table");
@@ -3259,7 +3263,7 @@ document.addEventListener("DOMContentLoaded", function(){
       if(it.kind && kinds.indexOf(it.kind) === -1) kinds.push(it.kind);
       if(it.unit && units.indexOf(it.unit) === -1) units.push(it.unit);
     });
-    var fLink = field(box, "Student link", "In the sheet: Self-Check > Show student link, then copy it. For a test: open it, then Copy link.", input("lpFLink", "url", a.link, "https://physical-science-8.pages.dev/pass/?app=..."));
+    var fLink = field(box, "Student link", "In the sheet: Self-Check > Show student link, then copy it. For one on the class website: open it, then Copy link.", input("lpFLink", "url", a.link, "https://physical-science-8.pages.dev/pass/?app=..."));
     var fSheet = field(box, isTest(a) ? "Old version's Google Sheet" : "Results sheet", isTest(a) ? "Only for one that came from an old assignment. Its new results are in Results, not in this sheet." : "Copy the sheet's address from the top of its browser tab.", input("lpFSheet", "url", a.sheet ? "https://docs.google.com/spreadsheets/d/" + a.sheet + "/edit" : "", "https://docs.google.com/spreadsheets/d/..."));
     var fTitle = field(box, "Title", null, input("lpFTitle", "text", a.title, "e.g. Newton's Third Law Self-Check"));
     fTitle.maxLength = 200;
@@ -3269,7 +3273,7 @@ document.addEventListener("DOMContentLoaded", function(){
     var fKind = el("select"); fKind.id = "lpFKind";
     var kindNow = a.kind || (editing ? "" : "Self-Check");
     if(!kindNow) fKind.appendChild(el("option", null, "(none)")).value = "";
-    kinds.forEach(function(k){ var o = el("option", null, k); o.value = k; fKind.appendChild(o); });
+    kinds.forEach(function(k){ var o = el("option", null, kindSay(k)); o.value = k; fKind.appendChild(o); });
     var otherOpt = el("option", null, "Other..."); otherOpt.value = "__other__"; fKind.appendChild(otherOpt);
     fKind.value = kindNow;
     field(two, "Type", null, fKind);
@@ -3339,7 +3343,7 @@ document.addEventListener("DOMContentLoaded", function(){
       var script = fScript.value.trim(), inUrl = /script\.google\.com\/(?:u\/\d+\/)?(?:home\/projects|d|macros\/d)\/([\w-]{20,100})/.exec(script);
       if(inUrl) script = inUrl[1];
       if(script && !/^[\w-]{20,100}$/.test(script)) return bad("That does not look like a Script ID. In the sheet: Extensions > Apps Script, then copy the whole address of that tab and paste it here.", fScript);
-      var it = { id: a.id || newId(), title: title, kind: (fKind.value === "__other__" ? fKindNew.value : fKind.value).trim(), unit: fUnit.value.trim(), link: link, sheet: sheet, date: fDate.value || "" };
+      var it = { id: a.id || newId(), title: title, kind: fKind.value === "__other__" ? kindRead(fKindNew.value.trim()) : fKind.value.trim(), unit: fUnit.value.trim(), link: link, sheet: sheet, date: fDate.value || "" };
       if(script) it.script = script;
       if(a.tg !== undefined) it.tg = a.tg;
       // the same assignment can't go on twice
@@ -3376,10 +3380,10 @@ document.addEventListener("DOMContentLoaded", function(){
       needTests(id).then(function(){
         var t = T.by[id], set = {};
         if(t){   // not there: the test itself was deleted, so only its card is left to change
-          if(t.game === true && it.kind !== a.kind && (it.kind === "Test" || it.kind === "Classwork")) throw new Error("this is a review game. To make it plain " + it.kind.toLowerCase() + ", open its Settings and turn off Play it as a review game.");
-          if(t.watch === true && t.game !== true && it.kind !== a.kind && (it.kind === "Test" || it.kind === "Classwork")) throw new Error("this is a Video Check. To make it plain " + it.kind.toLowerCase() + ", open its Settings and turn off Stop a video for questions.");
-          if(t.lesson === true && t.game !== true && t.watch !== true && it.kind !== a.kind && (it.kind === "Test" || it.kind === "Classwork")) throw new Error("this is a Live Lesson. To make it plain " + it.kind.toLowerCase() + ", open its Settings and turn off Teach slides live.");
-          if(t.escape === true && !t.game && !t.watch && !t.lesson && it.kind !== a.kind && (it.kind === "Test" || it.kind === "Classwork")) throw new Error("this is an Escape Room. To make it plain " + it.kind.toLowerCase() + ", open its Settings and turn off Lock each question until the one before it is right.");
+          if(t.game === true && it.kind !== a.kind && (it.kind === "Test" || it.kind === "Classwork")) throw new Error("this is a review game. To make it plain " + (it.kind === "Test" ? "assessment" : "classwork") + ", open its Settings and turn off Play it as a review game.");
+          if(t.watch === true && t.game !== true && it.kind !== a.kind && (it.kind === "Test" || it.kind === "Classwork")) throw new Error("this is a Video Check. To make it plain " + (it.kind === "Test" ? "assessment" : "classwork") + ", open its Settings and turn off Stop a video for questions.");
+          if(t.lesson === true && t.game !== true && t.watch !== true && it.kind !== a.kind && (it.kind === "Test" || it.kind === "Classwork")) throw new Error("this is a Live Lesson. To make it plain " + (it.kind === "Test" ? "assessment" : "classwork") + ", open its Settings and turn off Teach slides live.");
+          if(t.escape === true && !t.game && !t.watch && !t.lesson && it.kind !== a.kind && (it.kind === "Test" || it.kind === "Classwork")) throw new Error("this is an Escape Room. To make it plain " + (it.kind === "Test" ? "assessment" : "classwork") + ", open its Settings and turn off Lock each question until the one before it is right.");
           if(it.title !== a.title) it.title = set.title = it.title.slice(0, 150).trim();
           if(it.unit !== (a.unit || "")) set.group = it.tg = it.unit;
           if((it.kind === "Test" || it.kind === "Classwork") && it.kind !== a.kind && it.kind !== testLabel(t)) set.type = it.kind === "Test" ? "" : it.kind;
@@ -3403,10 +3407,10 @@ document.addEventListener("DOMContentLoaded", function(){
     box.appendChild(x);
     var h = el("h2", "cp-dlg-title", 'Delete "' + a.title + '"?'); h.id = "lpDelTitle";
     box.appendChild(h);
-    var test = isTest(a), m = metrics[a.id], gone = Boolean(test && m && m.gone), word = isGame(a) ? "review game" : isWatch(a) ? VIDEO : isTaught(a) ? "Live Lesson" : isRoom(a) ? ESCAPE : a.kind === "Classwork" ? "classwork" : "test";
+    var test = isTest(a), m = metrics[a.id], gone = Boolean(test && m && m.gone), word = isGame(a) ? "review game" : isWatch(a) ? VIDEO : isTaught(a) ? "Live Lesson" : isRoom(a) ? ESCAPE : a.kind === "Classwork" ? "classwork" : "assessment";
     var stays = oldSheetOf(a) ? " Its old Google Sheet (the old version) stays in your Drive." : "";
     var one = el("div", "lp-del-pick"), p1 = el("p"), cardOff = btn("Take it off the Launchpad", test && !gone ? "alt" : "red", function(){ run(false); });
-    p1.appendChild(el("b", null, gone ? "The test itself is already deleted. " : "Only this card goes. "));
+    p1.appendChild(el("b", null, gone ? "The assignment itself is already deleted. " : "Only this card goes. "));
     p1.appendChild(document.createTextNode(gone ? "This takes its card off the Launchpad." + stays : test ? "The " + word + " itself stays, and students can still open it." + stays :
       "Its Google Sheet, student link and Google Classroom assignment stay, so students can still open it. To delete the Sheet as well, open it and choose File > Move to trash."));
     one.appendChild(p1); one.appendChild(cardOff);
@@ -3532,7 +3536,7 @@ document.addEventListener("DOMContentLoaded", function(){
     if(sig === errSig) return;   // said once, and a button that is there stays
     errSig = sig; box.textContent = "";
     if(!show) return;
-    box.appendChild(el("b", null, "Your tests couldn't be read."));
+    box.appendChild(el("b", null, "Your assignments couldn't be read."));
     box.appendChild(el("span", null, T.err + " " + (T.all ? "What their rows say may be old." : "Until they are, their rows don't show Open or Closed, due dates or Classroom.")));
     var again = btn(T.busy ? "Trying..." : "Try again", "", function(){ again.disabled = true; again.textContent = "Trying..."; errSig = "again"; readTests(); });
     again.disabled = T.busy;
@@ -3558,7 +3562,7 @@ document.addEventListener("DOMContentLoaded", function(){
     }).catch(function(){ /* changed on another device, or Change order is open: the next read does it */ });
   }
   function newCard(t, date){
-    var g = unitCut(t.group), m = saidMark(t), c = {id: newId(), title: testTitle(t) || "Test", kind: m ? m[2] : testLabel(t), unit: g, link: okLink(t.link), sheet: "", date: date, tg: g};
+    var g = unitCut(t.group), m = saidMark(t), c = {id: newId(), title: testTitle(t) || "Assignment", kind: m ? m[2] : testLabel(t), unit: g, link: okLink(t.link), sheet: "", date: date, tg: g};
     if(m) c[m[1]] = 1;
     return c;
   }
@@ -3594,10 +3598,10 @@ document.addEventListener("DOMContentLoaded", function(){
         var link = okLink(x.link), t = testId(link), a = next.filter(function(o){ return o.id === x.card; })[0];
         function no(why){ said.refused.push({card: String(x.card || ""), test: String(x.test || ""), why: why}); }
         if(!a) return no("This card isn't on the list.");
-        if(isTest(a)) return no("This card is already a test.");
-        if(!t || t !== x.test) return no("The link isn't that test's student link.");
+        if(isTest(a)) return no("This card is already on the class website.");
+        if(!t || t !== x.test) return no("The link isn't that assignment's student link.");
         var others = next.filter(function(o){ return testId(o.link) === t; });
-        if(others.some(function(o){ return o.sheet || o.old || said.done.some(function(d){ return d.card === o.id; }); })) return no("That test is already on another card.");
+        if(others.some(function(o){ return o.sheet || o.old || said.done.some(function(d){ return d.card === o.id; }); })) return no("That assignment is already on another card.");
         var c = Object.assign({}, a, {link: link, tt: ""});
         if(okLink(a.link)) c.old = okLink(a.link); else delete c.old;
         delete c.tg; delete c.gm; delete c.vd; delete c.ls; delete c.es;
@@ -3658,9 +3662,9 @@ document.addEventListener("DOMContentLoaded", function(){
   function drawMissing(){
     var box = $("lpMissing"), list = noCard(), no = kept(NOCARD), fresh = list.some(function(t){ return no.indexOf(t.id) === -1; });
     box.textContent = ""; box.hidden = !fresh;
-    var foot = $("lpNoCard"); foot.hidden = !list.length || fresh; foot.textContent = "Add " + plural(list.length, "test") + " that " + (list.length === 1 ? "isn't" : "aren't") + " on this list";
+    var foot = $("lpNoCard"); foot.hidden = !list.length || fresh; foot.textContent = "Add " + plural(list.length, "assignment") + " that " + (list.length === 1 ? "isn't" : "aren't") + " on this list";
     if(!fresh) return;
-    box.appendChild(el("b", null, list.length + " of your tests " + (list.length === 1 ? "isn't" : "aren't") + " on this list."));
+    box.appendChild(el("b", null, list.length + " of your assignments " + (list.length === 1 ? "isn't" : "aren't") + " on this list."));
     var names = el("span", null, list.slice(0, 3).map(testTitle).join(", ") + (list.length > 3 ? " and " + (list.length - 3) + " more" : ""));
     box.appendChild(names);
     var add = btn("Add " + (list.length === 1 ? "it" : "them"), "", function(){ addMissing(add, list); });
@@ -3671,7 +3675,7 @@ document.addEventListener("DOMContentLoaded", function(){
     b.disabled = true; b.textContent = "Adding...";
     var before = items.slice();
     addAll(list).then(function(){
-      bar("Added " + plural(list.length, "test") + ".", function(){
+      bar("Added " + plural(list.length, "assignment") + ".", function(){
         var ids = items.filter(function(a){ return !before.some(function(o){ return o.id === a.id; }); }).map(function(a){ return a.id; });
         return change(function(now){ return now.filter(function(a){ return ids.indexOf(a.id) === -1; }); });
       });
@@ -3794,17 +3798,17 @@ document.addEventListener("DOMContentLoaded", function(){
     bulkSig = sig; box.textContent = "";
     function group(word){ var g = el("span"); if(word) g.appendChild(el("b", null, word)); box.appendChild(g); return g; }
     function small(id, type, value, label){ var i = el("input"); i.id = id; i.type = type; i.value = value; i.setAttribute("aria-label", label); return i; }
-    box.appendChild(el("b", null, plural(ids.length, "test") + " picked"));
+    box.appendChild(el("b", null, plural(ids.length, "assignment") + " picked"));
     var g = group();
-    g.appendChild(btn("Open", "alt", function(){ changeTests(picked(), {open: true}, "Opened " + plural(picked().length, "test") + "."); }));
-    g.appendChild(btn("Close", "alt", function(){ changeTests(picked(), {open: false}, "Closed " + plural(picked().length, "test") + "."); }));
+    g.appendChild(btn("Open", "alt", function(){ changeTests(picked(), {open: true}, "Opened " + plural(picked().length, "assignment") + "."); }));
+    g.appendChild(btn("Close", "alt", function(){ changeTests(picked(), {open: false}, "Closed " + plural(picked().length, "assignment") + "."); }));
     g = group("Due");
-    var day = small("lpBulkDay", "date", day0, "Due day for the picked tests"), at = small("lpBulkTime", "time", time0, "Due time for the picked tests");
+    var day = small("lpBulkDay", "date", day0, "Due day for the picked assignments"), at = small("lpBulkTime", "time", time0, "Due time for the picked assignments");
     // when each class starts, or one time for all (the tests program of 2026-12-23; its rows say look too)
     var way = "look" in (T.by[ids[0]] || {}) ? el("select") : null;
     g.appendChild(day);
     if(way){
-      way.id = "lpBulkWay"; way.setAttribute("aria-label", "Due time for the picked tests");
+      way.id = "lpBulkWay"; way.setAttribute("aria-label", "Due time for the picked assignments");
       [["class", "when each class starts"], ["same", "at one time"]].forEach(function(w){ var o = el("option", null, w[1]); o.value = w[0]; way.appendChild(o); });
       way.value = way0; at.hidden = way.value === "class";
       way.addEventListener("change", function(){ at.hidden = way.value === "class"; });
@@ -3814,10 +3818,10 @@ document.addEventListener("DOMContentLoaded", function(){
     g.appendChild(btn("Set", "alt", function(){
       if(!day.value){ day.focus(); bar("Pick a day first.", null, true); return; }
       var each = way && way.value === "class", v = each ? day.value + "@class" : day.value + "T" + (at.value || "23:59") + (way ? "@same" : ""), d = new Date(dueMs(v));
-      changeTests(picked(), {due: v}, plural(picked().length, "test") + " due " + DAYS[d.getDay()] + ", " + MONTHS[d.getMonth()] + " " + d.getDate() + (each ? " when each class starts." : " at " + time(d.getTime()) + "."));
+      changeTests(picked(), {due: v}, plural(picked().length, "assignment") + " due " + DAYS[d.getDay()] + ", " + MONTHS[d.getMonth()] + " " + d.getDate() + (each ? " when each class starts." : " at " + time(d.getTime()) + "."));
     }));
     g = group("Unit");
-    var pickU = el("select"), fresh = small("lpBulkNew", "text", "", "Name of the new unit"); pickU.setAttribute("aria-label", "Move the picked tests to this unit"); fresh.hidden = true; fresh.maxLength = 60; fresh.placeholder = "Name of the new unit";
+    var pickU = el("select"), fresh = small("lpBulkNew", "text", "", "Name of the new unit"); pickU.setAttribute("aria-label", "Move the picked assignments to this unit"); fresh.hidden = true; fresh.maxLength = 60; fresh.placeholder = "Name of the new unit";
     units.concat(units.indexOf("") === -1 ? [""] : []).forEach(function(u){ var o = el("option", null, u || "No unit"); o.value = "u:" + u; pickU.appendChild(o); });
     var o2 = el("option", null, "New unit..."); o2.value = "new"; pickU.appendChild(o2);
     pickU.addEventListener("change", function(){ fresh.hidden = pickU.value !== "new"; if(!fresh.hidden) fresh.focus(); });
@@ -3828,12 +3832,12 @@ document.addEventListener("DOMContentLoaded", function(){
       moveTests(picked(), u);
     }));
     g = group("Label");
-    ["Test", "Classwork"].forEach(function(l){ g.appendChild(btn(l, "alt", function(){
+    ["Test", "Classwork"].forEach(function(l){ g.appendChild(btn(kindSay(l), "alt", function(){
       // a review game is Classwork that is played: a label would end the game, so its own Settings do that. A Video Check the same
       if(picked().some(function(id){ return T.by[id].game === true; })){ bar("A review game keeps its label. Untick the review games, then try again.", null, true); return; }
       if(picked().some(function(id){ return T.by[id].watch === true; })){ bar("A Video Check keeps its label. Untick the Video Checks, then try again.", null, true); return; }
       if(picked().some(function(id){ return T.by[id].lesson === true; })){ bar("A Live Lesson keeps its label. Untick the Live Lessons, then try again.", null, true); return; }
-      changeTests(picked(), {type: l === "Test" ? "" : l}, plural(picked().length, "assignment") + " labeled " + l + ".").then(function(){ refreshTests(); }); })); });
+      changeTests(picked(), {type: l === "Test" ? "" : l}, plural(picked().length, "assignment") + " labeled " + kindSay(l) + ".").then(function(){ refreshTests(); }); })); });
     group().appendChild(btn("Delete", "danger", function(){ deleteMany(picked()); }));
     g = group();
     g.appendChild(btn("All shown", "quiet", function(){ setPicked(Array.prototype.map.call($("lpList").querySelectorAll(".lp-table-row:not([hidden]) .lp-tick"), function(c){ return testId((cardById(c.dataset.focus.slice(5)) || {}).link); }).filter(Boolean)); }));
@@ -3846,7 +3850,7 @@ document.addEventListener("DOMContentLoaded", function(){
     var old = document.querySelector(".cp-dlg-back"); if(old) old.remove();
     var back = el("div", "cp-dlg-back"), box = el("div", "cp-dlg lp-dlg"), busy = false;
     box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-labelledby", "lpDelTitle");
-    var h = el("h2", "cp-dlg-title", "Delete " + plural(list.length, "test") + "?"); h.id = "lpDelTitle"; box.appendChild(h);
+    var h = el("h2", "cp-dlg-title", "Delete " + plural(list.length, "assignment") + "?"); h.id = "lpDelTitle"; box.appendChild(h);
     var ul = el("ul"); list.forEach(function(t){ ul.appendChild(el("li", null, testTitle(t))); }); box.appendChild(ul);
     var kids = list.reduce(function(n, t){ var by = (t.summary || {}).byPeriod || {}; return n + Object.keys(by).reduce(function(m, p){ return m + Math.max(Number(by[p].started) || 0, Number(by[p].turnedIn) || 0); }, 0); }, 0);
     var pick = el("div", "lp-del-pick"), p = el("p");
@@ -3858,14 +3862,14 @@ document.addEventListener("DOMContentLoaded", function(){
     lb.appendChild(el("span", null, "Also delete them from Google Classroom. Their grades there are deleted too, and that part can't be undone."));
     pick.appendChild(lb); box.appendChild(pick);
     var msg = el("p", "cp-msg"); msg.setAttribute("role", "status"); box.appendChild(msg);
-    var bt = el("div", "lp-btns"), no = btn("Cancel", "alt", close), go = btn("Delete " + list.length + " tests", "red", function(){
+    var bt = el("div", "lp-btns"), no = btn("Cancel", "alt", close), go = btn("Delete " + list.length + " assignments", "red", function(){
       busy = true; go.disabled = no.disabled = cr.disabled = true; msg.className = "cp-msg"; msg.textContent = "Deleting...";
       testsAsk("checkDelete", {ids: ids, classroom: cr.checked}).then(function(r){
         busy = false; close();
         var done = (r.deleted || []).map(function(d){ return d.id; });
         tookOff(done).then(function(){
-          var notes = [r.kept && r.kept.length ? "Still in Google Classroom." : "", r.left ? plural(r.left, "test") + " didn't fit in one go: pick them and press Delete again." : "", (r.problems || []).map(function(x){ return cleanText(x, 300); }).join(" ")].filter(Boolean).join(" ");
-          bar("Deleted " + plural(done.length, "test") + ". " + notes, function(){
+          var notes = [r.kept && r.kept.length ? "Still in Google Classroom." : "", r.left ? plural(r.left, "assignment") + " didn't fit in one go: pick them and press Delete again." : "", (r.problems || []).map(function(x){ return cleanText(x, 300); }).join(" ")].filter(Boolean).join(" ");
+          bar("Deleted " + plural(done.length, "assignment") + ". " + notes, function(){
             return done.reduce(function(pr, id){ return pr.then(function(){ return testsAsk("checkUndelete", {id: id}); }); }, Promise.resolve()).then(function(){ madeOnes(done); });
           });
         });
@@ -3933,11 +3937,11 @@ document.addEventListener("DOMContentLoaded", function(){
     if(sig === signSig) return;   // a button that is there stays, so a click never misses it
     signSig = sig; box.textContent = "";
     if(!need) return;
-    box.appendChild(el("h2", null, "Sign in to your tests"));
-    box.appendChild(el("p", null, "Your tests use your school Google account, and it isn't signed in on this computer. Until it is, tests show no numbers here and can't be opened or changed."));
+    box.appendChild(el("h2", null, "Sign in to your assignments"));
+    box.appendChild(el("p", null, "Your assignments use your school Google account, and it isn't signed in on this computer. Until it is, assignments show no numbers here and can't be opened or changed."));
     tv.signIn(box, function(){ drawSign(); drawSoon(); });
   }
-  var NEW_ITEMS = [["test", "New test"], ["classwork", "New classwork"], ["game", "New review game"], ["video", "New Video Check"], ["lesson", "New Live Lesson"], ["escape", "New Escape Room"], ["pear", "Copy from Pear"], ["selfcheck", "Copy from a Self-Check", "an old Self-Check, review game, Video Check or Escape Room in Google Sheets"], ["csv", "Copy from a spreadsheet file", "Questions.csv"], ["link", "Add a link", "a Self-Check, Video Check or anything else"]];
+  var NEW_ITEMS = [["test", "New assessment"], ["classwork", "New classwork"], ["game", "New review game"], ["video", "New Video Check"], ["lesson", "New Live Lesson"], ["escape", "New Escape Room"], ["pear", "Copy from Pear"], ["selfcheck", "Copy from a Self-Check", "an old Self-Check, review game, Video Check or Escape Room in Google Sheets"], ["csv", "Copy from a spreadsheet file", "Questions.csv"], ["link", "Add a link", "a Self-Check, Video Check or anything else"]];
   function openNew(b){
     closeMenu(false);
     menuFor = "+new"; b.setAttribute("aria-expanded", "true");

@@ -64,9 +64,9 @@
   ];
   var DUP_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>';
   // his starting icon list (he can add and remove them in the picker); bg = a box color for letters, "" for an emoji
-  var DEFAULT_ICONS = [["\u{1F4DD}","Test"],["\u{1F9EA}","Lab"],["\u{1F4D6}","Reading"],["\u{1F3AC}","Video"],["\u{1F3AE}","Game"],["✅","Quiz"],["\u{1F4BB}","Sim"],["\u{1F4C4}","Worksheet"],["⭐","Important"],["\u{1F9E9}","Edpuzzle"],["\u{1F350}","Pear Deck"],["\u{1F48E}","Gimkit"]];
+  var DEFAULT_ICONS = [["\u{1F4DD}","Assessment"],["\u{1F9EA}","Lab"],["\u{1F4D6}","Reading"],["\u{1F3AC}","Video"],["\u{1F3AE}","Game"],["✅","Quiz"],["\u{1F4BB}","Sim"],["\u{1F4C4}","Worksheet"],["⭐","Important"],["\u{1F9E9}","Edpuzzle"],["\u{1F350}","Pear Deck"],["\u{1F48E}","Gimkit"]];
   var NOTE_MARK = "\u{1F5D2}️";
-  var TEST = {name:"Test", e:"\u{1F4DD}"}, NOTE = {name:"Note", e:"✎"}, LINK = {name:"Web page", bg:"#3A4650", g:"↗"};
+  var TEST = {name:"Assessment", e:"\u{1F4DD}"}, NOTE = {name:"Note", e:"✎"}, LINK = {name:"Web page", bg:"#3A4650", g:"↗"};
   var DOW = ["SUN","MON","TUE","WED","THU","FRI","SAT"];
   var $ = function(s, r){ return (r || document).querySelector(s); };
   var $$ = function(s, r){ return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
@@ -424,7 +424,7 @@
       '<button class="addy" data-lpa="addyear" title="Add the ' + next + ' school year">+ ' + next + "</button></div>" +
       '<button class="lp-btn" data-lpa="calendar">School calendar</button>' +
       '<label class="sw"><input type="checkbox" id="lpEditSw"' + (editing ? " checked" : "") + "><span>Editing</span></label>" +
-      '<button class="lp-btn" data-lpa="topics" title="The unit color of each topic, and the test highlight">Colors</button>' +
+      '<button class="lp-btn" data-lpa="topics" title="The unit color of each topic, and the assessment highlight">Colors</button>' +
       '<button class="lp-btn" data-lpa="notesmode" title="Where link notes open under their link">' + NOTE_MARK + " Notes open: " + (ui.notesAll ? "every day" : "today") + "</button>" +
       '<div class="seg" role="group" aria-label="Agenda preview open"><span class="lp-lbl">Agenda preview open</span>' + [["today", "Today"], ["all", "Every day"], ["off", "Closed"]].map(function(m){ return '<button data-lpa="pvmode" data-m="' + m[0] + '" aria-pressed="' + (pv.mode === m[0]) + '">' + m[1] + "</button>"; }).join("") + "</div>" +
       '<button class="lp-btn" data-lpa="undo"' + (undo.length ? "" : " disabled") + ">Undo</button>" +
@@ -766,14 +766,14 @@
     var hasTest = targets.some(function(it){ return kindOf(it) === TEST; });
     var one = targets.length === 1 ? targets[0] : null;
     var chosen = one ? (one.h || (hasTest ? "" : "none")) : null;
-    openPop(anchor, "<h4>Highlight " + (one ? esc(one.t || kindOf(one).name) : plural(targets.length, "link")) + "</h4>" + hlRow("hl", chosen, hasTest ? "Test color" : "") +
-      (hasTest ? '<h5>Every test</h5><p class="tip">Tests get this color unless you pick a different one above.</p>' + hlRow("tc", S.settings.testColor, "") : "") +
+    openPop(anchor, "<h4>Highlight " + (one ? esc(one.t || kindOf(one).name) : plural(targets.length, "link")) + "</h4>" + hlRow("hl", chosen, hasTest ? "Assessment color" : "") +
+      (hasTest ? '<h5>Every assessment</h5><p class="tip">Assessments get this color unless you pick a different one above.</p>' + hlRow("tc", S.settings.testColor, "") : "") +
       '<p class="tip">The highlight stays with the link when you move or copy it. To highlight several at once, Ctrl+click them first.</p>', function(w){
       var setH = function(v){
         change(function(){ ids.forEach(function(i){ var f = findItem(i); if(!f) return; if(!v || (v === "none" && kindOf(f.it) !== TEST)) delete f.it.h; else f.it.h = v; }); },
-          v === "none" ? "Highlight taken off." : v ? "Highlighted." : "Back to the test color.");
+          v === "none" ? "Highlight taken off." : v ? "Highlighted." : "Back to the assessment color.");
       };
-      var setT = function(v){ change(function(){ S.settings.testColor = v; }, v === "none" ? "Tests are not highlighted now." : "Every test has that highlight now."); };
+      var setT = function(v){ change(function(){ S.settings.testColor = v; }, v === "none" ? "Assessments are not highlighted now." : "Every assessment has that highlight now."); };
       w.addEventListener("click", function(e){
         e.stopPropagation(); var b = e.target.closest("[data-hl],[data-tc]"); if(!b || b.tagName === "INPUT") return;
         closePop(); if(b.hasAttribute("data-hl")) setH(b.dataset.hl); else setT(b.dataset.tc);
@@ -788,7 +788,7 @@
   function openTopics(anchor, focus){
     topicsDirty = false;
     var draw = function(){
-      return "<h4>Colors</h4><h5>Every test</h5>" + hlRow("tc", S.settings.testColor, "") + '<p class="tip">To highlight any other link, point at it and click the highlighter.</p><h5>Topics</h5>' + S.topics.map(function(t, i){
+      return "<h4>Colors</h4><h5>Every assessment</h5>" + hlRow("tc", S.settings.testColor, "") + '<p class="tip">To highlight any other link, point at it and click the highlighter.</p><h5>Topics</h5>' + S.topics.map(function(t, i){
         return '<div class="pt-row" data-i="' + i + '"><div class="pt-top"><input type="text" class="pt-emoji" data-f="emoji" value="' + esc(t.emoji) + '" aria-label="Emoji"><input type="text" data-f="name" value="' + esc(t.name) + '" aria-label="Topic name"></div>' +
           '<div class="pt-sw">' + UNITS.map(function(u){ var on = u[0] === unitOf(t); return '<button type="button" data-sw="' + u[0] + '" style="--c:var(--' + u[0] + ')" class="' + (on ? "on" : "") + '" aria-pressed="' + on + '" title="' + u[1] + '" aria-label="' + u[1] + '"></button>'; }).join("") + "<small>" + UNITS[+unitOf(t)[1]][1] + "</small></div></div>";
       }).join("") + '<div class="row"><button class="lp-btn" type="button" data-pt="add">+ New topic</button></div><p class="tip">The circles are the unit colors on your website. The one you pick is used here and on the class agenda.</p>';

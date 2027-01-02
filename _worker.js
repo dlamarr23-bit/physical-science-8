@@ -35,7 +35,7 @@ const BY_CODE = {
 const NAMES = {
   "sim": "Sim", "lab": "Lab", "reading": "Reading", "practice-set": "Practice Set", "self-check": "Self-Check",
   "review-game": "Review Game", "escape-room": "Escape Room", "video-check": "Video Check",
-  "test": "Test", "classwork": "Classwork", "live-lesson": "Live Lesson", "brainpop": "BrainPOP", "game": "Game", "other": "Assignment",
+  "test": "Assessment", "classwork": "Classwork", "live-lesson": "Live Lesson", "brainpop": "BrainPOP", "game": "Game", "other": "Assignment",
 };
 // Link preview programs. Google's (Classroom's thumbnails included) say "Google" or "HeadlessChrome"; a student's Chrome or
 // Chromebook never does.

@@ -46,7 +46,7 @@ window.LP_TESTS_VIEW = function(ctx){
     document.documentElement.style.scrollbarGutter = m === "box" ? "stable" : "";   // the list behind a box doesn't shift
     Array.prototype.forEach.call(document.querySelectorAll("main.lp, #lpPanel"), function(n){ n.inert = Boolean(m); });
     var top = document.querySelector(".topbar"); if(top) top.inert = m === "box";
-    document.title = m === "page" ? (ctx.titleOf(last) || "Test") + " · Launchpad" : title0;
+    document.title = m === "page" ? (ctx.titleOf(last) || "Assignment") + " · Launchpad" : title0;
     if(m && api && frame) frame.focus();
     if(was && !m){ var id = was === "page" ? last : ""; ctx.back(id); }
   }
@@ -61,7 +61,7 @@ window.LP_TESTS_VIEW = function(ctx){
     opening();
     if(frame) return;   // it is on its way: ready() takes it to what is wanted by then
     frame = el("iframe", "lp-tests-frame");
-    frame.title = "Your tests";
+    frame.title = "Your assignments";
     frame.src = FRAME + hash;
     box.appendChild(frame);
     timer = setTimeout(function(){
@@ -142,10 +142,10 @@ window.LP_TESTS_VIEW = function(ctx){
   // Google's button (or the practice list on this computer), with what it is for. after(): signed in as the teacher
   function signIn(into, after){
     var s = who(), spot = el("div", "lp-signin"), msg = el("p", "cp-msg"); msg.setAttribute("role", "status");
-    if(s.signedIn && !s.teacher){ into.appendChild(el("p", null, "This computer is signed in to the tests as a student. Sign in with your own school account.")); }
+    if(s.signedIn && !s.teacher){ into.appendChild(el("p", null, "This computer is signed in to the assignments as a student. Sign in with your own school account.")); }
     into.appendChild(spot); into.appendChild(msg);
-    if(!window.IS8ClassPass){ msg.textContent = "The tests' sign-in didn't load. Reload this page."; return; }
-    if(!s.setUp){ msg.textContent = "Tests aren't connected to their web app yet."; return; }
+    if(!window.IS8ClassPass){ msg.textContent = "The assignments' sign-in didn't load. Reload this page."; return; }
+    if(!s.setUp){ msg.textContent = "Assignments aren't connected to their web app yet."; return; }
     window.IS8ClassPass.signInButton(spot, msg, function(st){
       if(!st || !st.teacher){ msg.className = "cp-msg bad"; msg.textContent = "That is a student's account. Pick the teacher's."; return; }
       signedAgain(); ctx.signed(); after();
@@ -156,7 +156,7 @@ window.LP_TESTS_VIEW = function(ctx){
     build(); stale = true;
     if(!bar.hidden) return;
     bar.textContent = "";
-    bar.appendChild(el("p", null, "Your sign-in for the tests ran out, so nothing saves until you sign in again."));
+    bar.appendChild(el("p", null, "Your sign-in for the assignments ran out, so nothing saves until you sign in again."));
     signIn(bar, function(){});
     bar.hidden = false;
   }
@@ -165,8 +165,8 @@ window.LP_TESTS_VIEW = function(ctx){
   function card(){
     if(bar) bar.hidden = true;   // one place to sign in at a time
     var c = el("div", "lp-tests-card");
-    c.appendChild(el("h2", null, "Sign in to your tests"));
-    c.appendChild(el("p", null, (isSheet(want) ? "Changing this assignment's questions uses" : "Your tests use") + " your school Google account. You stay signed in on this computer."));
+    c.appendChild(el("h2", null, "Sign in to your assignments"));
+    c.appendChild(el("p", null, (isSheet(want) ? "Changing this assignment's questions uses" : "Your assignments use") + " your school Google account. You stay signed in on this computer."));
     signIn(c, function(){ if(job) run(job); else if(want) open(want); else show(""); });
     c.appendChild(button("‹ Launchpad", "alt", leave));
     say(c);
@@ -188,7 +188,7 @@ window.LP_TESTS_VIEW = function(ctx){
         want = path; last = idIn(path);
         if(isSheet(path)){ var c = ctx.sheetCard(card0); if(!c || c.sheet !== last.slice(6)){ c = ctx.sheetCard(last.slice(6)); card0 = c ? c.id : last.slice(6); } }
         setHash(addr(path), how === "push");
-        if(mode !== "page") show("page"); else document.title = (ctx.titleOf(last) || "Test") + " · Launchpad";
+        if(mode !== "page") show("page"); else document.title = (ctx.titleOf(last) || "Assignment") + " · Launchpad";
         return;
       }
       if(how !== "push" && mode === "page" && isSheet(want)) return;   // an old assignment's editor, or a box over it: not the tests page's list

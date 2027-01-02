@@ -449,9 +449,9 @@ function drawYear() {
       '<span class="nm">' + esc(nm) + (r.ev.img && r.ev.t ? "<small>" + esc(r.ev.alt) + "</small>" : "") + (hey ? '<small class="hey">' + hey + "</small>" : "") + "<small>" + span(r.ev.d, r.ev.e) + (r.was ? " (was " + short(r.was) + ")" : "") + '</small></span><input type="date" data-nd="' + i + '" value="' + r.ev.d + '" aria-label="Day for ' + esc(nm) + '"></div>';
   }).join("");
   const offNote = {plans:"From the school calendar on your Lesson Plans page.", est:"From your Lesson Plans page, where they are still marked as a best guess. Check them against the district calendar.", usual:"A best guess from the usual pattern, since your Lesson Plans don’t have " + N.key + " yet. Check them against the district calendar."}[N.src];
-  openDlg("Make " + N.key, '<h3>1. First and last day of school</h3><div class="cal-two"><label>First day<input type="date" id="nyFirst" value="' + N.first + '"></label><label>Last day<input type="date" id="nyLast" value="' + N.last + '"></label></div><p class="cal-hint">Changing the first day moves the tests and events below with it.</p>' +
+  openDlg("Make " + N.key, '<h3>1. First and last day of school</h3><div class="cal-two"><label>First day<input type="date" id="nyFirst" value="' + N.first + '"></label><label>Last day<input type="date" id="nyLast" value="' + N.last + '"></label></div><p class="cal-hint">Changing the first day moves the assessments and events below with it.</p>' +
     "<h3>2. Days off</h3><p class=\"cal-hint\">" + offNote + "</p>" + rows("off") +
-    "<h3>3. Tests and pictures</h3><p class=\"cal-hint\">Same weekday, same week of school as " + N.from + ". Uncheck what you don’t want.</p>" + rows("pics") +
+    "<h3>3. Assessments and pictures</h3><p class=\"cal-hint\">Same weekday, same week of school as " + N.from + ". Uncheck what you don’t want.</p>" + rows("pics") +
     "<h3>4. School events</h3>" + rows("rest"),
     '<span class="cal-hint" style="margin:0">Students won’t see it until you say so.</span><span class="sp"></span><button class="cal-btn" type="button" data-act="close">Cancel</button><button class="cal-btn go" type="button" data-act="makeyear">Make ' + N.key + "</button>");
   $(".cal-body", dlg).scrollTop = top;

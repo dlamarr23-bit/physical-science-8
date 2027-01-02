@@ -6,7 +6,7 @@
 (function () {
 "use strict";
 const $ = (i) => document.getElementById(i), E = (s) => String(s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
-const TYPES = [["test", "Tests"], ["practice", "Practice tests"], ["classwork", "Classwork"], ["escape", "Escape rooms"], ["video", "Video Checks"]];
+const TYPES = [["test", "Assessments"], ["practice", "Practice assessments"], ["classwork", "Classwork"], ["escape", "Escape rooms"], ["video", "Video Checks"]];
 const SLIDE = /^https:\/\/docs\.google\.com\/presentation\/d\/e\/[\w-]{20,200}/, COL = ["#0b3b6f", "#155a97", "#1f77b8", "#2b6f86", "#5b5f86", "#7a4d78", "#8c4256"];
 let S = null, base = 0, START = null, sel = 2, adding = null, old = "", pend = null;
 const copy = (x) => JSON.parse(JSON.stringify(x));

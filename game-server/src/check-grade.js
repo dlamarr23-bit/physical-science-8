@@ -1,6 +1,6 @@
 // MADE BY class-tools scripts/test-fast.js (npm run build there) from the assignments program's own grading code. Never edit this file.
 // It grades one pressed "Check answer" for checkroom.js. There is no answer key in it: the questions are only in the room.
-export const GRADER = '4770e7160e02';
+export const GRADER = '56f335a6ae2d';
 // The MD5 the program uses to keep a long answer short (scHash). The letters outside plain English are handled as Google does it: UTF-8.
 function scHash(s) {
   const b = new TextEncoder().encode(String(s)), n = ((b.length + 8) >> 6) + 1, w = new Int32Array(n * 16), K = scHash.K || (scHash.K = Int32Array.from({ length: 64 }, (_, i) => Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) | 0));
@@ -1692,12 +1692,12 @@ var SC_TS_KINDS = ['choice', 'truefalse', 'dropdown', 'short', 'typed', 'grid', 
 var SC_TS_NOTES = {
   notHere: 'This is an assessment. Reload the page to keep going.',
   notStarted: 'Press Start first. Reload the page to try again.',
-  done: 'You already submitted this test.',
-  closed: 'This test is closed.',
-  timeUp: 'Time is up. Your test was submitted with the answers you saved.',
-  paused: 'Your test is paused. Ask your teacher to let you back in.',
+  done: 'You already submitted this assessment.',
+  closed: 'This assessment is closed.',
+  timeUp: 'Time is up. Your assessment was submitted with the answers you saved.',
+  paused: 'Your assessment is paused. Ask your teacher to let you back in.',
   password: 'That password isn\'t right. Check the board or ask your teacher.',
-  noAgain: 'You have used all your tries on this test.',
+  noAgain: 'You have used all your tries on this assessment.',
   noCheck: 'This question can\'t be checked while you work.',
   checkBlank: 'Answer the question first, then press Check.',
   checksUsed: 'You have used all your checks on this question. You can still change your answer.',
