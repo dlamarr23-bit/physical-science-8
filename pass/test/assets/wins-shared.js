@@ -63,12 +63,30 @@ function boostFwColors() {
   return out.length >= 2 ? out.concat(["#ffd75e"]) : BOOST_FW_CLASSIC;
 }
 function boostFwStop() { if (boostFwRunning) boostFwRunning(); }
+var BOOST_MOMENTS = {
+  coins: { styles: ["pixel", "ghost", "arcade"], line: "Level clear!" },
+  rocket: { styles: ["cosmic"], line: "Mission complete." },
+  ocean: { styles: ["ocean"], line: "Making waves." },
+  pow: { styles: ["comic", "sketch", "manga", "monster", "popart"], line: "POW! Every point." },
+  hearts: { styles: ["hearts", "mixtape", "popheart"], line: "A perfect match." },
+  clover: { styles: ["clover", "gold"], line: "You found the pot of gold." },
+  petals: { styles: ["blossom", "fieldday", "butterfly"], line: "In full bloom." },
+  bats: { styles: ["potion"], line: "Spooky good." },
+  snow: { styles: ["snow", "garland", "gingerbread", "sweater"], line: "Snow-tastic." }
+}
+function boostMomentFor() {
+  var st = document.documentElement.getAttribute("data-style") || "";
+  for (var k in BOOST_MOMENTS) if (BOOST_MOMENTS[k].styles.indexOf(st) >= 0) return k;
+  return "fireworks";
+}
 function boostCelebrate(points, max) {
   boostFwStop();
   var banner = document.createElement("div");
   banner.className = "fwbanner"; banner.setAttribute("role", "status");
   banner.textContent = points + " / " + max + ". Perfect score!";
-  var sm = document.createElement("small"); sm.textContent = "Every point. Nice work."; banner.appendChild(sm);
+  var moment = boostMomentFor();
+  banner.setAttribute("data-moment", moment);
+  var sm = document.createElement("small"); sm.textContent = moment === "fireworks" ? "Every point. Nice work." : BOOST_MOMENTS[moment].line; banner.appendChild(sm);
   document.body.appendChild(banner);
   requestAnimationFrame(function () { banner.classList.add("on"); });
   var hideBanner = setTimeout(function () { banner.classList.remove("on"); setTimeout(function () { banner.remove(); }, 400); }, 5400);
@@ -82,6 +100,7 @@ function boostCelebrate(points, max) {
   var colors = boostFwColors(), rockets = [], sparks = [], flashes = [], t0 = performance.now(), raf = 0, END = 6800;
   function stop() { cancelAnimationFrame(raf); removeEventListener("resize", size); cv.remove(); clearTimeout(hideBanner); banner.remove(); boostFwRunning = null; }
   boostFwRunning = stop;
+  if (moment !== "fireworks") { boostMoment(); return; }
   if (calm) {   // less motion: still bursts that fade in and out where they are (nothing flies or falls)
     var still = [];
     for (var q = 0; q < 6; q++) still.push({ at: q * 450, x: W * (0.12 + 0.76 * Math.random()), y: H * (0.18 + 0.4 * Math.random()), r: 50 + Math.random() * 40, c: colors[q % colors.length] });
@@ -98,6 +117,142 @@ function boostCelebrate(points, max) {
     };
     raf = requestAnimationFrame(calmFrame);
     return;
+  }
+  // The style's own moment: shapes that fly, fall, float or swim over the page for about 6 seconds, then clean up like the fireworks.
+  function boostMoment() {
+    var P = [], todo = [], last = t0, u = Math.min(W, H) / 800, head = getComputedStyle(document.documentElement).getPropertyValue("--s-head").trim() || "Impact, Arial, sans-serif";
+    function R(a, b) { return a + Math.random() * (b - a); }
+    function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+    function at(ms, fn) { todo.push({ at: ms, fn: fn }); }
+    function add(o) {
+      var p = { x: 0, y: 0, vx: 0, vy: 0, g: 0, drag: 1, rot: R(0, 6.28), vr: 0, life: 3, age: 0, s: 10, c: "#fff", k: "rect", sway: 0, sw: 3, glow: false, tw: 0 };
+      for (var key in o) p[key] = o[key];
+      P.push(p); return p;
+    }
+    function shape(p) {
+      var s = p.s, i, a, r;
+      ctx.fillStyle = p.c; ctx.strokeStyle = p.c;
+      if (p.k === "coin") {   // an 8-bit coin that spins
+        var w = Math.max(0.15, Math.abs(Math.cos(p.age * 7))), q = s / 6;
+        ctx.rotate(-p.rot); ctx.scale(w, 1);
+        ctx.fillStyle = "#8a5a00"; ctx.fillRect(-2 * q, -3 * q, 4 * q, 6 * q); ctx.fillRect(-3 * q, -2 * q, 6 * q, 4 * q);
+        ctx.fillStyle = "#f9c23c"; ctx.fillRect(-2 * q, -2 * q, 4 * q, 4 * q); ctx.fillRect(-q, -2.4 * q, 2 * q, 4.8 * q);
+        ctx.fillStyle = "#fff6c2"; ctx.fillRect(-1.5 * q, -1.5 * q, q, 2 * q);
+      } else if (p.k === "heart") {
+        ctx.beginPath(); ctx.moveTo(0, s * .35); ctx.bezierCurveTo(-s * .9, -s * .2, -s * .4, -s * .85, 0, -s * .35); ctx.bezierCurveTo(s * .4, -s * .85, s * .9, -s * .2, 0, s * .35); ctx.fill();
+      } else if (p.k === "clover") {
+        for (i = 0; i < 3; i++) { ctx.save(); ctx.rotate(i * 2.094); ctx.beginPath(); ctx.arc(0, -s * .32, s * .28, 0, 7); ctx.fill(); ctx.restore(); }
+        ctx.lineWidth = s * .1; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(s * .1, s * .4, s * .3, s * .6); ctx.stroke();
+      } else if (p.k === "petal") {
+        ctx.scale(1, .55 + .45 * Math.cos(p.age * p.sw)); ctx.beginPath(); ctx.ellipse(0, 0, s * .55, s * .3, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,.5)"; ctx.beginPath(); ctx.ellipse(-s * .15, -s * .05, s * .2, s * .08, 0, 0, 7); ctx.fill();
+      } else if (p.k === "bat") {   // wings flap
+        ctx.rotate(-p.rot); ctx.scale(1, .35 + .65 * Math.abs(Math.sin(p.age * 14)));
+        ctx.beginPath(); ctx.moveTo(0, -s * .12); ctx.quadraticCurveTo(-s * .3, -s * .45, -s, -s * .2); ctx.quadraticCurveTo(-s * .75, -s * .05, -s * .7, s * .15);
+        ctx.quadraticCurveTo(-s * .5, 0, -s * .35, s * .2); ctx.quadraticCurveTo(-s * .2, s * .05, 0, s * .25); ctx.quadraticCurveTo(s * .2, s * .05, s * .35, s * .2);
+        ctx.quadraticCurveTo(s * .5, 0, s * .7, s * .15); ctx.quadraticCurveTo(s * .75, -s * .05, s, -s * .2); ctx.quadraticCurveTo(s * .3, -s * .45, 0, -s * .12); ctx.fill();
+      } else if (p.k === "snow") {
+        ctx.lineWidth = Math.max(1.5, s * .09); ctx.lineCap = "round";
+        for (i = 0; i < 6; i++) { ctx.rotate(1.047); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -s * .5); ctx.moveTo(0, -s * .3); ctx.lineTo(-s * .12, -s * .42); ctx.moveTo(0, -s * .3); ctx.lineTo(s * .12, -s * .42); ctx.stroke(); }
+      } else if (p.k === "bubble") {
+        ctx.rotate(-p.rot); ctx.lineWidth = 2; ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.fillStyle = "rgba(120,210,245,.22)";
+        ctx.beginPath(); ctx.arc(0, 0, s / 2, 0, 7); ctx.fill(); ctx.stroke(); ctx.strokeStyle = "rgba(11,59,87,.35)"; ctx.lineWidth = 1; ctx.stroke();
+        ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(-s * .18, -s * .18, s * .08, 0, 7); ctx.fill();
+      } else if (p.k === "fish") {
+        var tail = Math.sin(p.age * 12) * .25;
+        ctx.rotate(-p.rot); if (p.vx < 0) ctx.scale(-1, 1);
+        ctx.beginPath(); ctx.ellipse(0, 0, s * .55, s * .3, 0, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(-s * .45, 0); ctx.lineTo(-s * .85, -s * .3 + tail * s * .3); ctx.lineTo(-s * .85, s * .3 + tail * s * .3); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(s * .28, -s * .06, s * .09, 0, 7); ctx.fill();
+        ctx.fillStyle = "#0b3b57"; ctx.beginPath(); ctx.arc(s * .3, -s * .06, s * .045, 0, 7); ctx.fill();
+      } else if (p.k === "star") {
+        ctx.beginPath(); for (i = 0; i < 10; i++) { r = i % 2 ? s * .22 : s * .5; a = i * .628 - 1.57; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath(); ctx.fill();
+      } else if (p.k === "dot") {
+        ctx.rotate(-p.rot); ctx.beginPath(); ctx.arc(0, 0, s, 0, 7); ctx.fill();
+      } else if (p.k === "rocket") {   // points up; its flame flickers
+        ctx.rotate(-p.rot); var f = 1 + Math.random() * .35;
+        ctx.fillStyle = "#ffb547"; ctx.beginPath(); ctx.moveTo(-s * .18, s * .62); ctx.quadraticCurveTo(0, s * (.62 + .9 * f), s * .18, s * .62); ctx.fill();
+        ctx.fillStyle = "#fff6c2"; ctx.beginPath(); ctx.moveTo(-s * .09, s * .62); ctx.quadraticCurveTo(0, s * (.62 + .5 * f), s * .09, s * .62); ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = "#102448"; ctx.lineJoin = "round";
+        ctx.fillStyle = "#e84a4a"; ctx.beginPath(); ctx.moveTo(-s * .28, s * .1); ctx.lineTo(-s * .52, s * .62); ctx.lineTo(-s * .26, s * .55); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(s * .28, s * .1); ctx.lineTo(s * .52, s * .62); ctx.lineTo(s * .26, s * .55); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#f4f8ff"; ctx.beginPath(); ctx.moveTo(0, -s); ctx.quadraticCurveTo(s * .42, -s * .5, s * .3, s * .62); ctx.lineTo(-s * .3, s * .62); ctx.quadraticCurveTo(-s * .42, -s * .5, 0, -s); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#5ad1ff"; ctx.beginPath(); ctx.arc(0, -s * .3, s * .14, 0, 7); ctx.fill(); ctx.stroke();
+      } else if (p.k === "pow") {   // a comic burst with a word: it slams in, holds, then fades
+        var k2 = p.age < .2 ? p.age / .2 * 1.15 : p.age < .3 ? 1.15 - (p.age - .2) * 1.5 : 1;
+        ctx.rotate(-p.rot + p.tilt); ctx.scale(k2, k2);
+        ctx.beginPath(); for (i = 0; i < 24; i++) { r = i % 2 ? s * .6 : s * (.95 + p.jag[i] * .1); a = i / 24 * 6.283; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath();
+        ctx.fillStyle = "#ffe14d"; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = "#111"; ctx.lineJoin = "round"; ctx.stroke();
+        ctx.font = Math.round(s * .42) + "px " + head; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.lineWidth = 6; ctx.strokeStyle = "#111"; ctx.strokeText(p.word, 0, 2); ctx.fillStyle = p.c; ctx.fillText(p.word, 0, 2);
+      } else {   // confetti
+        ctx.scale(1, Math.cos(p.age * p.sw * 2)); ctx.fillRect(-s / 2, -s / 4, s, s / 2);
+      }
+    }
+    function burstAt(x, y, cols, n) {
+      for (var i = 0; i < n; i++) { var a = i / n * 6.283 + R(-.05, .05), sp = R(80, 340) * u * 1.3;
+        add({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 140 * u, drag: .975, k: "dot", s: R(1.8, 3.2), c: pick(cols), life: R(1.3, 2), glow: true, tw: R(10, 25) }); }
+    }
+    var styleCols = colors;
+    if (moment === "coins") {
+      for (var i = 0; i < 60; i++) at(i * 25, function () { add({ x: W / 2 + R(-40, 40), y: H * .62, vx: R(-380, 380) * u, vy: -R(500, 900) * u * 1.1, g: 1500 * u, k: "coin", s: R(20, 28), life: 3, rot: 0 }); });
+      for (i = 0; i < 40; i++) add({ x: R(0, W), y: R(0, H * .7), k: "dot", s: pick([3, 4, 5]), c: pick(styleCols.concat(["#ffffff"])), life: R(1, 2.4), tw: R(8, 16), rot: 0, vy: -20 });
+    } else if (moment === "rocket") {
+      var rk = add({ x: W / 2, y: H + 90, k: "rocket", s: 56, life: 2.6, rot: 0 });
+      rk.fly = true;
+      for (i = 0; i < 70; i++) add({ x: R(0, W), y: R(0, H), k: "star", s: R(6, 14), c: pick(["#ffffff", "#ffb547", "#9cc0f5"]), life: R(2, 3.6), tw: R(5, 12), vy: R(-10, 10) });
+      at(2300, function () { burstAt(W / 2, H * .2, ["#ffb547", "#5ad1ff", "#ffffff", "#9cc0f5"], 140); });
+    } else if (moment === "ocean") {
+      for (i = 0; i < 90; i++) at(R(0, 1800), function () { add({ x: R(0, W), y: H + 30, vy: -R(120, 260) * u * 1.2, k: "bubble", s: R(10, 34), life: 6, sway: R(30, 70), sw: R(2, 4), rot: 0 }); });
+      for (i = 0; i < 14; i++) (function (dir) { at(i * 160, function () { add({ x: dir > 0 ? -60 : W + 60, y: H * R(.25, .8), vx: dir * R(220, 340) * u * 1.3, k: "fish", s: R(34, 54), c: pick(["#ff805b", "#ffb547", "#19b7c6", "#ff9ad5"]), life: 7, sway: 40, sw: 4, rot: 0 }); }); })(i % 2 ? 1 : -1);
+    } else if (moment === "pow") {
+      [["POW!", "#ff4d4d", .27, .48, -.18], ["BAM!", "#2f6bf2", .73, .44, .2], [points + "/" + max + "!", "#8e44c8", .5, .72, -.07]].forEach(function (w, j) {
+        at(j * 420, function () {
+          var jag = []; for (var q = 0; q < 24; q++) jag.push(Math.random());
+          add({ x: W * w[2], y: H * w[3], k: "pow", word: w[0], c: w[1], tilt: w[4], s: Math.min(150, Math.max(90, W / 7)), life: 1.7, rot: 0, jag: jag });
+          for (var q2 = 0; q2 < 18; q2++) { var a = R(0, 6.28); add({ x: W * w[2], y: H * w[3], vx: Math.cos(a) * R(200, 420), vy: Math.sin(a) * R(200, 420), drag: .93, k: "dot", s: R(2.5, 4.5), c: "#111111", life: .7 }); }
+        });
+      });
+    } else if (moment === "hearts") {
+      for (i = 0; i < 70; i++) at(R(0, 1600), function () { add({ x: R(0, W), y: H + 30, vy: -R(160, 300) * u * 1.2, k: "heart", s: R(16, 34), c: pick(["#ef5d8f", "#f04d58", "#ff9ad5", "#a7395e", "#f8cc60"]), life: 6, sway: R(40, 90), sw: R(2, 4), vr: R(-.6, .6), rot: R(-.3, .3) }); });
+    } else if (moment === "clover") {
+      for (i = 0; i < 55; i++) at(R(0, 1500), function () { add({ x: R(0, W), y: -30, vy: R(200, 340) * u, g: 200 * u, k: "coin", s: R(20, 28), life: 5, rot: 0 }); });
+      for (i = 0; i < 40; i++) at(R(0, 1500), function () { add({ x: R(0, W), y: -30, vy: R(80, 160) * u, k: "clover", s: R(18, 30), c: pick(["#2e9e5b", "#a5db52", "#125c43"]), life: 6, sway: R(40, 80), sw: R(2, 3), vr: R(-2, 2) }); });
+    } else if (moment === "petals") {
+      for (i = 0; i < 110; i++) at(R(0, 2200), function () { add({ x: R(-100, W), y: -20, vx: R(40, 110), vy: R(150, 260) * u, k: "petal", s: R(14, 24), c: pick(["#f48fb1", "#ea637b", "#f7b6c8", "#d9486b"]), life: 7, sway: R(50, 100), sw: R(1.5, 3), vr: R(-2, 2) }); });
+    } else if (moment === "bats") {
+      for (i = 0; i < 34; i++) at(R(0, 1400), function () { var left = Math.random() < .5; add({ x: left ? R(0, W * .4) : R(W * .6, W), y: H + 30, vx: (left ? 1 : -1) * R(60, 220), vy: -R(260, 420) * u * 1.2, k: "bat", s: R(22, 40), c: pick(["#1a1024", "#3b1f4f"]), life: 5, sway: R(40, 80), sw: R(3, 6), rot: 0 }); });
+      for (i = 0; i < 40; i++) add({ x: R(0, W), y: R(H * .3, H), vy: -R(20, 60), k: "dot", s: R(2, 4), c: pick(["#ff8c1a", "#b6ff3b", "#ffd166"]), life: R(1.5, 3), glow: true, tw: R(6, 14) });
+    } else if (moment === "snow") {
+      for (i = 0; i < 120; i++) at(R(0, 2000), function () { add({ x: R(0, W), y: -20, vy: R(60, 130) * u, k: "snow", s: R(12, 28), c: pick(["#ffffff", "#dff1ff", "#b9dcf7"]), life: 8, sway: R(30, 70), sw: R(1, 2.5), vr: R(-1, 1), edge: true }); });
+    }
+    function step(now) {
+      var t = now - t0, dt = Math.min(50, now - last) / 1000; last = now;
+      todo = todo.filter(function (d) { if (d.at <= t) { d.fn(); return false; } return true; });
+      ctx.clearRect(0, 0, W, H);
+      var cur = P; P = [];   // shapes added while drawing (smoke, bursts) join the new list and start next frame
+      cur.forEach(function (p) {
+        p.age += dt; if (p.age > p.life) return;
+        if (p.fly) {   // the rocket climbs faster and faster, puffing smoke
+          var k = Math.min(1, p.age / 2.3); p.y = H + 90 - (H * .8 + 90) * k * k; p.x = W / 2 + Math.sin(k * 20) * 4;
+          if (k >= 1) return;
+          for (var m = 0; m < 3; m++) add({ x: p.x + R(-8, 8), y: p.y + p.s * .9, vx: R(-50, 50), vy: R(60, 160), drag: .95, k: "dot", s: R(4, 9), c: pick(["rgba(230,236,250,.9)", "#cdd8ee", "#ffffff"]), life: R(.8, 1.6), rot: 0 });
+        } else {
+          var d = Math.pow(p.drag, dt * 60);
+          p.vx *= d; p.vy = p.vy * d + p.g * dt; p.x += p.vx * dt + Math.sin(p.age * p.sw) * p.sway * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+        }
+        if (p.y > H + 120 || (p.y < -200 && p.vy < 0)) return;
+        var a = Math.min(1, p.age * 6) * Math.min(1, (p.life - p.age) / Math.min(.8, p.life * .4));
+        if (p.tw) a *= .55 + .45 * Math.sin(p.age * p.tw);
+        ctx.save(); ctx.globalAlpha = Math.max(0, a);
+        if (p.glow) { ctx.globalCompositeOperation = "lighter"; ctx.shadowBlur = 12; ctx.shadowColor = p.c; }
+        if (p.edge) { ctx.shadowBlur = 3; ctx.shadowColor = "rgba(40,70,110,.55)"; }   // snow shows on a white page too
+        ctx.translate(p.x, p.y); ctx.rotate(p.rot); shape(p); ctx.restore();
+        P.push(p);
+      });
+      if ((t < 6000 || P.length || todo.length) && t < 9000) raf = requestAnimationFrame(step); else stop();
+    }
+    raf = requestAnimationFrame(step);
   }
   var KINDS = ["peony", "ring", "willow", "peony", "crossette", "peony", "ring", "willow"];
   function addRocket(at, x, ty, kind, c) { rockets.push({ at: at, x: x, y: H + 10, ty: ty, kind: kind, c: c, done: false }); }

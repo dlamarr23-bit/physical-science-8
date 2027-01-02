@@ -1,6 +1,9 @@
-net-force-escape-room v2026.12.29
-Optional update: nothing changes in this assignment; it only keeps the version number in step with a Live Lesson update.
+net-force-escape-room v2027.01.01
+Optional update: nothing changes in this assignment; it only keeps the version number in step.
 
+- Nothing new for this kind. 2027.01.01 adds five page styles and style-matched perfect score celebrations to the Self-Check
+  pages. No new Settings rows and no new permissions. Students see no change.
+- Also in this release, for a sheet that doesn't have 2026.12.29 yet (everything below):
 - Nothing new for this kind. 2026.12.29 puts Class Pass's own banner on the slides of a Live Lesson. No new Settings rows and no new
   permissions. Students see no change.
 - Also in this release, for a sheet that doesn't have 2026.12.24 yet (everything below):

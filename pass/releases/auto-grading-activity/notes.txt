@@ -1,6 +1,19 @@
-auto-grading-activity v2026.12.29
-Optional update: nothing changes in this assignment; it only keeps the version number in step with a Live Lesson update.
+auto-grading-activity v2027.01.01
+Optional update: five new page styles and a celebration that matches each student's style after a perfect score.
 
+- NEW: a perfect score now plays a celebration that matches the student's style: 8-bit coins (Pixel Dungeon, Haunted Arcade, Save
+  File), a rocket launch (Cosmic Mission), bubbles and fish (Ocean Explorer), POW and BAM bursts (Comic Panel, Ink Sketch, Manga Quest,
+  Monster Comics, Pop Collage), hearts (the Valentine's styles), gold coins and clovers (St. Patrick's), petals (Spring), bats (Potion
+  Lab) and snow (the winter holiday styles). Classic, the New Year styles and the rest keep the fireworks. The "10 / 10. Perfect
+  score!" message stays, with a line that fits the moment ("Level clear!", "Mission complete."). It never blocks a click and cleans up
+  after itself.
+- NEW: five new page styles in the Style dropdown, all year: Mesa Sunset (terracotta and turquoise), Citrus Splash (tangerine, lime
+  and cobalt), Plum Punch (plum, magenta and mint), Cherry Diner (cherry red, aqua and a checkered edge) and Moss and Marigold (olive
+  green and marigold). Each has a light and a dark look, with fonts no other style uses.
+- In these five styles the article side of a two-column page is a color (sage, lime, mint, aqua or sky blue), never white, cream or
+  beige. Question boxes stay white, so the green / yellow / red answers read the same as always.
+- Page-only: no new Settings rows and no new permissions. The class website's pages have it for every sheet at once.
+- Also in this release, for a sheet that doesn't have 2026.12.29 yet (everything below):
 - Nothing new for this kind. 2026.12.29 puts Class Pass's own banner on the slides of a Live Lesson. No new Settings rows and no new
   permissions. Students see no change.
 - Also in this release, for a sheet that doesn't have 2026.12.24 yet (everything below):

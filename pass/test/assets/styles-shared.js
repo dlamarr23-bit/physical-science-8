@@ -48,6 +48,12 @@ var STYLES = [
   // TWO MORE (2026.12.03g, from Donny's slide pictures).
   { id: "memphis", name: "90s Memphis", fonts: "family=Rubik+Mono+One&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" },
   { id: "popart", name: "Pop Collage", fonts: "family=Anton&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" },
+  // FIVE NEW STYLES (2027.01.01, Donny: new colors and fonts, a colored article side).
+  { id: "mesa", name: "Mesa Sunset", fonts: "family=Bowlby+One&family=Lexend:wght@400;600;700;800" },
+  { id: "citrus", name: "Citrus Splash", fonts: "family=Lilita+One&family=Figtree:ital,wght@0,400;0,600;0,700;0,800;1,600" },
+  { id: "plum", name: "Plum Punch", fonts: "family=Syne:wght@700;800&family=Manrope:wght@400;600;700;800" },
+  { id: "diner", name: "Cherry Diner", fonts: "family=Shrikhand&family=Work+Sans:ital,wght@0,400;0,600;0,700;0,800;1,600" },
+  { id: "greenhouse", name: "Moss and Marigold", fonts: "family=Alfa+Slab+One&family=Karla:ital,wght@0,400;0,600;0,700;0,800;1,600" },
   // HOLIDAY STYLES (2026.12.03b): only in the dropdown from the day after Thanksgiving to the end of December ("dec") or of February ("feb").
   { id: "snow", name: "Snow Day", until: "feb", fonts: "family=Fredoka:wght@500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" },
   { id: "garland", name: "Candy Cane Garland", until: "dec", fonts: "family=Mountains+of+Christmas:wght@700&family=Bitter:wght@600;700;800&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600" },

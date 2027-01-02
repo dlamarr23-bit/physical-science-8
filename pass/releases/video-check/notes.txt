@@ -1,6 +1,11 @@
-video-check v2026.12.29
-Optional update: nothing changes in this video; it only keeps the version number in step with a Live Lesson update.
+video-check v2027.01.01
+Optional update: five new page styles.
 
+- NEW: five new page styles in the Style dropdown, all year: Mesa Sunset (terracotta and turquoise), Citrus Splash (tangerine, lime
+  and cobalt), Plum Punch (plum, magenta and mint), Cherry Diner (cherry red, aqua and a checkered edge) and Moss and Marigold (olive
+  green and marigold). Each has a light and a dark look, with fonts no other style uses.
+- Page-only: no new Settings rows and no new permissions.
+- Also in this release, for a sheet that doesn't have 2026.12.29 yet (everything below):
 - Nothing new for this kind. 2026.12.29 puts Class Pass's own banner on the slides of a Live Lesson. No new Settings rows and no new
   permissions. Students see no change.
 - Also in this release, for a sheet that doesn't have 2026.12.24 yet (everything below):
