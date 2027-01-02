@@ -1,6 +1,6 @@
 // MADE BY class-tools scripts/test-fast.js (npm run build there) from the assignments program's own grading code. Never edit this file.
 // It grades one pressed "Check answer" for checkroom.js. There is no answer key in it: the questions are only in the room.
-export const GRADER = '56f335a6ae2d';
+export const GRADER = 'f487284641d1';
 // The MD5 the program uses to keep a long answer short (scHash). The letters outside plain English are handled as Google does it: UTF-8.
 function scHash(s) {
   const b = new TextEncoder().encode(String(s)), n = ((b.length + 8) >> 6) + 1, w = new Int32Array(n * 16), K = scHash.K || (scHash.K = Int32Array.from({ length: 64 }, (_, i) => Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) | 0));
@@ -285,6 +285,20 @@ function scCopySpans(question, toks) {
   });
   return { share: n / a.length, own: own, rest: rest };
 }
+function scToFinish(question) {
+  var parts = String(question == null ? '' : question).split(/[.!?:]+(?=\s|$)|\n/).filter(function (p) { return /__/.test(p); });
+  return parts.length ? { toks: scTokens(parts.join('. ')), blanks: parts.join(' ').match(/__+/g).length } : null;
+}
+function scFinished(fin, ideas, rest, raw) {
+  if (rest.filter(function (t) { return t !== '|' && !SC_CLAUSE[t] && t !== 'if'; }).length < fin.blanks) return false;
+  return ideas.every(function (idea) {
+    if (scGroupsMet(idea.groups, rest, raw, null)) return true;
+    var theirs = idea.groups.filter(function (g) {
+      return g.any && !g.any.every(function (t) { return scFind(fin.toks, t.num ? t : { toks: t.toks }).length; });
+    });
+    return !theirs.length || theirs.some(function (g) { return scGroupsMet([g], rest, raw, null); });
+  });
+}
 var SC_KINDS = SC_KINDS || {};
 function scListLike(raw, toks, keyWords) {
   toks = scWords(toks);
@@ -337,12 +351,13 @@ function scGradeTyped(item, answer) {
     else if (status === 'partial') out = { status: 'partial', message: sc + 'Good start! ' + check + 'Still missing: ' + missing.join(' '), frac: frac };
     else out = { status: 'incorrect', message: sc + check + missing.join(' '), frac: frac };
   }
-  var cp = item.q ? scCopySpans(item.q, toks) : null;
+  var cp = item.q ? scCopySpans(item.q, toks) : null, fin = cp ? scToFinish(item.q) : null;
   if (cp && cp.share >= SC_COPY_SHARE && (total
     ? item.ideas.filter(function (idea) { return scGroupsMet(idea.groups, cp.rest, raw, null); }).length < met
-    : cp.own < 2)) {
+    : cp.own < 2) && !(fin && scFinished(fin, item.ideas.filter(function (idea) { return scGroupsMet(idea.groups, toks, raw, null); }), cp.rest, raw))) {
     flags.push('copy');
-    var own = 'Most of your answer repeats the question. Answer it in your own words: say what happened and why.';
+    var own = fin ? 'Finish the sentence: put your own words in every blank.'
+      : 'Most of your answer repeats the question. Answer it in your own words: say what happened and why.';
     if (out.status === 'correct') out = { status: 'partial', message: own, frac: typeof out.frac === 'number' ? Math.min(out.frac, SC_HELD_CREDIT) : undefined };
     else out.message = own + ' ' + out.message;
   }
