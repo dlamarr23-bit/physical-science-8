@@ -219,7 +219,7 @@ html.classwork:not([data-style]) .tsd-art h3{ border-width:2px 0; }
 html[data-style] .tsd-art .arttitle{ font-family:var(--s-head); font-size:calc(1.55rem * var(--x-hs)); font-weight:var(--x-hw); text-transform:var(--s-headcase, none); letter-spacing:var(--s-headls, normal); }
 html.classwork .tsd-art .artgo a{ color:var(--o-abtnink); background:var(--o-abtn); border:1.5px solid var(--o-edge); border-radius:min(var(--s-btnr, 6px), 17px); }
 html.classwork .tsd-art th{ color:var(--x-think, inherit); background:var(--x-th, var(--td-blue2)); }
-html[data-style] .tsd-panel.scrolls{ border:var(--x-bw) solid var(--x-edge); border-radius:var(--x-r); }
+html[data-style] .tsd-panel.scrolls{ border:var(--x-bw) solid var(--x-edge); border-radius:var(--x-r); background:var(--x-pane, var(--td-paper)); }
 /* a part's name */
 html.classwork .sck-ts-section{ display:table; max-width:100%; padding:5px 13px; font-size:calc(1rem * var(--x-hs, 1)); color:var(--o-stripink); background:var(--o-strip); border:var(--o-bw) solid var(--o-edge); border-radius:var(--o-r); }
 html.classwork:not([data-style]) .sck-ts-section{ display:block; border-width:2px 0; }
