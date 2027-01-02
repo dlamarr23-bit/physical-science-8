@@ -4,7 +4,8 @@
    Every piece has x y w h (percent of the slide), and may have r (turned, degrees), fh fv (flipped), op (see-through, 0 to 1), an (animation).
      k "w"  words stretched to fill their box, like Google's Word Art
      k "t"  words at a set size: fs (points, on a slide 720 points wide), al (l c r), va (t m b), fit 1 = smaller when they would not fit the box
-     k "r"  the rows of a schedule: one line under the other, all the same height and stretch; al, gap (of a row's height)
+     k "r"  the rows of a schedule: one line under the other, all the same height, and every one from the left edge to the right edge (Donny, 2027-01-01);
+            ju 0 = all the same stretch instead, lined up by al; gap (of a row's height)
      k "i"  a picture: m, cr [left top right bottom] cut off, percent
      k "b"  a box or a circle (el) or a shape (pg, its corners in percent): c, s, sw
      k "l"  a line from the top left corner of its box to the bottom right one: c, sw, a1 a2 = an arrow at its start, at its end
@@ -136,12 +137,20 @@ function put(l, ox, oy, sx, sy, un) {   // the shapes of a line, moved and stret
     c[0] === "C" ? "C" + X(c[3]) + " " + Y(c[4]) + " " + X(c[5]) + " " + Y(c[6]) + " " + X(c[1]) + " " + Y(c[2]) : "Z";
   return d;
 }
+// One row of a schedule, exactly T wide. The longest row has letters sx wide; a shorter one has to grow by f: its letters take most of that, the spaces the rest.
+function even(font, id, text, bo, l, sp, T, sx, y, sy, em) {
+  const ink = l.x2 - l.x1; if (!(ink > 0)) return ""; const words = text.split(/ +/), n = words.length - 1, f = T / (ink * sx); if (!n || f < 1.001) return put(l, -l.x1 * T / ink, y, T / ink, sy, em);
+  const ws = words.map((w) => line(font, id, w, false, bo)), all = ws.reduce((a, w) => a + w.adv, 0) - ws[0].x1 - (ws[n].adv - ws[n].x2); let s = sx * Math.pow(f, 0.65), g = (T - all * s) / n;
+  if (g > sp * s * 2.2) { s = T / (all + n * sp * 2.2); g = sp * s * 2.2; }   // never holes between the words: then the letters take more
+  let x = -ws[0].x1 * s, d = ""; for (const w of ws) { d += put(w, x, y, s, sy, em); x += w.adv * s + g; } return d;
+}
 // The path of a piece's words, in a box w by h (slide units)
 D.path = function (p, w, h, now) {
   const id = D.pick(p.f, p.wt), font = loaded[id]; if (!font) return "";
   const em = font.unitsPerEm || 1000, live = D.live(p.t), bo = D.faux(p), lines = D.fill(p, now).split("\n"), ls = lines.map((t) => line(font, id, t.trim(), live, bo));
-  if (p.k === "r") {   // every row as tall as the others, and the longest one fills the width
+  if (p.k === "r") {   // every row as tall as the others, and as wide: short rows get wider letters, and a little more room between the words
     const n = Math.max(ls.length, 1), gap = p.gap === undefined ? 0.28 : p.gap, rh = Math.min(h / (n + gap * (n - 1)), h * 0.15), base = line(font, id, "0P", false, bo), up = -base.y1 || em * 0.7, sy = rh / up, wide = Math.max(1, ...ls.map((l) => l.x2 - l.x1)), sx = Math.min(w / wide, sy * 2), step = n > 1 ? Math.min((h - rh) / (n - 1), rh * (1 + gap) * 1.25) : 0, y0 = (h - rh - step * (n - 1)) / 2;
+    if (p.ju !== 0) { const T = wide * sx, sp = line(font, id, " ", false, bo).adv; return ls.map((l, i) => even(font, id, lines[i].trim(), bo, l, sp, T, sx, y0 + i * step + rh, sy, em)).join(""); }
     return ls.map((l, i) => { const lw = (l.x2 - l.x1) * sx, x = p.al === "r" ? w - lw : p.al === "c" ? (w - lw) / 2 : 0; return put(l, x - l.x1 * sx, y0 + i * step + rh, sx, sy, em); }).join("");
   }
   if (p.k === "t") {
